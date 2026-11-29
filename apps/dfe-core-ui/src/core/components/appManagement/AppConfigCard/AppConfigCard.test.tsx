@@ -159,20 +159,65 @@ describe('AppConfigCard', () => {
     expect(body.current).toEqual({ changes: { 'config.log_format': 'text' } });
   });
 
-  it('keeps text typed into an open option that is none of its suggestions', async () => {
+  it('offers the list and keeps text typed that is none of its suggestions', async () => {
     const user = userEvent.setup();
     const body: { current: Record<string, unknown> | null } = { current: null };
     server.use(capturePut(body));
 
     await renderOpenCard();
 
-    await user.type(await screen.findByLabelText('Log format'), 'logfmt');
+    // A plain Input offers no list, so this fails if the AutoComplete is lost.
+    const box = await screen.findByLabelText('Log format');
+    await user.click(box);
+    expect(await screen.findByTitle('json')).toBeInTheDocument();
+    expect(screen.getByTitle('text')).toBeInTheDocument();
+
+    await user.type(box, 'logfmt');
+    expect(box).toHaveValue('logfmt');
     await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
 
     await waitFor(() => expect(body.current).not.toBeNull());
     expect(body.current).toEqual({
       changes: { 'config.log_format': 'logfmt' },
     });
+  });
+
+  it('renders a chart-set option with suggestions disabled', async () => {
+    server.use(
+      API_CONFIG_MOCKS.apps.config.get.success({
+        service: SERVICE,
+        instance: INSTANCE,
+        mockedResponse: {
+          etag: 'aaaaaaa1111',
+          available: true,
+          fields: [
+            {
+              path: 'config.sink.database',
+              type: 'string',
+              title: 'Sink database',
+              description: 'Where the deployment writes.',
+              secret: false,
+              enum: null,
+              suggestions: ['default', 'dfe'],
+              default: null,
+              value: 'dfe',
+              provenance: 'chart',
+              dial: null,
+              protected: false,
+              set: true,
+            },
+          ],
+          unknown: [],
+          custom: [],
+        },
+      }),
+    );
+
+    await renderOpenCard();
+
+    const box = await screen.findByLabelText('Sink database');
+    expect(box).toHaveAttribute('role', 'combobox');
+    expect(box).toBeDisabled();
   });
 
   it('leaves a closed option as a select that offers only its members', async () => {

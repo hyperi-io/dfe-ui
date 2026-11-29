@@ -158,7 +158,6 @@ export const SchemaField = ({
           id={inputId}
           className="w-full"
           disabled={chartSet}
-          allowClear
           placeholder={placeholderFor(field)}
           value={asText(current, field.type)}
           options={suggestions.map((suggestion) => ({ value: suggestion }))}
