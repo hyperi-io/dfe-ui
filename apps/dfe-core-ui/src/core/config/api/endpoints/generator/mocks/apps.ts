@@ -488,15 +488,16 @@ export const apps = {
           () => HttpResponse.json(mockedResponse),
         ),
       // A clear the engine refuses, naming the option the way a refused write does.
+      // `path: null` is a refusal that names no option, as a stale revision does.
       refused: ({
-        path = 'config.kafka.sasl.password',
+        path = 'config.kafka.sasl_password',
         code = 'credential_reentry_required',
         message = 'clearing this leaves a stored credential beside a field it took away',
         status = 400,
         service = 'service',
         instance = 'instance',
       }: {
-        path?: string;
+        path?: string | null;
         code?: string;
         message?: string;
         status?: number;
@@ -506,9 +507,10 @@ export const apps = {
         http.delete(
           withInstance(apps.config.mockedUrl, service, instance),
           () =>
-            HttpResponse.json(problem(status, code, message, { path }), {
-              status,
-            }),
+            HttpResponse.json(
+              problem(status, code, message, path === null ? {} : { path }),
+              { status },
+            ),
         ),
     },
   },

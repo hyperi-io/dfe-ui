@@ -92,6 +92,9 @@ export const AppConfigCard = ({
   const writeResult = savedResult ?? clearedResult;
   const updateError = saveError ?? clearError;
   const isPending = isSaving || isClearing;
+  // Until the read after a commit lands, `config.etag` is the revision before it,
+  // so a write sent in that window would be refused as stale.
+  const busy = isPending || (isFetching && writeResult !== undefined);
   const resetWriteResult = () => {
     resetSaveResult();
     resetClearResult();
@@ -260,7 +263,7 @@ export const AppConfigCard = ({
                       draft={drafts[field.path]}
                       onChange={(value) => setDraft(field.path, value)}
                       onReset={() => resetOption(field.path)}
-                      busy={isPending}
+                      busy={busy}
                       errorMessage={errorFor(field.path)}
                     />
                   )),
@@ -276,7 +279,7 @@ export const AppConfigCard = ({
               onAdd={(name) => setAdded((current) => [...current, name])}
               onDiscardAdded={discardAdded}
               errorFor={errorFor}
-              disabled={isPending}
+              disabled={busy}
             />
 
             {config.unknown && config.unknown.length > 0 && (
@@ -320,7 +323,7 @@ export const AppConfigCard = ({
               <Button
                 type="primary"
                 loading={isPending}
-                disabled={isPending || pendingCount === 0}
+                disabled={busy || pendingCount === 0}
                 onClick={handleSave}
               >
                 {pendingCount === 0
