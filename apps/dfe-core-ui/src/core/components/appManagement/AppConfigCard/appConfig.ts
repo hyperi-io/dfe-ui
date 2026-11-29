@@ -78,6 +78,18 @@ export const isChartSet = (field: TAppConfigField): boolean =>
 export const isStructured = (type: string): boolean =>
   type === 'array' || type === 'object';
 
+/** The strings to offer for an open option. A closed enum has its own select, so it offers none. */
+export const suggestionsFor = (field: TAppConfigField): string[] =>
+  field.enum && field.enum.length > 0 ? [] : (field.suggestions ?? []);
+
+/** A box holding a suggestion lists them all, so a pick can be swapped without clearing it. Other text narrows the list. */
+export const matchesSuggestion = (
+  typed: string,
+  suggestion: string,
+  all: readonly string[],
+): boolean =>
+  all.includes(typed) || suggestion.toLowerCase().includes(typed.toLowerCase());
+
 /** The label an option reads under: its own title, else its last path segment. */
 export const fieldLabel = (field: TAppConfigField): string => {
   if (field.title) return field.title;

@@ -139,6 +139,95 @@ describe('AppConfigCard', () => {
     expect(screen.getByLabelText('Kafka SASL password')).toHaveValue('');
   });
 
+  // An open option takes any string, so its suggestions never close the box.
+  it('offers the suggestions of an open option and sends the one picked', async () => {
+    const user = userEvent.setup();
+    const body: { current: Record<string, unknown> | null } = { current: null };
+    server.use(capturePut(body));
+
+    await renderOpenCard();
+
+    const box = await screen.findByLabelText('Log format');
+    expect(box).toHaveAttribute('role', 'combobox');
+    expect(box).toHaveValue('');
+    await user.click(box);
+    expect(await screen.findByTitle('json')).toBeInTheDocument();
+    await user.click(await screen.findByTitle('text'));
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+
+    await waitFor(() => expect(body.current).not.toBeNull());
+    expect(body.current).toEqual({ changes: { 'config.log_format': 'text' } });
+  });
+
+  it('offers the list and keeps text typed that is none of its suggestions', async () => {
+    const user = userEvent.setup();
+    const body: { current: Record<string, unknown> | null } = { current: null };
+    server.use(capturePut(body));
+
+    await renderOpenCard();
+
+    // A plain Input offers no list, so this fails if the AutoComplete is lost.
+    const box = await screen.findByLabelText('Log format');
+    await user.click(box);
+    expect(await screen.findByTitle('json')).toBeInTheDocument();
+    expect(screen.getByTitle('text')).toBeInTheDocument();
+
+    await user.type(box, 'logfmt');
+    expect(box).toHaveValue('logfmt');
+    await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+
+    await waitFor(() => expect(body.current).not.toBeNull());
+    expect(body.current).toEqual({
+      changes: { 'config.log_format': 'logfmt' },
+    });
+  });
+
+  it('renders a chart-set option with suggestions disabled', async () => {
+    server.use(
+      API_CONFIG_MOCKS.apps.config.get.success({
+        service: SERVICE,
+        instance: INSTANCE,
+        mockedResponse: {
+          etag: 'aaaaaaa1111',
+          available: true,
+          fields: [
+            {
+              path: 'config.sink.database',
+              type: 'string',
+              title: 'Sink database',
+              description: 'Where the deployment writes.',
+              secret: false,
+              enum: null,
+              suggestions: ['default', 'dfe'],
+              default: null,
+              value: 'dfe',
+              provenance: 'chart',
+              dial: null,
+              protected: false,
+              set: true,
+            },
+          ],
+          unknown: [],
+          custom: [],
+        },
+      }),
+    );
+
+    await renderOpenCard();
+
+    const box = await screen.findByLabelText('Sink database');
+    expect(box).toHaveAttribute('role', 'combobox');
+    expect(box).toBeDisabled();
+  });
+
+  it('leaves a closed option as a select that offers only its members', async () => {
+    await renderOpenCard();
+
+    const level = await screen.findByLabelText('Log level');
+    expect(level).toHaveAttribute('role', 'combobox');
+    expect(level).toHaveAttribute('readonly');
+  });
+
   // The failure this page exists to avoid: opening it and saving must not turn
   // a screenful of defaults into a screenful of overrides.
   it('has nothing to save until something is actually edited', async () => {

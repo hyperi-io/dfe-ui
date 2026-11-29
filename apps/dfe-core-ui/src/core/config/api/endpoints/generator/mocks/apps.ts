@@ -211,6 +211,22 @@ const DEFAULT_APP_CONFIG: TAppConfigResponse = {
       set: false,
     },
     {
+      path: 'config.log_format',
+      type: 'string',
+      title: 'Log format',
+      description:
+        'How each line is written. The app takes any format it can parse.',
+      secret: false,
+      enum: null,
+      suggestions: ['json', 'text'],
+      default: 'json',
+      value: 'json',
+      provenance: 'default',
+      dial: null,
+      protected: false,
+      set: false,
+    },
+    {
       path: 'config.tls_enabled',
       type: 'boolean',
       title: 'TLS enabled',

@@ -3,14 +3,16 @@
 import { Tooltip } from '@/core/components/Tooltip';
 import { TAppConfigField } from '@/core/hooks/apps/config/useFetchAppConfig/types';
 import { IconLock } from '@repo/dfe-icons';
-import { Input, InputNumber, Select, Switch, Tag } from 'antd';
+import { AutoComplete, Input, InputNumber, Select, Switch, Tag } from 'antd';
 
 import {
   fieldLabel,
   isChartSet,
   isOverride,
   isStructured,
+  matchesSuggestion,
   placeholderFor,
+  suggestionsFor,
 } from './appConfig';
 
 const OVERRIDE_LABEL = 'override';
@@ -88,6 +90,7 @@ export const SchemaField = ({
   const current = touched ? draft : backing;
   const inputId = inputIdFor(field.path);
   const label = fieldLabel(field);
+  const suggestions = suggestionsFor(field);
 
   const control = () => {
     if (field.enum && field.enum.length > 0) {
@@ -145,6 +148,23 @@ export const SchemaField = ({
           onChange={(event) =>
             onChange(event.target.value === '' ? undefined : event.target.value)
           }
+        />
+      );
+    }
+    // An open option: the box keeps whatever is typed and the list saves the typing.
+    if (suggestions.length > 0) {
+      return (
+        <AutoComplete
+          id={inputId}
+          className="w-full"
+          disabled={chartSet}
+          placeholder={placeholderFor(field)}
+          value={asText(current, field.type)}
+          options={suggestions.map((suggestion) => ({ value: suggestion }))}
+          filterOption={(typed, option) =>
+            matchesSuggestion(typed, String(option?.value ?? ''), suggestions)
+          }
+          onChange={(next) => onChange(next || undefined)}
         />
       );
     }
