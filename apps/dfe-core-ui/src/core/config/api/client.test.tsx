@@ -727,6 +727,36 @@ describe('getApiWriteConflict', () => {
     ).toBeNull();
   });
 
+  // The If-Match pre-check answers 412 stale_etag, which is the stale answer a
+  // console that sends its revision actually gets.
+  test('reads a stale_etag as a conflict, carrying the head', () => {
+    expect(
+      getApiWriteConflict(
+        apiError(412, {
+          title: 'Error',
+          code: 'stale_etag',
+          detail: 'the deploy repo has moved on since this was read',
+          head: 'bbbbbbb2222',
+        }),
+      ),
+    ).toEqual({
+      message: 'the deploy repo has moved on since this was read',
+      head: 'bbbbbbb2222',
+    });
+  });
+
+  test.each([
+    ['a stale_etag with no head', 412, 'stale_etag', undefined],
+    ['a 412 with another code', 412, 'invalid_value', 'bbbbbbb2222'],
+    ['a 409 with another code', 409, 'chart_derived', 'bbbbbbb2222'],
+  ])('ignores %s', (_what, status, code, head) => {
+    expect(
+      getApiWriteConflict(
+        apiError(status, { title: 'Error', code, detail: 'refused', head }),
+      ),
+    ).toBeNull();
+  });
+
   test('ignores anything that is not an ApiError', () => {
     expect(getApiWriteConflict(new Error('offline'))).toBeNull();
     expect(getApiWriteConflict(null)).toBeNull();
