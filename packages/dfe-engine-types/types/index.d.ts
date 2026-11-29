@@ -8346,6 +8346,11 @@ export interface components {
              */
             enum?: unknown[] | null;
             /**
+             * Suggestions
+             * @description Values worth offering for an open option, which still takes any value
+             */
+            suggestions?: string[] | null;
+            /**
              * Default
              * @description The app's own default, null for a secret
              */

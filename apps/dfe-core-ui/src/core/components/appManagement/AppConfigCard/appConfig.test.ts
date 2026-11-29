@@ -5,8 +5,10 @@ import {
   buildChanges,
   fieldErrorFrom,
   groupFields,
+  matchesSuggestion,
   placeholderFor,
   sectionNameFor,
+  suggestionsFor,
 } from './appConfig';
 
 const field = (over: Partial<TAppConfigField> = {}): TAppConfigField => ({
@@ -96,6 +98,41 @@ describe('placeholderFor', () => {
     expect(placeholderFor(field({ type: 'array', default: ['a', 'b'] }))).toBe(
       '["a","b"]',
     );
+  });
+});
+
+describe('suggestionsFor', () => {
+  it.each([
+    [
+      'an open option with suggestions',
+      { suggestions: ['a', 'b'] },
+      ['a', 'b'],
+    ],
+    ['an option with none', { suggestions: null }, []],
+    ['an option that carries no key', {}, []],
+    ['an empty list', { suggestions: [] }, []],
+    [
+      'a closed option, which has its own select',
+      { enum: ['a'], suggestions: ['b'] },
+      [],
+    ],
+    ['a closed list left empty', { enum: [], suggestions: ['b'] }, ['b']],
+  ])('offers %s as %j', (_name, over, expected) => {
+    expect(suggestionsFor(field(over))).toEqual(expected);
+  });
+});
+
+describe('matchesSuggestion', () => {
+  const all = ['Hourly', 'Daily'];
+
+  it.each([
+    ['nothing typed lists every suggestion', '', 'Hourly', true],
+    ['a picked value lists the others', 'Daily', 'Hourly', true],
+    ['a fragment narrows the list', 'hou', 'Hourly', true],
+    ['a fragment drops what it does not match', 'hou', 'Daily', false],
+    ['text that is no suggestion matches none', 'Weekly', 'Daily', false],
+  ])('%s', (_name, typed, suggestion, expected) => {
+    expect(matchesSuggestion(typed, suggestion, all)).toBe(expected);
   });
 });
 
