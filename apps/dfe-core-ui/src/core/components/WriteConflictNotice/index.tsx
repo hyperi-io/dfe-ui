@@ -32,7 +32,10 @@ export const WriteConflictNotice = ({
         <p className="text-sm">
           {`Nothing was written. The deploy repo has moved on to ${short(
             conflict.head,
-          )} since this page loaded, so saving now would overwrite a change you cannot see.`}
+          )} since this page loaded, so writing now would overwrite a change you cannot see.`}
+        </p>
+        <p className="text-sm">
+          An unsaved change stays in the form after Reload latest.
         </p>
         {conflict.current && (
           <p className="text-xs opacity-70">

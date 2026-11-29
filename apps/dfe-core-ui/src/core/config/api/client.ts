@@ -539,6 +539,16 @@ export type ApiWriteConflict = {
 };
 
 /**
+ * The engine's two answers for a revision that moved: `stale_etag` where an
+ * `If-Match` is checked before anything is attempted, and `conflict` where a
+ * commit loses a race. Both carry the head to re-read against.
+ */
+const STALE_REVISION_CODES: ReadonlySet<string> = new Set([
+  'conflict',
+  'stale_etag',
+]);
+
+/**
  * A stale-revision refusal, or null for every other failure.
  *
  * The status alone will not do: the app surface also answers 409 for
@@ -553,7 +563,7 @@ export function getApiWriteConflict(error: unknown): ApiWriteConflict | null {
   const body = getApiErrorResponseBody(error);
   const message = body?.detail ?? body?.title;
   if (!body || !message) return null;
-  if (body.code !== 'conflict') return null;
+  if (!body.code || !STALE_REVISION_CODES.has(body.code)) return null;
   const head = body.head;
   if (typeof head !== 'string' || head === '') return null;
   const current = body.current;

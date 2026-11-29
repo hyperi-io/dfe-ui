@@ -21,7 +21,7 @@ export const useDeleteAppFile = ({
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
-  const { data, mutate, isPending, error } = useMutation({
+  const { data, mutate, isPending, error, reset } = useMutation({
     mutationFn: (filename: string) =>
       deleteAppFileApi({
         pathParams: { service, instance, set_name: setName, filename },
@@ -38,5 +38,5 @@ export const useDeleteAppFile = ({
     },
   });
 
-  return { data, mutate, isPending, error };
+  return { data, mutate, isPending, error, reset };
 };
