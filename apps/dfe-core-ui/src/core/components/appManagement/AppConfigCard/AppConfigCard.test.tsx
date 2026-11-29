@@ -1,4 +1,5 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { TAppConfigField } from '@/core/hooks/apps/config/useFetchAppConfig/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -520,5 +521,220 @@ describe('AppConfigCard', () => {
     expect(
       await screen.findByText("Could not read the app's options"),
     ).toBeInTheDocument();
+  });
+});
+
+const TIMEOUT = 'config.batch.timeout_ms';
+const RESET = 'Reset Batch timeout to its default';
+const SASL = 'Reset Kafka SASL password to its default';
+const group = (path: string) => screen.getByRole('group', { name: path });
+const timeout = (over: Partial<TAppConfigField> = {}): TAppConfigField => ({
+  path: TIMEOUT,
+  type: 'integer',
+  title: 'Batch timeout',
+  description: '',
+  secret: false,
+  enum: null,
+  default: 5000,
+  value: 200,
+  provenance: 'overlay',
+  dial: null,
+  protected: false,
+  set: true,
+  ...over,
+});
+const one = (field: TAppConfigField) => ({
+  etag: 'aaaaaaa1111',
+  available: true,
+  fields: [field],
+  unknown: [],
+  custom: [],
+});
+
+describe('resetting an override', () => {
+  it('removes the stored value, drops its draft and reads back as the default', async () => {
+    const user = userEvent.setup();
+    let stored = true;
+    const sent = { paths: [] as string[], ifMatch: null as string | null };
+    server.use(
+      http.get(CONFIG_URL, () =>
+        HttpResponse.json(
+          one(
+            stored
+              ? timeout()
+              : timeout({ provenance: 'default', value: 5000, set: false }),
+          ),
+        ),
+      ),
+      http.delete(CONFIG_URL, ({ request }) => {
+        sent.paths = new URL(request.url).searchParams.getAll('path');
+        sent.ifMatch = request.headers.get('If-Match');
+        stored = false;
+        return HttpResponse.json({ changed: true, commit_sha: 'abc1234' });
+      }),
+    );
+
+    await renderOpenCard();
+    await user.type(await screen.findByLabelText('Batch timeout'), '9');
+    await user.click(screen.getByRole('button', { name: RESET }));
+    expect(await screen.findByText(`${RESET}?`)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByText('Committed')).toBeInTheDocument();
+    expect(sent).toEqual({ paths: [TIMEOUT], ifMatch: 'aaaaaaa1111' });
+    await waitFor(() =>
+      expect(within(group(TIMEOUT)).getByText('default')).toBeInTheDocument(),
+    );
+    const box = screen.getByLabelText('Batch timeout');
+    expect(box).toHaveValue('');
+    expect(box).toHaveAttribute('placeholder', '5000');
+    expect(screen.queryByRole('button', { name: RESET })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Save settings' }),
+    ).toBeDisabled();
+  });
+
+  it('is offered on an override, a secret included, and on nothing else', async () => {
+    await renderOpenCard();
+
+    await screen.findByText('Batch timeout');
+    const offered = screen.getAllByRole('button', { name: /^Reset / });
+    expect(offered.map((b) => b.getAttribute('aria-label'))).toEqual([
+      RESET,
+      SASL,
+    ]);
+    for (const path of ['config.kafka.brokers', 'config.batch.max_records']) {
+      expect(within(group(path)).queryByText('Reset')).toBeNull();
+    }
+  });
+
+  it.each([
+    ['on the option it names', TIMEOUT],
+    ['on the card when the option is not on screen', 'config.gone'],
+  ])('shows the engine refusal %s', async (_where, path) => {
+    const user = userEvent.setup();
+    const message = 'a credential sits beside this option';
+    server.use(
+      API_CONFIG_MOCKS.apps.config.delete.refused({
+        service: SERVICE,
+        instance: INSTANCE,
+        path,
+        message,
+      }),
+    );
+
+    await renderOpenCard();
+    await user.click(await screen.findByRole('button', { name: RESET }));
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(within(group(TIMEOUT)).getByText('override')).toBeInTheDocument();
+  });
+
+  it('shows a stale revision on the card, naming no option, and keeps the override', async () => {
+    const user = userEvent.setup();
+    const message = 'the deploy repo has moved on since this was read';
+    server.use(
+      API_CONFIG_MOCKS.apps.config.delete.refused({
+        service: SERVICE,
+        instance: INSTANCE,
+        path: null,
+        code: 'stale_etag',
+        status: 412,
+        message,
+      }),
+    );
+
+    await renderOpenCard();
+    await user.click(await screen.findByRole('button', { name: RESET }));
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(within(group(TIMEOUT)).queryByRole('alert')).toBeNull();
+    expect(within(group(TIMEOUT)).getByText('override')).toBeInTheDocument();
+    expect(screen.getByLabelText('Batch timeout')).toHaveValue('200');
+  });
+
+  it('sends nothing when the confirmation is cancelled', async () => {
+    const user = userEvent.setup();
+    let sent = 0;
+    server.use(
+      http.delete(CONFIG_URL, () => {
+        sent += 1;
+        return HttpResponse.json({ changed: true });
+      }),
+    );
+
+    await renderOpenCard();
+    await user.click(await screen.findByRole('button', { name: RESET }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(sent).toBe(0);
+    expect(within(group(TIMEOUT)).getByText('override')).toBeInTheDocument();
+
+    // The same confirmation, confirmed, does send one, so the zero was the cancel.
+    await user.click(screen.getByRole('button', { name: RESET }));
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(sent).toBe(1));
+  });
+
+  it.each([
+    ['a secret says it has to be entered again', SASL, /Enter it again/, true],
+    [
+      'another option says it runs the default',
+      RESET,
+      /runs its default/,
+      false,
+    ],
+  ])('%s', async (_what, name, wording, entersAgain) => {
+    const user = userEvent.setup();
+    server.use(
+      API_CONFIG_MOCKS.apps.config.delete.success({
+        service: SERVICE,
+        instance: INSTANCE,
+      }),
+    );
+
+    await renderOpenCard();
+    await user.click(await screen.findByRole('button', { name }));
+
+    const confirm = await screen.findByText(wording);
+    expect(confirm).toHaveTextContent(
+      'Commits on confirm, with no Save needed',
+    );
+    expect(/Enter it again/.test(confirm.textContent ?? '')).toBe(entersAgain);
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(await screen.findByText('Committed')).toBeInTheDocument();
+  });
+
+  it('holds every edit and reset until the read after a commit has landed', async () => {
+    const user = userEvent.setup();
+    let stored = true;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get(CONFIG_URL, async () => {
+        if (!stored) await gate;
+        return HttpResponse.json(one(timeout()));
+      }),
+      http.delete(CONFIG_URL, () => {
+        stored = false;
+        return HttpResponse.json({ changed: true, commit_sha: 'abc1234' });
+      }),
+    );
+
+    await renderOpenCard();
+    await user.click(await screen.findByRole('button', { name: RESET }));
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+
+    // The committed result is up while the read behind it is held at the gate.
+    expect(await screen.findByText('Committed')).toBeInTheDocument();
+    expect(screen.getByLabelText('Batch timeout')).toBeDisabled();
+    expect(screen.getByRole('button', { name: RESET })).toBeDisabled();
+    release();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Batch timeout')).toBeEnabled(),
+    );
+    expect(screen.getByRole('button', { name: RESET })).toBeEnabled();
   });
 });
