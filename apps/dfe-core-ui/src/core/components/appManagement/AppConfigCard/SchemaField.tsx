@@ -3,7 +3,16 @@
 import { Tooltip } from '@/core/components/Tooltip';
 import { TAppConfigField } from '@/core/hooks/apps/config/useFetchAppConfig/types';
 import { IconLock } from '@repo/dfe-icons';
-import { AutoComplete, Input, InputNumber, Select, Switch, Tag } from 'antd';
+import {
+  AutoComplete,
+  Button,
+  Input,
+  InputNumber,
+  Popconfirm,
+  Select,
+  Switch,
+  Tag,
+} from 'antd';
 
 import {
   fieldLabel,
@@ -75,16 +84,22 @@ export const SchemaField = ({
   field,
   draft,
   onChange,
+  onReset,
+  busy,
   errorMessage,
 }: {
   field: TAppConfigField;
   draft?: unknown;
   onChange: (value: unknown) => void;
+  /** Removes the stored override. Offered on an override only. */
+  onReset?: () => void;
+  /** A write, or the read that follows it, is in flight, so nothing here edits or resets. */
+  busy?: boolean;
   errorMessage?: string;
 }) => {
   const touched = draft !== undefined;
   const override = isOverride(field);
-  const chartSet = isChartSet(field);
+  const locked = isChartSet(field) || busy;
   // A secret's value never comes back, so the box starts empty even when set.
   const backing = override && !field.secret ? field.value : undefined;
   const current = touched ? draft : backing;
@@ -98,7 +113,7 @@ export const SchemaField = ({
         <Select
           id={inputId}
           className="w-full"
-          disabled={chartSet}
+          disabled={locked}
           allowClear
           placeholder={placeholderFor(field)}
           value={
@@ -119,7 +134,7 @@ export const SchemaField = ({
         <Switch
           id={inputId}
           size="small"
-          disabled={chartSet}
+          disabled={locked}
           checked={current === true}
           onChange={(next) => onChange(next)}
         />
@@ -130,7 +145,7 @@ export const SchemaField = ({
         <InputNumber
           id={inputId}
           className="w-full"
-          disabled={chartSet}
+          disabled={locked}
           placeholder={placeholderFor(field)}
           value={typeof current === 'number' ? current : null}
           onChange={(next) => onChange(next ?? undefined)}
@@ -142,7 +157,7 @@ export const SchemaField = ({
         <Input.TextArea
           id={inputId}
           rows={3}
-          disabled={chartSet}
+          disabled={locked}
           placeholder={placeholderFor(field)}
           value={asText(current, field.type)}
           onChange={(event) =>
@@ -157,7 +172,7 @@ export const SchemaField = ({
         <AutoComplete
           id={inputId}
           className="w-full"
-          disabled={chartSet}
+          disabled={locked}
           placeholder={placeholderFor(field)}
           value={asText(current, field.type)}
           options={suggestions.map((suggestion) => ({ value: suggestion }))}
@@ -171,7 +186,7 @@ export const SchemaField = ({
     return (
       <Input
         id={inputId}
-        disabled={chartSet}
+        disabled={locked}
         placeholder={placeholderFor(field)}
         value={asText(current, field.type)}
         onChange={(event) =>
@@ -203,6 +218,28 @@ export const SchemaField = ({
               locked
             </Tag>
           </Tooltip>
+        )}
+        {override && onReset && (
+          <Popconfirm
+            title={`Reset ${label} to its default?`}
+            description={
+              field.secret
+                ? 'Commits on confirm, with no Save needed. The stored secret is removed. Enter it again to restore it.'
+                : 'Commits on confirm, with no Save needed. The stored value is removed and the app runs its default, following it when it changes.'
+            }
+            okText="Reset"
+            okButtonProps={{ danger: true }}
+            onConfirm={onReset}
+          >
+            <Button
+              size="small"
+              className="ml-auto"
+              disabled={busy}
+              aria-label={`Reset ${label} to its default`}
+            >
+              Reset
+            </Button>
+          </Popconfirm>
         )}
       </div>
 
