@@ -1,5 +1,6 @@
 import { problem } from '@/core/utils/test-utils/problem';
 import { TAppConfigResponse } from '@/core/hooks/apps/config/useFetchAppConfig/types';
+import { TClearAppConfigResponse } from '@/core/hooks/apps/config/useClearAppConfig/types';
 import { TUpdateAppConfigResponse } from '@/core/hooks/apps/config/useUpdateAppConfig/types';
 import { TDeleteAppFileResponse } from '@/core/hooks/apps/files/useDeleteAppFile/types';
 import { TDryRunAppFileResponse } from '@/core/hooks/apps/files/useDryRunAppFile/types';
@@ -469,6 +470,45 @@ export const apps = {
       } = {}) =>
         http.put(withInstance(apps.config.mockedUrl, service, instance), () =>
           HttpResponse.json(mockedResponse, { status }),
+        ),
+    },
+    // Puts options back to the app's default, one `path` query value per option.
+    delete: {
+      success: ({
+        mockedResponse = { ...DEFAULT_WRITE_RESULT, custom_env: '' },
+        service = 'service',
+        instance = 'instance',
+      }: {
+        mockedResponse?: TClearAppConfigResponse;
+        service?: string;
+        instance?: string;
+      } = {}) =>
+        http.delete(
+          withInstance(apps.config.mockedUrl, service, instance),
+          () => HttpResponse.json(mockedResponse),
+        ),
+      // A clear the engine refuses, naming the option the way a refused write does.
+      refused: ({
+        path = 'config.kafka.sasl.password',
+        code = 'credential_reentry_required',
+        message = 'clearing this leaves a stored credential beside a field it took away',
+        status = 400,
+        service = 'service',
+        instance = 'instance',
+      }: {
+        path?: string;
+        code?: string;
+        message?: string;
+        status?: number;
+        service?: string;
+        instance?: string;
+      } = {}) =>
+        http.delete(
+          withInstance(apps.config.mockedUrl, service, instance),
+          () =>
+            HttpResponse.json(problem(status, code, message, { path }), {
+              status,
+            }),
         ),
     },
   },

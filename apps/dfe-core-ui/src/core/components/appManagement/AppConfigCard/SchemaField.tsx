@@ -3,7 +3,16 @@
 import { Tooltip } from '@/core/components/Tooltip';
 import { TAppConfigField } from '@/core/hooks/apps/config/useFetchAppConfig/types';
 import { IconLock } from '@repo/dfe-icons';
-import { AutoComplete, Input, InputNumber, Select, Switch, Tag } from 'antd';
+import {
+  AutoComplete,
+  Button,
+  Input,
+  InputNumber,
+  Popconfirm,
+  Select,
+  Switch,
+  Tag,
+} from 'antd';
 
 import {
   fieldLabel,
@@ -75,11 +84,17 @@ export const SchemaField = ({
   field,
   draft,
   onChange,
+  onReset,
+  busy,
   errorMessage,
 }: {
   field: TAppConfigField;
   draft?: unknown;
   onChange: (value: unknown) => void;
+  /** Removes the stored override. Offered on an override only. */
+  onReset?: () => void;
+  /** A write is in flight, so the reset waits. */
+  busy?: boolean;
   errorMessage?: string;
 }) => {
   const touched = draft !== undefined;
@@ -203,6 +218,23 @@ export const SchemaField = ({
               locked
             </Tag>
           </Tooltip>
+        )}
+        {override && onReset && (
+          <Popconfirm
+            title={`Reset ${label} to its default?`}
+            description="The stored value is removed. The app runs its default and follows it when it changes."
+            okText="Reset"
+            onConfirm={onReset}
+          >
+            <Button
+              size="small"
+              className="ml-auto"
+              disabled={busy}
+              aria-label={`Reset ${label} to its default`}
+            >
+              Reset
+            </Button>
+          </Popconfirm>
         )}
       </div>
 

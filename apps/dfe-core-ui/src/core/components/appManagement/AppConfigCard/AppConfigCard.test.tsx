@@ -1,4 +1,5 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { TAppConfigField } from '@/core/hooks/apps/config/useFetchAppConfig/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -520,5 +521,112 @@ describe('AppConfigCard', () => {
     expect(
       await screen.findByText("Could not read the app's options"),
     ).toBeInTheDocument();
+  });
+});
+
+const TIMEOUT = 'config.batch.timeout_ms';
+const RESET = 'Reset Batch timeout to its default';
+const group = (path: string) => screen.getByRole('group', { name: path });
+const timeout = (over: Partial<TAppConfigField> = {}): TAppConfigField => ({
+  path: TIMEOUT,
+  type: 'integer',
+  title: 'Batch timeout',
+  description: '',
+  secret: false,
+  enum: null,
+  default: 5000,
+  value: 200,
+  provenance: 'overlay',
+  dial: null,
+  protected: false,
+  set: true,
+  ...over,
+});
+const one = (field: TAppConfigField) => ({
+  etag: 'aaaaaaa1111',
+  available: true,
+  fields: [field],
+  unknown: [],
+  custom: [],
+});
+
+describe('resetting an override', () => {
+  it('removes the stored value, drops its draft and reads back as the default', async () => {
+    const user = userEvent.setup();
+    let stored = true;
+    const sent = { paths: [] as string[], ifMatch: null as string | null };
+    server.use(
+      http.get(CONFIG_URL, () =>
+        HttpResponse.json(
+          one(
+            stored
+              ? timeout()
+              : timeout({ provenance: 'default', value: 5000, set: false }),
+          ),
+        ),
+      ),
+      http.delete(CONFIG_URL, ({ request }) => {
+        sent.paths = new URL(request.url).searchParams.getAll('path');
+        sent.ifMatch = request.headers.get('If-Match');
+        stored = false;
+        return HttpResponse.json({ changed: true, commit_sha: 'abc1234' });
+      }),
+    );
+
+    await renderOpenCard();
+    await user.type(await screen.findByLabelText('Batch timeout'), '9');
+    await user.click(screen.getByRole('button', { name: RESET }));
+    expect(await screen.findByText(`${RESET}?`)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByText('Committed')).toBeInTheDocument();
+    expect(sent).toEqual({ paths: [TIMEOUT], ifMatch: 'aaaaaaa1111' });
+    await waitFor(() =>
+      expect(within(group(TIMEOUT)).getByText('default')).toBeInTheDocument(),
+    );
+    const box = screen.getByLabelText('Batch timeout');
+    expect(box).toHaveValue('');
+    expect(box).toHaveAttribute('placeholder', '5000');
+    expect(screen.queryByRole('button', { name: RESET })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Save settings' }),
+    ).toBeDisabled();
+  });
+
+  it('is offered on an override, a secret included, and on nothing else', async () => {
+    await renderOpenCard();
+
+    await screen.findByText('Batch timeout');
+    const offered = screen.getAllByRole('button', { name: /^Reset / });
+    expect(offered.map((b) => b.getAttribute('aria-label'))).toEqual([
+      RESET,
+      'Reset Kafka SASL password to its default',
+    ]);
+    for (const path of ['config.kafka.brokers', 'config.batch.max_records']) {
+      expect(within(group(path)).queryByText('Reset')).toBeNull();
+    }
+  });
+
+  it.each([
+    ['on the option it names', TIMEOUT],
+    ['on the card when the option is not on screen', 'config.gone'],
+  ])('shows the engine refusal %s', async (_where, path) => {
+    const user = userEvent.setup();
+    const message = 'a credential sits beside this option';
+    server.use(
+      API_CONFIG_MOCKS.apps.config.delete.refused({
+        service: SERVICE,
+        instance: INSTANCE,
+        path,
+        message,
+      }),
+    );
+
+    await renderOpenCard();
+    await user.click(await screen.findByRole('button', { name: RESET }));
+    await user.click(await screen.findByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(within(group(TIMEOUT)).getByText('override')).toBeInTheDocument();
   });
 });

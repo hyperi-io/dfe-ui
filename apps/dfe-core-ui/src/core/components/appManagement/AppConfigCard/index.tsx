@@ -11,6 +11,7 @@ import {
 } from '@/core/config/api/client';
 import { useFetchAppConfig } from '@/core/hooks/apps/config/useFetchAppConfig';
 import { TAppConfigField } from '@/core/hooks/apps/config/useFetchAppConfig/types';
+import { useClearAppConfig } from '@/core/hooks/apps/config/useClearAppConfig';
 import { useUpdateAppConfig } from '@/core/hooks/apps/config/useUpdateAppConfig';
 import { IconAlertTriangle } from '@repo/dfe-icons';
 import { Button, Collapse, Spin, Tag } from 'antd';
@@ -63,11 +64,11 @@ export const AppConfigCard = ({
   } = useFetchAppConfig({ service, instance });
 
   const {
-    data: writeResult,
+    data: savedResult,
     mutate: updateConfig,
-    isPending,
-    error: updateError,
-    reset: resetWriteResult,
+    isPending: isSaving,
+    error: saveError,
+    reset: resetSaveResult,
   } = useUpdateAppConfig({
     service,
     instance,
@@ -77,6 +78,24 @@ export const AppConfigCard = ({
       setAdded([]);
     },
   });
+
+  const {
+    data: clearedResult,
+    mutate: clearConfig,
+    isPending: isClearing,
+    error: clearError,
+    reset: resetClearResult,
+  } = useClearAppConfig({ service, instance, etag: config?.etag });
+
+  // A save and a reset are both commits to the deploy repo, so they share one
+  // result and one error. Each starts by clearing the other's.
+  const writeResult = savedResult ?? clearedResult;
+  const updateError = saveError ?? clearError;
+  const isPending = isSaving || isClearing;
+  const resetWriteResult = () => {
+    resetSaveResult();
+    resetClearResult();
+  };
 
   const fields = useMemo<TAppConfigField[]>(
     () => config?.fields ?? [],
@@ -99,6 +118,21 @@ export const AppConfigCard = ({
         next[path] = value;
       }
       return next;
+    });
+  };
+
+  // The removal is committed, so any edit still drafted for the option goes with
+  // it. The result of the reset stays on screen.
+  const resetOption = (path: string) => {
+    resetWriteResult();
+    setLocalError(null);
+    clearConfig([path], {
+      onSuccess: () =>
+        setDrafts((current) => {
+          const next = { ...current };
+          delete next[path];
+          return next;
+        }),
     });
   };
 
@@ -225,6 +259,8 @@ export const AppConfigCard = ({
                       field={field}
                       draft={drafts[field.path]}
                       onChange={(value) => setDraft(field.path, value)}
+                      onReset={() => resetOption(field.path)}
+                      busy={isPending}
                       errorMessage={errorFor(field.path)}
                     />
                   )),
