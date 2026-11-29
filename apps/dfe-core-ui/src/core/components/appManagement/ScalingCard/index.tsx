@@ -15,7 +15,7 @@ import {
 } from '@/core/config/api/client';
 import { IconAlertTriangle } from '@repo/dfe-icons';
 import { Button, InputNumber, Input, Spin, Switch } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 /** Where these dials land, which is what decides whether they apply at all. */
 const DeployTarget = ({ target }: { target: string }) => (
@@ -35,6 +35,17 @@ type ScalingFormData = {
   memory_limit?: string | null;
 };
 
+const DIALS = [
+  'keda_enabled',
+  'replica_count',
+  'min_replicas',
+  'max_replicas',
+  'cpu_request',
+  'memory_request',
+  'cpu_limit',
+  'memory_limit',
+] as const satisfies readonly (keyof ScalingFormData)[];
+
 /**
  * Both scaling axes on one surface.
  *
@@ -51,6 +62,9 @@ export const ScalingCard = ({
   instance: string;
 }) => {
   const [form] = Form.useForm<ScalingFormData>();
+  // The dials the operator has edited since the last commit. A read lands over
+  // every dial they have not touched, and never over one they have.
+  const edited = useRef(new Set<string>());
   const {
     data: scaling,
     isLoading,
@@ -64,11 +78,16 @@ export const ScalingCard = ({
     isPending,
     error: updateError,
     reset: resetWriteResult,
-  } = useUpdateAppScaling({ service, instance, etag: scaling?.etag });
+  } = useUpdateAppScaling({
+    service,
+    instance,
+    etag: scaling?.etag,
+    onSuccess: () => edited.current.clear(),
+  });
 
   useEffect(() => {
     if (!scaling?.supported) return;
-    form.setFieldsValue({
+    const fresh: ScalingFormData = {
       keda_enabled: scaling.keda_enabled ?? undefined,
       replica_count: scaling.replica_count,
       min_replicas: scaling.min_replicas,
@@ -77,7 +96,13 @@ export const ScalingCard = ({
       memory_request: scaling.memory_request,
       cpu_limit: scaling.cpu_limit,
       memory_limit: scaling.memory_limit,
-    });
+    };
+    form.setFields(
+      DIALS.filter((dial) => !edited.current.has(dial)).map((name) => ({
+        name,
+        value: fresh[name],
+      })),
+    );
   }, [form, scaling]);
 
   const kedaEnabled = Form.useWatch('keda_enabled', form);
@@ -151,7 +176,13 @@ export const ScalingCard = ({
       <DeployTarget target={scaling.deploy_target} />
       <RbacProtected action={RbacProtected.rbacActions.helmvars_write}>
         <RbacProtected.Unrestricted>
-          <Form form={form} onFinish={handleFinish}>
+          <Form
+            form={form}
+            onFinish={handleFinish}
+            onValuesChange={(changed) => {
+              for (const dial of Object.keys(changed)) edited.current.add(dial);
+            }}
+          >
             <h2 className="text-sm font-semibold">Horizontal</h2>
 
             <Form.Item

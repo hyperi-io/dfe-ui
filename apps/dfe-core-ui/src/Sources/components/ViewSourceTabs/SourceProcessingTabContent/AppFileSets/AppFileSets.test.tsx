@@ -1,6 +1,9 @@
 import { TAppFileSet } from '@/core/hooks/apps/instances/useFetchApps/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen } from '@testing-library/react';
+import { problem } from '@/core/utils/test-utils/problem';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -98,4 +101,61 @@ describe('AppFileSets', () => {
 
     expect(await screen.findByText('syslog-parse@stable')).toBeInTheDocument();
   });
+
+  // The engine answers a commit or a delete made against a revision the repo
+  // has moved past with a 409 conflict. Both offer the re-read and keep the draft.
+  it.each([
+    ['commit', 'Commit file', 'put'],
+    ['delete', 'Delete', 'delete'],
+  ] as const)(
+    'offers the re-read after a stale %s and keeps the draft',
+    async (_write, button, method) => {
+      const user = userEvent.setup();
+      const FILE =
+        '/api/v1/apps/dfe-transform-vrl/syslog/files/transforms/000_parse.vrl';
+      let reads = 0;
+      server.use(
+        http.get(FILE, () => {
+          reads += 1;
+          return HttpResponse.json({
+            name: '000_parse.vrl',
+            language: 'vrl',
+            size_bytes: 42,
+            content: '. = parse_json!(.message)',
+          });
+        }),
+        http[method](FILE, () =>
+          HttpResponse.json(
+            problem(409, 'conflict', 'base revision is stale', {
+              current: 'aaaaaaa1111',
+              head: 'bbbbbbb2222',
+            }),
+            { status: 409 },
+          ),
+        ),
+      );
+
+      renderSets([transforms]);
+      await user.click(
+        await screen.findByRole('button', { name: /000_parse/ }),
+      );
+      await user.type(await screen.findByLabelText('editor'), ' # mine');
+      await user.click(screen.getByRole('button', { name: button }));
+
+      expect(
+        await screen.findByText('Someone else changed this first'),
+      ).toBeInTheDocument();
+      const before = reads;
+      await user.click(screen.getByRole('button', { name: 'Reload latest' }));
+      await waitFor(() => expect(reads).toBeGreaterThan(before));
+      await waitFor(() =>
+        expect(
+          screen.queryByText('Someone else changed this first'),
+        ).not.toBeInTheDocument(),
+      );
+      expect(screen.getByLabelText('editor')).toHaveValue(
+        '. = parse_json!(.message) # mine',
+      );
+    },
+  );
 });

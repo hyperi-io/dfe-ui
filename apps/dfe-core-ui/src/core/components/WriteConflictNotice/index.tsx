@@ -34,6 +34,9 @@ export const WriteConflictNotice = ({
             conflict.head,
           )} since this page loaded, so writing now would overwrite a change you cannot see.`}
         </p>
+        <p className="text-sm">
+          An unsaved change stays in the form after Reload latest.
+        </p>
         {conflict.current && (
           <p className="text-xs opacity-70">
             {`Your edit was based on ${short(conflict.current)}.`}
