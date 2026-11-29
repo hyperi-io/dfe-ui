@@ -1,6 +1,7 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { TAppConfigField } from '@/core/hooks/apps/config/useFetchAppConfig/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { problem } from '@/core/utils/test-utils/problem';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -631,7 +632,7 @@ describe('resetting an override', () => {
     expect(within(group(TIMEOUT)).getByText('override')).toBeInTheDocument();
   });
 
-  it('shows a stale revision on the card, naming no option, and keeps the override', async () => {
+  it('falls back to the plain card message for a stale revision that names no head to re-read', async () => {
     const user = userEvent.setup();
     const message = 'the deploy repo has moved on since this was read';
     server.use(
@@ -737,4 +738,70 @@ describe('resetting an override', () => {
     );
     expect(screen.getByRole('button', { name: RESET })).toBeEnabled();
   });
+});
+
+type TUser = ReturnType<typeof userEvent.setup>;
+
+describe('a stale revision on a config write', () => {
+  const HEAD = 'bbbbbbb2222222222222222222222222222222';
+  const STALE = 'the deploy repo has moved on since this was read';
+
+  it.each([
+    [
+      'save',
+      '2009',
+      async (user: TUser) => {
+        await user.type(await screen.findByLabelText('Batch timeout'), '9');
+        await user.click(screen.getByRole('button', { name: 'Save 1 change' }));
+      },
+    ],
+    [
+      'reset',
+      '200',
+      async (user: TUser) => {
+        await user.click(await screen.findByRole('button', { name: RESET }));
+        await user.click(await screen.findByRole('button', { name: 'Reset' }));
+      },
+    ],
+  ])(
+    'offers the re-read after a stale %s and keeps the option',
+    async (_write, shown, act) => {
+      const user = userEvent.setup();
+      let reads = 0;
+      const refuse = () =>
+        HttpResponse.json(problem(412, 'stale_etag', STALE, { head: HEAD }), {
+          status: 412,
+        });
+      server.use(
+        http.get(CONFIG_URL, () => {
+          reads += 1;
+          return HttpResponse.json(one(timeout()));
+        }),
+        http.put(CONFIG_URL, refuse),
+        http.delete(CONFIG_URL, refuse),
+      );
+
+      await renderOpenCard();
+      await act(user);
+
+      expect(
+        await screen.findByText('Someone else changed this first'),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/moved on to bbbbbbb/)).toBeInTheDocument();
+      expect(screen.queryByText(STALE)).toBeNull();
+      expect(within(group(TIMEOUT)).getByText('override')).toBeInTheDocument();
+      expect(screen.getByLabelText('Batch timeout')).toHaveValue(shown);
+
+      const before = reads;
+      await user.click(screen.getByRole('button', { name: 'Reload latest' }));
+      await waitFor(() => expect(reads).toBeGreaterThan(before));
+      await waitFor(() =>
+        expect(
+          screen.queryByText('Someone else changed this first'),
+        ).toBeNull(),
+      );
+      // A reset leaves the stored value, and a save leaves the edit to decide on.
+      expect(screen.getByLabelText('Batch timeout')).toHaveValue(shown);
+    },
+  );
 });

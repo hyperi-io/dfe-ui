@@ -114,6 +114,7 @@ export const FileSetPanel = ({
     mutate: deleteFile,
     isPending: isDeleting,
     error: deleteError,
+    reset: resetDelete,
   } = useDeleteAppFile({
     service,
     instance,
@@ -282,6 +283,7 @@ export const FileSetPanel = ({
                   // decides whether it still applies to what landed.
                   onReload={() => {
                     resetWrite();
+                    resetDelete();
                     void rereadFile();
                   }}
                   isReloading={isRereading}

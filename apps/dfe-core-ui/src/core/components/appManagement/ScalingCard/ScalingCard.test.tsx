@@ -1,5 +1,6 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { problem } from '@/core/utils/test-utils/problem';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -304,6 +305,74 @@ describe('ScalingCard', () => {
     await waitFor(() => expect(sent).toHaveLength(2), { timeout: 15000 });
     expect(sent[1]).toBe('bbbbbbb2222');
   }, 20000);
+
+  // The engine answers a stale scaling commit with a 409 conflict. The edit must
+  // survive the re-read the notice offers.
+  it('keeps an edited dial through the re-read after a stale commit, and refreshes the rest', async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    server.use(
+      http.get('/api/v1/apps/dfe-receiver/default/scaling', () => {
+        reads += 1;
+        return HttpResponse.json({
+          supported: true,
+          reason: '',
+          deploy_target: 'kubernetes',
+          etag: reads === 1 ? 'aaaaaaa1111' : 'bbbbbbb2222',
+          replica_count: null,
+          min_replicas: 1,
+          max_replicas: reads === 1 ? 10 : 20,
+          keda_enabled: true,
+          cpu_request: null,
+          memory_request: null,
+          cpu_limit: null,
+          memory_limit: reads === 1 ? null : '1Gi',
+        });
+      }),
+      http.put('/api/v1/apps/dfe-receiver/default/scaling', () =>
+        HttpResponse.json(
+          problem(409, 'conflict', 'base revision is stale', {
+            current: 'aaaaaaa1111',
+            head: 'bbbbbbb2222',
+          }),
+          { status: 409 },
+        ),
+      ),
+    );
+
+    renderCard();
+
+    const cpu = await screen.findByLabelText(
+      'CPU request',
+      {},
+      { timeout: 15000 },
+    );
+    await user.type(cpu, '750m');
+    await user.click(screen.getByRole('button', { name: 'Commit dials' }));
+    await screen.findByText(
+      'Someone else changed this first',
+      {},
+      { timeout: 15000 },
+    );
+
+    expect(
+      screen.getByText(
+        'An unsaved change stays in the form after Reload latest.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reload latest' }));
+    await waitFor(() => expect(reads).toBe(2), { timeout: 15000 });
+    await waitFor(
+      () => expect(screen.getByLabelText('Memory limit')).toHaveValue('1Gi'),
+      { timeout: 15000 },
+    );
+
+    expect(screen.getByLabelText('CPU request')).toHaveValue('750m');
+    expect(screen.getByLabelText('Maximum replicas')).toHaveValue('20');
+    expect(
+      screen.queryByText('Someone else changed this first'),
+    ).not.toBeInTheDocument();
+  }, 30000);
 
   it('shows the reason instead of dials when the deploy target refuses', async () => {
     server.use(
