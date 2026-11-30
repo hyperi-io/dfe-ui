@@ -148,7 +148,9 @@ test('the enabled state in every theme and width', async ({ page }) => {
         name: `${DISABLED_LABEL}: hunt is disabled`,
       });
       await state.hover();
-      await expect(page.getByRole('tooltip')).toHaveText('Hunt is disabled');
+      await expect(
+        page.getByRole('tooltip').filter({ hasText: 'Hunt is disabled' }),
+      ).toHaveText('Hunt is disabled');
       await capture(page, `${tag}-disabled`);
       await openMenu(page);
       await expect(menuButton(page, 'Enable Hunt')).toBeVisible();
@@ -178,9 +180,11 @@ test('the enabled state in every theme and width', async ({ page }) => {
         page.getByRole('alert').getByRole('button', { name: 'Re-enable Hunt' }),
       ).toBeVisible();
       await stopState.hover();
-      await expect(page.getByRole('tooltip')).toContainText(
-        /^Auto-disabled by the hunt runner on /,
-      );
+      await expect(
+        page
+          .getByRole('tooltip')
+          .filter({ hasText: /^Auto-disabled by the hunt runner on / }),
+      ).toBeVisible();
       await capture(page, `${tag}-stopped-tooltip`);
       await openMenu(page);
       await expect(menuButton(page, 'Re-enable Hunt')).toBeVisible();

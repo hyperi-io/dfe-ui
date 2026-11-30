@@ -197,12 +197,13 @@ test.describe('A hunt the runner stopped', () => {
     await expect(state).toBeVisible();
     await state.hover();
     // The reason reaches the user as words, never as the API's code.
-    await expect(page.getByRole('tooltip')).toContainText(
+    const why = page
+      .getByRole('tooltip')
+      .filter({ hasText: /Auto-disabled by the hunt runner on / });
+    await expect(why).toContainText(
       /Auto-disabled by the hunt runner on .+ after hitting .+ repeatedly\./,
     );
-    await expect(page.getByRole('tooltip')).not.toContainText(
-      stopped.auto_disabled_reason,
-    );
+    await expect(why).not.toContainText(stopped.auto_disabled_reason);
     await page.screenshot({ path: `${SHOTS}/auto-disabled.png` });
 
     const alertButton = page
