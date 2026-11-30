@@ -4,7 +4,7 @@ import { useFetchInfiniteFilteredHunts } from '@/core/hooks/useFetchInfiniteFilt
 import { IconExternalLink } from '@repo/dfe-icons';
 import { Button, Spin } from 'antd';
 
-export const HuntBanner = ({ ruleName }: { ruleName: string }) => {
+export const HuntAuthorised = ({ ruleName }: { ruleName: string }) => {
   const {
     data: { items: hunts, total_size },
     isLoading: isLoadingHunts,
