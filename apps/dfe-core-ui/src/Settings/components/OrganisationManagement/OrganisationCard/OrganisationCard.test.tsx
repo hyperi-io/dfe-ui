@@ -1,6 +1,6 @@
 import type { TOrganisationListSummary } from '@/core/hooks/useFetchInfiniteFilteredOrganisations/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { OrganisationCard } from '.';
@@ -63,6 +63,38 @@ describe('OrganisationCard', () => {
       expect(screen.queryByText(text)).not.toBeInTheDocument(),
     );
   });
+
+  test.each([
+    { display_name: 'Acme', enabled: true },
+    {
+      display_name: `Acme ${'Regional Operations '.repeat(6)}`,
+      enabled: false,
+    },
+  ])(
+    'keeps the full name on hover and the Disabled tag beside it ($enabled)',
+    ({ display_name, enabled }) => {
+      render(
+        <OrganisationCard
+          organisation={{
+            name: 'acme',
+            display_name,
+            enabled,
+            org_ids: [],
+            created_at: '',
+            updated_at: '',
+          }}
+        />,
+        { wrapper },
+      );
+
+      const heading = screen.getByRole('heading', { level: 3 });
+      expect(within(heading).getByText(display_name.trim())).toHaveAttribute(
+        'title',
+        display_name,
+      );
+      expect(within(heading).queryByText('Disabled') !== null).toBe(!enabled);
+    },
+  );
 
   test.each([
     { name: 'acme', display_name: 'Acme', org_ids: ['acme'] },

@@ -7,7 +7,10 @@ import {
 } from '@/Settings/components/GroupManagement/GroupCard/TagList';
 import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManagement/EditOrganisationDrawer';
 import { ViewOrganisationDrawer } from '@/Settings/components/OrganisationManagement/ViewOrganisationDrawer';
-import { ORG_ID_TAG_CLASS, ORG_ID_TAG_LIMIT } from '@/Settings/helpers/orgIds';
+import {
+  ORG_ID_TAG_LIMIT,
+  YOUR_ORG_ID_TAG_CLASS,
+} from '@/Settings/helpers/orgIds';
 import { useFetchOrganisationDetail } from '@/Settings/hooks/organisations/useFetchOrganisationDetail';
 import { Tag } from 'antd';
 
@@ -30,12 +33,14 @@ export const YourOrganisationBanner = () => {
       className="pb-4"
       title={
         <>
-          {label}
+          <span className="min-w-0 max-w-[60ch] truncate" title={label}>
+            {label}
+          </span>
           <Tooltip
             styles={{ root: { maxWidth: 'none' } }}
             title="The organisation running this platform."
           >
-            <Tag color="blue" className="m-0">
+            <Tag color="blue" className="m-0 shrink-0">
               Your organisation
             </Tag>
           </Tooltip>
@@ -49,7 +54,7 @@ export const YourOrganisationBanner = () => {
                 items={organisation.org_ids}
                 limit={ORG_ID_TAG_LIMIT}
                 emptyLabel="No organisation IDs"
-                tagClassName={ORG_ID_TAG_CLASS}
+                tagClassName={YOUR_ORG_ID_TAG_CLASS}
               />
             </ul>
             <TagOverflow
@@ -61,7 +66,7 @@ export const YourOrganisationBanner = () => {
       }
       rightTitleSlot={
         organisation && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 shrink-0">
             <ViewOrganisationDrawer
               buttonType="default"
               display_name={organisation.display_name}

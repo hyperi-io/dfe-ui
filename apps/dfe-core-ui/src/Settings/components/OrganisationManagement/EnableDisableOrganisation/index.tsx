@@ -1,3 +1,4 @@
+import { ConfirmTarget } from '@/core/components/ConfirmTarget';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -79,12 +80,13 @@ export const EnableDisableOrganisation = ({
           {actionTitle}
         </Button>
         <Modal
-          title={`Disable ${display_name}?`}
+          title="Disable organisation?"
           open={confirming}
           destroyOnHidden
           onCancel={closeConfirm}
           footer={null}
         >
+          <ConfirmTarget name={org_name} />
           <ReauthPanel
             confirmLabel="Disable"
             danger

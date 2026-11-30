@@ -1,3 +1,4 @@
+import { CardTitle } from '@/core/components/CardTitle';
 import { DeleteOrganisationModal } from '@/Settings/components/OrganisationManagement/DeleteOrganisationModal';
 import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManagement/EditOrganisationDrawer';
 import { EnableDisableOrganisation } from '@/Settings/components/OrganisationManagement/EnableDisableOrganisation';
@@ -59,10 +60,10 @@ export const OrganisationCard = ({
         >
           <p className="text-white text-sm">{orgIcon}</p>
         </span>
-        <h3 className="flex items-center gap-2 font-medium">
-          {organisation.display_name}
-          {!organisation.enabled && <Tag className="m-0">Disabled</Tag>}
-        </h3>
+        <CardTitle
+          name={organisation.display_name}
+          tag={!organisation.enabled && <Tag className="m-0">Disabled</Tag>}
+        />
       </div>
 
       {/* One row: capped tags shrink evenly to their ellipses before the row would wrap. */}

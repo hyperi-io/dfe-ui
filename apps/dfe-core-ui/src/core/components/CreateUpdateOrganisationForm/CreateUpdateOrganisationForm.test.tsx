@@ -175,6 +175,28 @@ describe('CreateUpdateOrganisationForm organisation IDs', () => {
     );
   });
 
+  test('adds a typed ID on Enter and saves on Enter with none typed', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    renderCreate(onFinish);
+
+    await user.type(screen.getByPlaceholderText('Enter name'), 'acme');
+    await user.type(screen.getByPlaceholderText('Enter display name'), 'Acme');
+    await user.click(screen.getByRole('button', { name: 'Advanced Settings' }));
+    const ids = screen.getByRole('combobox');
+    await user.type(ids, 'acme-eu{Enter}');
+
+    expect(orgIdTags()).toEqual(['acme', 'acme-eu']);
+    expect(onFinish).not.toHaveBeenCalled();
+
+    await user.type(ids, '{Enter}');
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    expect(onFinish).toHaveBeenCalledWith(
+      expect.objectContaining({ org_ids: ['acme', 'acme-eu'] }),
+    );
+  });
+
   test('stops following the name once its ID is removed', async () => {
     const user = userEvent.setup();
     const onFinish = vi.fn();
@@ -208,6 +230,46 @@ describe('CreateUpdateOrganisationForm organisation IDs', () => {
     ).not.toHaveLength(0);
     expect(onFinish).not.toHaveBeenCalled();
   });
+
+  test.each([
+    {
+      field: 'display name',
+      display: '   ',
+      id: '',
+      refusal: /Display name is required/,
+    },
+    {
+      field: 'organisation ID',
+      display: 'Acme',
+      id: 'a'.repeat(129),
+      refusal: /128 characters or fewer/,
+    },
+  ])(
+    'refuses a $field the engine would not keep',
+    async ({ display, id, refusal }) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      renderCreate(onFinish);
+
+      await user.type(screen.getByPlaceholderText('Enter name'), 'acme');
+      await user.type(
+        screen.getByPlaceholderText('Enter display name'),
+        display,
+      );
+      if (id) {
+        await user.click(
+          screen.getByRole('button', { name: 'Advanced Settings' }),
+        );
+        await user.click(screen.getByRole('combobox'));
+        await user.paste(id);
+        await user.keyboard('{Enter}');
+      }
+      await user.click(screen.getByRole('button', { name: 'Create' }));
+
+      expect(await screen.findAllByText(refusal)).not.toHaveLength(0);
+      expect(onFinish).not.toHaveBeenCalled();
+    },
+  );
 
   test('links nothing while the name is locked', async () => {
     const user = userEvent.setup();

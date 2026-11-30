@@ -11,7 +11,13 @@ import { useUpdateOrganisation } from '@/Settings/hooks/organisations/useUpdateO
 import { IconEdit } from '@repo/dfe-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonProps, notification } from 'antd';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+// Fields, buttons and links in the drawer keep their own Enter.
+const OWNS_ENTER = 'input, textarea, select, button, a, [role="combobox"]';
+
+// Another dialog over the drawer, such as the password prompt or the discard warning, keeps its own Enter.
+const OTHER_DIALOG = '[role="dialog"], [data-clickaway-card]';
 
 export const EditOrganisationDrawer = ({
   organisation,
@@ -70,6 +76,33 @@ export const EditOrganisationDrawer = ({
       },
     });
   };
+  const formArea = useRef<HTMLDivElement>(null);
+
+  // Focus stays on the button that opened the drawer, so Enter with no field focused is caught on the document.
+  useEffect(() => {
+    if (!open || isPending) return;
+    const saveOnEnter = (event: KeyboardEvent) => {
+      const drawer = formArea.current?.closest('.ant-drawer-content-wrapper');
+      const target = event.target;
+      if (
+        event.key !== 'Enter' ||
+        event.isComposing ||
+        !drawer ||
+        !(target instanceof Element)
+      ) {
+        return;
+      }
+      const ownedElsewhere = drawer.contains(target)
+        ? target.closest(OWNS_ENTER)
+        : target.closest(OTHER_DIALOG);
+      if (ownedElsewhere) return;
+      event.preventDefault();
+      formArea.current?.querySelector('form')?.requestSubmit();
+    };
+    document.addEventListener('keydown', saveOnEnter);
+    return () => document.removeEventListener('keydown', saveOnEnter);
+  }, [open, isPending]);
+
   return (
     <>
       {contextHolder}
@@ -99,21 +132,23 @@ export const EditOrganisationDrawer = ({
       </RbacProtected>
 
       <Drawer title="Edit Organisation" open={open} onClose={close}>
-        <CreateUpdateOrganisationForm
-          initialValues={{
-            ...organisation,
-            // The engine stamps an org with no IDs with its name, so show that.
-            org_ids: organisation.org_ids?.length
-              ? organisation.org_ids
-              : [organisation.name],
-          }}
-          onFinish={handleUpdateOrganisation}
-          error={error}
-          isPending={isPending}
-          disabledFields={{
-            name: true,
-          }}
-        />
+        <div ref={formArea}>
+          <CreateUpdateOrganisationForm
+            initialValues={{
+              ...organisation,
+              // The engine stamps an org with no IDs with its name, so show that.
+              org_ids: organisation.org_ids?.length
+                ? organisation.org_ids
+                : [organisation.name],
+            }}
+            onFinish={handleUpdateOrganisation}
+            error={error}
+            isPending={isPending}
+            disabledFields={{
+              name: true,
+            }}
+          />
+        </div>
       </Drawer>
     </>
   );

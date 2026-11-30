@@ -5,7 +5,10 @@ import { useFetchInfiniteFilteredHunts } from '@/core/hooks/useFetchInfiniteFilt
 import { useFetchInfiniteFilteredOrganisations } from '@/core/hooks/useFetchInfiniteFilteredOrganisations';
 import { cn } from '@/core/utils/style';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
-import { ORG_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
+import {
+  MAX_ORG_ID_LENGTH,
+  ORG_NAME_VALIDATOR,
+} from '@/core/validationSchemas/utils';
 import { IconChevronDown, IconChevronUp } from '@repo/dfe-icons';
 import { Button, Input, Select } from 'antd';
 import Link from 'next/link';
@@ -35,12 +38,20 @@ const formSchema = z.object({
       { message: ORG_NAME_VALIDATOR.message('Name') },
     )
     .refine((v) => v !== UNASSIGNED_ORG_ID, { message: UNASSIGNED_MESSAGE }),
-  display_name: z.string().min(1, { message: 'Display name is required' }),
+  // Trimmed first, so a name of only spaces counts as none.
+  display_name: z
+    .string()
+    .trim()
+    .min(1, { message: 'Display name is required' }),
+  // Checked on the whole list: the resolver shows only errors whose path is the field itself.
   org_ids: z
     .array(z.string())
     .optional()
     .refine((ids) => !ids?.includes(UNASSIGNED_ORG_ID), {
       message: UNASSIGNED_MESSAGE,
+    })
+    .refine((ids) => !ids?.some((id) => id.length > MAX_ORG_ID_LENGTH), {
+      message: `Each organisation ID must be ${MAX_ORG_ID_LENGTH} characters or fewer`,
     }),
 });
 
@@ -253,6 +264,16 @@ export const CreateUpdateOrganisationForm = ({
             tokenSeparators={[',', ' ']}
             open={false}
             suffixIcon={null}
+            // Enter adds a typed ID as a tag, so with nothing typed it saves instead.
+            onInputKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !event.nativeEvent.isComposing &&
+                !event.currentTarget.value
+              ) {
+                form.submit();
+              }
+            }}
           />
         </Form.Item>
       )}

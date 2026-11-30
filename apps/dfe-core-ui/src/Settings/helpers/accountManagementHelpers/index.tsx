@@ -30,14 +30,22 @@ const GROUPS_COLUMN = {
   dataIndex: 'groups',
   key: 'groups',
   width: 120,
-  render: (groups: string[]) =>
-    groups?.length ? (
-      <Tooltip destroyOnHidden title={groups.join(', ')}>
-        <Tag>
-          {groups.length} Group{groups.length > 1 ? 's' : ''}
+  render: (groups: string[]) => {
+    if (!groups?.length) return null;
+    // One group fits by name. More show as a count with the names on hover.
+    if (groups.length === 1) {
+      return (
+        <Tag className="max-w-full truncate align-middle" title={groups[0]}>
+          {groups[0]}
         </Tag>
+      );
+    }
+    return (
+      <Tooltip destroyOnHidden title={groups.join(', ')}>
+        <Tag>{groups.length} Groups</Tag>
       </Tooltip>
-    ) : null,
+    );
+  },
 };
 
 const ROLE_COLUMN = {
@@ -68,13 +76,21 @@ export const renderColumns = ({
   {
     title: 'User',
     key: 'user',
+    // Each line truncates in the cell, with the full value on hover.
     render: (_: unknown, record: TAccountsItemSummary) => (
-      <span className="flex flex-col">
-        <span className="flex items-center gap-2">
-          {record.name?.trim() || <EmptyText />}
-        </span>
+      <span className="flex flex-col min-w-0">
+        {record.name?.trim() ? (
+          <span className="truncate" title={record.name.trim()}>
+            {record.name.trim()}
+          </span>
+        ) : (
+          <EmptyText />
+        )}
         {record.email?.trim() && (
-          <span className="text-xs text-foreground/50 dark:text-dark-foreground/50">
+          <span
+            className="truncate text-xs text-foreground/50 dark:text-dark-foreground/50"
+            title={record.email.trim()}
+          >
             {record.email.trim()}
           </span>
         )}
@@ -87,9 +103,13 @@ export const renderColumns = ({
     key: 'username',
     width: 280,
     render: (username: string, record: TAccountsItemSummary) => (
-      <span className="flex items-center gap-2">
-        {username}
-        <SignInProviders account={record} />
+      <span className="flex items-center gap-2 min-w-0">
+        <span className="min-w-0 truncate" title={username}>
+          {username}
+        </span>
+        <span className="shrink-0">
+          <SignInProviders account={record} />
+        </span>
       </span>
     ),
   },

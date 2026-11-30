@@ -111,12 +111,12 @@ export const OidcProviderList = ({
       <ul className={CARD_GRID}>
         {scope === 'yours'
           ? providerView.visible.map((provider) => (
-              <li key={provider.name}>
+              <li key={provider.name} className="min-w-0">
                 <OidcProviderCard oidcProvider={provider} />
               </li>
             ))
           : orgView.visible.map(({ held, org }) => (
-              <li key={org}>
+              <li key={org} className="min-w-0">
                 <CustomerProvidersCard
                   defaultOpen={org === openOrg}
                   label={orgLabel(org)}

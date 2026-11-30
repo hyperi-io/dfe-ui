@@ -4,9 +4,10 @@ import {
   Button,
   type DrawerProps as AntdDrawerProps,
 } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ClickawayModal } from './ClickawayModal';
+import { DrawerChangeContext } from './DrawerChangeContext';
 
 interface DrawerProps extends AntdDrawerProps {
   onClose?: () => void;
@@ -56,6 +57,15 @@ export const Drawer = ({
 }: DrawerProps) => {
   const confirmOpenRef = useRef(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  // Set by an edit since the drawer opened: a form value, or typing in any field or editor.
+  const changed = useRef(false);
+  const markChanged = useCallback(() => {
+    changed.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (props.open) changed.current = false;
+  }, [props.open]);
 
   const closeConfirm = () => {
     confirmOpenRef.current = false;
@@ -68,13 +78,16 @@ export const Drawer = ({
   };
 
   const requestClose = (isMaskClick: boolean) => {
-    if (!preventClickaway.enabled) {
+    // An explicit warning is about more than edits, so it shows whether or not anything changed.
+    const nothingToLose = !preventClickaway.explicit && !changed.current;
+    if (!preventClickaway.enabled || nothingToLose) {
       closeDrawer();
       return;
     }
 
-    if (isMaskClick && confirmOpenRef.current && !preventClickaway.explicit) {
-      closeDrawer();
+    // A click outside the open warning keeps editing. Only its confirm action closes.
+    if (isMaskClick && confirmOpenRef.current) {
+      if (!preventClickaway.explicit) closeConfirm();
       return;
     }
 
@@ -147,7 +160,12 @@ export const Drawer = ({
         }
         footer={null}
       >
-        {children}
+        <DrawerChangeContext.Provider value={markChanged}>
+          {/* `contents` keeps the wrapper out of the layout. Native input events catch editors outside a form. */}
+          <div className="contents" onInput={markChanged}>
+            {children}
+          </div>
+        </DrawerChangeContext.Provider>
         {isConfirmOpen &&
           createPortal(
             <ClickawayModal

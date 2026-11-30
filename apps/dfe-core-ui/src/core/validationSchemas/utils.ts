@@ -1,3 +1,5 @@
+import z from 'zod';
+
 /** Schema and column names, which the engine does not restrict to this set. */
 export const DB_NAME_VALIDATOR = {
   regex: /^[a-zA-Z0-9_]+$/,
@@ -39,6 +41,9 @@ export const ORG_NAME_VALIDATOR = {
   message: (fieldName: string = 'Name') =>
     `${fieldName} must start with a letter or number, contain only letters, numbers, dots, underscores and hyphens, and be at most ${MAX_ORG_NAME_LENGTH} characters`,
 };
+
+/** The longest organisation ID the engine takes (orgs/models.py MAX_ORG_ID_LENGTH). */
+export const MAX_ORG_ID_LENGTH = 128;
 
 /** The engine's rule and hunt name rule (openapi.json RuleCreateRequest.name and HuntCreateRequest.name). */
 export const RULE_HUNT_NAME_VALIDATOR = {
@@ -91,3 +96,8 @@ export const ENV_VAR_NAME_VALIDATOR = {
   message:
     'Enter an environment variable name such as OKTA_CLIENT_SECRET, not the value itself',
 };
+
+/** An account's contact email, at most 254 characters (the engine's cap, the longest address mail can carry). */
+export const EMAIL_SCHEMA = z
+  .email({ message: 'Valid email is required' })
+  .max(254, { message: 'Email must be 254 characters or fewer' });

@@ -1,3 +1,4 @@
+import { ConfirmTarget } from '@/core/components/ConfirmTarget';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useDeleteRole } from '@/Settings/hooks/roles/useDeleteRole';
@@ -73,12 +74,13 @@ export const DeleteRoleModal = ({
       </RbacProtected>
 
       <Modal
-        title={`Delete ${role_name}?`}
+        title="Delete role?"
         open={open}
         destroyOnHidden
         onCancel={close}
         footer={null}
       >
+        <ConfirmTarget name={role_name} />
         <DeleteRoleForm
           onConfirm={(granted) => {
             grant.current = granted;

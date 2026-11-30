@@ -1,3 +1,4 @@
+import { ConfirmTarget } from '@/core/components/ConfirmTarget';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useDeleteOidcProvider } from '@/Settings/hooks/oidcProviders/useDeleteOidcProvider';
@@ -75,12 +76,13 @@ export const DeleteOidcProviderModal = ({
       </RbacProtected>
 
       <Modal
-        title={`Delete ${oidcProviderName}?`}
+        title="Delete OIDC provider?"
         open={open}
         onCancel={close}
         footer={null}
         destroyOnHidden
       >
+        <ConfirmTarget name={oidcProviderName} />
         <DeleteOidcProviderForm
           onConfirm={(granted) => {
             grant.current = granted;

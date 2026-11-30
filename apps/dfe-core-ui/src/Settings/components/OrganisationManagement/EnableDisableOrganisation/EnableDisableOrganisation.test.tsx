@@ -59,7 +59,10 @@ describe('EnableDisableOrganisation', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Disable Globex' }));
-    expect(await screen.findByText('Disable Globex?')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Disable organisation?'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('globex')).toBeInTheDocument();
     expect(sent).toEqual([]);
 
     await user.type(screen.getByLabelText('Your password'), 'pw');
@@ -95,6 +98,6 @@ describe('EnableDisableOrganisation', () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body).toEqual({ enabled: true });
     expect(sent[0].reauth).toBeTruthy();
-    expect(screen.queryByText('Disable Globex?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Disable organisation?')).not.toBeInTheDocument();
   });
 });

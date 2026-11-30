@@ -1,3 +1,4 @@
+import { CardTitle } from '@/core/components/CardTitle';
 import { PopoverMenu } from '@/core/components/PopoverMenu';
 import { Tooltip } from '@/core/components/Tooltip';
 import { formatDateXAgo } from '@/core/helpers/date.helpers';
@@ -73,15 +74,11 @@ export const OidcProviderCard = ({
             type={oidcProvider.type}
           />
         </span>
-        <div className="flex flex-col items-center">
-          <h3 className="flex flex-wrap items-center justify-center gap-2 font-medium break-words">
-            {oidcProvider.display_name || oidcProvider.name}
-            {!oidcProvider.enabled && <Tag className="m-0">Disabled</Tag>}
-          </h3>
-          <p className="text-xs text-foreground/50 dark:text-dark-foreground/50">
-            {oidcProvider.name}
-          </p>
-        </div>
+        <CardTitle
+          name={oidcProvider.display_name || oidcProvider.name}
+          subtitle={oidcProvider.name}
+          tag={!oidcProvider.enabled && <Tag className="m-0">Disabled</Tag>}
+        />
         <ul className="flex flex-wrap items-center justify-center gap-1">
           <li className={TAG_CLASS}>
             {groupModeLabel(oidcProvider.groups.mode)}

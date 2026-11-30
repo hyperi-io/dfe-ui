@@ -50,7 +50,10 @@ describe('DeleteOidcProviderModal', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Delete okta' }),
     );
-    expect(await screen.findByText('Delete okta?')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Delete OIDC provider?'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('okta')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Your password'), 'pw');

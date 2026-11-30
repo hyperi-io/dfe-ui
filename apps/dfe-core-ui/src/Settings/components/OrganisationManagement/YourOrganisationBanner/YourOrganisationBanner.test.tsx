@@ -50,7 +50,7 @@ describe('YourOrganisationBanner', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('acme')).toBeVisible();
     expect(screen.getByText('acme-eu')).toBeVisible();
-    expect(screen.getByText('Acme')).toBeInTheDocument();
+    expect(screen.getByText('Acme')).toHaveAttribute('title', 'Acme');
     await userEvent.setup().hover(screen.getByText('Your organisation'));
     expect(
       await screen.findByText('The organisation running this platform.'),

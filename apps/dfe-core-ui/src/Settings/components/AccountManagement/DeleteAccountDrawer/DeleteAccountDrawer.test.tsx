@@ -52,7 +52,8 @@ describe('DeleteAccountDrawer', () => {
     );
 
     await user.click(await screen.findByRole('button', { name: 'Delete bob' }));
-    expect(await screen.findByText('Delete bob?')).toBeInTheDocument();
+    expect(await screen.findByText('Delete account?')).toBeInTheDocument();
+    expect(screen.getByText('bob')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Your password'), 'pw');
