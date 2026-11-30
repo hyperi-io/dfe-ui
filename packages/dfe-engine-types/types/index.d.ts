@@ -15040,6 +15040,11 @@ export interface components {
              */
             hyperdx_source_error?: string | null;
             /**
+             * Hyperdx Source Columns
+             * @description The column names the Search source was built from, which pick its event-time column. Kept so the engine can send the same source again if Search was away at the deploy.
+             */
+            hyperdx_source_columns?: string[] | null;
+            /**
              * Restart Required
              * @description One command per app whose running process cannot take this deploy's config change where it stands. Empty where every write was hot, or where a GitOps controller rolls the pod itself.
              */
