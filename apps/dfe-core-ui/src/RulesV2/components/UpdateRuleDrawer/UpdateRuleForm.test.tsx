@@ -37,6 +37,7 @@ const rule: TRuleDetail = {
   match: null,
   original_sql: '',
   created_at: '2026-01-01T00:00:00Z',
+  associated_hunt_count: 0,
 };
 
 const SEARCH_SQL = 'SELECT * FROM logs.auth WHERE failures > 5';

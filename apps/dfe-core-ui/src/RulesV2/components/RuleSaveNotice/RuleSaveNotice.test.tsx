@@ -18,6 +18,7 @@ const saved = ({
     where_clause: 'event.action == "login"',
     created_at: '2026-01-01T00:00:00Z',
     original_sql: 'string',
+    associated_hunt_count: 0,
   },
 });
 
