@@ -9,6 +9,7 @@ const RULE_ITEM: TRuleListItem = {
   name: 'string',
   severity: 'string',
   created_at: 'string',
+  associated_hunt_count: 0,
 };
 
 const TOTAL_ITEMS = 25;

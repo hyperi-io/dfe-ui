@@ -79,6 +79,7 @@ describe('useFetchInfiniteFilteredRules', () => {
         display_name: 'string',
         severity: 'string',
         created_at: 'string',
+        associated_hunt_count: 0,
       };
 
       expect(result.current.data).toBeDefined();
