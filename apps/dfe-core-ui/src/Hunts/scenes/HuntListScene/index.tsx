@@ -9,16 +9,16 @@ import {
   ListHuntsProvider,
   useListHuntsContext,
 } from '@/Hunts/contexts/ListHuntsContext';
-import { useEffect } from 'react';
+import { useSelectFirstItem } from '@/core/hooks/useSelectFirstItem';
 
 const HuntListSceneBase = () => {
-  const { selectedHuntName, setSelectedHuntName, data } = useListHuntsContext();
+  const { setSelectedHuntName, data } = useListHuntsContext();
 
-  useEffect(() => {
-    if (!selectedHuntName && data && data.items.length > 0) {
-      setSelectedHuntName(data.items[0].name);
-    }
-  }, [data, selectedHuntName, setSelectedHuntName]);
+  useSelectFirstItem({
+    param: 'name',
+    first: data.items[0]?.name,
+    select: setSelectedHuntName,
+  });
   return (
     <Splitter
       leftPanelContent={<ListHuntsTree />}

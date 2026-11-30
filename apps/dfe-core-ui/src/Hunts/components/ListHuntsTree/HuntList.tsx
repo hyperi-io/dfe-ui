@@ -4,6 +4,7 @@ import { autoDisableNotice, effectiveEnabled } from '@/Hunts/utils/autoDisable';
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { Tooltip } from '@/core/components/Tooltip';
 import { THuntListItem } from '@/core/hooks/useFetchInfiniteFilteredHunts/types';
+import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
 import { IconCapture, IconCaptureOff } from '@repo/dfe-icons';
@@ -95,7 +96,7 @@ export const HuntList = ({
                     hunt={hunt}
                     onSuccess={() => {
                       if (selectedHuntName === hunt.name) {
-                        setSelectedHuntName(null);
+                        setSelectedHuntName(nameAfterDelete(hunts, hunt.name));
                       }
                       notification.success({
                         title: `Hunt ${hunt.display_name || hunt.name} deleted successfully`,

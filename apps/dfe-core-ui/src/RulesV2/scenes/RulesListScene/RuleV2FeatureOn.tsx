@@ -5,16 +5,16 @@ import {
   ListRulesProvider,
   useListRulesContext,
 } from '@/core/contexts/ListRulesContextV2';
-import { useEffect } from 'react';
+import { useSelectFirstItem } from '@/core/hooks/useSelectFirstItem';
 
 export const RuleV2FeatureBase = () => {
-  const { selectedRuleName, setSelectedRuleName, data } = useListRulesContext();
+  const { setSelectedRuleName, data } = useListRulesContext();
 
-  useEffect(() => {
-    if (!selectedRuleName && data && data.items.length > 0) {
-      setSelectedRuleName(data.items[0].name);
-    }
-  }, [data, selectedRuleName, setSelectedRuleName]);
+  useSelectFirstItem({
+    param: 'name',
+    first: data.items[0]?.name,
+    select: setSelectedRuleName,
+  });
   return (
     <Splitter
       leftPanelContent={<ListRulesTree />}

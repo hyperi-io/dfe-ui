@@ -9,21 +9,26 @@ import {
 } from '@/core/contexts/ListSchemasContext';
 import { ListSchemaDetail } from '@/Schemas/components/ListSchemaDetail';
 import { ListSchemasTree } from '@/Schemas/components/ListSchemasTree';
-import { useEffect } from 'react';
+import type { TSchemaListResponse } from '@/core/hooks/useFetchInfiniteFilteredSchemas/types';
+import { useSelectFirstItem } from '@/core/hooks/useSelectFirstItem';
+import { useCallback } from 'react';
 
 const SchemaListSceneBase = () => {
-  const { selectedSchemaPath, setSelectedSchema, data } =
-    useListSchemasContext();
-
-  useEffect(() => {
-    if (!data || !data.items.length) return;
-    if (!selectedSchemaPath) {
+  const { setSelectedSchema, data } = useListSchemasContext();
+  const selectSchema = useCallback(
+    (schema: TSchemaListResponse['items'][number]) =>
       setSelectedSchema({
-        schema_path: data.items[0].name,
-        schema_version: data.items[0].current,
-      });
-    }
-  }, [data, selectedSchemaPath, setSelectedSchema]);
+        schema_path: schema.name,
+        schema_version: schema.current,
+      }),
+    [setSelectedSchema],
+  );
+
+  useSelectFirstItem({
+    param: 'schema_path',
+    first: data.items[0],
+    select: selectSchema,
+  });
   return (
     <Splitter
       leftPanelContent={<ListSchemasTree />}

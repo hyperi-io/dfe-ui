@@ -1,6 +1,7 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
 import { TRuleListItem } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
+import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
 import { DeleteRuleModal } from '@/RulesV2/components/DeleteRuleModal';
@@ -133,7 +134,7 @@ export const RulesList = ({
                     associatedHuntCount={rule.associated_hunt_count}
                     onSuccess={() => {
                       if (selectedRuleName === rule.name) {
-                        setSelectedRuleName(null);
+                        setSelectedRuleName(nameAfterDelete(rules, rule.name));
                       }
                       notification.success({
                         title: `Rule ${rule.display_name ?? rule.name} deleted successfully`,
