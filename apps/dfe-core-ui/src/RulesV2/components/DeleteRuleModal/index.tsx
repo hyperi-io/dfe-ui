@@ -1,5 +1,4 @@
 import { useDeleteRule } from '@/RulesV2/hooks/useDeleteRule';
-import { TRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail/types';
 
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
@@ -9,7 +8,7 @@ import { Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 
 interface DeleteRuleModalProps {
-  rule: TRuleDetail;
+  rule: { name: string; display_name?: string | null };
   onSuccess?: () => void;
   trigger?: React.ReactElement<ButtonProps>;
 }
