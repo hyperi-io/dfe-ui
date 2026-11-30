@@ -119,7 +119,7 @@ export const HuntList = ({
                     shape="circle"
                     size="small"
                     htmlType="button"
-                    aria-label={`${hunt.name}: hunt is ${status}`}
+                    aria-label={`${hunt.display_name || hunt.name}: hunt is ${status}`}
                     className={cn(
                       'shrink-0 p-0.5',
                       enabled

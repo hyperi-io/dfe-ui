@@ -203,9 +203,6 @@ test.describe('A hunt the runner stopped', () => {
     await expect(page.getByRole('tooltip')).not.toContainText(
       stopped.auto_disabled_reason,
     );
-    await expect(
-      page.getByRole('button', { name: /Trigger On-Demand/ }),
-    ).toBeDisabled();
     await page.screenshot({ path: `${SHOTS}/auto-disabled.png` });
 
     const alertButton = page

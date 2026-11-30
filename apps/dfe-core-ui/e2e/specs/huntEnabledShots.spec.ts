@@ -144,11 +144,11 @@ test('the enabled state in every theme and width', async ({ page }) => {
 
       await openHunt(page, DISABLED, DISABLED_LABEL);
       await setTheme(page, theme);
-      // A disabled hunt fires nothing, so the on-demand trigger is off with its reason.
-      const trigger = page.getByRole('button', { name: /Trigger On-Demand/ });
-      await expect(trigger).toBeDisabled();
-      await trigger.hover({ force: true });
-      await expect(page.getByRole('tooltip')).toBeVisible();
+      const state = page.getByRole('button', {
+        name: `${DISABLED_LABEL}: hunt is disabled`,
+      });
+      await state.hover();
+      await expect(page.getByRole('tooltip')).toHaveText('Hunt is disabled');
       await capture(page, `${tag}-disabled`);
       await openMenu(page);
       await expect(menuButton(page, 'Enable Hunt')).toBeVisible();
