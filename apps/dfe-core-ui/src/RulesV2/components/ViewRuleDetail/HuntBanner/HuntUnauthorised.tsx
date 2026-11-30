@@ -11,7 +11,8 @@ export const HuntUnauthorised = ({
 }) => {
   return associatedHuntCount > 0 ? (
     <NotificationCard
-      title={`${associatedHuntCount} ${associatedHuntCount === 1 ? 'hunt is' : 'hunts are'} associated with this rule:`}
+      className="w-full"
+      title={`${associatedHuntCount} ${associatedHuntCount === 1 ? 'hunt is' : 'hunts are'} associated with this rule`}
       type="info"
       variant="subtle"
       action={
@@ -30,6 +31,7 @@ export const HuntUnauthorised = ({
     />
   ) : (
     <NotificationCard
+      className="w-full"
       title="No hunts associated with this rule"
       description="This rule is not associated with any hunts."
       type="warning"
