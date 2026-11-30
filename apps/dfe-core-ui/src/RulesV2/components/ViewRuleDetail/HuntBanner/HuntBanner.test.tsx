@@ -219,13 +219,13 @@ describe('HuntBanner', () => {
       {
         case: 'one',
         count: 1,
-        title: '1 hunt is associated with this rule:',
+        title: '1 hunt is associated with this rule',
         link: true,
       },
       {
         case: 'many',
         count: 3,
-        title: '3 hunts are associated with this rule:',
+        title: '3 hunts are associated with this rule',
         link: true,
       },
     ])(
@@ -257,17 +257,21 @@ describe('HuntBanner', () => {
 
     it('does not list hunt names from the hunt API', async () => {
       denyHuntRead();
+      server.use(listed(['windows_audit', 'dns_audit']));
 
       render(<HuntBanner ruleName={RULE} associatedHuntCount={2} />, {
         wrapper,
       });
 
       expect(
-        await screen.findByText('2 hunts are associated with this rule:'),
+        await screen.findByText('2 hunts are associated with this rule'),
       ).toBeInTheDocument();
       await waitFor(() => {
         expect(screen.queryByText('Loading hunts')).not.toBeInTheDocument();
       });
+      expect(
+        screen.queryByText('windows_audit, dns_audit'),
+      ).not.toBeInTheDocument();
     });
   });
 });
