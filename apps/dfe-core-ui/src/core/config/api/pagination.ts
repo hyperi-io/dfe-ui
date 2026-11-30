@@ -1,3 +1,9 @@
+import type {
+  InfiniteData,
+  QueryClient,
+  QueryKey,
+} from '@tanstack/react-query';
+
 /** The most items the engine returns in one page. A request above it is cut to it. */
 export const MAX_PAGE_SIZE = 1000;
 
@@ -17,6 +23,37 @@ export const toOrderBy = (
   sortOrder?: string | null,
 ): string | undefined =>
   sortBy ? (sortOrder === 'desc' ? `${sortBy} desc` : sortBy) : undefined;
+
+const isPagedList = (
+  data: unknown,
+): data is InfiniteData<Page<{ name?: unknown }>> =>
+  typeof data === 'object' &&
+  data !== null &&
+  Array.isArray((data as { pages?: unknown }).pages) &&
+  (data as { pages: unknown[] }).pages.every(
+    (page) =>
+      typeof page === 'object' &&
+      page !== null &&
+      Array.isArray((page as { items?: unknown }).items),
+  );
+
+/** Drops a deleted item from every cached paged list under `queryKey`, so nothing selects it before the refetch lands. */
+export const removeFromPagedLists = (
+  queryClient: QueryClient,
+  queryKey: QueryKey,
+  name: string,
+) =>
+  queryClient.setQueriesData<unknown>({ queryKey }, (data: unknown) =>
+    isPagedList(data)
+      ? {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            items: page.items.filter((item) => item.name !== name),
+          })),
+        }
+      : data,
+  );
 
 /** Every item of a list, read page by page until the engine returns no `next_page_token`. */
 export async function fetchAllPages<T>(

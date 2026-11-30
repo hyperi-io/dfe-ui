@@ -7,7 +7,7 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { rowSchema } from '@/core/validationSchemas/CreateSchemaForm/AddSchemaTable.schema';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { SCHEMA_VOCABULARY_FIXTURE } from '@/core/hooks/useFetchSchemaVocabulary/vocabulary.fixture';
 import type { FormInstance, FormRule } from 'antd';
 import { useEffect } from 'react';
@@ -606,9 +606,14 @@ describe('AddSchemaTable', { timeout: 15_000 }, () => {
   });
 
   test('a select says it is loading, not that there is no data, while the vocabulary loads', async () => {
+    // Held until the loading state is seen: a fixed delay lets a slow render open the select after the load.
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     server.use(
       http.get(API_CONFIG_MOCKS.schemas.vocabulary.mockedUrl, async () => {
-        await delay(300);
+        await gate;
         return HttpResponse.json(SCHEMA_VOCABULARY_FIXTURE);
       }),
     );
@@ -623,6 +628,7 @@ describe('AddSchemaTable', { timeout: 15_000 }, () => {
 
     expect(await screen.findByText('Loading...')).toBeInTheDocument();
     expect(screen.queryByText('No data')).not.toBeInTheDocument();
+    release();
     expect(await screen.findByText('Map')).toBeInTheDocument();
   });
 

@@ -3,7 +3,6 @@ import { THuntCreateResponse } from '@/Hunts/hooks/useCreateHunt/types';
 import { THuntEngineStatus } from '@/Hunts/hooks/useFetchEngineStatus/types';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { THuntExecutionsResponse } from '@/Hunts/hooks/useFetchHuntExecutions/types';
-import { TTriggerResponse } from '@/Hunts/hooks/useTriggerHunt/types';
 import { http, HttpResponse } from 'msw';
 import {
   DEFAULT_VALIDATION_ERROR,
@@ -236,46 +235,6 @@ export const hunts = {
         return http.delete(hunts.hunt.mockedUrl.replace('{name}', name), () => {
           return HttpResponse.json(mockedResponse, { status });
         });
-      },
-    },
-  },
-  huntRun: {
-    mockedUrl: '/api/v1/hunts/{name}/run',
-    post: {
-      success: ({
-        mockedResponse = {
-          hunt_name: 'string',
-          queued: true,
-          requested_fire: 0,
-          poll_seconds: 0,
-        },
-        name = 'name',
-      }: {
-        mockedResponse?: TTriggerResponse;
-        name?: string;
-      } = {}) => {
-        return http.post(
-          hunts.huntRun.mockedUrl.replace('{name}', name),
-          () => {
-            return HttpResponse.json(mockedResponse);
-          },
-        );
-      },
-      error: ({
-        mockedResponse = DEFAULT_VALIDATION_ERROR,
-        status = 422,
-        name = 'name',
-      }: {
-        mockedResponse?: TValidationError;
-        status?: number;
-        name?: string;
-      } = {}) => {
-        return http.post(
-          hunts.huntRun.mockedUrl.replace('{name}', name),
-          () => {
-            return HttpResponse.json(mockedResponse, { status });
-          },
-        );
       },
     },
   },

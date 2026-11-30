@@ -1,6 +1,7 @@
 import { ActionsMenu } from '@/core/components/ActionsMenu';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { CloneHuntModal } from '@/Hunts/components/CloneHuntModal';
 import { DeleteHuntModal } from '@/Hunts/components/DeleteHuntModal';
 import { UpdateHuntDrawer } from '@/Hunts/components/UpdateHuntDrawer';
@@ -74,7 +75,7 @@ export const HuntDetailActionMenu = ({
   onEditSuccess: onEditSuccessProp,
 }: HuntDetailActionMenuProps) => {
   const { notification } = App.useApp();
-  const { setSelectedHuntName } = useListHuntsContext();
+  const { data, setSelectedHuntName } = useListHuntsContext();
 
   const queryClient = useQueryClient();
 
@@ -87,7 +88,7 @@ export const HuntDetailActionMenu = ({
   };
 
   const onDeleteSuccess = () => {
-    setSelectedHuntName(null);
+    setSelectedHuntName(nameAfterDelete(data.items, hunt.name));
     notification.success({
       title: `Hunt ${hunt.display_name || hunt.name} deleted successfully`,
       placement: 'bottomLeft',

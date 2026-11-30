@@ -7,7 +7,7 @@ import { Toolbar } from '@/core/components/Toolbar';
 import { ListRulesProvider as ListRulesProviderV1 } from '@/core/contexts/ListRulesContext';
 import { ListRulesProvider } from '@/core/contexts/ListRulesContextV2';
 import { cn } from '@/core/utils/style';
-import { CreateCustomRuleDrawer } from '@/RulesV2/components/CreateCustomRuleDrawerV2';
+import { CreateCustomRuleDrawer } from '@/RulesV2/components/CreateCustomRuleDrawer';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 

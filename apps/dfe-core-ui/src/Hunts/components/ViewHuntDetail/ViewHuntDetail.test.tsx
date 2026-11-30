@@ -15,12 +15,11 @@ import {
 } from 'vitest';
 import { ViewHuntDetail } from '.';
 
-// The tabs, the action menu and the trigger reach their own APIs. What is under test is the stop notice.
+// The tabs and the action menu reach their own APIs. What is under test is the stop notice.
 vi.mock('@/Hunts/components/ViewHuntTabs', () => ({
   ViewHuntDetailTabs: () => null,
 }));
 vi.mock('./HuntDetailActionMenu', () => ({ HuntDetailActionMenu: () => null }));
-vi.mock('./TriggerHunt', () => ({ TriggerHunt: () => null }));
 vi.mock('@/core/hooks/useSetComponentHeight', () => ({
   useSetComponentHeight: () => ({ componentHeight: 600 }),
 }));

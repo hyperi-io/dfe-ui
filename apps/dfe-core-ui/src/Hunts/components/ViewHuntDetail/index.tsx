@@ -13,7 +13,6 @@ import { useToggleHuntEnabled } from '@/Hunts/hooks/useToggleHuntEnabled';
 import { autoDisableNotice } from '@/Hunts/utils/autoDisable';
 import { Alert, Button, Spin } from 'antd';
 import { HuntDetailActionMenu } from './HuntDetailActionMenu';
-import { TriggerHunt } from './TriggerHunt';
 
 const HuntDetailStateTag = ({ hunt }: { hunt: THuntDetailResponse }) => {
   const state = useHuntRunState(hunt);
@@ -107,7 +106,6 @@ export const ViewHuntDetail = () => {
           <HuntDetailStateTag hunt={huntDetail} />
         </h4>
         <div className="flex items-center gap-x-2">
-          <TriggerHunt hunt={huntDetail} />
           <HuntDetailActionMenu hunt={huntDetail} />
         </div>
       </div>

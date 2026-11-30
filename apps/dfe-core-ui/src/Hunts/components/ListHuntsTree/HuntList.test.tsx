@@ -37,7 +37,7 @@ vi.mock('@/Hunts/contexts/ListHuntsContext', () => ({
   }),
 }));
 
-const { wrapper } = buildTestWrapper().withTheme();
+const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
 
 describe('HuntList', () => {
   it('shows the full display name in a tooltip on the truncated name', async () => {

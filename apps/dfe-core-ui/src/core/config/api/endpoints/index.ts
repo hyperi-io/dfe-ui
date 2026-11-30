@@ -101,7 +101,6 @@ export const API_CONFIG = Object.freeze({
     default: '/api/v1/hunts',
     engineStatus: '/api/v1/hunts/status',
     hunt: '/api/v1/hunts/{name}',
-    huntRun: '/api/v1/hunts/{name}/run',
     huntExecutions: '/api/v1/hunts/{name}/executions',
   },
   oidc: {

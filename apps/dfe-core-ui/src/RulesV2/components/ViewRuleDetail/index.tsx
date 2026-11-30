@@ -66,7 +66,10 @@ export const ViewRuleDetail = () => {
         <RuleDetailActionMenu rule={ruleDetail} />
       </div>
       <div className="flex flex-col gap-4">
-        <HuntBanner ruleName={selectedRuleName ?? ''} />
+        <HuntBanner
+          ruleName={selectedRuleName ?? ''}
+          associatedHuntCount={ruleDetail.associated_hunt_count}
+        />
         <dl className="grid grid-cols-[140px_1fr_140px_1fr] gap-x-6 gap-y-1">
           <dt className={dataListTermStyle}>Name:</dt>
           <dd>{ruleDetail.name}</dd>
