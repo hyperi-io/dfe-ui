@@ -2359,6 +2359,8 @@ export interface paths {
         /**
          * List Rules
          * @description List detection rules with pagination and search.
+         *
+         *     Each rule carries ``associated_hunt_count``, how many hunts name it.
          */
         get: operations["rules-v2.list"];
         put?: never;
@@ -2502,6 +2504,8 @@ export interface paths {
         /**
          * Get Rule
          * @description Get a detection rule by file name.
+         *
+         *     ``associated_hunt_count`` is how many hunts name this rule.
          */
         get: operations["rules-v2.get"];
         /**
@@ -11988,7 +11992,6 @@ export interface components {
          *         display_name: Human-readable label for UI display.
          *         org_ids: Tenant IDs used for ClickHouse row-level security filters.
          *         enabled: Whether this org is active.
-         *         hyperdx_team_id: dfe-hyperdx team ID for this org's connection sync.
          *         hyperdx_team_api_key_env: Environment variable name holding the org's dfe-hyperdx team API key.
          *         ch_password_env: Environment variable name holding the ClickHouse password.
          *         created_at: ISO 8601 timestamp of creation.
@@ -12009,11 +12012,6 @@ export interface components {
              * @default true
              */
             enabled: boolean;
-            /**
-             * Hyperdx Team Id
-             * @default
-             */
-            hyperdx_team_id: string;
             /**
              * Hyperdx Team Api Key Env
              * @default
@@ -14319,6 +14317,12 @@ export interface components {
              * @default
              */
             original_sql: string;
+            /**
+             * Associated Hunt Count
+             * @description Hunts whose rules include this rule
+             * @default 0
+             */
+            associated_hunt_count: number;
             /** Warnings */
             warnings?: string[];
             /** Sql Errors */
@@ -14454,6 +14458,12 @@ export interface components {
             severity: string;
             /** Created At */
             created_at: string;
+            /**
+             * Associated Hunt Count
+             * @description Hunts whose rules include this rule
+             * @default 0
+             */
+            associated_hunt_count: number;
         };
         /**
          * RuleV2UpdateRequest
