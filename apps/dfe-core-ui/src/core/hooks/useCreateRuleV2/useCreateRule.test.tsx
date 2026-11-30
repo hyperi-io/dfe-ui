@@ -54,6 +54,7 @@ describe('.useCreateRule', () => {
           cel_filter: 'string',
           created_at: 'string',
           original_sql: 'string',
+          associated_hunt_count: 0,
         },
         sanitize_summary: {
           additionalProp1: {},

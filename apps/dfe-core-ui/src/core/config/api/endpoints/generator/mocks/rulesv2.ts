@@ -24,6 +24,7 @@ export const rulesV2 = {
           cel_filter: 'string',
           created_at: 'string',
           original_sql: 'string',
+          associated_hunt_count: 0,
         },
         name = 'name',
       }: {
@@ -60,6 +61,7 @@ export const rulesV2 = {
             cel_filter: 'string',
             created_at: 'string',
             original_sql: 'string',
+            associated_hunt_count: 0,
           },
           sanitize_summary: {
             additionalProp1: {},
@@ -135,6 +137,7 @@ export const rulesV2 = {
               severity: 'string',
               description: 'string',
               created_at: 'string',
+              associated_hunt_count: 0,
             },
           ],
           total_size: 0,
@@ -171,6 +174,7 @@ export const rulesV2 = {
             cel_filter: 'string',
             created_at: 'string',
             original_sql: 'string',
+            associated_hunt_count: 0,
           },
           sanitize_summary: {
             additionalProp1: {},
