@@ -1,11 +1,12 @@
+import { DeleteHuntModal } from '@/Hunts/components/DeleteHuntModal';
+import { HuntStateTag } from '@/Hunts/components/HuntStateTag';
 import { useListHuntsContext } from '@/Hunts/contexts/ListHuntsContext';
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { Tooltip } from '@/core/components/Tooltip';
 import { THuntListItem } from '@/core/hooks/useFetchInfiniteFilteredHunts/types';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
-import { HuntStateTag } from '@/Hunts/components/HuntStateTag';
-import { Spin } from 'antd';
+import { App, Spin } from 'antd';
 import { EmptyList } from './EmptyList';
 import { ErrorList } from './ErrorList';
 
@@ -28,6 +29,7 @@ export const HuntList = ({
     hasFilters,
     setFilters,
   } = useListHuntsContext();
+  const { notification } = App.useApp();
 
   const filtersHeight = isFiltersOpen ? 125 : 0;
 
@@ -69,25 +71,43 @@ export const HuntList = ({
           const isSelected = selectedHuntName === hunt.name;
           return (
             <li key={hunt.name} className="w-full">
-              <button
-                type="button"
+              <div
                 className={cn(
-                  'overflow-hidden',
-                  'hover:bg-gray-100 dark:hover:bg-gray-800 w-full text-left items-center flex px-2 py-1 hover:cursor-pointer rounded-md',
+                  'group relative flex w-full min-w-0 items-center gap-1 rounded-md px-2 py-1',
+                  'hover:bg-gray-100 dark:hover:bg-gray-800',
                   isSelected && 'bg-gray-200 dark:bg-gray-700',
                 )}
-                onClick={() => setSelectedHuntName(hunt.name)}
               >
-                <Tooltip title={hunt.display_name}>
-                  <span className="truncate">{hunt.display_name}</span>
-                </Tooltip>
-                <HuntStateTag
-                  className="ml-2 shrink-0"
-                  enabled={hunt.enabled}
-                  autoDisabledAt={hunt.auto_disabled_at}
-                  autoDisabledReason={hunt.auto_disabled_reason}
-                />
-              </button>
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center text-left"
+                  onClick={() => setSelectedHuntName(hunt.name)}
+                >
+                  <Tooltip title={hunt.display_name}>
+                    <span className="truncate">{hunt.display_name}</span>
+                  </Tooltip>
+                  <HuntStateTag
+                    className="ml-2 shrink-0"
+                    enabled={hunt.enabled}
+                    autoDisabledAt={hunt.auto_disabled_at}
+                    autoDisabledReason={hunt.auto_disabled_reason}
+                  />
+                </button>
+                <div className="absolute top-1 right-1 flex w-0 shrink-0 gap-x-1 overflow-hidden group-hover:w-auto group-hover:overflow-visible group-focus-within:w-auto group-focus-within:overflow-visible">
+                  <DeleteHuntModal
+                    hunt={hunt}
+                    onSuccess={() => {
+                      if (selectedHuntName === hunt.name) {
+                        setSelectedHuntName(null);
+                      }
+                      notification.success({
+                        title: `Hunt ${hunt.display_name || hunt.name} deleted successfully`,
+                        placement: 'bottomLeft',
+                      });
+                    }}
+                  />
+                </div>
+              </div>
             </li>
           );
         })}

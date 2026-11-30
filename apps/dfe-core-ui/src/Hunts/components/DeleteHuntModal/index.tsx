@@ -1,5 +1,4 @@
 import { useDeleteHunt } from '@/Hunts/hooks/useDeleteHunt';
-import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
@@ -10,7 +9,7 @@ import { Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 
 interface DeleteHuntModalProps {
-  hunt: THuntDetailResponse;
+  hunt: { name: string; display_name?: string | null };
   onSuccess?: () => void;
   trigger?: React.ReactElement<ButtonProps>;
 }
