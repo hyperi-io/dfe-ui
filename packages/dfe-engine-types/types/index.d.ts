@@ -2359,6 +2359,8 @@ export interface paths {
         /**
          * List Rules
          * @description List detection rules with pagination and search.
+         *
+         *     Each rule carries ``associated_hunt_count``, how many hunts name it.
          */
         get: operations["rules-v2.list"];
         put?: never;
@@ -2502,6 +2504,8 @@ export interface paths {
         /**
          * Get Rule
          * @description Get a detection rule by file name.
+         *
+         *     ``associated_hunt_count`` is how many hunts name this rule.
          */
         get: operations["rules-v2.get"];
         /**
@@ -14319,6 +14323,12 @@ export interface components {
              * @default
              */
             original_sql: string;
+            /**
+             * Associated Hunt Count
+             * @description Hunts whose rules include this rule
+             * @default 0
+             */
+            associated_hunt_count: number;
             /** Warnings */
             warnings?: string[];
             /** Sql Errors */
@@ -14454,6 +14464,12 @@ export interface components {
             severity: string;
             /** Created At */
             created_at: string;
+            /**
+             * Associated Hunt Count
+             * @description Hunts whose rules include this rule
+             * @default 0
+             */
+            associated_hunt_count: number;
         };
         /**
          * RuleV2UpdateRequest
@@ -15039,6 +15055,11 @@ export interface components {
              * @description Why Search was not pointed at the table. Never fails the deploy - the schema is live and Search may be down or not deployed at all.
              */
             hyperdx_source_error?: string | null;
+            /**
+             * Hyperdx Source Columns
+             * @description The column names the Search source was built from, which pick its event-time column. Kept so the engine can send the same source again if Search was away at the deploy.
+             */
+            hyperdx_source_columns?: string[] | null;
             /**
              * Restart Required
              * @description One command per app whose running process cannot take this deploy's config change where it stands. Empty where every write was hot, or where a GitOps controller rolls the pod itself.
