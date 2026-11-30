@@ -186,7 +186,6 @@ describe('ConfigureOrganisationStep', () => {
         name: 'acme',
         display_name: 'Acme',
         enabled: true,
-        hyperdx_team_id: '',
         hyperdx_team_api_key_env: '',
         ch_password_env: '',
         created_at: '',

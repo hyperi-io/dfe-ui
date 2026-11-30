@@ -4,7 +4,7 @@ import { ButtonLinkSavedSearch } from '@/core/components/ButtonLinkSavedSearch';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { UseFetchInfiniteFilteredRulesProps } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
 import { cn } from '@/core/utils/style';
-import { CreateCustomRuleDrawer } from '@/RulesV2/components/CreateCustomRuleDrawerV2';
+import { CreateCustomRuleDrawer } from '@/RulesV2/components/CreateCustomRuleDrawer';
 import { IconInfoCircle } from '@repo/dfe-icons';
 import { Button } from 'antd';
 

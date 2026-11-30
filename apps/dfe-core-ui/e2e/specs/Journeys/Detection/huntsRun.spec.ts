@@ -23,7 +23,7 @@ import {
 prepareJourneyStack();
 
 /**
- * A user creates a hunt over a rule, runs it on demand, and the detections land
+ * A user creates a hunt over a rule, the engine API runs it on demand, and the detections land
  * in ClickHouse. The engine API and the console agree on the hunt as created.
  */
 const HUNT = 'jdet-hunt-run';
@@ -119,12 +119,11 @@ test(
       )
       .toBe('2');
 
-    // RUN ON DEMAND. A fire reads _timestamp_load strictly before its own second, so let the events age past it.
+    // RUN ON DEMAND through the engine API: the console has no trigger. A fire reads _timestamp_load strictly before its own second, so let the events age past it.
     await page.waitForTimeout(2500);
-    await page.getByRole('button', { name: /Trigger On-Demand/ }).click();
-    await page.getByRole('button', { name: 'Trigger Hunt' }).click();
-    await expect(page.getByText('On-demand run queued')).toBeVisible();
-    await shot(page, 'hunts-triggered');
+    const run = await api.post(`/hunts/${HUNT}/run`);
+    expect(run.ok()).toBe(true);
+    expect((await run.json()).queued).toBe(true);
 
     // The engine ran it: detections for exactly the two marked events land
     const marked = `SELECT count() FROM dfe.detection WHERE hunt_name = '${HUNT}' AND rule_name = '${RULE}' AND _json.jdet_mark = '${MARK}'`;

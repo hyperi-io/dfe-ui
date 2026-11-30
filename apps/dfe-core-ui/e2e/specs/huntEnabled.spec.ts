@@ -53,8 +53,12 @@ const openHunt = async (page: Page, name: string, label: string) => {
   await expect(page.getByRole('heading', { name: label })).toBeVisible();
 };
 
-const listRow = (page: Page, label: string) =>
-  page.getByRole('listitem').filter({ hasText: label });
+// The list row shows the state as a button named for the hunt, its tooltip carrying any stop reason.
+const rowState = (page: Page, label: string, state: 'enabled' | 'disabled') =>
+  page.getByRole('button', { name: `${label}: hunt is ${state}`, exact: true });
+
+const headerTag = (page: Page, label: string, tag: string) =>
+  page.getByRole('heading', { name: label }).getByText(tag, { exact: true });
 
 // The menu stays open after a toggle, with its button renamed Close actions.
 const openMenu = async (page: Page) => {
@@ -109,24 +113,19 @@ test.describe('A hunt made through the API', () => {
 
   test('Disable and enable from the actions menu', async ({ page }) => {
     await openHunt(page, HUNT, HUNT_LABEL);
-    await expect(listRow(page, HUNT_LABEL).getByText('Disabled')).toHaveCount(
-      0,
-    );
+    await expect(rowState(page, HUNT_LABEL, 'enabled')).toBeVisible();
 
     await menuAction(page, 'Disable Hunt');
     await expect(page.getByText(`Hunt ${HUNT_LABEL} disabled`)).toBeVisible();
-    await expect(listRow(page, HUNT_LABEL).getByText('Disabled')).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: HUNT_LABEL }).getByText('Disabled'),
-    ).toBeVisible();
+    await expect(rowState(page, HUNT_LABEL, 'disabled')).toBeVisible();
+    await expect(headerTag(page, HUNT_LABEL, 'Disabled')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/disabled.png` });
     expect((await huntRow(HUNT)).enabled).toBe(false);
 
     await menuAction(page, 'Enable Hunt');
     await expect(page.getByText(`Hunt ${HUNT_LABEL} enabled`)).toBeVisible();
-    await expect(listRow(page, HUNT_LABEL).getByText('Disabled')).toHaveCount(
-      0,
-    );
+    await expect(rowState(page, HUNT_LABEL, 'enabled')).toBeVisible();
+    await expect(headerTag(page, HUNT_LABEL, 'Disabled')).toHaveCount(0);
     expect((await huntRow(HUNT)).enabled).toBe(true);
   });
 
@@ -143,7 +142,7 @@ test.describe('A hunt made through the API', () => {
       enabled: false,
     });
     await openHunt(page, HUNT, HUNT_LABEL);
-    await expect(listRow(page, HUNT_LABEL).getByText('Disabled')).toBeVisible();
+    await expect(rowState(page, HUNT_LABEL, 'disabled')).toBeVisible();
 
     await menuAction(page, 'Edit Hunt');
     const drawer = page.getByRole('dialog');
@@ -156,7 +155,7 @@ test.describe('A hunt made through the API', () => {
       .click();
     await expect(drawer).toBeHidden();
 
-    await expect(listRow(page, HUNT_LABEL).getByText('Disabled')).toBeVisible();
+    await expect(rowState(page, HUNT_LABEL, 'disabled')).toBeVisible();
     expect((await huntRow(HUNT)).enabled).toBe(false);
   });
 });
@@ -193,19 +192,18 @@ test.describe('A hunt the runner stopped', () => {
     const label = stopped.display_name || name;
 
     await openHunt(page, name, label);
-    const tag = listRow(page, label).getByText('Auto-disabled');
-    await expect(tag).toBeVisible();
-    await tag.hover();
+    await expect(headerTag(page, label, 'Auto-disabled')).toBeVisible();
+    const state = rowState(page, label, 'disabled');
+    await expect(state).toBeVisible();
+    await state.hover();
     // The reason reaches the user as words, never as the API's code.
-    await expect(page.getByRole('tooltip')).toContainText(
+    const why = page
+      .getByRole('tooltip')
+      .filter({ hasText: /Auto-disabled by the hunt runner on / });
+    await expect(why).toContainText(
       /Auto-disabled by the hunt runner on .+ after hitting .+ repeatedly\./,
     );
-    await expect(page.getByRole('tooltip')).not.toContainText(
-      stopped.auto_disabled_reason,
-    );
-    await expect(
-      page.getByRole('button', { name: /Trigger On-Demand/ }),
-    ).toBeDisabled();
+    await expect(why).not.toContainText(stopped.auto_disabled_reason);
     await page.screenshot({ path: `${SHOTS}/auto-disabled.png` });
 
     const alertButton = page
@@ -226,9 +224,8 @@ test.describe('A hunt the runner stopped', () => {
       .click();
     await alertButton.click();
     await expect(page.getByText(`Hunt ${label} enabled`)).toBeVisible();
-    await expect(listRow(page, label).getByText('Auto-disabled')).toHaveCount(
-      0,
-    );
+    await expect(rowState(page, label, 'enabled')).toBeVisible();
+    await expect(headerTag(page, label, 'Auto-disabled')).toHaveCount(0);
     expect((await huntRow(name)).auto_disabled_at).toBeNull();
   });
 });

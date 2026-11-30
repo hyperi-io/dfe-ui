@@ -28,6 +28,7 @@ const rule: TRuleDetail = {
   created_at: '2026-01-01T00:00:00Z',
   original_sql: 'string',
   description: 'string',
+  associated_hunt_count: 0,
 };
 
 const openClone = async (source: TRuleDetail) => {

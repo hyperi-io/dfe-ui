@@ -144,11 +144,13 @@ test('the enabled state in every theme and width', async ({ page }) => {
 
       await openHunt(page, DISABLED, DISABLED_LABEL);
       await setTheme(page, theme);
-      // A disabled hunt fires nothing, so the on-demand trigger is off with its reason.
-      const trigger = page.getByRole('button', { name: /Trigger On-Demand/ });
-      await expect(trigger).toBeDisabled();
-      await trigger.hover({ force: true });
-      await expect(page.getByRole('tooltip')).toBeVisible();
+      const state = page.getByRole('button', {
+        name: `${DISABLED_LABEL}: hunt is disabled`,
+      });
+      await state.hover();
+      await expect(
+        page.getByRole('tooltip').filter({ hasText: 'Hunt is disabled' }),
+      ).toHaveText('Hunt is disabled');
       await capture(page, `${tag}-disabled`);
       await openMenu(page);
       await expect(menuButton(page, 'Enable Hunt')).toBeVisible();
@@ -164,16 +166,25 @@ test('the enabled state in every theme and width', async ({ page }) => {
 
       if (!STOPPED) continue;
       await openHunt(page, STOPPED, 'Shot Stopped');
-      const stopTag = page
-        .getByRole('listitem')
-        .filter({ hasText: 'Shot Stopped' })
-        .getByText('Auto-disabled');
-      await expect(stopTag).toBeVisible();
+      await expect(
+        page
+          .getByRole('heading', { name: 'Shot Stopped' })
+          .getByText('Auto-disabled', { exact: true }),
+      ).toBeVisible();
+      const stopState = page.getByRole('button', {
+        name: 'Shot Stopped: hunt is disabled',
+        exact: true,
+      });
+      await expect(stopState).toBeVisible();
       await expect(
         page.getByRole('alert').getByRole('button', { name: 'Re-enable Hunt' }),
       ).toBeVisible();
-      await stopTag.hover();
-      await expect(page.getByRole('tooltip')).toBeVisible();
+      await stopState.hover();
+      await expect(
+        page
+          .getByRole('tooltip')
+          .filter({ hasText: /^Auto-disabled by the hunt runner on / }),
+      ).toBeVisible();
       await capture(page, `${tag}-stopped-tooltip`);
       await openMenu(page);
       await expect(menuButton(page, 'Re-enable Hunt')).toBeVisible();
@@ -196,7 +207,13 @@ test('the enabled state in every theme and width', async ({ page }) => {
       .getByRole('button', { name: 'Re-enable Hunt' })
       .click();
     await expect(page.getByText('Hunt Shot Stopped enabled')).toBeVisible();
-    // The settled state: the tag has gone from the row and the header.
+    // The settled state: the row reads enabled and the header tag has gone.
+    await expect(
+      page.getByRole('button', {
+        name: 'Shot Stopped: hunt is enabled',
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(page.getByText('Auto-disabled')).toHaveCount(0);
     await capture(page, 'dark-1280-reenabled');
   }

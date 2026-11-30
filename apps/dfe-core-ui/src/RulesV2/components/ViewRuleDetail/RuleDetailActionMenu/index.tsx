@@ -1,6 +1,7 @@
 import { ActionsMenu } from '@/core/components/ActionsMenu';
 import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRuleV2/types';
+import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { CloneRuleModal } from '@/RulesV2/components/CloneRuleModal';
 import { DeleteRuleModal } from '@/RulesV2/components/DeleteRuleModal';
 import { RunOnDemandRuleDrawer } from '@/RulesV2/components/RunOnDemandRuleDrawer';
@@ -20,7 +21,7 @@ export const RuleDetailActionMenu = ({
   onEditSuccess,
 }: RuleDetailActionMenuProps) => {
   const { notification } = App.useApp();
-  const { setSelectedRuleName } = useListRulesContext();
+  const { data, setSelectedRuleName } = useListRulesContext();
 
   const onCloneSuccess = (response: TRuleCreateResponse) => {
     setSelectedRuleName(response.rule.name);
@@ -31,7 +32,7 @@ export const RuleDetailActionMenu = ({
   };
 
   const onDeleteSuccess = () => {
-    setSelectedRuleName(null);
+    setSelectedRuleName(nameAfterDelete(data.items, rule.name));
     notification.success({
       title: `Rule ${rule.display_name ?? rule.name} deleted successfully`,
       placement: 'bottomLeft',
@@ -93,6 +94,7 @@ export const RuleDetailActionMenu = ({
       <DeleteRuleModal
         key="delete-rule"
         rule={rule}
+        associatedHuntCount={rule.associated_hunt_count}
         trigger={
           <Button
             className="flex items-center justify-start"

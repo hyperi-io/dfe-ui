@@ -477,12 +477,6 @@ export const QUERY_KEYS = Object.freeze({
       '{name}',
       ...(name ? [name] : []),
     ],
-    huntRun: ({ name }: { name?: string | null } = {}) => [
-      'hunts',
-      '{name}',
-      'run',
-      ...(name ? [name] : []),
-    ],
     huntExecutions: ({ name }: { name?: string | null } = {}) => [
       'hunts',
       '{name}',
