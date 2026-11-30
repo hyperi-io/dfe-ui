@@ -2,19 +2,22 @@ import { useDeleteRule } from '@/RulesV2/hooks/useDeleteRule';
 
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
+import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import { IconTrash } from '@repo/dfe-icons';
+import { IconExternalLink, IconTrash } from '@repo/dfe-icons';
 import { Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 
 interface DeleteRuleModalProps {
   rule: { name: string; display_name?: string | null };
+  associatedHuntCount?: number;
   onSuccess?: () => void;
   trigger?: React.ReactElement<ButtonProps>;
 }
 
 export const DeleteRuleModal = ({
   rule,
+  associatedHuntCount,
   onSuccess,
   trigger,
 }: DeleteRuleModalProps) => {
@@ -109,6 +112,22 @@ export const DeleteRuleModal = ({
           </>
         }
       >
+        <NotificationCard
+          title={`${associatedHuntCount} ${associatedHuntCount === 1 ? 'hunt is' : 'hunts are'} associated with this rule:`}
+          description="You need to remove the rule from all hunts before deleting it."
+          type="warning"
+          action={
+            <Button
+              icon={<IconExternalLink />}
+              type="default"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={`/hunts?rule=${encodeURIComponent(rule.name)}`}
+            >
+              View
+            </Button>
+          }
+        />
         <p>Are you sure you want to delete this rule?</p>
         {error && <FormNotification text={error.message} type="error" />}
       </Modal>
