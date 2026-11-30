@@ -3,9 +3,34 @@
 import { MainContentCard } from '@/core/components/ContentCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Splitter } from '@/core/components/Splitter';
-import { ListSchemasProvider } from '@/core/contexts/ListSchemasContext';
+import {
+  ListSchemasProvider,
+  useListSchemasContext,
+} from '@/core/contexts/ListSchemasContext';
 import { ListSchemaDetail } from '@/Schemas/components/ListSchemaDetail';
 import { ListSchemasTree } from '@/Schemas/components/ListSchemasTree';
+import { useEffect } from 'react';
+
+const SchemaListSceneBase = () => {
+  const { selectedSchemaPath, setSelectedSchema, data } =
+    useListSchemasContext();
+
+  useEffect(() => {
+    if (!data || !data.items.length) return;
+    if (!selectedSchemaPath) {
+      setSelectedSchema({
+        schema_path: data.items[0].name,
+        schema_version: data.items[0].current,
+      });
+    }
+  }, [data, selectedSchemaPath, setSelectedSchema]);
+  return (
+    <Splitter
+      leftPanelContent={<ListSchemasTree />}
+      rightPanelContent={<ListSchemaDetail />}
+    />
+  );
+};
 
 export const SchemaListScene = ({
   meta,
@@ -20,10 +45,7 @@ export const SchemaListScene = ({
       <RbacProtected action={RbacProtected.rbacActions.schema_read}>
         <RbacProtected.Unrestricted>
           <ListSchemasProvider schemaTypes={schemaTypes}>
-            <Splitter
-              leftPanelContent={<ListSchemasTree />}
-              rightPanelContent={<ListSchemaDetail />}
-            />
+            <SchemaListSceneBase />
           </ListSchemasProvider>
         </RbacProtected.Unrestricted>
         <RbacProtected.Restricted>
