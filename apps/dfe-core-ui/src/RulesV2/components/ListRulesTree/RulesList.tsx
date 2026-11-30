@@ -130,6 +130,7 @@ export const RulesList = ({
                 <div className="absolute top-1 right-1 flex w-0 shrink-0 gap-x-1 overflow-hidden group-hover:w-auto group-hover:overflow-visible group-focus-within:w-auto group-focus-within:overflow-visible">
                   <DeleteRuleModal
                     rule={rule}
+                    associatedHuntCount={rule.associated_hunt_count}
                     onSuccess={() => {
                       if (selectedRuleName === rule.name) {
                         setSelectedRuleName(null);

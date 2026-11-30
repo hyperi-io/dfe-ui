@@ -93,6 +93,7 @@ export const RuleDetailActionMenu = ({
       <DeleteRuleModal
         key="delete-rule"
         rule={rule}
+        associatedHuntCount={rule.associated_hunt_count}
         trigger={
           <Button
             className="flex items-center justify-start"
