@@ -11992,7 +11992,6 @@ export interface components {
          *         display_name: Human-readable label for UI display.
          *         org_ids: Tenant IDs used for ClickHouse row-level security filters.
          *         enabled: Whether this org is active.
-         *         hyperdx_team_id: dfe-hyperdx team ID for this org's connection sync.
          *         hyperdx_team_api_key_env: Environment variable name holding the org's dfe-hyperdx team API key.
          *         ch_password_env: Environment variable name holding the ClickHouse password.
          *         created_at: ISO 8601 timestamp of creation.
@@ -12013,11 +12012,6 @@ export interface components {
              * @default true
              */
             enabled: boolean;
-            /**
-             * Hyperdx Team Id
-             * @default
-             */
-            hyperdx_team_id: string;
             /**
              * Hyperdx Team Api Key Env
              * @default
