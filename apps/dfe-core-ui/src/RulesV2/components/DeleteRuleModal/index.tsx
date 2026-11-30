@@ -70,7 +70,7 @@ export const DeleteRuleModal = ({
               },
             })
           ) : (
-            <span className="bg-white rounded-full">
+            <span className="rounded-full bg-background dark:bg-dark-background">
               <Button
                 type="default"
                 shape="circle"
@@ -112,22 +112,24 @@ export const DeleteRuleModal = ({
           </>
         }
       >
-        <NotificationCard
-          title={`${associatedHuntCount} ${associatedHuntCount === 1 ? 'hunt is' : 'hunts are'} associated with this rule:`}
-          description="You need to remove the rule from all hunts before deleting it."
-          type="warning"
-          action={
-            <Button
-              icon={<IconExternalLink />}
-              type="default"
-              target="_blank"
-              rel="noopener noreferrer"
-              href={`/hunts?rule=${encodeURIComponent(rule.name)}`}
-            >
-              View
-            </Button>
-          }
-        />
+        {associatedHuntCount !== undefined && associatedHuntCount > 0 && (
+          <NotificationCard
+            title={`${associatedHuntCount} ${associatedHuntCount === 1 ? 'hunt is' : 'hunts are'} associated with this rule:`}
+            description="You need to remove the rule from all hunts before deleting it."
+            type="warning"
+            action={
+              <Button
+                icon={<IconExternalLink />}
+                type="default"
+                target="_blank"
+                rel="noopener noreferrer"
+                href={`/hunts?rule=${encodeURIComponent(rule.name)}`}
+              >
+                View
+              </Button>
+            }
+          />
+        )}
         <p>Are you sure you want to delete this rule?</p>
         {error && <FormNotification text={error.message} type="error" />}
       </Modal>

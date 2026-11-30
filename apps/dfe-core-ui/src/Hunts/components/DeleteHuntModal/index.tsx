@@ -73,7 +73,7 @@ export const DeleteHuntModal = ({
               },
             })
           ) : (
-            <span className="bg-white rounded-full">
+            <span className="rounded-full bg-background dark:bg-dark-background">
               <Button
                 type="default"
                 shape="circle"
