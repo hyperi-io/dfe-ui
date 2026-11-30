@@ -3,9 +3,10 @@ import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
 import { TRuleListItem } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
+import { DeleteRuleModal } from '@/RulesV2/components/DeleteRuleModal';
 import { IconUrgent } from '@repo/dfe-icons';
 import { Tooltip } from '@repo/dfe-shared-ui';
-import { Spin } from 'antd';
+import { App, Spin } from 'antd';
 import { EmptyList } from './EmptyList';
 import { ErrorList } from './ErrorList';
 
@@ -54,6 +55,7 @@ export const RulesList = ({
     hasFilters,
     setFilters,
   } = useListRulesContext();
+  const { notification } = App.useApp();
 
   const filtersHeight = isFiltersOpen ? 215 : 0;
   const { componentHeight } = useSetComponentHeight({
@@ -94,32 +96,52 @@ export const RulesList = ({
           const isSelected = selectedRuleName === rule.name;
           return (
             <li key={rule.name} className="w-full">
-              <button
-                type="button"
+              <div
                 className={cn(
-                  'overflow-hidden',
-                  'hover:bg-gray-100 dark:hover:bg-gray-800 w-full text-left items-center flex px-2 py-1 hover:cursor-pointer rounded-md',
+                  'group flex w-full min-w-0 items-center relative gap-1 rounded-md px-2 py-1',
+                  'hover:bg-gray-100 dark:hover:bg-gray-800',
                   isSelected && 'bg-gray-200 dark:bg-gray-700',
                 )}
-                onClick={() => setSelectedRuleName(rule.name)}
               >
-                <dl className="w-full min-w-0">
-                  <dt className="font-medium truncate flex items-center gap-2">
-                    {rule.severity && <SeverityIcon severity={rule.severity} />}{' '}
-                    {rule.display_name ?? rule.name}
-                  </dt>
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center text-left"
+                  onClick={() => setSelectedRuleName(rule.name)}
+                >
+                  <dl className="w-full min-w-0">
+                    <dt className="font-medium truncate flex items-center gap-2">
+                      {rule.severity && (
+                        <SeverityIcon severity={rule.severity} />
+                      )}{' '}
+                      {rule.display_name ?? rule.name}
+                    </dt>
 
-                  <dd
-                    className={cn(
-                      'text-[13px] capitalize truncate',
-                      rule.description && 'text-gray-500 dark:text-gray-400',
-                      !rule.description && 'text-gray-400 dark:text-gray-500',
-                    )}
-                  >
-                    {rule.description || 'No description'}
-                  </dd>
-                </dl>
-              </button>
+                    <dd
+                      className={cn(
+                        'text-[13px] capitalize truncate',
+                        rule.description && 'text-gray-500 dark:text-gray-400',
+                        !rule.description && 'text-gray-400 dark:text-gray-500',
+                      )}
+                    >
+                      {rule.description || 'No description'}
+                    </dd>
+                  </dl>
+                </button>
+                <div className="absolute top-1 right-1 flex w-0 shrink-0 gap-x-1 overflow-hidden group-hover:w-auto group-hover:overflow-visible group-focus-within:w-auto group-focus-within:overflow-visible">
+                  <DeleteRuleModal
+                    rule={rule}
+                    onSuccess={() => {
+                      if (selectedRuleName === rule.name) {
+                        setSelectedRuleName(null);
+                      }
+                      notification.success({
+                        title: `Rule ${rule.display_name ?? rule.name} deleted successfully`,
+                        placement: 'bottomLeft',
+                      });
+                    }}
+                  />
+                </div>
+              </div>
             </li>
           );
         })}
