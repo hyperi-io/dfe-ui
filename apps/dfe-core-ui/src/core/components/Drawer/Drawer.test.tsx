@@ -82,6 +82,36 @@ describe('Drawer', () => {
     expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
   });
 
+  it.each([
+    { submitOnEnter: true, submits: 1 },
+    { submitOnEnter: false, submits: 0 },
+  ])(
+    'submits on Enter with nothing focused only when asked ($submitOnEnter)',
+    async ({ submitOnEnter, submits }) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      render(
+        <App>
+          <Drawer
+            title="Edit Source"
+            open
+            onClose={vi.fn()}
+            submitOnEnter={submitOnEnter}
+          >
+            <Form onFinish={onFinish}>
+              <button type="submit">Save</button>
+            </Form>
+          </Drawer>
+        </App>,
+      );
+
+      (document.activeElement as HTMLElement | null)?.blur();
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(submits));
+    },
+  );
+
   it('counts a form edit made without typing', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -180,6 +210,40 @@ describe('Drawer', () => {
       await screen.findByRole('button', { name: 'Keep editing' }),
     );
 
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps editing on a click on the backdrop behind the warning', async () => {
+    const onClose = vi.fn();
+    const { baseElement } = renderDrawer(onClose);
+
+    edit();
+    clickMask(baseElement);
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+
+    const backdrop = document.querySelector('[data-clickaway-backdrop]');
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop as Element);
+
+    await waitFor(() => {
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps editing on Escape while the warning shows', async () => {
+    const onClose = vi.fn();
+    renderDrawer(onClose);
+
+    edit();
+    pressEscape();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+
+    pressEscape();
+
+    await waitFor(() => {
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    });
     expect(onClose).not.toHaveBeenCalled();
   });
 

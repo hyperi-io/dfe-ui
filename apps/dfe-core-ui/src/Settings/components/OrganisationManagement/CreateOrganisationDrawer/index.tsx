@@ -61,7 +61,12 @@ export const CreateOrganisationDrawer = () => {
         </RbacProtected.Restricted>
       </RbacProtected>
 
-      <Drawer title="Create Organisation" open={isOpen} onClose={close}>
+      <Drawer
+        title="Create Organisation"
+        open={isOpen}
+        onClose={close}
+        submitOnEnter
+      >
         <CreateUpdateOrganisationForm
           initialValues={{
             display_name: '',

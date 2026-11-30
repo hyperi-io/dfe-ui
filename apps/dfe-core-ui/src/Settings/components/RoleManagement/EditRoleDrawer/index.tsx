@@ -75,7 +75,12 @@ export const EditRoleDrawer = ({
         </RbacProtected.Restricted>
       </RbacProtected>
 
-      <Drawer title="Edit Role" open={open} onClose={() => setOpen(false)}>
+      <Drawer
+        title="Edit Role"
+        open={open}
+        onClose={() => setOpen(false)}
+        submitOnEnter
+      >
         <UpdateRoleForm
           onFinish={handleUpdateRole}
           role_name={role_name}

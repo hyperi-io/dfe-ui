@@ -4,8 +4,9 @@ import { FormNotification } from '@/core/components/FormNotification';
 import { useAuthMe } from '@/core/hooks/useAuthMe';
 import { useIdpReauth } from '@/core/hooks/useIdpReauth';
 import { type TReauthKind, useReauth } from '@/core/hooks/useReauth';
+import { useSubmitOnEnter } from '@/core/hooks/useSubmitOnEnter';
 import { Button, Input } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 
 type TReauthFormValues = { password: string };
 
@@ -41,6 +42,9 @@ export const ReauthPanel = ({
     },
   });
   const idp = useIdpReauth({ onGranted });
+  const passwordArea = useRef<HTMLDivElement>(null);
+  // Enter confirms from anywhere in the dialog, not only from the password field.
+  useSubmitOnEnter({ container: passwordArea, enabled: true });
 
   const handleCancel = () => {
     form.resetFields();
@@ -77,36 +81,38 @@ export const ReauthPanel = ({
   }
 
   return (
-    <Form
-      form={form}
-      name={`reauth-form-${target}`}
-      onFinish={({ password: value }) =>
-        password.mutate({ kind, password: value, target })
-      }
-    >
-      {children}
-      <Form.Item
-        name="password"
-        label="Your password"
-        rules={[{ required: true, message: 'Enter your password' }]}
+    <div ref={passwordArea} className="contents">
+      <Form
+        form={form}
+        name={`reauth-form-${target}`}
+        onFinish={({ password: value }) =>
+          password.mutate({ kind, password: value, target })
+        }
       >
-        <Input.Password autoComplete="current-password" autoFocus />
-      </Form.Item>
-      {password.error && <ApiErrorNotification error={password.error} />}
-      {changeError}
-      <Form.Item className="flex justify-end">
-        <div className="flex gap-2">
-          {cancel}
-          <Button
-            danger={danger}
-            type="primary"
-            htmlType="submit"
-            loading={password.isPending || isPending}
-          >
-            {confirmLabel ?? 'Confirm'}
-          </Button>
-        </div>
-      </Form.Item>
-    </Form>
+        {children}
+        <Form.Item
+          name="password"
+          label="Your password"
+          rules={[{ required: true, message: 'Enter your password' }]}
+        >
+          <Input.Password autoComplete="current-password" autoFocus />
+        </Form.Item>
+        {password.error && <ApiErrorNotification error={password.error} />}
+        {changeError}
+        <Form.Item className="flex justify-end">
+          <div className="flex gap-2">
+            {cancel}
+            <Button
+              danger={danger}
+              type="primary"
+              htmlType="submit"
+              loading={password.isPending || isPending}
+            >
+              {confirmLabel ?? 'Confirm'}
+            </Button>
+          </div>
+        </Form.Item>
+      </Form>
+    </div>
   );
 };

@@ -54,7 +54,14 @@ describe('ViewRoleDetails', () => {
       render(<ViewRoleDetails role_name={name} />, { wrapper });
 
       expect(await screen.findByText(scope)).toBeInTheDocument();
-      expect(screen.getByText('query:execute')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name })).toHaveAttribute(
+        'title',
+        name,
+      );
+      expect(screen.getByText('query:execute')).toHaveAttribute(
+        'title',
+        'query:execute',
+      );
       expect(screen.queryByText('Core') !== null).toBe(core);
     },
   );

@@ -50,16 +50,22 @@ export const ViewRoleDetails = ({ role_name }: { role_name: string }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="flex items-center gap-2 text-lg font-semibold">
-        {role_name}
+      <div className="flex justify-between items-center gap-4">
+        <h1
+          className="text-lg font-semibold min-w-0 truncate"
+          title={role_name}
+        >
+          {role_name}
+        </h1>
         {data.resource_type === RESOURCE_TYPES.CORE && (
-          <Tag className="m-0">Core</Tag>
+          <Tag className="m-0 shrink-0">Core</Tag>
         )}
-      </h1>
+      </div>
       {/* Baselines line each label up with the first line of its value, tags included. */}
-      <dl className="grid grid-cols-[160px_1fr] items-baseline gap-x-6 gap-y-3">
+      {/* minmax(0, 1fr): a plain 1fr column grows to its longest unbroken value and runs off the drawer. */}
+      <dl className="grid grid-cols-[160px_minmax(0,1fr)] items-baseline gap-x-6 gap-y-3">
         <dt className={dataListTermStyle}>Description:</dt>
-        <dd>{data.description || <EmptyData />}</dd>
+        <dd className="break-words">{data.description || <EmptyData />}</dd>
         <dt className={dataListTermStyle}>Scope:</dt>
         <dd>
           <Tooltip
@@ -76,7 +82,8 @@ export const ViewRoleDetails = ({ role_name }: { role_name: string }) => {
               {data.permissions.map((permission) => (
                 <li
                   key={permission}
-                  className={cn(TAG_CLASS, 'whitespace-normal break-all')}
+                  className={cn(TAG_CLASS, 'max-w-full truncate')}
+                  title={permission}
                 >
                   {permission}
                 </li>
