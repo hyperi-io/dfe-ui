@@ -41380,6 +41380,7 @@
           },
           "email": {
             "type": "string",
+            "maxLength": 254,
             "title": "Email",
             "description": "Contact email",
             "default": ""
@@ -41568,6 +41569,7 @@
           "org_ids": {
             "items": {
               "type": "string",
+              "maxLength": 128,
               "pattern": "^[^\\s,\\x00-\\x1f\\x7f](?:[^,\\x00-\\x1f\\x7f]*[^\\s,\\x00-\\x1f\\x7f])?$"
             },
             "type": "array",
@@ -41729,6 +41731,7 @@
           },
           "description": {
             "type": "string",
+            "maxLength": 512,
             "title": "Description",
             "description": "Human-readable description",
             "default": ""
@@ -47100,6 +47103,7 @@
           "org_ids": {
             "items": {
               "type": "string",
+              "maxLength": 128,
               "pattern": "^[^\\s,\\x00-\\x1f\\x7f](?:[^,\\x00-\\x1f\\x7f]*[^\\s,\\x00-\\x1f\\x7f])?$"
             },
             "type": "array",
@@ -57823,6 +57827,30 @@
               }
             ],
             "title": "Suggestion"
+          },
+          "clickhouse_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clickhouse Code",
+            "description": "ClickHouse's error code, when the message restates its error"
+          },
+          "clickhouse_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clickhouse Error",
+            "description": "ClickHouse's error name, when the message restates its error"
           }
         },
         "type": "object",
@@ -58994,6 +59022,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "maxLength": 254,
                 "minLength": 1
               },
               {
@@ -59136,6 +59165,7 @@
               {
                 "items": {
                   "type": "string",
+                  "maxLength": 128,
                   "pattern": "^[^\\s,\\x00-\\x1f\\x7f](?:[^,\\x00-\\x1f\\x7f]*[^\\s,\\x00-\\x1f\\x7f])?$"
                 },
                 "type": "array"
@@ -59170,6 +59200,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "maxLength": 254,
                 "minLength": 1
               },
               {
@@ -59357,7 +59388,8 @@
           "description": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 512
               },
               {
                 "type": "null"
