@@ -17046,6 +17046,16 @@ export interface components {
             position?: number | null;
             /** Suggestion */
             suggestion?: string | null;
+            /**
+             * Clickhouse Code
+             * @description ClickHouse's error code, when the message restates its error
+             */
+            clickhouse_code?: number | null;
+            /**
+             * Clickhouse Error
+             * @description ClickHouse's error name, when the message restates its error
+             */
+            clickhouse_error?: string | null;
         };
         /**
          * SqlValidationRequest
