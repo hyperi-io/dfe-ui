@@ -3,6 +3,16 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [1.7.48](https://github.com/hyperi-io/dfe-ui/compare/v1.7.47...v1.7.48) (2026-12-01)
+
+### What's Changed
+* fix(console): offer suggestions on open options by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/811
+* chore(dfe-engine-types): sync from dfe-engine by @hypersec-ci-bot[bot] in https://github.com/hyperi-io/dfe-ui/pull/812
+* fix(console): reset a stored option to its default by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/813
+* fix(console): show a stale revision as a conflict by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/814
+* chore(dfe-engine-types): sync from dfe-engine by @hypersec-ci-bot[bot] in https://github.com/hyperi-io/dfe-ui/pull/815
+* fix(rules): update rules, hunts and schemas from #816 by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/819
+
 ## [1.7.47](https://github.com/hyperi-io/dfe-ui/compare/v1.7.46...v1.7.47) (2026-11-27)
 
 ### What's Changed
