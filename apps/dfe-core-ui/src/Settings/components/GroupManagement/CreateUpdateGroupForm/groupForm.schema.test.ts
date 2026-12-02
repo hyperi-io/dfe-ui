@@ -66,6 +66,33 @@ describe('createGroupFormSchema source ID length', () => {
   });
 });
 
+describe('createGroupFormSchema description length', () => {
+  const descriptionMessages = (description: string) => {
+    const result = createGroupFormSchema(UNLINKED).safeParse({
+      ...BASE,
+      description,
+    });
+    if (result.success) return [];
+    return result.error.issues
+      .filter((issue) => issue.path.join('.') === 'description')
+      .map((issue) => issue.message);
+  };
+
+  test.each([
+    ['blank', ''],
+    ['exactly 512 characters', 'a'.repeat(512)],
+    ['300 emoji, 600 UTF-16 units', '\u{1F600}'.repeat(300)],
+  ])('accepts %s', (_label, description) => {
+    expect(descriptionMessages(description)).toEqual([]);
+  });
+
+  test('refuses 513 characters', () => {
+    expect(descriptionMessages('a'.repeat(513))).toEqual([
+      'Description must be 512 characters or fewer',
+    ]);
+  });
+});
+
 describe('createGroupFormSchema source provider', () => {
   test('a new source ID needs a provider', () => {
     expect(

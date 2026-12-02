@@ -81,7 +81,12 @@ export const CreateGroupDrawer = () => {
       </RbacProtected>
 
       {reauth.modal}
-      <Drawer title="Create Group" open={isOpen} onClose={closeDrawer}>
+      <Drawer
+        title="Create Group"
+        open={isOpen}
+        onClose={closeDrawer}
+        submitOnEnter
+      >
         <CreateUpdateGroupForm
           name="create-group-form"
           onFinish={handleCreateGroup}
