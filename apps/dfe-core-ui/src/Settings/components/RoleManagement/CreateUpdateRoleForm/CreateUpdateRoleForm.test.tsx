@@ -70,7 +70,7 @@ describe('CreateUpdateRoleForm name', () => {
 
 describe('CreateUpdateRoleForm description', () => {
   test.each([
-    { case: 'blank', description: '   ', refusal: 'Description is required' },
+    { case: 'blank', description: '   ', refusal: null },
     { case: '512 characters', description: 'a'.repeat(512), refusal: null },
     {
       case: '513 characters',

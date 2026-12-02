@@ -23,10 +23,10 @@ const buildFormSchema = (nameIsNew: boolean) =>
     description: z
       .string()
       .trim()
-      .min(1, { message: 'Description is required' })
       .max(MAX_ROLE_DESCRIPTION_LENGTH, {
         message: `Description must be ${MAX_ROLE_DESCRIPTION_LENGTH} characters or fewer`,
-      }),
+      })
+      .default(''),
     permissions: z
       .array(z.string())
       .min(1, { message: 'Permissions are required' }),

@@ -44,9 +44,13 @@ describe('RoleCard', () => {
       );
       expect(screen.queryByText('Scoped') !== null).toBe(scoped);
       // A clone keeps the scope and nothing can unscope it yet.
-      await userEvent.click(screen.getByRole('button', { name: 'Role actions' }));
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Role actions' }),
+      );
       expect(
-        (await screen.findByRole('button', { name: `Clone ${name}` })).hasAttribute('disabled'),
+        (
+          await screen.findByRole('button', { name: `Clone ${name}` })
+        ).hasAttribute('disabled'),
       ).toBe(scoped);
     },
   );
