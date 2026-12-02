@@ -76,7 +76,12 @@ export const EditGroupDrawer = ({ group_name }: { group_name: string }) => {
       </RbacProtected>
 
       {reauth.modal}
-      <Drawer title="Edit Group" open={open} onClose={closeDrawer}>
+      <Drawer
+        title="Edit Group"
+        open={open}
+        onClose={closeDrawer}
+        submitOnEnter
+      >
         <UpdateGroupForm
           onFinish={handleUpdateGroup}
           group_name={group_name}

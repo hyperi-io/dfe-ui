@@ -57,6 +57,7 @@ export const CreateRoleDrawer = () => {
         title="Create Custom Role"
         open={isOpen}
         onClose={() => setIsOpen(false)}
+        submitOnEnter
       >
         <CreateUpdateRoleForm
           name="create-role-form"

@@ -3,6 +3,7 @@ import { Button, Card } from 'antd';
 export const ClickawayModal = ({
   onOk,
   onCancel,
+  onOutsideClick,
   title = 'Potential data loss warning',
   message = 'Closing now may discard unsaved data.',
   confirmLabel = 'Discard',
@@ -10,6 +11,8 @@ export const ClickawayModal = ({
 }: {
   onOk: () => void;
   onCancel: () => void;
+  /** A click on the backdrop. The backdrop takes every click, so nothing behind the warning can be used while it shows. */
+  onOutsideClick?: () => void;
   title?: string;
   message?: React.ReactNode | string;
   confirmLabel?: string;
@@ -17,8 +20,10 @@ export const ClickawayModal = ({
 }) => {
   return (
     <div
-      className="cursor-not-allowed pointer-events-none bg-black/30 dark:bg-black/60 fixed h-full w-full top-0 left-0 right-0 bottom-0 flex items-center justify-center"
+      data-clickaway-backdrop
+      className="bg-black/30 dark:bg-black/60 fixed inset-0 flex items-center justify-center"
       style={{ zIndex: 2000 }}
+      onClick={onOutsideClick}
     >
       <Card
         data-clickaway-card

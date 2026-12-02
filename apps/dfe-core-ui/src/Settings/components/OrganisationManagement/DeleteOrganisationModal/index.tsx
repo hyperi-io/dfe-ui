@@ -1,3 +1,4 @@
+import { ConfirmTarget } from '@/core/components/ConfirmTarget';
 import { useDeleteOrganisation } from '@/Settings/hooks/organisations/useDeleteOrganisation';
 
 import { Modal } from '@/core/components/Modal';
@@ -75,12 +76,13 @@ export const DeleteOrganisationModal = ({
       </RbacProtected>
 
       <Modal
-        title={`Delete ${display_name}?`}
+        title="Delete organisation?"
         open={open}
         destroyOnHidden
         onCancel={close}
         footer={null}
       >
+        <ConfirmTarget name={org_name} />
         <DeleteOrganisationForm
           onConfirm={(granted) => {
             grant.current = granted;

@@ -1,3 +1,4 @@
+import { ConfirmTarget } from '@/core/components/ConfirmTarget';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useDeleteGroup } from '@/Settings/hooks/groups/useDeleteGroup';
@@ -56,12 +57,13 @@ export const DeleteGroupModal = ({ group_name }: { group_name: string }) => {
       </RbacProtected>
 
       <Modal
-        title={`Delete ${group_name}?`}
+        title="Delete group?"
         open={open}
         onCancel={close}
         footer={null}
         destroyOnHidden
       >
+        <ConfirmTarget name={group_name} />
         <DeleteGroupForm
           onConfirm={(granted) => {
             grant.current = granted;

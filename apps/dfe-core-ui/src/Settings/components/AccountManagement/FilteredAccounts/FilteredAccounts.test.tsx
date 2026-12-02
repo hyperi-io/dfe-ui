@@ -93,6 +93,24 @@ describe('FilteredAccounts', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('keeps a long name, email and username whole on hover', async () => {
+    const name = `Kaboom${'o'.repeat(80)}`;
+    const email = `kaboom${'o'.repeat(60)}@example.com`;
+    server.use(
+      API_CONFIG_MOCKS.system.organisation.get.success(),
+      API_CONFIG_MOCKS.auth.setupStatus.get.success(),
+      http.get('/api/v1/auth/accounts', () =>
+        HttpResponse.json(page('ida', { email, name })),
+      ),
+    );
+
+    render(<FilteredAccounts filter={{ org: 'acme' }} />, { wrapper });
+
+    expect(await screen.findByText(name)).toHaveAttribute('title', name);
+    expect(screen.getByText(email)).toHaveAttribute('title', email);
+    expect(screen.getByText('ida')).toHaveAttribute('title', 'ida');
+  });
+
   test('links to where the accounts are edited', async () => {
     server.use(
       API_CONFIG_MOCKS.system.organisation.get.success(),
@@ -126,6 +144,18 @@ describe('FilteredAccounts', () => {
       account: {},
       columns: ['User', 'Username', 'Groups', 'Status'],
       cell: null,
+    },
+    {
+      filter: { org: 'acme' },
+      account: { groups: ['acme-ops'] },
+      columns: ['User', 'Username', 'Groups', 'Status'],
+      cell: 'acme-ops',
+    },
+    {
+      filter: { org: 'acme' },
+      account: { groups: ['acme-ops', 'acme-dev'] },
+      columns: ['User', 'Username', 'Groups', 'Status'],
+      cell: '2 Groups',
     },
     {
       filter: { org: 'globex' },

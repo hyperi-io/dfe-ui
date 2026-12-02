@@ -109,7 +109,10 @@ export const RoleManagement = () => {
                 >
                   <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {custom.visible.map((role) => (
-                      <li key={role.name.replaceAll(' ', '-')}>
+                      <li
+                        key={role.name.replaceAll(' ', '-')}
+                        className="min-w-0"
+                      >
                         <RoleCard role={role} />
                       </li>
                     ))}
@@ -185,7 +188,10 @@ export const RoleManagement = () => {
                 >
                   <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {core.visible.map((role) => (
-                      <li key={role.name.replaceAll(' ', '-')}>
+                      <li
+                        key={role.name.replaceAll(' ', '-')}
+                        className="min-w-0"
+                      >
                         <RoleCard role={role} />
                       </li>
                     ))}

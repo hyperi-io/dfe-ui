@@ -8,12 +8,13 @@ import { useFetchAccountDetail } from '@/Settings/hooks/accounts/useFetchAccount
 import { TAccountUpdateRequestBody } from '@/Settings/hooks/accounts/useUpdateAccount/types';
 import { Button, Spin } from 'antd';
 import { type ReactNode, useMemo } from 'react';
+import { EMAIL_SCHEMA } from '@/core/validationSchemas/utils';
 import z from 'zod';
 
 const buildFormSchema = (nameRequired: boolean) =>
   z.object({
     username: z.string().min(1, { message: 'Username is required' }),
-    email: z.email({ message: 'Valid email is required' }),
+    email: EMAIL_SCHEMA,
     phone: z.string().optional().nullable(),
     name: accountNameSchema(nameRequired),
   });

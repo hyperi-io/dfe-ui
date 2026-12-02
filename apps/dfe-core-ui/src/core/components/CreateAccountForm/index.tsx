@@ -16,7 +16,10 @@ import { TAccountCreateRequestBody } from '@/core/hooks/useCreateAccount/types';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { accountNameSchema } from '@/core/validationSchemas/accountName.schema';
 import { newPasswordSchema } from '@/core/validationSchemas/password.schema';
-import { STORE_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
+import {
+  EMAIL_SCHEMA,
+  STORE_NAME_VALIDATOR,
+} from '@/core/validationSchemas/utils';
 import { Button, Tabs } from 'antd';
 import { useState } from 'react';
 import z from 'zod';
@@ -33,7 +36,7 @@ const formSchema = z.object({
     }),
   password: newPasswordSchema,
   groups: z.array(z.string()).optional(),
-  email: z.email({ message: 'Valid email is required' }),
+  email: EMAIL_SCHEMA,
   phone: z.string().optional().nullable(),
   name: accountNameSchema(true),
   org: z.string().optional().nullable(),

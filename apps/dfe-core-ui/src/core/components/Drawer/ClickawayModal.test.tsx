@@ -4,15 +4,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { ClickawayModal } from './ClickawayModal';
 
 describe('ClickawayModal', () => {
-  it('lets the backdrop pass clicks through while the card stays clickable', () => {
+  it('takes clicks on the backdrop itself, not on the page behind it', async () => {
+    const user = userEvent.setup();
+    const onOutsideClick = vi.fn();
     const { container } = render(
-      <ClickawayModal onOk={vi.fn()} onCancel={vi.fn()} />,
+      <ClickawayModal
+        onOk={vi.fn()}
+        onCancel={vi.fn()}
+        onOutsideClick={onOutsideClick}
+      />,
     );
 
-    expect(container.firstChild).toHaveClass('pointer-events-none');
-    expect(
-      screen.getByText('Potential data loss warning').closest('.ant-card'),
-    ).toHaveClass('pointer-events-auto');
+    expect(container.firstChild).not.toHaveClass('pointer-events-none');
+    await user.click(screen.getByText('Potential data loss warning'));
+    expect(onOutsideClick).not.toHaveBeenCalled();
+    await user.click(container.firstChild as HTMLElement);
+    expect(onOutsideClick).toHaveBeenCalledTimes(1);
   });
 
   it('calls onCancel when Keep editing is clicked', async () => {

@@ -27,12 +27,12 @@ export const SectionCard = ({
         className,
       )}
     >
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center gap-4">
         {/* Both, not either: `title || description` short-circuited on the title
             and dropped every description a titled section carried. Callers own
             their own heading element, so the title renders as supplied. */}
         {(title || description) && (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1 min-w-0">
             <span
               className={cn(
                 'flex items-center gap-2 font-semibold',

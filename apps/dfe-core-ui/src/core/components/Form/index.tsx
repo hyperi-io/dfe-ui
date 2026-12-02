@@ -9,7 +9,8 @@ import {
   type FormItemProps,
   type FormProps,
 } from 'antd';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { DrawerChangeContext } from '@/core/components/Drawer/DrawerChangeContext';
+import { type ReactNode, useContext, useEffect, useRef } from 'react';
 
 const zodRequiredFromRules = (
   name: FormItemProps['name'],
@@ -72,9 +73,11 @@ const FormWrapper = ({
   className,
   layout = 'vertical',
   children,
+  onValuesChange,
   ...rest
 }: FormProps) => {
   const formRef = useRef<FormInstance & { nativeElement?: HTMLElement }>(null);
+  const markDrawerChanged = useContext(DrawerChangeContext);
 
   useEffect(() => {
     const root = formRef.current?.nativeElement;
@@ -92,6 +95,11 @@ const FormWrapper = ({
         className,
       )}
       {...rest}
+      // Fires on every user edit, a removed tag or a flipped switch included.
+      onValuesChange={(changedValues, allValues) => {
+        markDrawerChanged?.();
+        onValuesChange?.(changedValues, allValues);
+      }}
     >
       {children as ReactNode}
     </AntdForm>

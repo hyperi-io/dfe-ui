@@ -1,12 +1,16 @@
+import { useSubmitOnEnter } from '@/core/hooks/useSubmitOnEnter';
 import { cn } from '@/core/utils/style';
 import {
   Modal as AntdModal,
   Button,
   type ModalProps as AntdModalProps,
 } from 'antd';
+import { useRef } from 'react';
 
 interface ModalProps extends AntdModalProps {
   onClose?: () => void;
+  /** Enter anywhere in the open modal submits its form, as Enter in a field does. */
+  submitOnEnter?: boolean;
 }
 
 export const Modal = ({
@@ -15,8 +19,15 @@ export const Modal = ({
   onCancel,
   children,
   className,
+  submitOnEnter = false,
   ...props
 }: ModalProps) => {
+  const body = useRef<HTMLDivElement>(null);
+  useSubmitOnEnter({
+    container: body,
+    enabled: Boolean(open) && submitOnEnter,
+  });
+
   const handleClose: AntdModalProps['onCancel'] = (event) => {
     event?.preventDefault();
     event?.stopPropagation();
@@ -44,7 +55,10 @@ export const Modal = ({
       open={open}
       onCancel={handleClose}
     >
-      <div className={cn('flex flex-start flex-col gap-y-2 mt-4', className)}>
+      <div
+        ref={body}
+        className={cn('flex flex-start flex-col gap-y-2 mt-4', className)}
+      >
         {children}
       </div>
     </AntdModal>

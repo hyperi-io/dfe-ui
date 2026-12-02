@@ -3,6 +3,9 @@ import z from 'zod';
 
 const SOURCE_ID_MAX_LENGTH = 512;
 
+/** The engine's cap (api/v1/account_groups.py _DESCRIPTION_MAX_LENGTH). */
+const DESCRIPTION_MAX_LENGTH = 512;
+
 export type GroupSourceLink = {
   source_id: string;
   source_provider: string;
@@ -25,7 +28,12 @@ export const createGroupFormSchema = (stored: GroupSourceLink) =>
           message: STORE_NAME_VALIDATOR.message('Name'),
         }),
       // Defaulted fields are optional, so the form marks no asterisk on them.
-      description: z.string().default(''),
+      description: z
+        .string()
+        .refine((v) => codePointLength(v) <= DESCRIPTION_MAX_LENGTH, {
+          message: `Description must be ${DESCRIPTION_MAX_LENGTH} characters or fewer`,
+        })
+        .default(''),
       roles: z.array(z.string()).min(1, { message: 'Roles are required' }),
       members: z.array(z.string()).optional(),
       source_id: z.string().default(''),

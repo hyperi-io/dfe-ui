@@ -70,6 +70,7 @@ export const EditOrganisationDrawer = ({
       },
     });
   };
+
   return (
     <>
       {contextHolder}
@@ -98,7 +99,12 @@ export const EditOrganisationDrawer = ({
         </RbacProtected.Restricted>
       </RbacProtected>
 
-      <Drawer title="Edit Organisation" open={open} onClose={close}>
+      <Drawer
+        title="Edit Organisation"
+        open={open}
+        onClose={close}
+        submitOnEnter
+      >
         <CreateUpdateOrganisationForm
           initialValues={{
             ...organisation,

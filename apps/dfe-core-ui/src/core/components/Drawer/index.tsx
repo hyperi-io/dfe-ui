@@ -4,9 +4,11 @@ import {
   Button,
   type DrawerProps as AntdDrawerProps,
 } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSubmitOnEnter } from '@/core/hooks/useSubmitOnEnter';
 import { ClickawayModal } from './ClickawayModal';
+import { DrawerChangeContext } from './DrawerChangeContext';
 
 interface DrawerProps extends AntdDrawerProps {
   onClose?: () => void;
@@ -22,6 +24,8 @@ interface DrawerProps extends AntdDrawerProps {
     cancelLabel?: string;
   };
   onOk?: () => void;
+  /** Enter anywhere in the open drawer submits its form, as Enter in a field does. */
+  submitOnEnter?: boolean;
 }
 
 /** For a drawer opening on Tabs: the tab bar brings 12px of its own, so the body's top padding drops to 12px. */
@@ -51,11 +55,28 @@ export const Drawer = ({
     title: 'Potential data loss warning',
   },
   onClose,
+  submitOnEnter = false,
   title,
   ...props
 }: DrawerProps) => {
+  const body = useRef<HTMLDivElement>(null);
   const confirmOpenRef = useRef(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  // Set by an edit since the drawer opened: a form value, or typing in any field or editor.
+  const changed = useRef(false);
+  const markChanged = useCallback(() => {
+    changed.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (props.open) changed.current = false;
+  }, [props.open]);
+
+  // Opening leaves focus on the button behind the drawer, so Enter is caught on the document. The warning pauses it.
+  useSubmitOnEnter({
+    container: body,
+    enabled: Boolean(props.open) && submitOnEnter && !isConfirmOpen,
+  });
 
   const closeConfirm = () => {
     confirmOpenRef.current = false;
@@ -67,14 +88,19 @@ export const Drawer = ({
     onClose?.();
   };
 
-  const requestClose = (isMaskClick: boolean) => {
-    if (!preventClickaway.enabled) {
+  const requestClose = (via: 'button' | 'escape' | 'mask') => {
+    // An explicit warning is about more than edits, so it shows whether or not anything changed.
+    const nothingToLose = !preventClickaway.explicit && !changed.current;
+    if (!preventClickaway.enabled || nothingToLose) {
       closeDrawer();
       return;
     }
 
-    if (isMaskClick && confirmOpenRef.current && !preventClickaway.explicit) {
-      closeDrawer();
+    // With the warning open, Escape keeps editing, and so does a click outside unless the warning must be answered. Only its confirm action closes.
+    if (confirmOpenRef.current) {
+      const keepEditing =
+        via === 'escape' || (via === 'mask' && !preventClickaway.explicit);
+      if (keepEditing) closeConfirm();
       return;
     }
 
@@ -84,8 +110,13 @@ export const Drawer = ({
 
   const handleClose: AntdDrawerProps['onClose'] = (event) => {
     const target = 'target' in event ? event.target : null;
-    const fromCloseControl = isDrawerCloseControl(target);
-    requestClose(event.type === 'click' && !fromCloseControl);
+    if (event.type === 'keydown') {
+      requestClose('escape');
+    } else if (event.type === 'click' && !isDrawerCloseControl(target)) {
+      requestClose('mask');
+    } else {
+      requestClose('button');
+    }
   };
 
   useEffect(() => {
@@ -138,7 +169,7 @@ export const Drawer = ({
             onClick={(event) => {
               event.stopPropagation();
               if (preventClickaway.enabled && preventClickaway.explicit) {
-                requestClose(false);
+                requestClose('button');
                 return;
               }
               closeDrawer();
@@ -147,12 +178,21 @@ export const Drawer = ({
         }
         footer={null}
       >
-        {children}
+        <DrawerChangeContext.Provider value={markChanged}>
+          {/* `contents` keeps the wrapper out of the layout. Native input events catch editors outside a form. */}
+          <div ref={body} className="contents" onInput={markChanged}>
+            {children}
+          </div>
+        </DrawerChangeContext.Provider>
         {isConfirmOpen &&
           createPortal(
             <ClickawayModal
               onOk={closeDrawer}
               onCancel={closeConfirm}
+              // An explicit warning has to be answered, so a click outside it does nothing.
+              onOutsideClick={
+                preventClickaway.explicit ? undefined : closeConfirm
+              }
               title={preventClickaway.title}
               message={preventClickaway.message}
               confirmLabel={preventClickaway.confirmLabel}

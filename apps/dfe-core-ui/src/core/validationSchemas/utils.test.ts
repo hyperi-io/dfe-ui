@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   APP_FILENAME_VALIDATOR,
   DESTINATION_NAME_VALIDATOR,
+  EMAIL_SCHEMA,
   FIELD_MAP_STANDARD_VALIDATOR,
   GITOPS_NAME_VALIDATOR,
   LIBRARY_TOKEN_VALIDATOR,
@@ -53,6 +54,24 @@ describe('ORG_NAME_VALIDATOR (orgs/models.py ORG_NAME_PATTERN)', () => {
     ['a', 'Acme', 'acme-corp', 'acme.eu', 'acme_1', 'a'.repeat(129)],
     ['', '-acme', '.acme', '_acme', 'acme corp', 'acme/eu', 'acme\n'],
   );
+});
+
+describe('EMAIL_SCHEMA (api/v1/accounts.py MAX_EMAIL_LENGTH)', () => {
+  const domain = '@example.com';
+  test.each([
+    ['ida@example.com', null],
+    [`${'a'.repeat(254 - domain.length)}${domain}`, null],
+    ['not-an-email', 'Valid email is required'],
+    [
+      `${'a'.repeat(255 - domain.length)}${domain}`,
+      'Email must be 254 characters or fewer',
+    ],
+  ])('judges %j', (email, refusal) => {
+    const result = EMAIL_SCHEMA.safeParse(email);
+    expect(result.success ? null : result.error.issues[0]?.message).toBe(
+      refusal,
+    );
+  });
 });
 
 describe('RULE_HUNT_NAME_VALIDATOR (openapi.json RuleCreateRequest.name)', () => {

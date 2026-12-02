@@ -108,7 +108,7 @@ export const OrganisationManagement = () => {
                 >
                   <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {visibleOrganisations.map((organisation) => (
-                      <li key={organisation.name}>
+                      <li key={organisation.name} className="min-w-0">
                         <OrganisationCard organisation={organisation} />
                       </li>
                     ))}

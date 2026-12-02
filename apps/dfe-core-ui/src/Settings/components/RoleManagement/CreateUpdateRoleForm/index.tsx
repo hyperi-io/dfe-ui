@@ -7,6 +7,9 @@ import { Button, Input } from 'antd';
 import { useMemo } from 'react';
 import z from 'zod';
 
+/** The engine's cap (api/v1/roles.py MAX_ROLE_DESCRIPTION_LENGTH). */
+const MAX_ROLE_DESCRIPTION_LENGTH = 512;
+
 const requiredName = z.string().min(1, { message: 'Name is required' });
 
 // The engine checks the name on create only, so an existing role's locked name stays unchecked.
@@ -17,7 +20,13 @@ const newName = requiredName.refine((v) => STORE_NAME_VALIDATOR.regex.test(v), {
 const buildFormSchema = (nameIsNew: boolean) =>
   z.object({
     name: nameIsNew ? newName : requiredName,
-    description: z.string().min(1, { message: 'Description is required' }),
+    description: z
+      .string()
+      .trim()
+      .max(MAX_ROLE_DESCRIPTION_LENGTH, {
+        message: `Description must be ${MAX_ROLE_DESCRIPTION_LENGTH} characters or fewer`,
+      })
+      .default(''),
     permissions: z
       .array(z.string())
       .min(1, { message: 'Permissions are required' }),

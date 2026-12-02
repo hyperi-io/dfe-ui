@@ -41,7 +41,11 @@ describe('ViewOrganisationDetail', () => {
         wrapper,
       });
 
-      expect(await screen.findByText(`${org}-eu`)).toBeInTheDocument();
+      expect(await screen.findByText(`${org}-eu`)).toHaveAttribute(
+        'title',
+        `${org}-eu`,
+      );
+      expect(screen.getByText('Shown')).toHaveAttribute('title', 'Shown');
       // Which organisation is yours arrives on its own request.
       await waitFor(() =>
         expect(

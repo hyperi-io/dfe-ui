@@ -38,7 +38,11 @@ export const RoleCard = ({ role }: { role: TRoleListItem }) => {
                   />,
                 ]
               : []),
-            <CloneRoleModal key="clone-role" role_name={role.name} />,
+            <CloneRoleModal
+              key="clone-role"
+              role_name={role.name}
+              scoped={isOrgScoped(role)}
+            />,
             ...(!isCoreRole
               ? [
                   <DeleteRoleModal
@@ -51,7 +55,8 @@ export const RoleCard = ({ role }: { role: TRoleListItem }) => {
           ]}
         />
 
-        <h3 className="font-medium flex items-center gap-2">
+        {/* pr-8 keeps a long name clear of the actions button in the corner. */}
+        <h3 className="font-medium flex items-center gap-2 min-w-0 pr-8">
           {isCoreRole && (
             <Tooltip
               destroyOnHidden
@@ -64,19 +69,24 @@ export const RoleCard = ({ role }: { role: TRoleListItem }) => {
                 </>
               }
             >
-              <span className="bg-brand-primary dark:bg-secondary rounded-full p-1 text-white text-xs">
+              <span className="shrink-0 bg-brand-primary dark:bg-secondary rounded-full p-1 text-white text-xs">
                 <IconLockFilled />
               </span>
             </Tooltip>
           )}
-          {role.name}
+          <span className="min-w-0 truncate" title={role.name}>
+            {role.name}
+          </span>
           {isOrgScoped(role) && (
             <Tooltip destroyOnHidden title={ORG_SCOPED_HELP}>
-              <Tag className="m-0">Scoped</Tag>
+              <Tag className="m-0 shrink-0">Scoped</Tag>
             </Tooltip>
           )}
         </h3>
-        <p className="text-sm text-foreground/50 dark:text-dark-foreground/50">
+        <p
+          className="truncate text-sm text-foreground/50 dark:text-dark-foreground/50"
+          title={role.description}
+        >
           {role.description}
         </p>
         <ul className="flex flex-wrap gap-2 w-full overflow-hidden max-h-12 relative mt-1">

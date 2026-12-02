@@ -67,3 +67,42 @@ describe('CreateUpdateRoleForm name', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('CreateUpdateRoleForm description', () => {
+  test.each([
+    { case: 'blank', description: '   ', refusal: null },
+    { case: '512 characters', description: 'a'.repeat(512), refusal: null },
+    {
+      case: '513 characters',
+      description: 'a'.repeat(513),
+      refusal: 'Description must be 512 characters or fewer',
+    },
+  ])('judges a $case description', async ({ description, refusal }) => {
+    const onFinish = vi.fn();
+    render(
+      <CreateUpdateRoleForm
+        name="update-role"
+        onFinish={onFinish}
+        error={null}
+        isPending={false}
+        disabledFields={{ name: true }}
+        initialValues={{
+          name: 'auditor',
+          description,
+          permissions: ['rules:read'],
+        }}
+        buttonLabel="Update Role"
+      />,
+      { wrapper },
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update Role' }));
+
+    if (refusal) {
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+      expect(onFinish).not.toHaveBeenCalled();
+    } else {
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    }
+  });
+});

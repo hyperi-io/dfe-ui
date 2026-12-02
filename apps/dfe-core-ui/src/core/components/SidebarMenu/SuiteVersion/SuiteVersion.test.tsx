@@ -59,9 +59,31 @@ describe('SuiteVersion', () => {
     name: string;
     apps: Record<string, string>;
     ui?: string | null;
+    consoleVersion?: string;
     lines: string[];
     absent: string[];
   }>([
+    {
+      name: 'hides the dfe-ui pin when the console runs that build',
+      apps: { 'dfe-ui': 'v1.20.0@sha256:abc' },
+      consoleVersion: '1.20.0',
+      lines: ['console v1.20.0'],
+      absent: ['dfe-ui v1.20.0', 'ui v1.20.0'],
+    },
+    {
+      name: 'hides the ui pin when the console runs that build',
+      apps: { 'dfe-receiver': '1.4.0' },
+      consoleVersion: 'v1.20.0',
+      lines: ['console v1.20.0', 'dfe-receiver v1.4.0'],
+      absent: ['ui v1.20.0'],
+    },
+    {
+      name: 'shows the ui pin beside a console build that differs',
+      apps: { 'dfe-receiver': '1.4.0' },
+      consoleVersion: '1.21.0-dev',
+      lines: ['ui v1.20.0', 'console v1.21.0-dev'],
+      absent: [],
+    },
     {
       name: 'names the ui once when the apps map already pins dfe-ui',
       apps: { 'dfe-ui': 'v1.20.0@sha256:abc' },
@@ -81,32 +103,42 @@ describe('SuiteVersion', () => {
       absent: ['ui v1.20.0', 'dfe-ui v1.20.0'],
       ui: null,
     },
-  ])('$name', async ({ apps, lines, absent, ui = 'v1.20.0@sha256:abc' }) => {
-    server.use(
-      API_CONFIG_MOCKS.system.version.get.success({
-        mockedResponse: {
-          stack: '2.2.0-rc.13',
-          engine: '1.19.12',
-          schemas: '1.9.4',
-          ui,
-          source: 'deploy-repo',
-          python_version: '3.12.12',
-          apps,
-        },
-      }),
-    );
+  ])(
+    '$name',
+    async ({
+      apps,
+      consoleVersion,
+      lines,
+      absent,
+      ui = 'v1.20.0@sha256:abc',
+    }) => {
+      if (consoleVersion) process.env.NEXT_PUBLIC_APP_VERSION = consoleVersion;
+      server.use(
+        API_CONFIG_MOCKS.system.version.get.success({
+          mockedResponse: {
+            stack: '2.2.0-rc.13',
+            engine: '1.19.12',
+            schemas: '1.9.4',
+            ui,
+            source: 'deploy-repo',
+            python_version: '3.12.12',
+            apps,
+          },
+        }),
+      );
 
-    const user = userEvent.setup();
-    renderSuiteVersion();
-    await user.hover(await screen.findByText('2.2.0-rc.13'));
+      const user = userEvent.setup();
+      renderSuiteVersion();
+      await user.hover(await screen.findByText('2.2.0-rc.13'));
 
-    for (const line of lines) {
-      expect(await screen.findByText(line)).toBeInTheDocument();
-    }
-    for (const line of absent) {
-      expect(screen.queryByText(line)).not.toBeInTheDocument();
-    }
-  });
+      for (const line of lines) {
+        expect(await screen.findByText(line)).toBeInTheDocument();
+      }
+      for (const line of absent) {
+        expect(screen.queryByText(line)).not.toBeInTheDocument();
+      }
+    },
+  );
 
   // Without a deploy repo there is no stack to name, so the engine is the answer.
   it('falls back to the engine version when nothing pins a stack', async () => {

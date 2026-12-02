@@ -1,3 +1,4 @@
+import { CardTitle } from '@/core/components/CardTitle';
 import { Drawer } from '@/core/components/Drawer';
 import { PopoverMenu } from '@/core/components/PopoverMenu';
 import { ProviderBadge } from '@/Settings/components/AccountManagement/ProviderBadge';
@@ -61,12 +62,7 @@ export const CustomerProvidersCard = ({
         <span className="w-12 h-12 rounded-full overflow-hidden flex items-center justify-center bg-brand-primary dark:bg-secondary">
           <p className="text-white text-sm">{label.charAt(0).toUpperCase()}</p>
         </span>
-        <div className="flex flex-col items-center">
-          <h3 className="font-medium break-words">{label}</h3>
-          <p className="text-xs text-foreground/50 dark:text-dark-foreground/50">
-            {org}
-          </p>
-        </div>
+        <CardTitle name={label} subtitle={org} />
         <ul className="flex flex-wrap items-center justify-center gap-1">
           <li className={TAG_CLASS}>
             {`${providers.length} ${providers.length === 1 ? 'provider' : 'providers'}`}

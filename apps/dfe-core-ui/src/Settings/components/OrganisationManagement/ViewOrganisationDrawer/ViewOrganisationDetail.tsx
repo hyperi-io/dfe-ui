@@ -59,28 +59,36 @@ export const ViewOrganisationDetail = ({
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-between">
-        <h1 className="flex items-center gap-2 text-lg font-semibold">
+      <div className="flex justify-between items-center gap-4">
+        <h1
+          className="text-lg font-semibold min-w-0 truncate"
+          title={organisationDetail.display_name}
+        >
           {organisationDetail.display_name}
+        </h1>
+        <div className="flex items-center gap-2 shrink-0">
           {isYours && (
             <Tag color="blue" className="m-0">
               Your organisation
             </Tag>
           )}
-        </h1>
-        <Tooltip
-          destroyOnHidden
-          title={formatDateToString(organisationDetail.updated_at)}
-        >
-          <p className="flex items-center text-xs bg-foreground/10 dark:bg-dark-foreground/10 rounded-full px-4 py-1">
-            Updated {formatDateXAgo(organisationDetail.updated_at)}
-          </p>
-        </Tooltip>
+          <Tooltip
+            destroyOnHidden
+            title={formatDateToString(organisationDetail.updated_at)}
+          >
+            <p className="flex items-center whitespace-nowrap text-xs bg-foreground/10 dark:bg-dark-foreground/10 rounded-full px-4 py-1">
+              Updated {formatDateXAgo(organisationDetail.updated_at)}
+            </p>
+          </Tooltip>
+        </div>
       </div>
       {/* Baselines line each label up with the first line of its value, tags included. */}
-      <dl className="grid grid-cols-[160px_1fr] items-baseline gap-x-6 gap-y-3">
+      {/* minmax(0, 1fr): a plain 1fr column grows to its longest unbroken value and runs off the drawer. */}
+      <dl className="grid grid-cols-[160px_minmax(0,1fr)] items-baseline gap-x-6 gap-y-3">
         <dt className={dataListTermStyle}>Organisation Name:</dt>
-        <dd>{org_name}</dd>
+        <dd className="truncate" title={org_name}>
+          {org_name}
+        </dd>
         {/* Your organisation cannot be disabled, so it has no status to show. */}
         {yours && !isYours && (
           <>
@@ -91,13 +99,14 @@ export const ViewOrganisationDetail = ({
         <dt className={dataListTermStyle}>Created At:</dt>
         <dd>{formatDateToString(organisationDetail.created_at)}</dd>
         <dt className={dataListTermStyle}>Organisation IDs:</dt>
-        <dd>
+        <dd className="min-w-0">
           {organisationDetail.org_ids?.length > 0 ? (
             <ul className="flex flex-wrap items-center gap-2">
               {organisationDetail.org_ids.map((org_id) => (
                 <li
                   key={org_id}
-                  className={cn(TAG_CLASS, 'whitespace-normal break-all')}
+                  className={cn(TAG_CLASS, 'max-w-full truncate')}
+                  title={org_id}
                 >
                   {org_id}
                 </li>

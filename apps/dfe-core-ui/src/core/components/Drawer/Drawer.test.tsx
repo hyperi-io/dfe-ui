@@ -5,15 +5,19 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { Form } from '@/core/components/Form';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
+import { App, Switch } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 import { Drawer } from '.';
+
+const WARNING = 'Closing now may discard unsaved data.';
 
 const renderDrawer = (onClose: () => void) =>
   render(
     <App>
       <Drawer title="Edit Source" open onClose={onClose}>
+        <input aria-label="Name" />
         <p>body</p>
       </Drawer>
     </App>,
@@ -24,6 +28,12 @@ const clickMask = (container: HTMLElement) => {
   expect(mask).not.toBeNull();
   fireEvent.click(mask as Element);
 };
+
+const edit = () =>
+  fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'x' } });
+
+const pressEscape = () =>
+  fireEvent.keyDown(document, { key: 'Escape', keyCode: 27 });
 
 describe('Drawer', () => {
   // The close control lives in `extra`, so antd's own onClose has to be wired
@@ -48,16 +58,80 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('warns on Escape when clickaway protection is on', async () => {
+  it('warns on Escape after an edit', async () => {
     const onClose = vi.fn();
     renderDrawer(onClose);
 
-    fireEvent.keyDown(document, { key: 'Escape', keyCode: 27 });
+    edit();
+    pressEscape();
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(
-      await screen.findByText('Closing now may discard unsaved data.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+  });
+
+  it.each([
+    { how: 'mask', close: clickMask },
+    { how: 'Escape', close: pressEscape },
+  ])('closes on $how with nothing edited', ({ close }) => {
+    const onClose = vi.fn();
+    const { baseElement } = renderDrawer(onClose);
+
+    close(baseElement);
+
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { submitOnEnter: true, submits: 1 },
+    { submitOnEnter: false, submits: 0 },
+  ])(
+    'submits on Enter with nothing focused only when asked ($submitOnEnter)',
+    async ({ submitOnEnter, submits }) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      render(
+        <App>
+          <Drawer
+            title="Edit Source"
+            open
+            onClose={vi.fn()}
+            submitOnEnter={submitOnEnter}
+          >
+            <Form onFinish={onFinish}>
+              <button type="submit">Save</button>
+            </Form>
+          </Drawer>
+        </App>,
+      );
+
+      (document.activeElement as HTMLElement | null)?.blur();
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(submits));
+    },
+  );
+
+  it('counts a form edit made without typing', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { baseElement } = render(
+      <App>
+        <Drawer title="Edit Source" open onClose={onClose}>
+          <Form>
+            <Form.Item name="enabled" valuePropName="checked">
+              <Switch aria-label="Enabled" />
+            </Form.Item>
+          </Form>
+        </Drawer>
+      </App>,
+    );
+
+    await user.click(screen.getByRole('switch', { name: 'Enabled' }));
+    clickMask(baseElement);
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
   });
 
   it('names its close button for assistive tech', async () => {
@@ -102,16 +176,15 @@ describe('Drawer', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('warns about data loss when the mask is clicked', async () => {
+  it('warns about data loss when the mask is clicked after an edit', async () => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);
 
+    edit();
     clickMask(baseElement);
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(
-      await screen.findByText('Closing now may discard unsaved data.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
   });
 
   it('closes after confirming a mask click', async () => {
@@ -119,6 +192,7 @@ describe('Drawer', () => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);
 
+    edit();
     clickMask(baseElement);
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
 
@@ -130,6 +204,7 @@ describe('Drawer', () => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);
 
+    edit();
     clickMask(baseElement);
     await user.click(
       await screen.findByRole('button', { name: 'Keep editing' }),
@@ -138,23 +213,54 @@ describe('Drawer', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('closes the drawer and warning on a second mask click', async () => {
+  it('keeps editing on a click on the backdrop behind the warning', async () => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);
 
+    edit();
     clickMask(baseElement);
-    expect(
-      await screen.findByText('Closing now may discard unsaved data.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
 
-    clickMask(baseElement);
+    const backdrop = document.querySelector('[data-clickaway-backdrop]');
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop as Element);
 
-    expect(onClose).toHaveBeenCalled();
     await waitFor(() => {
-      expect(
-        screen.queryByText('Closing now may discard unsaved data.'),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
     });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps editing on Escape while the warning shows', async () => {
+    const onClose = vi.fn();
+    renderDrawer(onClose);
+
+    edit();
+    pressEscape();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+
+    pressEscape();
+
+    await waitFor(() => {
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps editing on a click outside the warning', async () => {
+    const onClose = vi.fn();
+    const { baseElement } = renderDrawer(onClose);
+
+    edit();
+    clickMask(baseElement);
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+
+    clickMask(baseElement);
+
+    await waitFor(() => {
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    });
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('requires the warning confirm action when close is explicit', async () => {
@@ -207,17 +313,14 @@ describe('Drawer', () => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);
 
+    edit();
     clickMask(baseElement);
-    expect(
-      await screen.findByText('Closing now may discard unsaved data.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('body'));
 
     await waitFor(() => {
-      expect(
-        screen.queryByText('Closing now may discard unsaved data.'),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
     });
     expect(onClose).not.toHaveBeenCalled();
   });

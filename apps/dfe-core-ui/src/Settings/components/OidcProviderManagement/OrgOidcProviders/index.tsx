@@ -89,7 +89,7 @@ export const OrgOidcProviders = ({
           {held.length > 0 && (
             <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {held.map((provider) => (
-                <li key={provider.name}>
+                <li key={provider.name} className="min-w-0">
                   <OidcProviderCard
                     oidcProvider={provider}
                     readOnly={readOnly}

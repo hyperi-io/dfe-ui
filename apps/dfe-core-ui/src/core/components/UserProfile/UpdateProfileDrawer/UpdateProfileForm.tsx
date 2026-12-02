@@ -7,11 +7,12 @@ import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { accountNameSchema } from '@/core/validationSchemas/accountName.schema';
 import { App, Button, Input, Spin } from 'antd';
 import { useMemo } from 'react';
+import { EMAIL_SCHEMA } from '@/core/validationSchemas/utils';
 import z from 'zod';
 
 const buildFormSchema = (nameRequired: boolean) =>
   z.object({
-    email: z.email({ message: 'Valid email is required' }),
+    email: EMAIL_SCHEMA,
     phone: z.string().optional().nullable(),
     name: accountNameSchema(nameRequired),
   });

@@ -47,7 +47,8 @@ describe('DeleteGroupModal', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Delete analysts' }),
     );
-    expect(await screen.findByText('Delete analysts?')).toBeInTheDocument();
+    expect(await screen.findByText('Delete group?')).toBeInTheDocument();
+    expect(screen.getByText('analysts')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Your password'), 'pw');

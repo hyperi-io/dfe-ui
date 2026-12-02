@@ -64,6 +64,19 @@ const GLOBEX = {
 } as TOrganisationListSummary;
 
 describe('EditOrganisationDrawer', () => {
+  test('saves on Enter with no field focused', async () => {
+    const user = userEvent.setup();
+    render(<EditOrganisationDrawer organisation={GLOBEX} />, { wrapper });
+
+    await user.click(screen.getByRole('button', { name: 'Edit Globex' }));
+    await screen.findByRole('button', { name: 'Save' });
+    // Opening leaves focus on the button behind the drawer.
+    await user.keyboard('{Enter}');
+
+    // The test engine refuses the save, which shows it was sent.
+    expect(await screen.findByText(REFUSAL)).toBeInTheDocument();
+  });
+
   test('drops a refusal once the drawer is closed', async () => {
     const user = userEvent.setup();
     render(<EditOrganisationDrawer organisation={GLOBEX} />, { wrapper });
