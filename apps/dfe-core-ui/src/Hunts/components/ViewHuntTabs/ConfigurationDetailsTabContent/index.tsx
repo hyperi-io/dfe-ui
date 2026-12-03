@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 
 const dataListTermStyle =
   'font-medium text-foreground/40 dark:text-dark-foreground/40';
-const mutedStyle = 'text-foreground-muted dark:text-dark-foreground-muted';
+const mutedStyle = 'text-foreground/60 dark:text-dark-foreground/60';
 const EmptyData = ({ text = 'None' }: { text?: string }) => (
   <span className={mutedStyle}>{text}</span>
 );
@@ -97,7 +97,11 @@ export const ConfigurationDetailsTabContent = ({
         <dd>{log_buffer ? log_buffer : <EmptyData />}</dd>
         <dt className={dataListTermStyle}>Global Target Table Name:</dt>
         <dd>
-          {global_target_table_name ? global_target_table_name : <EmptyData />}
+          {global_target_table_name ? (
+            global_target_table_name
+          ) : (
+            <EmptyData text="System Default" />
+          )}
         </dd>
         <dt className={dataListTermStyle}>Global Source Table Name:</dt>
         <dd>

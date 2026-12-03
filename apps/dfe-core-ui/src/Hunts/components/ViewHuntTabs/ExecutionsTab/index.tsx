@@ -1,12 +1,13 @@
+import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { Tooltip } from '@/core/components/Tooltip';
+import { SimpleCollapse } from '@/core/components/SimpleCollapse';
 import { formatEpochSecondsLocal } from '@/core/helpers/date.helpers';
-import { Table } from '@/core/components/Table';
+import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { useFetchHuntExecutions } from '@/Hunts/hooks/useFetchHuntExecutions';
-import { THuntExecutionsResponse } from '@/Hunts/hooks/useFetchHuntExecutions/types';
-import { Button, Spin, Tag } from 'antd';
-
-type THuntExecution = THuntExecutionsResponse['items'][number];
+import { THuntExecutionItem } from '@/Hunts/hooks/useFetchHuntExecutions/types';
+import { IconAlertCircle, IconCurrencyDollar } from '@repo/dfe-icons';
+import { Tooltip } from '@repo/dfe-shared-ui';
+import { Button, Card, Spin, Tag } from 'antd';
 
 const PAGE_SIZE = 50;
 
@@ -18,77 +19,19 @@ const STATUS_COLOUR: Record<string, string> = {
 const formatDuration = (ms: number) =>
   ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 
-const costLabel = ({ cost_estimate: cost }: THuntExecution) =>
+const costLabel = ({ cost_estimate: cost }: THuntExecutionItem) =>
   cost.estimated_rows === null || cost.estimated_rows === undefined
     ? 'Not measured'
     : `${cost.estimated_rows.toLocaleString()} rows in ${cost.window_minutes} min`;
 
-const COLUMNS = [
-  {
-    title: 'Fired',
-    dataIndex: 'fire',
-    key: 'fire',
-    render: (fire: number) => (
-      <span className="whitespace-nowrap">{formatEpochSecondsLocal(fire)}</span>
-    ),
-    width: 200,
-  },
-  {
-    title: 'Status',
-    dataIndex: 'status',
-    key: 'status',
-    render: (status: string) => (
-      <Tag color={STATUS_COLOUR[status]}>{status}</Tag>
-    ),
-    width: 110,
-  },
-  {
-    title: 'Rows',
-    dataIndex: 'rows_returned',
-    key: 'rows_returned',
-    align: 'right' as const,
-    render: (rows: number) => (
-      <span className="hyperi-ui-numerals">{rows.toLocaleString()}</span>
-    ),
-    width: 100,
-  },
-  {
-    title: 'Duration',
-    dataIndex: 'execution_time_ms',
-    key: 'execution_time_ms',
-    align: 'right' as const,
-    render: (ms: number) => (
-      <span className="hyperi-ui-numerals whitespace-nowrap">
-        {formatDuration(ms)}
-      </span>
-    ),
-    width: 110,
-  },
-  {
-    title: 'Cost',
-    key: 'cost',
-    render: (_: unknown, execution: THuntExecution) => (
-      <span className="whitespace-nowrap">{costLabel(execution)}</span>
-    ),
-    width: 200,
-  },
-  {
-    title: 'Error',
-    dataIndex: 'error',
-    key: 'error',
-    // Ellipsis on the cell clips a long error, and the tooltip carries all of it.
-    ellipsis: { showTitle: false },
-    width: 360,
-    render: (error?: string | null) =>
-      error ? (
-        <Tooltip title={error} placement="topLeft">
-          <span className="text-error">{error}</span>
-        </Tooltip>
-      ) : null,
-  },
-];
-
-export const ExecutionsTab = ({ name }: { name: string }) => {
+export const ExecutionsTab = ({
+  name,
+  cron,
+}: {
+  name: string;
+  /** The hunt's cron, so the list rereads as often as the hunt fires. */
+  cron?: string | string[] | null;
+}) => {
   const {
     data,
     isLoading,
@@ -96,7 +39,9 @@ export const ExecutionsTab = ({ name }: { name: string }) => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useFetchHuntExecutions({ name, pageSize: PAGE_SIZE });
+  } = useFetchHuntExecutions({ name, pageSize: PAGE_SIZE, cron });
+
+  const { componentHeight } = useSetComponentHeight({ offset: 250 });
 
   if (isLoading) {
     return (
@@ -128,13 +73,61 @@ export const ExecutionsTab = ({ name }: { name: string }) => {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <Table
-        rowKey="execution_id"
-        columns={COLUMNS}
-        dataSource={data}
-        tableLayout="fixed"
-      />
+    <CustomScrollbar
+      maxHeight={componentHeight}
+      className="flex flex-col gap-3"
+    >
+      {data.map((execution) => (
+        <Card
+          classNames={{ body: 'flex flex-col gap-2' }}
+          size="small"
+          key={execution.execution_id}
+        >
+          <div className="flex justify-between w-full">
+            <div className="flex gap-2 items-center">
+              <Tooltip title={`Cost Estimate: ${costLabel(execution)}`}>
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label="Cost Estimate"
+                  shape="circle"
+                >
+                  <IconCurrencyDollar />
+                </Button>
+              </Tooltip>
+              <Tag color={STATUS_COLOUR[execution.status]}>
+                {execution.status}
+              </Tag>
+              <span className="flex gap-2">
+                <span className="text-foreground/50 dark:text-dark-foreground/50">
+                  {execution.execution_id}
+                </span>
+                <p>
+                  {execution.rows_returned} rows returned in{' '}
+                  {formatDuration(execution.execution_time_ms)}
+                </p>
+              </span>
+            </div>
+            <span className="text-foreground/50 dark:text-dark-foreground/50 whitespace-nowrap">
+              {formatEpochSecondsLocal(execution.fire)}
+            </span>
+          </div>
+          {execution.error && (
+            <SimpleCollapse
+              title={
+                <span className="flex gap-2 items-center">
+                  <IconAlertCircle /> Error detail
+                </span>
+              }
+              className="border-none"
+            >
+              <pre className="text-error whitespace-pre-wrap">
+                {execution.error}
+              </pre>
+            </SimpleCollapse>
+          )}
+        </Card>
+      ))}
       {error && (
         <NotificationCard
           type="error"
@@ -153,6 +146,6 @@ export const ExecutionsTab = ({ name }: { name: string }) => {
           </Button>
         </div>
       )}
-    </div>
+    </CustomScrollbar>
   );
 };
