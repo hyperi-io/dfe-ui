@@ -3,14 +3,18 @@ import { getNextPageToken } from '@/core/config/api/pagination';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { fetchHuntExecutions } from './api';
+import { executionsRefreshMs } from './executionsRefresh';
 
 /** One hunt's finished fires, newest first, a page at a time. */
 export const useFetchHuntExecutions = ({
   name,
   pageSize,
+  cron,
 }: {
   name?: string | null;
   pageSize?: number;
+  /** The hunt's cron. It sets how often these fires are read again. */
+  cron?: string | string[] | null;
 }) => {
   const {
     data,
@@ -30,6 +34,7 @@ export const useFetchHuntExecutions = ({
     getNextPageParam: getNextPageToken,
     initialPageParam: undefined as string | undefined,
     enabled: !!name,
+    refetchInterval: executionsRefreshMs(cron),
   });
 
   const items = useMemo(

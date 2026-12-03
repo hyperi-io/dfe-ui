@@ -1,10 +1,12 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { useFetchHuntExecutions } from '.';
+import { EXECUTIONS_REFRESH_MS } from './executionsRefresh';
 import { THuntExecutionsResponse } from './types';
 import { server } from './useFetchHuntExecutions.mocks';
 
@@ -90,6 +92,27 @@ describe('.useFetchHuntExecutions', () => {
 
     await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(result.current.data).toEqual([]);
+  });
+
+  test.each([
+    { case: 'its cron', cron: '*/5 * * * *', wait: 5 * 60_000 },
+    {
+      case: 'a minute when the cron does not say',
+      cron: undefined,
+      wait: EXECUTIONS_REFRESH_MS,
+    },
+  ])('rereads executions on $case', async ({ cron, wait }) => {
+    const builder = buildTestWrapper().withReactQuery();
+    const { result } = renderHook(
+      () => useFetchHuntExecutions({ name: 'name', cron }),
+      { wrapper: builder.wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const query = builder.queryClient
+      ?.getQueryCache()
+      .find({ queryKey: QUERY_KEYS.hunts.huntExecutions({ name: 'name' }) });
+    expect(query?.observers[0]?.options.refetchInterval).toBe(wait);
   });
 
   test.each([undefined, null, ''])(
