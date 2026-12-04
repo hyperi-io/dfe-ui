@@ -5,5 +5,5 @@ import { API_CONFIG } from '@/core/config/api/endpoints';
 export const fetchRuleExecutionsPath = API_CONFIG.rulesV2.executions;
 
 export const fetchRuleExecutions = (
-  options: DfeClientRequestOptions<typeof fetchRuleExecutionsPath, 'get'>,
+  options?: DfeClientRequestOptions<typeof fetchRuleExecutionsPath, 'get'>,
 ) => apiClient.get(fetchRuleExecutionsPath, options);

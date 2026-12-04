@@ -2,7 +2,7 @@ import { TRuleCreateResponse } from '@/core/hooks/useCreateRuleV2/types';
 import { TRuleListResponse as TRuleListResponseV2 } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
 import { TSqlValidationResponse } from '@/core/hooks/useValidateRuleV2/types';
 import { TRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail/types';
-import { TRuleExecutions } from '@/RulesV2/hooks/useFetchRuleExecutions/types';
+import { TRuleExecutionsResponse } from '@/RulesV2/hooks/useFetchRuleExecutions/types';
 import { TTriggerOnDemandRuleResponse } from '@/RulesV2/hooks/useTriggerOnDemandRule/types';
 import { TRuleUpdateResponse } from '@/RulesV2/hooks/useUpdateRule/types';
 import { http, HttpResponse } from 'msw';
@@ -291,7 +291,7 @@ export const rulesV2 = {
         mockedResponse = {
           items: [
             {
-              execution_id: 'string',
+              execution_id: 'rule_execution_id',
               hunt_name: 'string',
               fire: 0,
               status: 'string',
@@ -314,7 +314,7 @@ export const rulesV2 = {
         },
         name = 'name',
       }: {
-        mockedResponse?: TRuleExecutions;
+        mockedResponse?: TRuleExecutionsResponse;
         name?: string;
       } = {}) => {
         return http.get(

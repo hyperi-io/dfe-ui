@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { fetchHuntExecutions } from './api';
 import { executionsRefreshMs } from './executionsRefresh';
 
-/** One hunt's finished fires, newest first, a page at a time. */
+/** One hunt's executions, newest first, a page at a time. */
 export const useFetchHuntExecutions = ({
   name,
   pageSize,

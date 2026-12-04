@@ -1,5 +1,5 @@
 import { ListRulesTree } from '@/RulesV2/components/ListRulesTree';
-import { ViewRuleDetail } from '@/RulesV2/components/ViewRuleDetail';
+import { ViewRuleDetailTabs } from '@/RulesV2/components/ViewRuleDetailTabs';
 import { Splitter } from '@/core/components/Splitter';
 import {
   ListRulesProvider,
@@ -18,7 +18,7 @@ export const RuleV2FeatureBase = () => {
   return (
     <Splitter
       leftPanelContent={<ListRulesTree />}
-      rightPanelContent={<ViewRuleDetail />}
+      rightPanelContent={<ViewRuleDetailTabs />}
     />
   );
 };
