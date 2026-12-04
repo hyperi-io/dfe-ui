@@ -58,11 +58,23 @@ jobs:
             os: ubuntu-24.04
             clickhouse: docker
     steps:
+      # dfe-engine and dfe-ui are private, so both are read with the org CI App.
+      - name: Mint a read token for dfe-engine and dfe-ui
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: dfe-engine,dfe-ui
+          permission-contents: read
+
       # A dispatch runs with the default branch's cache scope, so it only checks out
       # a release tag or main, resolved to a commit before any code is fetched.
       - name: Pin the engine and console refs
         id: pin
         env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
           ENGINE_WANTED: ${{ inputs.engine-ref }}
           UI_WANTED: ${{ inputs.ui-ref }}
           ENGINE_REPO: hyperi-io/dfe-engine
@@ -72,10 +84,12 @@ jobs:
           set -euo pipefail
           pin() {
               local repo="$1" wanted="$2" sha=""
-              if [[ "${wanted}" == "main" ]]; then
-                  sha="$(git ls-remote "https://github.com/${repo}.git" refs/heads/main | cut -f1)"
-              elif [[ "${wanted}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
-                  sha="$(git ls-remote "https://github.com/${repo}.git" "refs/tags/${wanted}" "refs/tags/${wanted}^{}" | tail -n 1 | cut -f1)"
+              if [[ "${wanted}" == "main" || "${wanted}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+                  # commits/<ref> peels an annotated tag to its commit.
+                  if ! sha="$(gh api "repos/${repo}/commits/${wanted}" --jq .sha 2>&1)"; then
+                      echo "::error::cannot resolve ${wanted} in ${repo}: ${sha}" >&2
+                      exit 1
+                  fi
               else
                   echo "::error::'${wanted}' is not a release tag or main" >&2
                   exit 1
@@ -122,6 +136,7 @@ jobs:
           repository: hyperi-io/dfe-engine
           path: dfe-engine
           ref: ${{ steps.pin.outputs.engine }}
+          token: ${{ steps.token.outputs.token }}
           persist-credentials: false
 
       - name: Set up Node
