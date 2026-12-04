@@ -2494,6 +2494,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rules-v2/{name}/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rule Executions
+         * @description List the finished fires of the hunts that name this rule, newest first.
+         *
+         *     Each item is one fire of one such hunt, named ``{hunt}:{fire}``: how many rows
+         *     the fire wrote, the error when it failed, how long it took, and the alert-volume
+         *     estimate over its cost window. A fire runs every rule in its hunt together, so
+         *     those figures are the fire's, and the rows themselves are not returned. A
+         *     run-now that is still queued is not a fire yet. A rule no hunt names has an
+         *     empty list.
+         *
+         *     503 is reserved for ClickHouse actually being unreachable.
+         */
+        get: operations["rules-v2.executions.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules-v2/{name}": {
         parameters: {
             query?: never;
@@ -12404,6 +12433,15 @@ export interface components {
             /** Total Size */
             total_size?: number | null;
         };
+        /** Page[RuleExecution] */
+        Page_RuleExecution_: {
+            /** Items */
+            items: components["schemas"]["RuleExecution"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+            /** Total Size */
+            total_size?: number | null;
+        };
         /** Page[RuleSummary] */
         Page_RuleSummary_: {
             /** Items */
@@ -13765,6 +13803,53 @@ export interface components {
             };
             /** Title */
             title?: string | null;
+        };
+        /**
+         * RuleExecution
+         * @description One finished fire of a hunt that names this rule. The rows it wrote are not included.
+         */
+        RuleExecution: {
+            /**
+             * Execution Id
+             * @description This fire's id: the hunt name and the scheduled fire, as {hunt}:{fire}
+             */
+            execution_id: string;
+            /**
+             * Hunt Name
+             * @description Hunt whose fire this is
+             */
+            hunt_name: string;
+            /**
+             * Fire
+             * @description Epoch seconds of the scheduled fire
+             */
+            fire: number;
+            /**
+             * Status
+             * @description completed, or failed when the fire raised
+             */
+            status: string;
+            /**
+             * Rows Returned
+             * @description Rows the fire wrote. A failed fire is 0
+             */
+            rows_returned: number;
+            /**
+             * Error
+             * @description Why the fire failed. Absent when it completed
+             */
+            error?: string | null;
+            /**
+             * Execution Time Ms
+             * @description How long the fire took, in milliseconds
+             */
+            execution_time_ms: number;
+            /**
+             * Cost Window Minutes
+             * @description Lookback the alert-volume estimate counted over, 0 when it was not measured
+             */
+            cost_window_minutes: number;
+            cost_estimate: components["schemas"]["CostEstimate"];
         };
         /**
          * RuleFromHyperdxRequest
@@ -26956,6 +27041,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleV2RunResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rules-v2.executions.list": {
+        parameters: {
+            query?: {
+                /** @description Items per page: 0 means 50, above 1000 is cut to it */
+                page_size?: number;
+                /** @description The next_page_token of the previous page */
+                page_token?: string | null;
+                /** @description Items to skip, after page_token */
+                skip?: number;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RuleExecution_"];
                 };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
