@@ -79,10 +79,16 @@ describe('ExecutionsTab', () => {
 
     const broken = cardOf('failed');
     expect(broken.getByText('0 rows returned in 120 ms')).toBeInTheDocument();
-    await user.click(broken.getByText('Error detail'));
+    const errorToggle = broken.getByRole('button', { name: /Error detail/ });
+    expect(errorToggle).toHaveAttribute('aria-expanded', 'false');
     expect(
-      await broken.findByText('Code: 241. memory limit'),
-    ).toBeInTheDocument();
+      broken.getByText('Code: 241. memory limit').closest('[aria-hidden="true"]'),
+    ).not.toBeNull();
+    await user.click(errorToggle);
+    expect(errorToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      broken.getByText('Code: 241. memory limit').closest('[aria-hidden="true"]'),
+    ).toBeNull();
     await user.hover(broken.getByRole('button', { name: 'Cost Estimate' }));
     expect(
       await screen.findByText('Cost Estimate: Not measured'),

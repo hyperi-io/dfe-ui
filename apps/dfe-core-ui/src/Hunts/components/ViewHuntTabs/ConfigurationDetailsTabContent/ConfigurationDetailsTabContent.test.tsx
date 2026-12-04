@@ -187,14 +187,16 @@ describe('ConfigurationDetailsTabContent run state', () => {
   });
 
   it.each(['Never run', 'None', 'Idle'])(
-    'draws %s in the faded foreground in both themes',
+    'gives %s the faded foreground classes for light and dark',
     async (text) => {
       listing([listItem({ last_run: null, last_run_rows: null })]);
       render(<ConfigurationDetailsTabContent {...hunt('0 * * * *')} />, {
         wrapper,
       });
 
-      const shown = await screen.findAllByText(text);
+      // The run state arrives after the rule fields, which show their own None.
+      await screen.findByText('Never run');
+      const shown = screen.getAllByText(text);
       shown.forEach((element) => {
         expect(element).toHaveClass(
           'text-foreground/60',
