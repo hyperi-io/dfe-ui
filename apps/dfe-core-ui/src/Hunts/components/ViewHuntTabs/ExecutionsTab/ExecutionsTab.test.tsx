@@ -82,12 +82,16 @@ describe('ExecutionsTab', () => {
     const errorToggle = broken.getByRole('button', { name: /Error detail/ });
     expect(errorToggle).toHaveAttribute('aria-expanded', 'false');
     expect(
-      broken.getByText('Code: 241. memory limit').closest('[aria-hidden="true"]'),
+      broken
+        .getByText('Code: 241. memory limit')
+        .closest('[aria-hidden="true"]'),
     ).not.toBeNull();
     await user.click(errorToggle);
     expect(errorToggle).toHaveAttribute('aria-expanded', 'true');
     expect(
-      broken.getByText('Code: 241. memory limit').closest('[aria-hidden="true"]'),
+      broken
+        .getByText('Code: 241. memory limit')
+        .closest('[aria-hidden="true"]'),
     ).toBeNull();
     await user.hover(broken.getByRole('button', { name: 'Cost Estimate' }));
     expect(
