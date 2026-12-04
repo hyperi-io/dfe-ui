@@ -187,7 +187,7 @@ describe('ConfigurationDetailsTabContent run state', () => {
   });
 
   it.each(['Never run', 'None', 'Idle'])(
-    'draws %s in the muted text colour, not a faded foreground',
+    'draws %s in the faded foreground in both themes',
     async (text) => {
       listing([listItem({ last_run: null, last_run_rows: null })]);
       render(<ConfigurationDetailsTabContent {...hunt('0 * * * *')} />, {
@@ -196,8 +196,10 @@ describe('ConfigurationDetailsTabContent run state', () => {
 
       const shown = await screen.findAllByText(text);
       shown.forEach((element) => {
-        expect(element).toHaveClass('text-foreground-muted');
-        expect(element.className).not.toMatch(/foreground\/\d+/);
+        expect(element).toHaveClass(
+          'text-foreground/60',
+          'dark:text-dark-foreground/60',
+        );
       });
     },
   );
