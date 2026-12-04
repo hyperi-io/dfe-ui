@@ -54,30 +54,49 @@ const serve = (all: TExecution[]) =>
     ),
   );
 
-const rowOf = (text: string) => {
-  const row = screen.getByText(text).closest('tr');
-  if (!row) throw new Error(`no row holds ${text}`);
-  return within(row);
+const cardOf = (text: string) => {
+  const card = screen.getByText(text).closest<HTMLElement>('.ant-card');
+  if (!card) throw new Error(`no card holds ${text}`);
+  return within(card);
 };
 
 describe('ExecutionsTab', () => {
   it('shows each fire with its status, rows, time, cost and error', async () => {
     serve([completed, failed]);
+    const user = userEvent.setup();
 
     render(<ExecutionsTab name="hunt" />, { wrapper });
 
     await screen.findByText('completed');
-    const done = rowOf('completed');
+    const done = cardOf('completed');
     expect(done.getByText(formatEpochSecondsLocal(FIRE))).toBeInTheDocument();
     expect(done.queryByText(String(FIRE))).not.toBeInTheDocument();
-    expect(done.getByText('1,234')).toBeInTheDocument();
-    expect(done.getByText('2.5 s')).toBeInTheDocument();
-    expect(done.getByText('4,000 rows in 60 min')).toBeInTheDocument();
+    expect(done.getByText('1234 rows returned in 2.5 s')).toBeInTheDocument();
+    await user.hover(done.getByRole('button', { name: 'Cost Estimate' }));
+    expect(
+      await screen.findByText('Cost Estimate: 4,000 rows in 60 min'),
+    ).toBeInTheDocument();
 
-    const broken = rowOf('failed');
-    expect(broken.getByText('Code: 241. memory limit')).toBeInTheDocument();
-    expect(broken.getByText('120 ms')).toBeInTheDocument();
-    expect(broken.getByText('Not measured')).toBeInTheDocument();
+    const broken = cardOf('failed');
+    expect(broken.getByText('0 rows returned in 120 ms')).toBeInTheDocument();
+    const errorToggle = broken.getByRole('button', { name: /Error detail/ });
+    expect(errorToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      broken
+        .getByText('Code: 241. memory limit')
+        .closest('[aria-hidden="true"]'),
+    ).not.toBeNull();
+    await user.click(errorToggle);
+    expect(errorToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      broken
+        .getByText('Code: 241. memory limit')
+        .closest('[aria-hidden="true"]'),
+    ).toBeNull();
+    await user.hover(broken.getByRole('button', { name: 'Cost Estimate' }));
+    expect(
+      await screen.findByText('Cost Estimate: Not measured'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /load more/i }),
     ).not.toBeInTheDocument();
