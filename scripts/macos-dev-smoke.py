@@ -366,7 +366,6 @@ class Smoke:
             "DFE_ENGINE_CLICKHOUSE_PORT": str(self.ch_port),
             "DFE_ENGINE_CLICKHOUSE_USERNAME": "default",
             "DFE_ENGINE_CLICKHOUSE_SECURE": "false",
-            "DFE_ENGINE_CLICKHOUSE_VERIFY": "false",
         }
         if self.clickhouse == "docker":
             values["DFE_ENGINE_CLICKHOUSE_BOOTSTRAP_TABLES"] = "true"
