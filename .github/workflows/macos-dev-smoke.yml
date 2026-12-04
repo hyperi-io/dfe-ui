@@ -86,7 +86,10 @@ jobs:
               local repo="$1" wanted="$2" sha=""
               if [[ "${wanted}" == "main" || "${wanted}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
                   # commits/<ref> peels an annotated tag to its commit.
-                  sha="$(gh api "repos/${repo}/commits/${wanted}" --jq .sha 2>/dev/null || true)"
+                  if ! sha="$(gh api "repos/${repo}/commits/${wanted}" --jq .sha 2>&1)"; then
+                      echo "::error::cannot resolve ${wanted} in ${repo}: ${sha}" >&2
+                      exit 1
+                  fi
               else
                   echo "::error::'${wanted}' is not a release tag or main" >&2
                   exit 1
