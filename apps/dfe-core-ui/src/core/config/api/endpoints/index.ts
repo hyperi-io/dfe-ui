@@ -55,6 +55,7 @@ export const API_CONFIG = Object.freeze({
     validate: '/api/v1/rules-v2/validate',
     rule: '/api/v1/rules-v2/{name}',
     run: '/api/v1/rules-v2/run',
+    executions: '/api/v1/rules-v2/{name}/executions',
   },
   alerts: {
     destinations: '/api/v1/alerts/destinations',
