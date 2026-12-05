@@ -430,7 +430,7 @@ class Smoke:
         return False
 
     def homebrew_build_flags(self) -> dict[str, str]:
-        """Point a native source build at Homebrew's headers and libraries on a Mac."""
+        """Point a native source build at Homebrew's headers, libraries and C++17."""
         if sys.platform != "darwin" or shutil.which("brew") is None:
             return {}
         prefix = self.capture(["brew", "--prefix"])
@@ -438,9 +438,12 @@ class Smoke:
             return {}
         cppflags = os.environ.get("CPPFLAGS", "")
         ldflags = os.environ.get("LDFLAGS", "")
+        cxx = os.environ.get("CXX") or "c++"
         return {
             "CPPFLAGS": f"{cppflags} -I{prefix}/include".strip(),
             "LDFLAGS": f"{ldflags} -L{prefix}/lib".strip(),
+            # RE2 needs C++17 and Apple's clang defaults to an older standard.
+            "CXX": f"{cxx} -std=c++17",
         }
 
     def install_engine(self) -> bool:
