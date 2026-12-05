@@ -11,6 +11,10 @@ docker answers, runs the Playwright smoke (which starts and stops the engine
 and the console), tears everything down, and ends in one PASS or FAIL line with
 the path to one log file. The macOS CI job runs this same file.
 
+google-re2 (a pysigma dependency) has no wheel for the newest Python, so the
+engine install builds it from source. On a Mac that needs Homebrew's RE2:
+brew install re2 abseil pybind11
+
 Standard library only, and no syntax newer than Python 3.9, because that is
 what a Mac has before anything is installed.
 
@@ -57,6 +61,7 @@ PLAYWRIGHT_TEST = [
 NODE_HINT = (
     "brew install node@24 && brew link --overwrite node@24   (or fnm / nvm install 24)"
 )
+RE2_HINT = "brew install re2 abseil pybind11"
 
 
 class Smoke:
@@ -164,10 +169,13 @@ class Smoke:
         cmd: list[str],
         cwd: Path,
         extra_env: dict[str, str] | None = None,
+        drop_env: tuple[str, ...] = (),
     ) -> bool:
         """Run one step. On failure show the tail of the log and return False."""
         self.section(label)
         env = {**os.environ, **(extra_env or {})}
+        for name in drop_env:
+            env.pop(name, None)
         status = self.run_group(cmd, cwd, env)
         if status == 0:
             return True
@@ -243,6 +251,16 @@ class Smoke:
                 missing.append(
                     ("corepack (yarn 4 comes through it)", "npm install -g corepack")
                 )
+        if sys.platform == "darwin":
+            # The engine builds google-re2 from source against Homebrew's RE2.
+            if shutil.which("brew") is None:
+                missing.append(
+                    ("Homebrew, for RE2", "https://brew.sh, then " + RE2_HINT)
+                )
+            elif not (
+                Path(self.capture(["brew", "--prefix"])) / "include" / "re2" / "re2.h"
+            ).is_file():
+                missing.append(("RE2, abseil and pybind11", RE2_HINT))
         makefile = self.engine_dir / "Makefile"
         has_target = makefile.is_file() and re.search(
             r"^e2e-server:", makefile.read_text(**TEXT), re.MULTILINE
@@ -366,7 +384,6 @@ class Smoke:
             "DFE_ENGINE_CLICKHOUSE_PORT": str(self.ch_port),
             "DFE_ENGINE_CLICKHOUSE_USERNAME": "default",
             "DFE_ENGINE_CLICKHOUSE_SECURE": "false",
-            "DFE_ENGINE_CLICKHOUSE_VERIFY": "false",
         }
         if self.clickhouse == "docker":
             values["DFE_ENGINE_CLICKHOUSE_BOOTSTRAP_TABLES"] = "true"
@@ -421,6 +438,39 @@ class Smoke:
             return True
         self.log("docker compose could not start the engine's clickhouse service")
         return False
+
+    def homebrew_build_flags(self) -> dict[str, str]:
+        """Point a native source build at Homebrew's headers, libraries and C++17."""
+        if sys.platform != "darwin" or shutil.which("brew") is None:
+            return {}
+        prefix = self.capture(["brew", "--prefix"])
+        if not Path(prefix).is_dir():
+            return {}
+        cppflags = os.environ.get("CPPFLAGS", "")
+        ldflags = os.environ.get("LDFLAGS", "")
+        cxx = os.environ.get("CXX") or "c++"
+        return {
+            "CPPFLAGS": f"{cppflags} -I{prefix}/include".strip(),
+            "LDFLAGS": f"{ldflags} -L{prefix}/lib".strip(),
+            # RE2 needs C++17 and Apple's clang defaults to an older standard.
+            "CXX": f"{cxx} -std=c++17",
+        }
+
+    def install_engine(self) -> bool:
+        """Install the engine's dependencies, building google-re2 from source."""
+        # google-re2's setup.py takes a bazel-only path when GITHUB_ACTIONS is set.
+        ok = self.step(
+            "engine install (uv sync --frozen)",
+            ["uv", "sync", "--frozen"],
+            self.engine_dir,
+            self.homebrew_build_flags(),
+            drop_env=("GITHUB_ACTIONS",),
+        )
+        if not ok and sys.platform == "darwin":
+            self.log(
+                f"If google-re2 failed to build, install its libraries: {RE2_HINT}"
+            )
+        return ok
 
     def run_smoke(self) -> bool:
         shutil.rmtree(self.results_dir, ignore_errors=True)
@@ -479,15 +529,12 @@ class Smoke:
                 + ["exec", "playwright", "install", "chromium"],
                 UI_ROOT,
             ),
-            (
-                "engine install (uv sync --frozen)",
-                ["uv", "sync", "--frozen"],
-                self.engine_dir,
-            ),
         ]
         for label, cmd, cwd in steps:
             if not self.step(label, cmd, cwd):
                 return False
+        if not self.install_engine():
+            return False
         self.write_engine_env()
         if self.clickhouse == "docker" and not self.start_clickhouse():
             return False

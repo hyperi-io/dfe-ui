@@ -144,6 +144,20 @@ jobs:
         with:
           node-version: '24'
 
+      # google-re2 has no cp315 wheel, so its source build needs the RE2 and abseil prefix this installs.
+      - name: Set up the runtime and dfe-engine's native deps
+        if: runner.os == 'Linux'
+        uses: hyperi-io/hyperi-ci/.github/actions/setup-runtime@main
+        with:
+          language: python
+          force-python-install: 'true'
+          project-dir: dfe-engine
+
+      # The prefix above is Linux-only, so the Mac build links Homebrew's RE2.
+      - name: Install RE2 for the google-re2 source build
+        if: runner.os == 'macOS'
+        run: brew install re2 abseil pybind11
+
       - name: Set up uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
