@@ -115,7 +115,7 @@ python3 scripts/macos-dev-smoke.py   # engine from ../dfe-engine, or DFE_ENGINE_
 uv run --no-project python scripts/macos-dev-smoke.py   # the same, under uv's Python
 ```
 
-It wants `uv`, node 24 and a dfe-engine checkout beside this repo, and prints what is missing with the install line. Docker (OrbStack or Docker Desktop) is optional. With it the engine gets a local ClickHouse. Without it the pages that read ClickHouse fail and the rest work.
+It wants `uv`, node 24 and a dfe-engine checkout beside this repo, and prints what is missing with the install line. On Python 3.15 the engine builds google-re2 from source, so a Mac also needs `brew install re2 abseil pybind11`. Docker (OrbStack or Docker Desktop) is optional. With it the engine gets a local ClickHouse. Without it the pages that read ClickHouse fail and the rest work.
 
 In VS Code, Run and Debug has an `Engine + Console` compound (`Engine + Console (local ClickHouse)` when docker is up). It asks once for the engine checkout, `../dfe-engine` by default. Run the `Engine: e2e seed (setup complete)` task, then sign in at <http://localhost:3000> as `initial_user` with the engine's well-known e2e password (`_WELL_KNOWN_E2E_PASSWORD` in dfe-engine's `src/dfe_engine/api/e2e/seed/accounts.py`).
 
