@@ -251,6 +251,16 @@ class Smoke:
                 missing.append(
                     ("corepack (yarn 4 comes through it)", "npm install -g corepack")
                 )
+        if sys.platform == "darwin":
+            # The engine builds google-re2 from source against Homebrew's RE2.
+            if shutil.which("brew") is None:
+                missing.append(
+                    ("Homebrew, for RE2", "https://brew.sh, then " + RE2_HINT)
+                )
+            elif not (
+                Path(self.capture(["brew", "--prefix"])) / "include" / "re2" / "re2.h"
+            ).is_file():
+                missing.append(("RE2, abseil and pybind11", RE2_HINT))
         makefile = self.engine_dir / "Makefile"
         has_target = makefile.is_file() and re.search(
             r"^e2e-server:", makefile.read_text(**TEXT), re.MULTILINE
