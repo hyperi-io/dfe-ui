@@ -44,8 +44,28 @@ const parseFiltersFromParams = (
   return { search, severity, sort_by, sort_order, page_size };
 };
 
-const filtersToSearchString = (f: ListRulesQueryParams): string => {
-  const params = new URLSearchParams();
+/**
+ * The query string for a set of filters, keeping every parameter they do not own.
+ *
+ * `tab` belongs to the rule detail, not to this list: rebuilding the query
+ * from the filters alone dropped it, so selecting a rule sent the reader
+ * back to Configuration Details.
+ */
+const filtersToSearchString = (
+  f: ListRulesQueryParams,
+  keep?: URLSearchParams,
+): string => {
+  const params = new URLSearchParams(keep);
+  for (const owned of [
+    'search',
+    'severity',
+    'sort_by',
+    'sort_order',
+    'page_size',
+    'name',
+  ]) {
+    params.delete(owned);
+  }
   if (f.search) params.set('search', f.search);
   if (f.severity) params.set('severity', f.severity);
   if (f.sort_by) params.set('sort_by', f.sort_by);
@@ -149,22 +169,25 @@ export const ListRulesProvider = ({
         ...newFilters,
         name: selectedRuleName ?? undefined,
       };
-      const query = filtersToSearchString(updated);
+      const query = filtersToSearchString(updated, searchParams);
       router.replace(query ? `${pathname}?${query}` : pathname);
     },
-    [queryClient, router, pathname, filters, selectedRuleName],
+    [queryClient, router, pathname, filters, selectedRuleName, searchParams],
   );
 
   const handleSetSelectedRuleName = useCallback(
     (name: string | null) => {
       setSelectedRuleName(name);
-      const query = filtersToSearchString({
-        ...filters,
-        name: name ?? '',
-      });
+      const query = filtersToSearchString(
+        {
+          ...filters,
+          name: name ?? '',
+        },
+        searchParams,
+      );
       router.replace(query ? `${pathname}?${query}` : pathname);
     },
-    [router, pathname, filters],
+    [router, pathname, filters, searchParams],
   );
 
   const value = useMemo<ListRulesContextValue>(

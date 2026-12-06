@@ -32,6 +32,9 @@ const nav = vi.hoisted(() => {
   };
 });
 
+vi.mock('@/core/components/AceEditor', () => ({
+  AceEditor: () => null,
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => nav.router,
   useSearchParams: () => nav.state.params,
@@ -126,6 +129,16 @@ describe('RuleV2FeatureOn', () => {
     renderScene(newClient());
 
     await waitFor(() => expect(nav.state.params.get('name')).toBe('r_alpha'));
+  });
+
+  it('keeps the tab when it selects the first rule', async () => {
+    nav.state.params = new URLSearchParams('tab=executions');
+    serveList();
+
+    renderScene(newClient());
+
+    await waitFor(() => expect(nav.state.params.get('name')).toBe('r_alpha'));
+    expect(nav.state.params.get('tab')).toBe('executions');
   });
 
   it('selects the next rule after deleting the selected first rule', async () => {

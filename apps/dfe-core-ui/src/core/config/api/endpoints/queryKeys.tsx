@@ -213,6 +213,12 @@ export const QUERY_KEYS = Object.freeze({
       'run',
       ...(name ? [name] : []),
     ],
+    executions: ({ name }: { name?: string | null } = {}) => [
+      'rules-v2',
+      '{name}',
+      'executions',
+      ...(name ? [name] : []),
+    ],
   },
   alerts: {
     destinations: ({
