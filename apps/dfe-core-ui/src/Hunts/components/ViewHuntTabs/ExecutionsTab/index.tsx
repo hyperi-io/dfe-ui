@@ -83,13 +83,13 @@ export const ExecutionsTab = ({
           size="small"
           key={execution.execution_id}
         >
-          <div className="flex justify-between w-full">
-            <div className="flex gap-2 items-center">
+          <div className="flex flex-wrap justify-between gap-2 w-full">
+            <div className="flex flex-wrap gap-2 items-center min-w-0">
               <Tooltip title={`Cost Estimate: ${costLabel(execution)}`}>
                 <Button
                   type="text"
                   size="small"
-                  aria-label="Cost Estimate"
+                  aria-label={`Cost Estimate: ${costLabel(execution)}`}
                   shape="circle"
                 >
                   <IconCurrencyDollar />
@@ -98,7 +98,7 @@ export const ExecutionsTab = ({
               <Tag color={STATUS_COLOUR[execution.status]}>
                 {execution.status}
               </Tag>
-              <span className="flex gap-2">
+              <span className="flex flex-wrap gap-2 min-w-0">
                 <span className="text-foreground/50 dark:text-dark-foreground/50">
                   {execution.execution_id}
                 </span>
