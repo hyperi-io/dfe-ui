@@ -72,7 +72,11 @@ describe('ExecutionsTab', () => {
     expect(done.getByText(formatEpochSecondsLocal(FIRE))).toBeInTheDocument();
     expect(done.queryByText(String(FIRE))).not.toBeInTheDocument();
     expect(done.getByText('1234 rows returned in 2.5 s')).toBeInTheDocument();
-    await user.hover(done.getByRole('button', { name: 'Cost Estimate' }));
+    await user.hover(
+      done.getByRole('button', {
+        name: 'Cost Estimate: 4,000 rows in 60 min',
+      }),
+    );
     expect(
       await screen.findByText('Cost Estimate: 4,000 rows in 60 min'),
     ).toBeInTheDocument();
@@ -93,7 +97,9 @@ describe('ExecutionsTab', () => {
         .getByText('Code: 241. memory limit')
         .closest('[aria-hidden="true"]'),
     ).toBeNull();
-    await user.hover(broken.getByRole('button', { name: 'Cost Estimate' }));
+    await user.hover(
+      broken.getByRole('button', { name: 'Cost Estimate: Not measured' }),
+    );
     expect(
       await screen.findByText('Cost Estimate: Not measured'),
     ).toBeInTheDocument();
