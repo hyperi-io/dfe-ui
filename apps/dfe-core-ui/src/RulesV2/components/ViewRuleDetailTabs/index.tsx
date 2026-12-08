@@ -84,12 +84,14 @@ export const ViewRuleDetailTabs = () => {
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h4 className="flex items-center w-full gap-2 text-lg font-medium">
-          <span className="text-foreground/50 dark:text-dark-foreground/50">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="flex flex-wrap items-baseline w-full min-w-0 gap-x-2 text-lg font-medium">
+          <span className="shrink-0 whitespace-nowrap text-foreground/50 dark:text-dark-foreground/50">
             Rule Configuration:
           </span>{' '}
-          {ruleDetail.display_name}
+          <span className="min-w-0 wrap-anywhere">
+            {ruleDetail.display_name}
+          </span>
         </h4>
         <RuleDetailActionMenu rule={ruleDetail} />
       </div>
