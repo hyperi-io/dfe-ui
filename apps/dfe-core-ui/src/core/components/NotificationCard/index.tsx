@@ -107,12 +107,17 @@ export const NotificationCard = ({
     >
       <div
         className={cn(
-          // Layout
-          'flex items-center gap-2',
+          // Layout: the action drops below the text once both can't fit.
+          'flex flex-wrap items-center gap-2',
         )}
       >
         {icon && <div className="flex flex-start shrink-0">{icon}</div>}
-        <div className={cn('flex flex-col gap-1 ', classNames?.container)}>
+        <div
+          className={cn(
+            'flex flex-col gap-1 grow basis-48 min-w-0',
+            classNames?.container,
+          )}
+        >
           {typeof title === 'string' ? (
             <h3
               className={cn(
