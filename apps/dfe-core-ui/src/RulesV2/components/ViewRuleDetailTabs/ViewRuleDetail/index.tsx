@@ -8,6 +8,11 @@ import { cn } from '@repo/dfe-shared-ui';
 const dataListTermStyle =
   'font-medium text-foreground/40 dark:text-dark-foreground/40';
 
+const dataListValueStyle = 'min-w-0 wrap-anywhere mb-2 @sm:mb-0';
+
+const codeValueStyle =
+  'text-xs font-mono bg-foreground/5 dark:bg-dark-foreground/5 p-2 rounded-md';
+
 export const ViewRuleDetail = ({ ruleDetail }: { ruleDetail: TRuleDetail }) => {
   const { componentHeight } = useSetComponentHeight({
     offset: 100,
@@ -15,16 +20,18 @@ export const ViewRuleDetail = ({ ruleDetail }: { ruleDetail: TRuleDetail }) => {
 
   return (
     <CustomScrollbar height={componentHeight} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-4">
-        <dl className="grid grid-cols-[140px_1fr_140px_1fr] gap-x-6 gap-y-1">
+      <div className="@container flex flex-col gap-4">
+        <dl className="grid grid-cols-1 @sm:grid-cols-[140px_minmax(0,1fr)] @xl:grid-cols-[140px_minmax(0,1fr)_140px_minmax(0,1fr)] gap-x-6 gap-y-1">
           <dt className={dataListTermStyle}>Name:</dt>
-          <dd>{ruleDetail.name}</dd>
+          <dd className={dataListValueStyle}>{ruleDetail.name}</dd>
           <dt className={dataListTermStyle}>Severity:</dt>
-          <dd>{ruleDetail.severity}</dd>
+          <dd className={dataListValueStyle}>{ruleDetail.severity}</dd>
           {ruleDetail.description && (
             <>
               <dt className={dataListTermStyle}>Description:</dt>
-              <dd className="col-span-3">{ruleDetail.description}</dd>
+              <dd className={cn(dataListValueStyle, '@xl:col-span-3')}>
+                {ruleDetail.description}
+              </dd>
             </>
           )}
           {ruleDetail.where_clause && (
@@ -32,8 +39,9 @@ export const ViewRuleDetail = ({ ruleDetail }: { ruleDetail: TRuleDetail }) => {
               <dt className={dataListTermStyle}>Where Clause:</dt>
               <dd
                 className={cn(
-                  'text-xs font-mono bg-foreground/5 dark:bg-dark-foreground/5 p-2 rounded-md',
-                  !ruleDetail.cel_filter && 'col-span-3',
+                  dataListValueStyle,
+                  codeValueStyle,
+                  !ruleDetail.cel_filter && '@xl:col-span-3',
                 )}
               >
                 {ruleDetail.where_clause}
@@ -45,8 +53,9 @@ export const ViewRuleDetail = ({ ruleDetail }: { ruleDetail: TRuleDetail }) => {
               <dt className={dataListTermStyle}>CEL Filter:</dt>
               <dd
                 className={cn(
-                  'text-xs font-mono bg-foreground/5 dark:bg-dark-foreground/5 p-2 rounded-md',
-                  !ruleDetail.where_clause && 'col-span-3',
+                  dataListValueStyle,
+                  codeValueStyle,
+                  !ruleDetail.where_clause && '@xl:col-span-3',
                 )}
               >
                 {ruleDetail.cel_filter}
