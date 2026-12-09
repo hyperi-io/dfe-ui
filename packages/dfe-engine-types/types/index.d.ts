@@ -18994,7 +18994,10 @@ export interface components {
         };
         /** Body_schemas.elastic-converter */
         "elastic-converter": {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
     };
