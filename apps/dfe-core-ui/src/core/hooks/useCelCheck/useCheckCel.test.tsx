@@ -47,9 +47,6 @@ describe('.useCheckCel', () => {
         tier: 'tier1',
         tier_label: 'string',
         fields: ['string'],
-        op_kind: 'string',
-        op_field: 'string',
-        op_value: 'string',
         description: 'string',
         opt_in_required: 'string',
       };

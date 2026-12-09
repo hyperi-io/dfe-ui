@@ -7976,21 +7976,6 @@ export interface components {
              */
             fields?: string[];
             /**
-             * Op Kind
-             * @description Recognised Tier 1 operation kind (field_exists, field_equals, etc.)
-             */
-            op_kind?: string | null;
-            /**
-             * Op Field
-             * @description Field name in the Tier 1 operation
-             */
-            op_field?: string | null;
-            /**
-             * Op Value
-             * @description Comparison value in the Tier 1 operation
-             */
-            op_value?: string | null;
-            /**
              * Description
              * @description Human-readable description of what the expression matches
              */
