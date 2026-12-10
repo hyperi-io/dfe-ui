@@ -7,3 +7,15 @@
 
 # Graded by reachability, per dfe-infra docs/threat-model.md: dfe-ui takes
 # untrusted input, so only an advisory that reaches no shipped code is accepted.
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+reason = "css-what 6.2.2 under css-select 5, which needs css-what ^6, so the 8.1.0 fix is out of reach. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+reason = "css-what 6.2.2 under css-select 5, which needs css-what ^6, so the 8.1.0 fix is out of reach. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+reason = "css-what 6.2.2 under css-select 5, which needs css-what ^6, so the 8.1.0 fix is out of reach. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
