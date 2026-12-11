@@ -2,6 +2,9 @@
 
 This repository follows the [HyperI contributing guide](https://github.com/hyperi-io/.github/blob/main/.github/CONTRIBUTING.md).
 
+To run the console locally against a local dfe-engine, see
+[docs/local-development.md](docs/local-development.md).
+
 ## Context
 
 ### What this is
