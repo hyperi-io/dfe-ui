@@ -38,7 +38,7 @@ export const useFetchInfiniteFilteredOidcProviders = ({
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.oidcProviders.default({
       search: debouncedSearch || undefined,
-      sort_by: sort_by as 'name' | 'type' | 'created_at',
+      sort_by,
       sort_order: sort_order as 'asc' | 'desc',
       page_size,
     }),

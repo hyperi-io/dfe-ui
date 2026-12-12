@@ -1,5 +1,6 @@
 import {
   DfeClientOperationFor,
+  DfeClientQueryParam,
   DfeClientSuccessResponseBody,
 } from '@/core/config/api/client.types';
 import { gitOpsLogPath } from './api';
@@ -20,8 +21,14 @@ export type TGitOpsLogFlattenedData = {
   entries: TGitOpsLogEntry[];
 };
 
+/** The groupings the engine offers for the gitops log. */
+export type GitOpsLogGroupBy = DfeClientQueryParam<
+  typeof gitOpsLogPath,
+  'group_by'
+>;
+
 export type UseFetchGitOpsLogProps = {
   limit?: number;
-  group_by?: string | null;
+  group_by?: GitOpsLogGroupBy | null;
   applied_revision?: string | null;
 };

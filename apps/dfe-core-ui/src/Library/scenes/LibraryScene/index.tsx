@@ -3,6 +3,7 @@
 import { ArtifactDetailDrawer } from '@/Library/components/ArtifactDetailDrawer';
 import { CreateArtifactDrawer } from '@/Library/components/CreateArtifactDrawer';
 import { useFetchLibraryArtifacts } from '@/core/hooks/library/useFetchLibraryArtifacts';
+import type { TLibraryArtifactState } from '@/core/hooks/library/useFetchLibraryArtifacts/types';
 import { useFetchLibraryKinds } from '@/Library/hooks/useFetchLibraryKinds';
 import { MainContentCard } from '@/core/components/ContentCard';
 import { NotificationCard } from '@/core/components/NotificationCard';
@@ -12,7 +13,7 @@ import { ValueMove } from '@/core/components/ValueMove';
 import { Button, Input, Select, Spin, Tag } from 'antd';
 import { useState } from 'react';
 
-const STATE_OPTIONS = [
+const STATE_OPTIONS: { label: string; value: TLibraryArtifactState }[] = [
   { label: 'enabled', value: 'enabled' },
   { label: 'disabled', value: 'disabled' },
   { label: 'deprecated', value: 'deprecated' },
@@ -28,7 +29,7 @@ const STATE_OPTIONS = [
 export const LibraryScene = () => {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<string | undefined>();
-  const [state, setState] = useState<string | undefined>();
+  const [state, setState] = useState<TLibraryArtifactState | undefined>();
   const [selected, setSelected] = useState<string | null>(null);
 
   const { data: kinds } = useFetchLibraryKinds();

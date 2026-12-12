@@ -17,9 +17,13 @@ export const getNextPageToken = (
   page: Pick<Page<unknown>, 'next_page_token'>,
 ) => page.next_page_token || undefined;
 
-/** The engine's `order_by` for a column and direction: `name`, or `name desc`. */
-export const toOrderBy = (
-  sortBy?: string | null,
+/**
+ * The engine's `order_by` for a column and direction: `name`, or `name desc`.
+ * `F` is the list's `<OperationId>OrderField` type from the engine spec, so a
+ * field the engine does not sort that list by fails `tsc` at the call.
+ */
+export const toOrderBy = <F extends string>(
+  sortBy?: F | null,
   sortOrder?: string | null,
 ): string | undefined =>
   sortBy ? (sortOrder === 'desc' ? `${sortBy} desc` : sortBy) : undefined;

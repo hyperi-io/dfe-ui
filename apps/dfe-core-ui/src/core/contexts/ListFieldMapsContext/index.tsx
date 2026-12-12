@@ -1,5 +1,6 @@
 'use client';
 
+import { FIELD_MAP_SORT_FIELDS } from '@/core/config/listSortFields';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useFetchInfiniteFilteredFieldMaps } from '@/core/hooks/useFetchInfiniteFilteredFieldMaps';
 import type {
@@ -8,6 +9,7 @@ import type {
   UseFetchInfiniteFilteredFieldMapsProps,
 } from '@/core/hooks/useFetchInfiniteFilteredFieldMaps/types';
 
+import { oneOf } from '@/core/utils/oneOf';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -39,7 +41,7 @@ const parseFiltersFromParams = (
   const standardParam = params.get('standard');
   const standard =
     standardParam === null || standardParam === '' ? undefined : standardParam;
-  const sort_by = params.get('sort_by') ?? undefined;
+  const sort_by = oneOf(FIELD_MAP_SORT_FIELDS, params.get('sort_by'));
   const sort_order = params.get('sort_order') ?? undefined;
   const page_sizeParam = params.get('page_size');
   const page_size = page_sizeParam ? parseInt(page_sizeParam, 10) : undefined;

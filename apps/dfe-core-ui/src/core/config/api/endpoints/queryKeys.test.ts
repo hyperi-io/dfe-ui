@@ -9,7 +9,11 @@ describe('QUERY_KEYS.sources', () => {
   });
 
   it.each([
-    ['sort_by', { sort_by: 'name' }, { sort_order: 'name' }],
+    [
+      'sort_by',
+      { sort_by: 'display_name' as const },
+      { sort_order: 'display_name' },
+    ],
     ['search', { search: 'asc' }, { sort_order: 'asc' }],
     ['status', { status: 'disabled' as const }, { search: 'disabled' }],
   ])('keys %s apart from a different filter with the same value', (_, a, b) => {

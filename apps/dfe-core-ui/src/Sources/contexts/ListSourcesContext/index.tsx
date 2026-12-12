@@ -1,5 +1,6 @@
 'use client';
 
+import { SOURCE_SORT_FIELDS } from '@/core/config/listSortFields';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useFetchInfiniteFilteredSources } from '@/core/hooks/useFetchInfiniteFilteredSources';
 import type {
@@ -7,6 +8,7 @@ import type {
   UseFetchInfiniteFilteredSourcesProps,
 } from '@/core/hooks/useFetchInfiniteFilteredSources/types';
 
+import { oneOf } from '@/core/utils/oneOf';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -41,7 +43,7 @@ const parseFiltersFromParams = (
       : statusParam === 'disabled'
         ? 'disabled'
         : undefined;
-  const sort_by = params.get('sort_by') ?? undefined;
+  const sort_by = oneOf(SOURCE_SORT_FIELDS, params.get('sort_by'));
   const sort_order = params.get('sort_order') ?? undefined;
   return { search, status, sort_by, sort_order };
 };

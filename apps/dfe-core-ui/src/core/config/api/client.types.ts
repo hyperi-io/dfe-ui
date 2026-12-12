@@ -92,3 +92,13 @@ export type DfeClientRequestOptions<
           deadlineMs?: number;
         }
     : never;
+
+/** The type of one query parameter of a GET, without the `null` the spec allows: a filter control takes its options from here. */
+export type DfeClientQueryParam<Path extends keyof paths, Key extends string> =
+  DfeClientOperationFor<Path, 'get'> extends {
+    parameters: { query?: infer Q };
+  }
+    ? Key extends keyof Q
+      ? NonNullable<Q[Key]>
+      : never
+    : never;

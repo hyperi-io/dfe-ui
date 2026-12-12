@@ -1,5 +1,9 @@
 import { Form } from '@/core/components/Form';
 import { SortActions } from '@/core/components/SortActions';
+import {
+  RULE_SEVERITIES,
+  RULE_SEVERITY_OPTIONS,
+} from '@/core/config/ruleSeverity';
 import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { Button, Input, Select } from 'antd';
@@ -7,7 +11,7 @@ import { useEffect, useId } from 'react';
 import z from 'zod';
 
 const formSchema = z.object({
-  severity: z.string().optional(),
+  severity: z.enum(RULE_SEVERITIES).optional(),
   search: z.string().optional(),
   source: z.string().optional(),
 });
@@ -75,7 +79,7 @@ export const ListRulesFilterForm = ({
         ]}
         onChange={({ sortBy, sortDirection }) =>
           setFilters({
-            ...(sortBy !== undefined && { sort_by: sortBy }),
+            ...(sortBy !== undefined && { sort_by: sortBy || undefined }),
             ...(sortDirection !== undefined && { sort_order: sortDirection }),
           })
         }
@@ -103,12 +107,7 @@ export const ListRulesFilterForm = ({
           allowClear
           size="small"
           placeholder="Filter severity"
-          options={[
-            { label: 'Low', value: 'low' },
-            { label: 'Medium', value: 'medium' },
-            { label: 'High', value: 'high' },
-            { label: 'Critical', value: 'critical' },
-          ]}
+          options={RULE_SEVERITY_OPTIONS}
         />
       </Form.Item>
 

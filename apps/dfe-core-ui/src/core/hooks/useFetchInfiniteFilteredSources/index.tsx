@@ -12,7 +12,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /**
  * @param search - The search query to filter the sources by display name.
  * @param enabled - The status of the sources to filter by (true, false).
- * @param sort_by - The field to sort the sources by (display_name, enabled).
+ * @param sort_by - The field to sort the sources by (current, deployed_version, display_name, enabled, source, updated_at).
  * @param sort_order - The order to sort the sources by.
  * @param page_size - The number of sources to fetch per page.
  */

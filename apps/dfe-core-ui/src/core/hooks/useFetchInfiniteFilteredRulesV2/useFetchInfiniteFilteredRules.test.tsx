@@ -311,7 +311,7 @@ describe('useFetchInfiniteFilteredRules', () => {
         () =>
           useFetchInfiniteFilteredRules({
             ...DEFAULT_HOOK_PROPS,
-            severity: 'test',
+            severity: 'high',
           }),
         {
           wrapper,

@@ -9,7 +9,7 @@ import { UseFetchInfiniteFilteredFieldMapsProps } from './types';
 /**
  * @param standard - The standard to filter the field maps by.
  * @param search - The search query to filter the field maps by standard and source names.
- * @param sort_by - The field to sort the field maps by (standard, source, mapping_count).
+ * @param sort_by - The field to sort the field maps by (mapping_count, source, standard).
  * @param sort_order - The order to sort the field maps by.
  * @param page_size - The number of field maps to fetch per page.
  */
