@@ -3431,7 +3431,9 @@ export interface paths {
          *     ``synthetic_data.autostart_receiver_url`` or one of ``allowed_receiver_hosts``, over
          *     http or https) presents the engine's own ingest credential, minted for the primary
          *     org on the first such stream, unless the request's ``headers`` carry an
-         *     ``Authorization``. Any other host gets no engine credential, whatever the scheme.
+         *     ``Authorization``. Any other host gets no engine credential, whatever the scheme,
+         *     and is refused when it is or resolves to a loopback, link-local, unspecified,
+         *     multicast or reserved address.
          */
         post: operations["synthetic-data.stream"];
         delete?: never;
@@ -12654,19 +12656,9 @@ export interface components {
         };
         /**
          * PipelineBuildRequest
-         * @description Request to build pipeline manifests.
+         * @description Request to build pipeline manifests from the engine's configured paths.
          */
         PipelineBuildRequest: {
-            /**
-             * Config Path
-             * @description Path to dfe_package.yaml (uses default if not provided)
-             */
-            config_path?: string | null;
-            /**
-             * Output Path
-             * @description Output directory for rendered manifests
-             */
-            output_path?: string | null;
             /**
              * Build Core
              * @description Build core templates (vs custom only)
@@ -18994,7 +18986,10 @@ export interface components {
         };
         /** Body_schemas.elastic-converter */
         "elastic-converter": {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
     };
