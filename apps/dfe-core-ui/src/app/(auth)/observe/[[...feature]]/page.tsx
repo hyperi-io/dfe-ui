@@ -8,6 +8,8 @@ import { useTheme } from '@/core/contexts/ClientContext/ThemeContext';
 import { useHyperdxUrl } from '@/core/contexts/HyperdxContext';
 import { UsageOverviewStrip } from '@/Usage/components/UsageOverviewStrip';
 
+import { observeFeaturePath } from './observePath';
+
 /** The console path whose page carries the usage headline above the frame. */
 const USAGE_STRIP_PATH = 'dashboards';
 
@@ -54,10 +56,7 @@ export default function ObservePage() {
   const hyperdxUrl = useHyperdxUrl();
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const path =
-    params?.feature && params.feature.length > 0
-      ? params.feature.join('/')
-      : 'search';
+  const path = observeFeaturePath(params?.feature);
   const alias = OBSERVE_ALIASES[path];
   const feature = alias?.feature ?? path;
 
