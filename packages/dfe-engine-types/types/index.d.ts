@@ -3431,7 +3431,9 @@ export interface paths {
          *     ``synthetic_data.autostart_receiver_url`` or one of ``allowed_receiver_hosts``, over
          *     http or https) presents the engine's own ingest credential, minted for the primary
          *     org on the first such stream, unless the request's ``headers`` carry an
-         *     ``Authorization``. Any other host gets no engine credential, whatever the scheme.
+         *     ``Authorization``. Any other host gets no engine credential, whatever the scheme,
+         *     and is refused when it is or resolves to a loopback, link-local, unspecified,
+         *     multicast or reserved address.
          */
         post: operations["synthetic-data.stream"];
         delete?: never;
@@ -6800,6 +6802,18 @@ export interface components {
             url_scheme: string;
         };
         /**
+         * AlertsDestinationsOrderBy
+         * @description One alerts.destinations order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        AlertsDestinationsOrderBy: "enabled" | "enabled desc" | "name" | "name desc";
+        /**
+         * AlertsDestinationsOrderField
+         * @description A field alerts.destinations sorts on
+         * @enum {string}
+         */
+        AlertsDestinationsOrderField: "enabled" | "name";
+        /**
          * AppConfigResponse
          * @description Every option an instance has, and the overlay keys none of them explain.
          */
@@ -7133,11 +7147,65 @@ export interface components {
             digest: string;
         };
         /**
+         * ArtifactState
+         * @description An artefact's availability. Preferred over deletion so history stays intact.
+         * @enum {string}
+         */
+        ArtifactState: "enabled" | "disabled" | "deprecated";
+        /**
+         * AuthAccountsListOrderBy
+         * @description One auth.accounts.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        AuthAccountsListOrderBy: "created_at" | "created_at desc" | "org" | "org desc" | "updated_at" | "updated_at desc" | "username" | "username desc";
+        /**
+         * AuthAccountsListOrderField
+         * @description A field auth.accounts.list sorts on
+         * @enum {string}
+         */
+        AuthAccountsListOrderField: "created_at" | "org" | "updated_at" | "username";
+        /**
+         * AuthApiKeysListOrderBy
+         * @description One auth.api-keys.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        AuthApiKeysListOrderBy: "created_at" | "created_at desc" | "expires_at" | "expires_at desc" | "name" | "name desc";
+        /**
+         * AuthApiKeysListOrderField
+         * @description A field auth.api-keys.list sorts on
+         * @enum {string}
+         */
+        AuthApiKeysListOrderField: "created_at" | "expires_at" | "name";
+        /**
+         * AuthGroupsListOrderBy
+         * @description One auth.groups.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        AuthGroupsListOrderBy: "name" | "name desc" | "scope" | "scope desc";
+        /**
+         * AuthGroupsListOrderField
+         * @description A field auth.groups.list sorts on
+         * @enum {string}
+         */
+        AuthGroupsListOrderField: "name" | "scope";
+        /**
          * AuthKind
          * @description How a provider authenticates. Secrets are held via the scalo.secrets interface.
          * @enum {string}
          */
         AuthKind: "none" | "api_key" | "git_token";
+        /**
+         * AuthOidcProvidersListOrderBy
+         * @description One auth.oidc-providers.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        AuthOidcProvidersListOrderBy: "created_at" | "created_at desc" | "name" | "name desc" | "type" | "type desc";
+        /**
+         * AuthOidcProvidersListOrderField
+         * @description A field auth.oidc-providers.list sorts on
+         * @enum {string}
+         */
+        AuthOidcProvidersListOrderField: "created_at" | "name" | "type";
         /**
          * AutoMergeRequest
          * @description Body for turning auto-merge on or off.
@@ -9660,6 +9728,18 @@ export interface components {
             column_name: string;
         };
         /**
+         * FieldMapsListOrderBy
+         * @description One field-maps.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        FieldMapsListOrderBy: "mapping_count" | "mapping_count desc" | "source" | "source desc" | "standard" | "standard desc";
+        /**
+         * FieldMapsListOrderField
+         * @description A field field-maps.list sorts on
+         * @enum {string}
+         */
+        FieldMapsListOrderField: "mapping_count" | "source" | "standard";
+        /**
          * FieldNotApplied
          * @description A pinned value the deployed table did not take.
          */
@@ -10568,6 +10648,18 @@ export interface components {
              */
             rules: string[];
         };
+        /**
+         * HuntsListOrderBy
+         * @description One hunts.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        HuntsListOrderBy: "display_name" | "display_name desc" | "name" | "name desc" | "source_table" | "source_table desc" | "target_table" | "target_table desc";
+        /**
+         * HuntsListOrderField
+         * @description A field hunts.list sorts on
+         * @enum {string}
+         */
+        HuntsListOrderField: "display_name" | "name" | "source_table" | "target_table";
         /**
          * HyperDXConfig
          * @description Whether the UI links to Search, and where.
@@ -12066,6 +12158,18 @@ export interface components {
             updated_at: string;
         };
         /**
+         * OrgsListOrderBy
+         * @description One orgs.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        OrgsListOrderBy: "display_name" | "display_name desc" | "name" | "name desc" | "updated_at" | "updated_at desc";
+        /**
+         * OrgsListOrderField
+         * @description A field orgs.list sorts on
+         * @enum {string}
+         */
+        OrgsListOrderField: "display_name" | "name" | "updated_at";
+        /**
          * OrphanedGroupInfo
          * @description A group its provider no longer backs.
          */
@@ -12654,19 +12758,9 @@ export interface components {
         };
         /**
          * PipelineBuildRequest
-         * @description Request to build pipeline manifests.
+         * @description Request to build pipeline manifests from the engine's configured paths.
          */
         PipelineBuildRequest: {
-            /**
-             * Config Path
-             * @description Path to dfe_package.yaml (uses default if not provided)
-             */
-            config_path?: string | null;
-            /**
-             * Output Path
-             * @description Output directory for rendered manifests
-             */
-            output_path?: string | null;
             /**
              * Build Core
              * @description Build core templates (vs custom only)
@@ -14582,6 +14676,30 @@ export interface components {
             match?: components["schemas"]["RuleCondition"] | null;
         };
         /**
+         * RulesListOrderBy
+         * @description One rules.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        RulesListOrderBy: "created_at" | "created_at desc" | "display_name" | "display_name desc" | "hunt_name" | "hunt_name desc" | "name" | "name desc" | "severity" | "severity desc" | "source" | "source desc";
+        /**
+         * RulesListOrderField
+         * @description A field rules.list sorts on
+         * @enum {string}
+         */
+        RulesListOrderField: "created_at" | "display_name" | "hunt_name" | "name" | "severity" | "source";
+        /**
+         * RulesV2ListOrderBy
+         * @description One rules-v2.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        RulesV2ListOrderBy: "created_at" | "created_at desc" | "description" | "description desc" | "display_name" | "display_name desc" | "name" | "name desc" | "severity" | "severity desc";
+        /**
+         * RulesV2ListOrderField
+         * @description A field rules-v2.list sorts on
+         * @enum {string}
+         */
+        RulesV2ListOrderField: "created_at" | "description" | "display_name" | "name" | "severity";
+        /**
          * SampleBackend
          * @description Where the data is read from.
          * @enum {string}
@@ -15468,6 +15586,30 @@ export interface components {
             ch_overrides: components["schemas"]["VocabularyChOverride"][];
         };
         /**
+         * SchemasDefinitionsDerivedOrderBy
+         * @description One schemas.definitions.derived order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        SchemasDefinitionsDerivedOrderBy: "base" | "base desc" | "current" | "current desc" | "path" | "path desc" | "updated_at" | "updated_at desc";
+        /**
+         * SchemasDefinitionsDerivedOrderField
+         * @description A field schemas.definitions.derived sorts on
+         * @enum {string}
+         */
+        SchemasDefinitionsDerivedOrderField: "base" | "current" | "path" | "updated_at";
+        /**
+         * SchemasListOrderBy
+         * @description One schemas.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        SchemasListOrderBy: "current" | "current desc" | "path" | "path desc" | "updated_at" | "updated_at desc";
+        /**
+         * SchemasListOrderField
+         * @description A field schemas.list sorts on
+         * @enum {string}
+         */
+        SchemasListOrderField: "current" | "path" | "updated_at";
+        /**
          * SelectionResponse
          * @description The curated selection list (rule ids).
          */
@@ -15522,6 +15664,18 @@ export interface components {
             /** State */
             state: string;
         };
+        /**
+         * ServicesListOrderBy
+         * @description One services.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        ServicesListOrderBy: "instance" | "instance desc" | "service" | "service desc" | "updated_at" | "updated_at desc";
+        /**
+         * ServicesListOrderField
+         * @description A field services.list sorts on
+         * @enum {string}
+         */
+        ServicesListOrderField: "instance" | "service" | "updated_at";
         /**
          * SetVarRequest
          * @description Body for setting one helm var.
@@ -17105,6 +17259,18 @@ export interface components {
              */
             views?: components["schemas"]["SourceView"][] | null;
         };
+        /**
+         * SourcesListOrderBy
+         * @description One sources.list order_by item, ascending unless it ends in desc
+         * @enum {string}
+         */
+        SourcesListOrderBy: "current" | "current desc" | "deployed_version" | "deployed_version desc" | "display_name" | "display_name desc" | "enabled" | "enabled desc" | "source" | "source desc" | "updated_at" | "updated_at desc";
+        /**
+         * SourcesListOrderField
+         * @description A field sources.list sorts on
+         * @enum {string}
+         */
+        SourcesListOrderField: "current" | "deployed_version" | "display_name" | "enabled" | "source" | "updated_at";
         /**
          * SqlValidationError
          * @description One error in rule SQL, with where it is and a suggested fix.
@@ -18994,7 +19160,10 @@ export interface components {
         };
         /** Body_schemas.elastic-converter */
         "elastic-converter": {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
     };
@@ -19658,8 +19827,6 @@ export interface operations {
     "auth.accounts.list": {
         parameters: {
             query?: {
-                /** @description Search in username, name, or email */
-                search?: string | null;
                 /** @description Exact match on an OIDC provider the account signs in through: its own, or one with a sign-in linked to it */
                 oidc_id?: string | null;
                 /** @description Exact match on the org the account belongs to, where your org also matches the root accounts naming none. Empty matches only the root accounts. */
@@ -19676,6 +19843,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over created_at, org, updated_at, username, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against email, name, username */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -20745,8 +20914,6 @@ export interface operations {
     "auth.groups.list": {
         parameters: {
             query?: {
-                /** @description Search in group name/description */
-                search?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -20755,6 +20922,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over name, scope, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against description, name */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -21430,8 +21599,6 @@ export interface operations {
     "auth.api-keys.list": {
         parameters: {
             query?: {
-                /** @description Search in key name/description */
-                search?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -21440,6 +21607,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over created_at, expires_at, name, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against description, name */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -21995,8 +22164,6 @@ export interface operations {
     "auth.oidc-providers.list": {
         parameters: {
             query?: {
-                /** @description Search in provider name/display name */
-                search?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -22005,6 +22172,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over created_at, name, type, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against display_name, name */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -22486,8 +22655,6 @@ export interface operations {
     "orgs.list": {
         parameters: {
             query?: {
-                /** @description Search in org name/display name */
-                search?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -22496,6 +22663,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over display_name, name, updated_at, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against display_name, name */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -23189,8 +23358,6 @@ export interface operations {
     "sources.list": {
         parameters: {
             query?: {
-                /** @description Search in source name and description */
-                search?: string | null;
                 /** @description Filter by enabled status */
                 enabled?: boolean | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
@@ -23201,6 +23368,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over current, deployed_version, display_name, enabled, source, updated_at, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against description, display_name, source */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -25320,8 +25489,6 @@ export interface operations {
             query?: {
                 /** @description Filter by service type */
                 service?: string | null;
-                /** @description Search in service/instance names */
-                search?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -25330,6 +25497,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over instance, service, updated_at, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against instance, service */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -25745,8 +25914,6 @@ export interface operations {
             query?: {
                 /** @description Filter by mapping standard (e.g. sigma, ecs) */
                 standard?: string | null;
-                /** @description Search in standard/source names */
-                search?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -25755,6 +25922,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over mapping_count, source, standard, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against source, standard */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -26093,10 +26262,8 @@ export interface operations {
     "rules.list": {
         parameters: {
             query?: {
-                /** @description Case-insensitive search in name, display_name, source, hunt_name, severity */
-                search?: string | null;
                 /** @description Filter by severity */
-                severity?: string | null;
+                severity?: ("low" | "medium" | "high" | "critical") | null;
                 /** @description Filter by source label */
                 source?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
@@ -26107,6 +26274,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over created_at, display_name, hunt_name, name, severity, source, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against display_name, hunt_name, name, severity, source */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -26700,10 +26869,8 @@ export interface operations {
     "rules-v2.list": {
         parameters: {
             query?: {
-                /** @description Case-insensitive search in name, display_name, description, severity */
-                search?: string | null;
                 /** @description Filter by severity */
-                severity?: string | null;
+                severity?: ("low" | "medium" | "high" | "critical") | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -26712,6 +26879,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over created_at, description, display_name, name, severity, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against description, display_name, name, severity */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -27310,8 +27479,6 @@ export interface operations {
     "alerts.destinations": {
         parameters: {
             query?: {
-                /** @description Search in name/description */
-                search?: string | null;
                 /** @description Hunt file name (YAML stem); only destinations referenced in that hunt's alerts */
                 hunt?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
@@ -27322,6 +27489,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over enabled, name, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against description, name */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -28583,8 +28752,6 @@ export interface operations {
     "hunts.list": {
         parameters: {
             query?: {
-                /** @description Case-insensitive search in name, display_name, customers, rules, source_table, target_table */
-                search?: string | null;
                 /** @description Only the hunts whose rules include this rule, by its exact name */
                 rule?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
@@ -28595,6 +28762,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over display_name, name, source_table, target_table, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against customers, display_name, name, rules, source_table, target_table */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -30493,8 +30662,6 @@ export interface operations {
     "schemas.definitions.derived": {
         parameters: {
             query?: {
-                /** @description Search in path and base */
-                search?: string | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
                 page_size?: number;
                 /** @description The next_page_token of the previous page */
@@ -30503,6 +30670,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over base, current, path, updated_at, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against base, path */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -30798,8 +30967,6 @@ export interface operations {
     "schemas.list": {
         parameters: {
             query?: {
-                /** @description Search in path */
-                search?: string | null;
                 /** @description Filter by top-level schema path segment (repeat param for multiple), e.g. meta, common-header, additional, hunt-results */
                 schema_type?: string[] | null;
                 /** @description Items per page: 0 means 50, above 1000 is cut to it */
@@ -30810,6 +30977,8 @@ export interface operations {
                 skip?: number;
                 /** @description Ordering over current, path, updated_at, each optionally followed by desc */
                 order_by?: string | null;
+                /** @description Text matched against path */
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -36944,7 +37113,7 @@ export interface operations {
             query?: {
                 kind?: string;
                 group?: string;
-                state?: string;
+                state?: components["schemas"]["ArtifactState"] | null;
                 /** @description Repeatable 'key' or 'key=value' selector; all must match. */
                 label?: string[];
                 /** @description Substring of the name or the description. */
@@ -38703,7 +38872,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 before?: string | null;
-                group_by?: string | null;
+                group_by?: ("scope" | "actor" | "type" | "day") | null;
                 applied_revision?: string | null;
             };
             header?: never;
