@@ -48,16 +48,21 @@ export const SchemaUploadFileSection = ({
     /** Convert CSV */
     if (watchUploadType === 'csv') {
       void (async () => {
-        try {
-          const jsonSchema = await convertCsv(file);
-          handleSetUploadedSchemaColumns(
-            transformDataToUploadedSchemaRow(jsonSchema, 'csv'),
-          );
-        } catch (error: unknown) {
-          const message =
-            error instanceof Error ? error.message : 'Could not convert CSV';
+        const showError = (message: string) => {
           form.setFields([{ name: 'file', errors: [message] }]);
           handleSetUploadedSchemaColumns([]);
+        };
+        try {
+          const result = await convertCsv(file);
+          if (!result.ok) {
+            showError(result.message);
+            return;
+          }
+          handleSetUploadedSchemaColumns(
+            transformDataToUploadedSchemaRow(result.rows, 'csv'),
+          );
+        } catch {
+          showError('Could not convert CSV');
         }
       })();
     }
