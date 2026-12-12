@@ -12654,19 +12654,9 @@ export interface components {
         };
         /**
          * PipelineBuildRequest
-         * @description Request to build pipeline manifests.
+         * @description Request to build pipeline manifests from the engine's configured paths.
          */
         PipelineBuildRequest: {
-            /**
-             * Config Path
-             * @description Path to dfe_package.yaml (uses default if not provided)
-             */
-            config_path?: string | null;
-            /**
-             * Output Path
-             * @description Output directory for rendered manifests
-             */
-            output_path?: string | null;
             /**
              * Build Core
              * @description Build core templates (vs custom only)
@@ -18994,7 +18984,10 @@ export interface components {
         };
         /** Body_schemas.elastic-converter */
         "elastic-converter": {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
     };
