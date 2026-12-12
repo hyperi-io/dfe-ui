@@ -40319,6 +40319,7 @@
         "properties": {
           "expression": {
             "type": "string",
+            "maxLength": 262144,
             "title": "Expression",
             "description": "CEL expression to validate",
             "examples": [
@@ -45992,11 +45993,13 @@
         "properties": {
           "username": {
             "type": "string",
+            "maxLength": 254,
             "title": "Username",
             "description": "Account name, or the email of a local account"
           },
           "password": {
             "type": "string",
+            "maxLength": 1024,
             "title": "Password",
             "description": "Plaintext password"
           }
@@ -49452,30 +49455,6 @@
       },
       "PipelineBuildRequest": {
         "properties": {
-          "config_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Config Path",
-            "description": "Path to dfe_package.yaml (uses default if not provided)"
-          },
-          "output_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Output Path",
-            "description": "Output directory for rendered manifests"
-          },
           "build_core": {
             "type": "boolean",
             "title": "Build Core",
@@ -49483,9 +49462,10 @@
             "default": false
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "PipelineBuildRequest",
-        "description": "Request to build pipeline manifests."
+        "description": "Request to build pipeline manifests from the engine's configured paths."
       },
       "PipelineTemplate": {
         "properties": {
@@ -53267,7 +53247,8 @@
           "filter": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 16384
               },
               {
                 "type": "null"
@@ -61624,6 +61605,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
