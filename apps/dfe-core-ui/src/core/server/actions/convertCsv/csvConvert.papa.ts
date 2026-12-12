@@ -1,6 +1,12 @@
 import { Readable } from 'node:stream';
 import Papa from 'papaparse';
 
+/** Sits under Next's 1 MB server action body limit, so this cap's message is the one shown. */
+export const MAX_CSV_BYTES = 512 * 1024;
+
+/** A schema is a column list, so a file with more rows than this is not one. */
+export const MAX_CSV_ROWS = 1000;
+
 const parseConfig = {
   header: true,
   skipEmptyLines: true,
@@ -35,6 +41,10 @@ export const parseCsvToObjects = (
               `Unable to parse CSV. ${fatalErrors.map((e) => `[Row${e.row}]-${e.message}`).join('; ')}`,
             ),
           );
+          return;
+        }
+        if (results.data.length > MAX_CSV_ROWS) {
+          reject(new Error(`CSV has more than ${MAX_CSV_ROWS} rows.`));
           return;
         }
         resolve(results.data);

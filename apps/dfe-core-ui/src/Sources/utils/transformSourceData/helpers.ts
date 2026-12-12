@@ -76,6 +76,12 @@ export const fetcherFileKeysIn = (
     : FETCHER_FILE_KEYS
   ).filter((key) => key in config);
 
+/** A real fetcher stanza is a few KB, and the editor is 300px tall. */
+export const MAX_FETCHER_CONFIG_BYTES = 64 * 1024;
+
+/** yaml's own default, pinned so an upgrade cannot raise it unnoticed. */
+const MAX_YAML_ALIAS_COUNT = 100;
+
 /**
  * The fetcher stanza is an object on the API and YAML text in the form.
  *
@@ -89,9 +95,16 @@ export const parseFetcherConfig = (
     return { ok: true, config: {} };
   }
 
+  if (new TextEncoder().encode(text).byteLength > MAX_FETCHER_CONFIG_BYTES) {
+    return {
+      ok: false,
+      message: `Config is larger than ${MAX_FETCHER_CONFIG_BYTES / 1024} KiB`,
+    };
+  }
+
   let parsed: unknown;
   try {
-    parsed = yaml.parse(text);
+    parsed = yaml.parse(text, { maxAliasCount: MAX_YAML_ALIAS_COUNT });
   } catch (error) {
     return {
       ok: false,
