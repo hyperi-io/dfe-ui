@@ -4,15 +4,17 @@ import { IconSortAscending, IconSortDescending, IconX } from '@repo/dfe-icons';
 import { Button, Select } from 'antd';
 import { startTransition, useEffect, useState } from 'react';
 
-interface SortActionsProps {
-  sortByValue?: string;
+/** `Field` is the list's `<OperationId>OrderField` type from the engine spec. */
+interface SortActionsProps<Field extends string> {
+  sortByValue?: Field;
   sortDirectionValue?: string;
-  sortByOptions?: { label: string; value: string }[];
+  sortByOptions?: { label: string; value: Field }[];
+  /** `sortBy` is `''` when the sort is cleared. */
   onChange: ({
     sortBy,
     sortDirection,
   }: {
-    sortBy?: string;
+    sortBy?: Field | '';
     sortDirection?: string;
   }) => void;
   className?: string;
@@ -30,7 +32,7 @@ interface SortActionsProps {
 
 const DEFAULT_DIRECTION = 'asc' as const;
 
-export const SortActions = ({
+export const SortActions = <Field extends string>({
   sortByValue,
   sortDirectionValue,
   sortByOptions,
@@ -39,7 +41,7 @@ export const SortActions = ({
   id,
   classNames,
   layout = 'horizontal',
-}: SortActionsProps) => {
+}: SortActionsProps<Field>) => {
   const [showOptions, setShowOptions] = useState(false);
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(
     (sortDirectionValue as 'asc' | 'desc') ?? DEFAULT_DIRECTION,

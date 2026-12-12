@@ -1,3 +1,4 @@
+import type { components } from '@repo/dfe-engine-types';
 import {
   DfeClientOperationFor,
   DfeClientRequestOptions,
@@ -10,8 +11,8 @@ export type THuntListResponse = DfeClientSuccessResponseBody<
 >;
 export type THuntListItem = THuntListResponse['items'][number];
 
-export type HuntSortBy =
-  'name' | 'display_name' | 'source_table' | 'target_table';
+/** The fields the engine sorts the hunt list by. */
+export type HuntSortBy = components['schemas']['HuntsListOrderField'];
 
 export type THuntListQueryParams = NonNullable<
   DfeClientRequestOptions<

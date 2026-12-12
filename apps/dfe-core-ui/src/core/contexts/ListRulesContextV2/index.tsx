@@ -1,5 +1,7 @@
 'use client';
 
+import { RULE_SEVERITIES } from '@/core/config/ruleSeverity';
+import { RULE_V2_SORT_FIELDS } from '@/core/config/listSortFields';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useFetchInfiniteFilteredRules } from '@/core/hooks/useFetchInfiniteFilteredRulesV2';
 import type {
@@ -8,6 +10,7 @@ import type {
   UseFetchInfiniteFilteredRulesProps,
 } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
 
+import { oneOf } from '@/core/utils/oneOf';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -34,10 +37,8 @@ const parseFiltersFromParams = (
   const searchParam = params.get('search');
   const search =
     searchParam === null || searchParam === '' ? undefined : searchParam;
-  const severityParam = params.get('severity');
-  const severity =
-    severityParam === null || severityParam === '' ? undefined : severityParam;
-  const sort_by = params.get('sort_by') ?? undefined;
+  const severity = oneOf(RULE_SEVERITIES, params.get('severity'));
+  const sort_by = oneOf(RULE_V2_SORT_FIELDS, params.get('sort_by'));
   const sort_order = params.get('sort_order') ?? undefined;
   const page_sizeParam = params.get('page_size');
   const page_size = page_sizeParam ? parseInt(page_sizeParam, 10) : undefined;

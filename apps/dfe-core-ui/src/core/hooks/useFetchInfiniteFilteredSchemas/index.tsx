@@ -12,7 +12,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /**
  * @param search - The search query to filter the schemas by path, version and version ids.
  * @param schema_type - The type of the schema to filter by (meta, common-header, etc) string[].
- * @param sort_by - The field to sort the schemas by (path, current_version, column_count).
+ * @param sort_by - The field to sort the schemas by (current, path, updated_at).
  * @param sort_order - The order to sort the schemas by.
  * @param page_size - The number of schemas to fetch per page.
  */

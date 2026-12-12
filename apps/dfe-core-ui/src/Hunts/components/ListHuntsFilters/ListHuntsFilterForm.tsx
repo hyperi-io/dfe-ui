@@ -1,6 +1,5 @@
 import { Form } from '@/core/components/Form';
 import { SortActions } from '@/core/components/SortActions';
-import { HuntSortBy } from '@/core/hooks/useFetchInfiniteFilteredHunts/types';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { RuleSelect } from '@/Hunts/components/RuleSelectCreate';
 import { useListHuntsContext } from '@/Hunts/contexts/ListHuntsContext';
@@ -80,7 +79,7 @@ export const ListHuntsFilterForm = ({
         ]}
         onChange={({ sortBy, sortDirection }) =>
           setFilters({
-            ...(sortBy !== undefined && { sort_by: sortBy as HuntSortBy }),
+            ...(sortBy !== undefined && { sort_by: sortBy || undefined }),
             ...(sortDirection !== undefined && {
               sort_order: sortDirection as 'asc' | 'desc',
             }),

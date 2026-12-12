@@ -68,7 +68,7 @@ export const ListFieldMapsFilterForm = ({
         ]}
         onChange={({ sortBy, sortDirection }) =>
           setFilters({
-            ...(sortBy !== undefined && { sort_by: sortBy }),
+            ...(sortBy !== undefined && { sort_by: sortBy || undefined }),
             ...(sortDirection !== undefined && { sort_order: sortDirection }),
           })
         }

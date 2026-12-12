@@ -301,7 +301,7 @@ describe('useFetchInfiniteFilteredSources', () => {
 
     it('should include sort_by filter in query', async () => {
       const { result } = renderHook(
-        () => useFetchInfiniteFilteredSources({ sort_by: 'path' }),
+        () => useFetchInfiniteFilteredSources({ sort_by: 'source' }),
         {
           wrapper,
         },
@@ -338,7 +338,7 @@ describe('useFetchInfiniteFilteredSources', () => {
           useFetchInfiniteFilteredSources({
             search: 'test',
             status: 'enabled',
-            sort_by: 'path',
+            sort_by: 'source',
             sort_order: 'asc',
 
             page_size: 20,

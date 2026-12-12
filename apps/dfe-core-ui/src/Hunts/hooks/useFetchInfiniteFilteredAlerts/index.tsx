@@ -12,7 +12,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 /**
  * @param search - The search query to filter the alerts by name and description.
  * @param hunt - The hunt to filter the alerts by.
- * @param sort_by - The field to sort the alerts by (name, display_name, source_table, target_table).
+ * @param sort_by - The field to sort the alerts by (enabled, name).
  * @param sort_order - The order to sort the alerts by.
  * @param page_size - The number of alerts to fetch per page.
  */
