@@ -1,14 +1,15 @@
 'use client';
 
+import { HUNT_SORT_FIELDS } from '@/core/config/listSortFields';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useFetchInfiniteFilteredHunts } from '@/core/hooks/useFetchInfiniteFilteredHunts';
 import type {
-  HuntSortBy,
   THuntListItem,
   THuntListResponse,
   UseFetchInfiniteFilteredHuntsProps,
 } from '@/core/hooks/useFetchInfiniteFilteredHunts/types';
 
+import { oneOf } from '@/core/utils/oneOf';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -37,7 +38,7 @@ const parseFiltersFromParams = (
     searchParam === null || searchParam === '' ? undefined : searchParam;
   const ruleParam = params.get('rule');
   const rule = ruleParam === null || ruleParam === '' ? undefined : ruleParam;
-  const sort_by = (params.get('sort_by') as HuntSortBy) ?? undefined;
+  const sort_by = oneOf(HUNT_SORT_FIELDS, params.get('sort_by'));
   const sort_order = (params.get('sort_order') as 'asc' | 'desc') ?? undefined;
   const page_sizeParam = params.get('page_size');
   const page_size = page_sizeParam ? parseInt(page_sizeParam, 10) : undefined;

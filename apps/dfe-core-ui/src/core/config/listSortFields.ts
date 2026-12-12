@@ -1,4 +1,5 @@
 import type { FieldMapSortBy } from '@/core/hooks/useFetchInfiniteFilteredFieldMaps/types';
+import type { HuntSortBy } from '@/core/hooks/useFetchInfiniteFilteredHunts/types';
 import type { RuleSortBy } from '@/core/hooks/useFetchInfiniteFilteredRules/types';
 import type { RuleSortBy as RuleV2SortBy } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
 import type { SourceSortBy } from '@/core/hooks/useFetchInfiniteFilteredSources/types';
@@ -20,6 +21,13 @@ export const RULE_V2_SORT_FIELDS = [
   'name',
   'severity',
 ] as const satisfies readonly RuleV2SortBy[];
+
+export const HUNT_SORT_FIELDS = [
+  'display_name',
+  'name',
+  'source_table',
+  'target_table',
+] as const satisfies readonly HuntSortBy[];
 
 export const FIELD_MAP_SORT_FIELDS = [
   'mapping_count',

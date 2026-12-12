@@ -2,6 +2,7 @@ import type { SortActions } from '@/core/components/SortActions';
 import { toOrderBy } from '@/core/config/api/pagination';
 import {
   FIELD_MAP_SORT_FIELDS,
+  HUNT_SORT_FIELDS,
   RULE_SORT_FIELDS,
   RULE_V2_SORT_FIELDS,
   SOURCE_SORT_FIELDS,
@@ -12,7 +13,10 @@ import type { API_CONFIG } from '@/core/config/api/endpoints';
 import type { TLibraryArtifactFilters } from '@/core/hooks/library/useFetchLibraryArtifacts/types';
 import type { UseFetchInfiniteFilteredFieldMapsProps } from '@/core/hooks/useFetchInfiniteFilteredFieldMaps/types';
 import type { useFetchInfiniteFilteredGroupsProps } from '@/core/hooks/useFetchInfiniteFilteredGroups/types';
-import type { UseFetchInfiniteFilteredHuntsProps } from '@/core/hooks/useFetchInfiniteFilteredHunts/types';
+import type {
+  HuntSortBy,
+  UseFetchInfiniteFilteredHuntsProps,
+} from '@/core/hooks/useFetchInfiniteFilteredHunts/types';
 import type {
   RuleSortBy,
   UseFetchInfiniteFilteredRulesProps,
@@ -131,6 +135,9 @@ describe('list option types follow the engine spec', () => {
     expectTypeOf<
       (typeof SOURCE_SORT_FIELDS)[number]
     >().toEqualTypeOf<SourceSortBy>();
+    expectTypeOf<
+      (typeof HUNT_SORT_FIELDS)[number]
+    >().toEqualTypeOf<HuntSortBy>();
   });
 });
 
