@@ -1,5 +1,7 @@
 import { Form } from '@/core/components/Form';
 import { TransportSelect } from '@/core/components/TransportSelect';
+import { useFetchReservedSourceNames } from '@/core/hooks/useFetchReservedSourceNames';
+import { reservedSourceNameRule } from '@/core/validationSchemas/source.validation';
 import {
   CreateUpdateSourceFormData,
   type DisabledFields,
@@ -16,6 +18,11 @@ export const SourceDetailsTabContent = ({
   disabledFields?: DisabledFields;
   form: FormInstance<CreateUpdateSourceFormData>;
 }) => {
+  // A source that already exists keeps its name, so only a new name is checked.
+  const { data: reservedNames } = useFetchReservedSourceNames({
+    enabled: !disabledFields?.source,
+  });
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-x-2">
@@ -23,7 +30,16 @@ export const SourceDetailsTabContent = ({
           className="w-full"
           name="source"
           label="Source Name"
-          rules={[formValidation]}
+          // Stops at the format rule, so a name the engine could never take
+          // is not also called reserved.
+          validateFirst
+          rules={[
+            formValidation,
+            // A cached list outlives the form that read it, so this stays off for a fixed name.
+            ...(disabledFields?.source
+              ? []
+              : [reservedSourceNameRule(reservedNames)]),
+          ]}
         >
           <Input
             placeholder="Enter source"

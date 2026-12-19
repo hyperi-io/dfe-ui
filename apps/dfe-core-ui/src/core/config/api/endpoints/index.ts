@@ -25,6 +25,7 @@ export const API_CONFIG = Object.freeze({
     catalogue: '/api/v1/sources/catalogue',
     fromCatalogue: '/api/v1/sources/from-catalogue',
     engines: '/api/v1/sources/engines',
+    reservedNames: '/api/v1/sources/reserved-names',
     catalogueTags: '/api/v1/sources/catalogue-tags',
   },
   ingest: {

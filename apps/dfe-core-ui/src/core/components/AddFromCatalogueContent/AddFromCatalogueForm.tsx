@@ -6,9 +6,13 @@ import { InlineEditInput } from '@/core/components/Table/InlineEditInput';
 import { InlineEditSelect } from '@/core/components/Table/InlineEditSelect';
 import { TransportSelect } from '@/core/components/TransportSelect';
 import { useFetchDeployment } from '@/core/hooks/useFetchDeployment';
+import { useFetchReservedSourceNames } from '@/core/hooks/useFetchReservedSourceNames';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
-import { sourceNameValidator } from '@/core/validationSchemas/source.validation';
+import {
+  reservedSourceNameRule,
+  sourceNameValidator,
+} from '@/core/validationSchemas/source.validation';
 import { IconChevronLeft, IconTrash } from '@repo/dfe-icons';
 import { Button, FormProps } from 'antd';
 import type { FormListFieldData } from 'antd/es/form';
@@ -87,6 +91,7 @@ export const AddFromCatalogueForm = ({
 
   const { data: { transports: { available = [] } = {} } = {} } =
     useFetchDeployment();
+  const { data: reservedNames } = useFetchReservedSourceNames();
 
   const fieldEditing = (rowIndex: number, field: EditableField) =>
     editingFields[rowIndex]?.includes(field) ?? false;
@@ -220,7 +225,13 @@ export const AddFromCatalogueForm = ({
                   <Form.Item
                     {...restField}
                     name={[rowIndex, 'name']}
-                    rules={[formValidation]}
+                    // Stops at the format rule, so a name the engine could never
+                    // take is not also called reserved.
+                    validateFirst
+                    rules={[
+                      formValidation,
+                      reservedSourceNameRule(reservedNames),
+                    ]}
                     className=""
                   >
                     <InlineEditInput

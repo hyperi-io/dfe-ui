@@ -4,6 +4,7 @@ import {
   getAliasConflict,
   getOrderConflict,
   getRuleErrors,
+  getSourceNameConflict,
   getStaleRevision,
   isMatchNotSampleable,
   isMissingRevision,
@@ -156,6 +157,64 @@ describe('getAliasConflict', () => {
         refusal(409, { title: 'Error', code: 'match_conflict', detail: 'x' }),
       ),
     ).toBeNull();
+  });
+});
+
+describe('getSourceNameConflict', () => {
+  const reservedDetail =
+    "source 'dlq' would write to the 'dlq' table, which the core schema owns. Pick another name.";
+  const conflict = (detail: string, source = 'dlq') =>
+    refusal(409, { title: 'Error', code: 'conflict', detail, source });
+
+  test("puts a reserved-table refusal in the client check's words", () => {
+    expect(getSourceNameConflict(conflict(reservedDetail))).toEqual({
+      message: 'dlq is a core table name. Pick another name.',
+    });
+  });
+
+  test.each([
+    [
+      'a source the engine owns',
+      "cannot modify source 'main', which the engine owns and reconciles from the deployment's own settings.",
+    ],
+    [
+      'a reserved-table sentence the engine has reworded',
+      "source 'dlq' is a table the schema keeps",
+    ],
+    [
+      'a reserved-table sentence naming another table than its source',
+      "source 'dlq' would write to the 'main' table, which the core schema owns.",
+    ],
+  ])("keeps the engine's words for %s", (_, detail) => {
+    expect(getSourceNameConflict(conflict(detail))).toEqual({
+      message: detail,
+    });
+  });
+
+  test.each([
+    [
+      'a conflict that names no source',
+      409,
+      { code: 'conflict', detail: reservedDetail },
+    ],
+    [
+      'a match conflict',
+      409,
+      { code: 'match_conflict', detail: reservedDetail, source: 'dlq' },
+    ],
+    [
+      'an alias conflict',
+      409,
+      { code: 'alias_conflict', detail: reservedDetail, source: 'dlq' },
+    ],
+    ['a 422', 422, { code: 'conflict', detail: reservedDetail, source: 'dlq' }],
+  ])('is null for %s', (_, status, body) => {
+    expect(getSourceNameConflict(refusal(status, body))).toBeNull();
+  });
+
+  test("is null for an error that is not the engine's", () => {
+    expect(getSourceNameConflict(new Error('offline'))).toBeNull();
+    expect(getSourceNameConflict(null)).toBeNull();
   });
 });
 

@@ -1,11 +1,28 @@
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { SOURCE_NAME_VALIDATOR } from '@/core/validationSchemas/source.validation';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AddFromCatalogueForm } from './AddFromCatalogueForm';
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+const testWrapper = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = testWrapper;
 
 describe('AddFromCatalogueForm', () => {
   it('shows the catalogue entry and its intake', () => {
@@ -122,5 +139,122 @@ describe('AddFromCatalogueForm', () => {
     expect(onSelectedEntriesChange).toHaveBeenCalledWith([entries[1]]);
     expect(screen.queryByText('okta')).not.toBeInTheDocument();
     expect(screen.getAllByText('aws').length).toBeGreaterThan(0);
+  });
+});
+
+describe('AddFromCatalogueForm reserved names', () => {
+  const entry = (name: string) => ({
+    entry: name,
+    name,
+    intake: 'beats' as const,
+    transport: 'bus' as const,
+    archive: false,
+  });
+
+  const answerReservedNames = (respond: () => Response) => {
+    const reads = { count: 0 };
+    server.use(
+      http.get('/api/v1/sources/reserved-names', () => {
+        reads.count += 1;
+        return respond();
+      }),
+    );
+    return reads;
+  };
+
+  const listOf = (items: string[]) => () =>
+    HttpResponse.json({
+      items,
+      total_size: items.length,
+      next_page_token: null,
+    });
+
+  /** The list is in the cache, so the Upload click is judged against it. */
+  const listLoaded = () =>
+    waitFor(() =>
+      expect(
+        testWrapper.queryClient?.getQueryData(
+          QUERY_KEYS.sources.reservedNames(),
+        ),
+      ).toBeDefined(),
+    );
+
+  it('refuses a catalogue name the core schema owns a table of, and opens that name for editing', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const reads = answerReservedNames(listOf(['dlq', 'main']));
+    render(
+      <AddFromCatalogueForm
+        initialValues={[entry('okta-logs'), entry('dlq')]}
+        onFinish={onFinish}
+      />,
+      { wrapper },
+    );
+    await listLoaded();
+
+    await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
+
+    expect(
+      await screen.findByText('dlq is a core table name. Pick another name.'),
+    ).toBeInTheDocument();
+    // Only the row that is reserved is refused, and its name is open to change.
+    expect(screen.queryByText(/okta-logs is a core table name/)).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('textbox')
+          .filter((input) => (input as HTMLInputElement).value === 'dlq'),
+      ).toHaveLength(1),
+    );
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(reads.count).toBe(1);
+  });
+
+  it('uploads once the reserved name is changed', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    answerReservedNames(listOf(['dlq']));
+    render(
+      <AddFromCatalogueForm
+        initialValues={[entry('dlq')]}
+        onFinish={onFinish}
+      />,
+      { wrapper },
+    );
+    await listLoaded();
+    await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
+
+    const name = await screen.findByDisplayValue('dlq');
+    await user.clear(name);
+    await user.type(name, 'dlq-audit');
+    // The editor ends in two icon buttons: cancel, then accept.
+    const buttons = within(
+      name.closest('div.flex') as HTMLElement,
+    ).getAllByRole('button');
+    await user.click(buttons[buttons.length - 1]);
+    await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    expect(onFinish.mock.calls[0][0][0].name).toBe('dlq-audit');
+  });
+
+  it('leaves the upload to the engine when the list cannot be read', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const reads = answerReservedNames(
+      () => new HttpResponse(null, { status: 403 }),
+    );
+    render(
+      <AddFromCatalogueForm
+        initialValues={[entry('dlq')]}
+        onFinish={onFinish}
+      />,
+      { wrapper },
+    );
+    await waitFor(() => expect(reads.count).toBe(1));
+
+    await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
   });
 });

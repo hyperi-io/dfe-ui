@@ -6,6 +6,7 @@ import { TCatalogueBulkSourceResponse } from '@/core/hooks/useCreateBulkSourceFr
 import { TInfiniteFilteredSourceCatalogueTagsResponse } from '@/core/hooks/useFetchInfiniteFilteredSourceCatalogueTags/types';
 import { TSourceListResponse } from '@/core/hooks/useFetchInfiniteFilteredSources/types';
 import { TSourceCataloguesResponse } from '@/core/hooks/useFetchInfiniteSourceCatalogues/types';
+import { TReservedSourceNamesResponse } from '@/core/hooks/useFetchReservedSourceNames/types';
 import { TTableEnginesResponse } from '@/core/hooks/useFetchTableEngines/types';
 import { TSourceBuildResponse } from '@/Sources/hooks/useBuildSource/types';
 import { TCreateSourceResponse } from '@/Sources/hooks/useCreateSource/types';
@@ -157,6 +158,24 @@ export const sources = {
       } = {}) => {
         return http.get(sources.catalogue.mockedUrl, () => {
           return HttpResponse.json(mockedResponse, { status });
+        });
+      },
+    },
+  },
+  reservedNames: {
+    mockedUrl: '/api/v1/sources/reserved-names',
+    get: {
+      success: ({
+        mockedResponse = {
+          items: ['alert_state', 'detection', 'dlq', 'main', 'repository'],
+          total_size: 5,
+          next_page_token: null,
+        },
+      }: {
+        mockedResponse?: TReservedSourceNamesResponse;
+      } = {}) => {
+        return http.get(sources.reservedNames.mockedUrl, () => {
+          return HttpResponse.json(mockedResponse);
         });
       },
     },

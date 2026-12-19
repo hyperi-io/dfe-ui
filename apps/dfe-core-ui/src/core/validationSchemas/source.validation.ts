@@ -1,3 +1,4 @@
+import type { FormRule } from 'antd';
 import z from 'zod';
 
 // The engine's rule (dfe-engine source/models.py, validate_source_name): a
@@ -20,3 +21,17 @@ export const sourceNameValidator = z
   .refine((value) => SOURCE_NAME_VALIDATOR.regex.test(value), {
     message: SOURCE_NAME_VALIDATOR.regexMessage('Source name'),
   });
+
+/** What a name the core schema owns a table of is told, by the form rule and for the engine's refusal alike. */
+export const reservedSourceNameMessage = (name: string) =>
+  `${name} is a core table name. Pick another name.`;
+
+/** A form rule for a name the core schema owns a table of, which the engine refuses at save. */
+export const reservedSourceNameRule = (
+  reservedNames: readonly string[] | undefined,
+): FormRule => ({
+  validator: (_rule, value: unknown) =>
+    typeof value === 'string' && reservedNames?.includes(value)
+      ? Promise.reject(new Error(reservedSourceNameMessage(value)))
+      : Promise.resolve(),
+});

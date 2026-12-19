@@ -109,6 +109,7 @@ export const QUERY_KEYS = Object.freeze({
     ],
     fromCatalogue: () => ['sources', 'from-catalogue'],
     engines: () => ['sources', 'engines'],
+    reservedNames: () => ['sources', 'reserved-names'],
     catalogueTags: ({
       name,
       page_size,
