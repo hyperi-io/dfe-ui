@@ -140,7 +140,7 @@ export interface paths {
          *     The exception is the name and display name of each enabled OIDC provider,
          *     which stay (no configuration) because the login screen needs to know which
          *     IdPs to offer and what to call them. Accounts are never returned. The
-         *     ``first_user`` step reports whether a real (non break-glass) user exists.
+         *     ``first_user`` step reports whether a real system admin of the deployment's own exists.
          */
         get: operations["auth.setup-status.list"];
         put?: never;
@@ -398,7 +398,7 @@ export interface paths {
          *
          *     Refused when the caller targets their own account, when the account holds the
          *     system admin role and no other usable admin-role account would remain
-         *     (bootstrap admin and break-glass count when they can sign in), or when the
+         *     (the bootstrap admin counts while it can sign in, break-glass never), or when the
          *     store refuses a recovery credential.
          */
         delete: operations["auth.accounts.delete"];
@@ -13241,14 +13241,14 @@ export interface components {
          *       `after_tiebreak` when the key is not unique) for stable pagination
          *
          *     A view that declares its own `limit` parameter caps its rows before any outer
-         *     paging applies, so `order_by`, `after_key` and `offset` are refused on it.
+         *     paging applies, so `order_by`, `after_key` and a positive `offset` are refused on it.
          */
         QueryOptions: {
             /** Limit */
             limit?: number | null;
             /**
              * Offset
-             * @description Not combinable with after_key
+             * @description A positive offset cannot be combined with after_key
              */
             offset?: number | null;
             /**
@@ -16276,7 +16276,7 @@ export interface components {
             from_catalogue_intake?: ("beats" | "receiver" | "fetcher") | null;
             /**
              * State
-             * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table reclaimed)
+             * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table retained)
              * @default active
              * @enum {string}
              */
@@ -21144,6 +21144,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description last_admin: the change would leave no usable system admin other than break-glass */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -21196,6 +21205,15 @@ export interface operations {
             };
             /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description last_admin: deleting the group would leave no usable system admin other than break-glass */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
