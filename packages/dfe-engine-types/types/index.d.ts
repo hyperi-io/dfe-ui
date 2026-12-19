@@ -140,7 +140,7 @@ export interface paths {
          *     The exception is the name and display name of each enabled OIDC provider,
          *     which stay (no configuration) because the login screen needs to know which
          *     IdPs to offer and what to call them. Accounts are never returned. The
-         *     ``first_user`` step reports whether a real (non break-glass) user exists.
+         *     ``first_user`` step reports whether a real system admin of the deployment's own exists.
          */
         get: operations["auth.setup-status.list"];
         put?: never;
@@ -398,7 +398,7 @@ export interface paths {
          *
          *     Refused when the caller targets their own account, when the account holds the
          *     system admin role and no other usable admin-role account would remain
-         *     (bootstrap admin and break-glass count when they can sign in), or when the
+         *     (the bootstrap admin counts while it can sign in, break-glass never), or when the
          *     store refuses a recovery credential.
          */
         delete: operations["auth.accounts.delete"];
@@ -1283,6 +1283,32 @@ export interface paths {
          * @description List the table engines a source may select, from dfe-schemas ``registries/engines.yaml``.
          */
         get: operations["sources.engines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sources/reserved-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reserved Names
+         * @description List the names a source may not take, because the core schema owns a table of that name.
+         *
+         *     The tables are those the core manifest declares in this deployment's data
+         *     database, the landing table (``main``) among them, in name order. A write of a
+         *     source named for one is refused with a 409 ``conflict``, so a console can
+         *     refuse the name before it saves. A source name is a lowercase DNS label, which
+         *     has no ``_``, so a name here that has one can never be a source's.
+         */
+        get: operations["sources.reserved-names"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13241,14 +13267,14 @@ export interface components {
          *       `after_tiebreak` when the key is not unique) for stable pagination
          *
          *     A view that declares its own `limit` parameter caps its rows before any outer
-         *     paging applies, so `order_by`, `after_key` and `offset` are refused on it.
+         *     paging applies, so `order_by`, `after_key` and a positive `offset` are refused on it.
          */
         QueryOptions: {
             /** Limit */
             limit?: number | null;
             /**
              * Offset
-             * @description Not combinable with after_key
+             * @description A positive offset cannot be combined with after_key
              */
             offset?: number | null;
             /**
@@ -16276,7 +16302,7 @@ export interface components {
             from_catalogue_intake?: ("beats" | "receiver" | "fetcher") | null;
             /**
              * State
-             * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table reclaimed)
+             * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table retained)
              * @default active
              * @enum {string}
              */
@@ -21144,6 +21170,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description last_admin: the change would leave no usable system admin other than break-glass */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -21196,6 +21231,15 @@ export interface operations {
             };
             /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description last_admin: deleting the group would leave no usable system admin other than break-glass */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23663,6 +23707,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_TableEngineObject_"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sources.reserved-names": {
+        parameters: {
+            query?: {
+                /** @description Items per page: 0 means 50, above 1000 is cut to it */
+                page_size?: number;
+                /** @description The next_page_token of the previous page */
+                page_token?: string | null;
+                /** @description Items to skip, after page_token */
+                skip?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_str_"];
                 };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */

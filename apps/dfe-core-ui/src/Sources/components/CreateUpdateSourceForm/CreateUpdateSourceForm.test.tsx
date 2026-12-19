@@ -1,8 +1,10 @@
 import { ApiError } from '@/core/config/api/client';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -536,5 +538,177 @@ describe('CreateUpdateSourceForm transform', () => {
       'transform',
       null,
     );
+  });
+});
+
+describe('CreateUpdateSourceForm reserved names', () => {
+  const RESERVED_NAMES_URL = API_CONFIG_MOCKS.sources.reservedNames.mockedUrl;
+  const ENGINE_REFUSAL =
+    "source 'dlq' would write to the 'dlq' table, which the core schema owns. Pick another name.";
+
+  /** Answers the reserved list as the engine does, and counts the reads. */
+  const countReservedNameReads = (respond?: () => Response) => {
+    const reads = { count: 0 };
+    server.use(
+      http.get(RESERVED_NAMES_URL, () => {
+        reads.count += 1;
+        return (
+          respond?.() ??
+          HttpResponse.json({
+            items: ['alert_state', 'dlq', 'main'],
+            total_size: 3,
+            next_page_token: null,
+          })
+        );
+      }),
+    );
+    return reads;
+  };
+
+  it.each(['dlq', 'main'])(
+    'refuses %s beside the name field and does not save, after one read of the list',
+    async (name) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const reads = countReservedNameReads();
+      render(
+        <CreateUpdateSourceForm
+          onFinish={onFinish}
+          isPending={false}
+          error={null}
+        />,
+        { wrapper },
+      );
+
+      const field = await screen.findByLabelText(
+        /^Source Name/,
+        {},
+        { timeout: 15_000 },
+      );
+      await waitFor(() => expect(reads.count).toBe(1));
+      await user.type(field, name);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(field.closest('.ant-form-item')).toHaveTextContent(
+          `${name} is a core table name. Pick another name.`,
+        ),
+      );
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(reads.count).toBe(1);
+    },
+  );
+
+  it('saves a name that only contains a reserved one', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const reads = countReservedNameReads();
+    render(
+      <CreateUpdateSourceForm
+        onFinish={onFinish}
+        isPending={false}
+        error={null}
+      />,
+      { wrapper },
+    );
+
+    const field = await screen.findByLabelText(
+      /^Source Name/,
+      {},
+      { timeout: 15_000 },
+    );
+    await waitFor(() => expect(reads.count).toBe(1));
+    await user.type(field, 'main-audit');
+    await user.type(screen.getByLabelText(/^Field/), '_json.app');
+    await user.type(screen.getByLabelText(/^Value/), 'kv-proof');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1), {
+      timeout: 10_000,
+    });
+    expect(screen.queryByText(/is a core table name/)).not.toBeInTheDocument();
+  });
+
+  it('gives a name the engine could never take its format error alone', async () => {
+    const user = userEvent.setup();
+    const reads = countReservedNameReads();
+    render(
+      <CreateUpdateSourceForm
+        onFinish={vi.fn()}
+        isPending={false}
+        error={null}
+      />,
+      { wrapper },
+    );
+
+    const field = await screen.findByLabelText(
+      /^Source Name/,
+      {},
+      { timeout: 15_000 },
+    );
+    await waitFor(() => expect(reads.count).toBe(1));
+    await user.type(field, 'alert_state');
+
+    await waitFor(() =>
+      expect(field.closest('.ant-form-item')).toHaveTextContent(
+        'Source name must be lowercase letters, numbers and hyphens',
+      ),
+    );
+    expect(screen.queryByText(/is a core table name/)).not.toBeInTheDocument();
+  });
+
+  it('leaves the save to the engine when the list cannot be read, and shows its 409', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    countReservedNameReads(
+      () => new HttpResponse(null, { status: 403, statusText: 'Forbidden' }),
+    );
+    render(
+      <CreateUpdateSourceForm
+        onFinish={onFinish}
+        isPending={false}
+        error={
+          new ApiError(409, 'Conflict', {
+            title: 'Error',
+            code: 'conflict',
+            detail: ENGINE_REFUSAL,
+          })
+        }
+        initialValues={{ ...RECEIVER_SOURCE, source: 'dlq' }}
+      />,
+      { wrapper },
+    );
+
+    expect(
+      await screen.findByText(ENGINE_REFUSAL, {}, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1), {
+      timeout: 10_000,
+    });
+  });
+
+  it('does not read the list for a source that keeps its name', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const reads = countReservedNameReads();
+    render(
+      <CreateUpdateSourceForm
+        onFinish={onFinish}
+        isPending={false}
+        error={null}
+        disabledFields={{ source: true }}
+        initialValues={{ ...RECEIVER_SOURCE, source: 'dlq' }}
+      />,
+      { wrapper },
+    );
+
+    await screen.findByLabelText(/^Source Name/, {}, { timeout: 15_000 });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1), {
+      timeout: 10_000,
+    });
+    expect(reads.count).toBe(0);
   });
 });
