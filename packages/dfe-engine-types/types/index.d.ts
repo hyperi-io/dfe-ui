@@ -24150,7 +24150,7 @@ export interface operations {
             query?: {
                 /** @description Source version id (defaults to the source's current version) */
                 version?: string | null;
-                /** @description Plan only: generate + validate the DDL without applying it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -25411,7 +25411,7 @@ export interface operations {
             query?: {
                 /** @description Limit to one source's topics; omitted means every source */
                 source?: string | null;
-                /** @description Report what would change without changing it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -25472,7 +25472,7 @@ export interface operations {
             query?: {
                 /** @description Limit to one source's topics; omitted means every source */
                 source?: string | null;
-                /** @description Report what would change without changing it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -25535,7 +25535,7 @@ export interface operations {
                 source: string;
                 /** @description Must be true: the topic's records go with it and do not come back */
                 confirm?: boolean;
-                /** @description Report what would change without changing it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -32032,7 +32032,7 @@ export interface operations {
     "schemas.promote-field": {
         parameters: {
             query?: {
-                /** @description Return the proposed diff without committing */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -38271,6 +38271,7 @@ export interface operations {
     "governance.actions.invoke": {
         parameters: {
             query?: {
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
