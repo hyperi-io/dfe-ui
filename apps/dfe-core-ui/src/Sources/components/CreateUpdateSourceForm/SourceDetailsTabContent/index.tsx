@@ -33,7 +33,13 @@ export const SourceDetailsTabContent = ({
           // Stops at the format rule, so a name the engine could never take
           // is not also called reserved.
           validateFirst
-          rules={[formValidation, reservedSourceNameRule(reservedNames)]}
+          rules={[
+            formValidation,
+            // A cached list outlives the form that read it, so this stays off for a fixed name.
+            ...(disabledFields?.source
+              ? []
+              : [reservedSourceNameRule(reservedNames)]),
+          ]}
         >
           <Input
             placeholder="Enter source"

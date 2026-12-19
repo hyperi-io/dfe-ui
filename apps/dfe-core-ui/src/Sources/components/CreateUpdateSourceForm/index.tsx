@@ -122,10 +122,15 @@ export const CreateUpdateSourceFormBase = ({
   }, [form, nameConflict]);
 
   // The name is on the first tab, and the save may have been sent from another.
-  const [shownConflict, setShownConflict] = useState(nameConflict);
+  // Setting a field's error does not reach onFieldsChange, so the tab's marker is set here.
+  const [shownConflict, setShownConflict] = useState<typeof nameConflict>(null);
   if (nameConflict && nameConflict !== shownConflict) {
     setShownConflict(nameConflict);
     setActiveTab('sourceDetails');
+    setValidationErrors((current) => ({
+      ...current,
+      sourceDetails: [...current.sourceDetails, nameConflict.message],
+    }));
   }
 
   const handleFieldsChange: NonNullable<

@@ -1,4 +1,5 @@
 import { ApiError, getApiErrorResponseBody } from '@/core/config/api/client';
+import { reservedSourceNameMessage } from '@/core/validationSchemas/source.validation';
 
 /**
  * One reason the receiver refuses a source's rule, from the `rule_errors`
@@ -88,13 +89,23 @@ export const getAliasConflict = (error: unknown): TAliasConflict | null => {
 /** The engine's refusal of the source's own name: a table the core schema owns, or a source the engine owns. */
 export type TSourceNameConflict = { message: string };
 
+/** The one sentence the engine writes for a reserved table, which has no code of its own. */
+const RESERVED_TABLE_REFUSAL =
+  /^source '([^']+)' would write to the '\1' table, which the core schema owns\./;
+
 export const getSourceNameConflict = (
   error: unknown,
 ): TSourceNameConflict | null => {
   const body = bodyOf(error, 409);
   // The other 409s on a source write carry their own codes, and a bare conflict names no source.
   if (body?.code !== 'conflict' || !isString(body.source)) return null;
-  return { message: body.detail ?? body.title };
+  const message = body.detail ?? body.title;
+  // A reserved name reads the same here as in the form rule. Any other refusal, or this one reworded, keeps the engine's words.
+  return {
+    message: RESERVED_TABLE_REFUSAL.test(message)
+      ? reservedSourceNameMessage(body.source)
+      : message,
+  };
 };
 
 /** A preview the engine cannot filter to this source's records until its own table exists. */

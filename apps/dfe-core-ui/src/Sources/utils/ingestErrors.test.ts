@@ -161,33 +161,53 @@ describe('getAliasConflict', () => {
 });
 
 describe('getSourceNameConflict', () => {
-  const detail =
+  const reservedDetail =
     "source 'dlq' would write to the 'dlq' table, which the core schema owns. Pick another name.";
+  const conflict = (detail: string, source = 'dlq') =>
+    refusal(409, { title: 'Error', code: 'conflict', detail, source });
 
-  test('reads the engine refusal of a source name from a 409 conflict', () => {
-    const error = refusal(409, {
-      title: 'Error',
-      code: 'conflict',
-      detail,
-      source: 'dlq',
+  test("puts a reserved-table refusal in the client check's words", () => {
+    expect(getSourceNameConflict(conflict(reservedDetail))).toEqual({
+      message: 'dlq is a core table name. Pick another name.',
     });
-
-    expect(getSourceNameConflict(error)).toEqual({ message: detail });
   });
 
   test.each([
-    ['a conflict that names no source', 409, { code: 'conflict', detail }],
+    [
+      'a source the engine owns',
+      "cannot modify source 'main', which the engine owns and reconciles from the deployment's own settings.",
+    ],
+    [
+      'a reserved-table sentence the engine has reworded',
+      "source 'dlq' is a table the schema keeps",
+    ],
+    [
+      'a reserved-table sentence naming another table than its source',
+      "source 'dlq' would write to the 'main' table, which the core schema owns.",
+    ],
+  ])("keeps the engine's words for %s", (_, detail) => {
+    expect(getSourceNameConflict(conflict(detail))).toEqual({
+      message: detail,
+    });
+  });
+
+  test.each([
+    [
+      'a conflict that names no source',
+      409,
+      { code: 'conflict', detail: reservedDetail },
+    ],
     [
       'a match conflict',
       409,
-      { code: 'match_conflict', detail, source: 'dlq' },
+      { code: 'match_conflict', detail: reservedDetail, source: 'dlq' },
     ],
     [
       'an alias conflict',
       409,
-      { code: 'alias_conflict', detail, source: 'dlq' },
+      { code: 'alias_conflict', detail: reservedDetail, source: 'dlq' },
     ],
-    ['a 422', 422, { code: 'conflict', detail, source: 'dlq' }],
+    ['a 422', 422, { code: 'conflict', detail: reservedDetail, source: 'dlq' }],
   ])('is null for %s', (_, status, body) => {
     expect(getSourceNameConflict(refusal(status, body))).toBeNull();
   });
