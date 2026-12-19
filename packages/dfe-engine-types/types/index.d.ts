@@ -13241,14 +13241,14 @@ export interface components {
          *       `after_tiebreak` when the key is not unique) for stable pagination
          *
          *     A view that declares its own `limit` parameter caps its rows before any outer
-         *     paging applies, so `order_by`, `after_key` and `offset` are refused on it.
+         *     paging applies, so `order_by`, `after_key` and a positive `offset` are refused on it.
          */
         QueryOptions: {
             /** Limit */
             limit?: number | null;
             /**
              * Offset
-             * @description Not combinable with after_key
+             * @description A positive offset cannot be combined with after_key
              */
             offset?: number | null;
             /**
@@ -16276,7 +16276,7 @@ export interface components {
             from_catalogue_intake?: ("beats" | "receiver" | "fetcher") | null;
             /**
              * State
-             * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table reclaimed)
+             * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table retained)
              * @default active
              * @enum {string}
              */
