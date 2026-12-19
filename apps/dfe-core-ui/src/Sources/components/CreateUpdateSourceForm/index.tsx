@@ -5,10 +5,13 @@ import { TabLabel } from '@/core/components/TabLabel';
 import { ListFieldMapsProvider } from '@/core/contexts/ListFieldMapsContext';
 import { useFetchDeployment } from '@/core/hooks/useFetchDeployment';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
-import { getRuleErrors } from '@/Sources/utils/ingestErrors';
+import {
+  getRuleErrors,
+  getSourceNameConflict,
+} from '@/Sources/utils/ingestErrors';
 import { isMatchGroup } from '@/Sources/utils/sourceMatch';
 import { Button, FormProps, Tabs } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   getFirstTabWithErrors,
   getTabErrors,
@@ -105,6 +108,25 @@ export const CreateUpdateSourceFormBase = ({
       form.resetFields();
     }
   }, [resetFormFields, form]);
+
+  // A source that keeps its name has no field to show the refusal on.
+  const nameConflict = useMemo(
+    () => (disabledFields?.source ? null : getSourceNameConflict(error)),
+    [error, disabledFields?.source],
+  );
+
+  // As a field error on the name, so it clears on the next edit there.
+  useEffect(() => {
+    if (!nameConflict) return;
+    form.setFields([{ name: 'source', errors: [nameConflict.message] }]);
+  }, [form, nameConflict]);
+
+  // The name is on the first tab, and the save may have been sent from another.
+  const [shownConflict, setShownConflict] = useState(nameConflict);
+  if (nameConflict && nameConflict !== shownConflict) {
+    setShownConflict(nameConflict);
+    setActiveTab('sourceDetails');
+  }
 
   const handleFieldsChange: NonNullable<
     FormProps<CreateUpdateSourceFormData>['onFieldsChange']
@@ -287,6 +309,7 @@ export const CreateUpdateSourceFormBase = ({
       </SourceWriteErrorProvider>
 
       {error &&
+        !nameConflict &&
         (isShownAtTheMatch(error) ? (
           <Form.Item>
             <FormNotification

@@ -16,6 +16,8 @@ export const useFetchReservedSourceNames = ({
   const { data } = useQuery({
     queryKey: QUERY_KEYS.sources.reservedNames(),
     enabled,
+    // Fixed for the life of a deployment: it changes only with the engine release.
+    staleTime: Infinity,
     queryFn: ({ signal }) =>
       fetchReservedSourceNames({
         queryParams: { page_size: RESERVED_NAMES_PAGE_SIZE },

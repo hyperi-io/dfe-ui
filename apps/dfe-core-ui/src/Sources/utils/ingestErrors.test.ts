@@ -4,6 +4,7 @@ import {
   getAliasConflict,
   getOrderConflict,
   getRuleErrors,
+  getSourceNameConflict,
   getStaleRevision,
   isMatchNotSampleable,
   isMissingRevision,
@@ -156,6 +157,44 @@ describe('getAliasConflict', () => {
         refusal(409, { title: 'Error', code: 'match_conflict', detail: 'x' }),
       ),
     ).toBeNull();
+  });
+});
+
+describe('getSourceNameConflict', () => {
+  const detail =
+    "source 'dlq' would write to the 'dlq' table, which the core schema owns. Pick another name.";
+
+  test('reads the engine refusal of a source name from a 409 conflict', () => {
+    const error = refusal(409, {
+      title: 'Error',
+      code: 'conflict',
+      detail,
+      source: 'dlq',
+    });
+
+    expect(getSourceNameConflict(error)).toEqual({ message: detail });
+  });
+
+  test.each([
+    ['a conflict that names no source', 409, { code: 'conflict', detail }],
+    [
+      'a match conflict',
+      409,
+      { code: 'match_conflict', detail, source: 'dlq' },
+    ],
+    [
+      'an alias conflict',
+      409,
+      { code: 'alias_conflict', detail, source: 'dlq' },
+    ],
+    ['a 422', 422, { code: 'conflict', detail, source: 'dlq' }],
+  ])('is null for %s', (_, status, body) => {
+    expect(getSourceNameConflict(refusal(status, body))).toBeNull();
+  });
+
+  test("is null for an error that is not the engine's", () => {
+    expect(getSourceNameConflict(new Error('offline'))).toBeNull();
+    expect(getSourceNameConflict(null)).toBeNull();
   });
 });
 

@@ -657,7 +657,15 @@ describe('CreateUpdateSourceForm reserved names', () => {
     expect(screen.queryByText(/is a core table name/)).not.toBeInTheDocument();
   });
 
-  it('leaves the save to the engine when the list cannot be read, and shows its 409', async () => {
+  const nameRefusal = () =>
+    new ApiError(409, 'Conflict', {
+      title: 'Error',
+      code: 'conflict',
+      detail: ENGINE_REFUSAL,
+      source: 'dlq',
+    });
+
+  it('leaves the save to the engine when the list cannot be read', async () => {
     const user = userEvent.setup();
     const onFinish = vi.fn();
     countReservedNameReads(
@@ -667,25 +675,115 @@ describe('CreateUpdateSourceForm reserved names', () => {
       <CreateUpdateSourceForm
         onFinish={onFinish}
         isPending={false}
-        error={
-          new ApiError(409, 'Conflict', {
-            title: 'Error',
-            code: 'conflict',
-            detail: ENGINE_REFUSAL,
-          })
-        }
+        error={null}
         initialValues={{ ...RECEIVER_SOURCE, source: 'dlq' }}
       />,
       { wrapper },
     );
 
-    expect(
-      await screen.findByText(ENGINE_REFUSAL, {}, { timeout: 15_000 }),
-    ).toBeInTheDocument();
+    await screen.findByLabelText(/^Source Name/, {}, { timeout: 15_000 });
     await user.click(screen.getByRole('button', { name: 'Save' }));
+
     await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1), {
       timeout: 10_000,
     });
+  });
+
+  it("shows the engine's 409 on the Source Name field once, and clears it on the next edit", async () => {
+    const user = userEvent.setup();
+    render(
+      <CreateUpdateSourceForm
+        onFinish={vi.fn()}
+        isPending={false}
+        error={nameRefusal()}
+        initialValues={{ ...RECEIVER_SOURCE, source: 'dlq' }}
+      />,
+      { wrapper },
+    );
+
+    const field = await screen.findByLabelText(
+      /^Source Name/,
+      {},
+      { timeout: 15_000 },
+    );
+    await waitFor(() =>
+      expect(field.closest('.ant-form-item')).toHaveTextContent(ENGINE_REFUSAL),
+    );
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    // Shown once, on the field, and not again at the foot of the form.
+    expect(screen.getAllByText(ENGINE_REFUSAL)).toHaveLength(1);
+
+    await user.type(field, '2');
+    await waitFor(() =>
+      expect(screen.queryByText(ENGINE_REFUSAL)).not.toBeInTheDocument(),
+    );
+  });
+
+  it('returns to the first tab to show the refusal', async () => {
+    const user = userEvent.setup();
+    server.use(...ownTableHandlers);
+    const { rerender } = render(
+      <CreateUpdateSourceForm
+        onFinish={vi.fn()}
+        isPending={false}
+        error={null}
+        initialValues={{
+          ...RECEIVER_SOURCE,
+          source: 'dlq',
+          receiver_ui_config: { table: 'own' },
+          schema: { meta_schema: 'meta/okta', meta_schema_version: '1.0.0' },
+        }}
+      />,
+      { wrapper },
+    );
+    await user.click(
+      await screen.findByRole(
+        'tab',
+        { name: 'Table Settings' },
+        { timeout: 15_000 },
+      ),
+    );
+
+    rerender(
+      <CreateUpdateSourceForm
+        onFinish={vi.fn()}
+        isPending={false}
+        error={nameRefusal()}
+        initialValues={{
+          ...RECEIVER_SOURCE,
+          source: 'dlq',
+          receiver_ui_config: { table: 'own' },
+          schema: { meta_schema: 'meta/okta', meta_schema_version: '1.0.0' },
+        }}
+      />,
+    );
+
+    expect(
+      await screen.findByRole('tab', { name: /Configuration/, selected: true }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the engine refusal at the foot for a source whose name is fixed', async () => {
+    render(
+      <CreateUpdateSourceForm
+        onFinish={vi.fn()}
+        isPending={false}
+        error={nameRefusal()}
+        disabledFields={{ source: true }}
+        initialValues={{ ...RECEIVER_SOURCE, source: 'dlq' }}
+      />,
+      { wrapper },
+    );
+
+    const field = await screen.findByLabelText(
+      /^Source Name/,
+      {},
+      { timeout: 15_000 },
+    );
+    expect(await screen.findByText(ENGINE_REFUSAL)).toBeInTheDocument();
+    expect(field.closest('.ant-form-item')).not.toHaveTextContent(
+      ENGINE_REFUSAL,
+    );
   });
 
   it('does not read the list for a source that keeps its name', async () => {

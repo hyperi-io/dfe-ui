@@ -85,6 +85,18 @@ export const getAliasConflict = (error: unknown): TAliasConflict | null => {
   };
 };
 
+/** The engine's refusal of the source's own name: a table the core schema owns, or a source the engine owns. */
+export type TSourceNameConflict = { message: string };
+
+export const getSourceNameConflict = (
+  error: unknown,
+): TSourceNameConflict | null => {
+  const body = bodyOf(error, 409);
+  // The other 409s on a source write carry their own codes, and a bare conflict names no source.
+  if (body?.code !== 'conflict' || !isString(body.source)) return null;
+  return { message: body.detail ?? body.title };
+};
+
 /** A preview the engine cannot filter to this source's records until its own table exists. */
 export const isMatchNotSampleable = (error: unknown): boolean =>
   bodyOf(error, 422)?.code === 'match_not_sampleable';
