@@ -19,6 +19,8 @@ config:
     htmlLabels: true
   elk:
     preset: modelOrder
+    nodePlacementStrategy: BRANDES_KOEPF
+    nodePlacementAlignment: BALANCED
   themeVariables:
     fontSize: 15px
     lineColor: "#64748B"
@@ -42,6 +44,7 @@ config:
     .labelBkg{background:transparent!important}
     span.edgeLabel{display:inline-block;background:#FFFFFF!important;color:#1E293B;border:1px solid #94A3B8;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500}
     span.edgeLabel p{background:transparent!important}
+    span.edgeLabel:empty{display:none}
     .label-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
     .icon-shape path[stroke-width="0"][fill="none"]{fill:#FFFFFF;stroke:#FFFFFF;stroke-width:12px;stroke-linejoin:round}
     .icon-shape p{background:transparent!important;color:#0F172A}
@@ -53,23 +56,23 @@ config:
     .ui .label-icon{color:#D9480F}
     .ext .label-icon{color:#64748B}
 ---
-flowchart TB
+flowchart LR
   accTitle: L4 Detail -- Build and deploy
   accDescr: hyperi-ci builds the dfe-ui repo into a container image and a thin chart. dfe-infra deploys the chart with its values and the image tag and digest it pins, and the result is the dfe-ui pod.
   subgraph build["Build"]
-    direction LR
+    direction TB
     repo("<b>dfe-ui repo</b><br/><span>the source</span>")
     ci("<b>hyperi-ci release</b><br/><span>builds and publishes</span>")
     repo --> ci
   end
   subgraph pub["Published"]
-    direction LR
+    direction TB
     image[("<b>Container image</b><br/><span>ghcr.io/hyperi-io/dfe-ui</span>")]
     chart[("<b>Thin chart</b><br/><span>from the deployment contract</span>")]
     image ~~~ chart
   end
   subgraph deploy["Deploy"]
-    direction LR
+    direction TB
     infra("<b>dfe-infra deploy</b><br/><span>pins the tag and digest</span>")
     pod("<b>dfe-ui pod</b><br/><span>the running console</span>")
     infra --> pod

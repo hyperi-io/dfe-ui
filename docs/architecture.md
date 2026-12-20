@@ -17,6 +17,8 @@ config:
     htmlLabels: true
   elk:
     preset: modelOrder
+    nodePlacementStrategy: BRANDES_KOEPF
+    nodePlacementAlignment: BALANCED
   themeVariables:
     fontSize: 15px
     lineColor: "#64748B"
@@ -40,6 +42,7 @@ config:
     .labelBkg{background:transparent!important}
     span.edgeLabel{display:inline-block;background:#FFFFFF!important;color:#1E293B;border:1px solid #94A3B8;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500}
     span.edgeLabel p{background:transparent!important}
+    span.edgeLabel:empty{display:none}
     .label-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
     .icon-shape path[stroke-width="0"][fill="none"]{fill:#FFFFFF;stroke:#FFFFFF;stroke-width:12px;stroke-linejoin:round}
     .icon-shape p{background:transparent!important;color:#0F172A}
@@ -51,39 +54,35 @@ config:
     .ui .label-icon{color:#D9480F}
     .ext .label-icon{color:#64748B}
 ---
-flowchart TB
+flowchart LR
   accTitle: L3 Components -- dfe-ui
-  accDescr: The operator's browser requests pages through the proxy. The console pages sign in and renew through the authentication routes, call the engine through the typed API client, and frame dfe-hyperdx from the Observe page.
-  browser("<b>Operator browser</b><br/><span>requests pages</span>")
-  subgraph dfeui["dfe-ui"]
-    direction LR
-    proxy("<b>Proxy</b><br/><span>guards the signed-in pages</span>")
-    pages[["<b>Console pages</b><br/><span>one feature directory per domain</span>"]]
-    nextauth[["<b>Authentication</b><br/><span>NextAuth sign-in and renewal</span>"]]
-    client[["<b>API client</b><br/><span>typed calls to the engine</span>"]]
-    observe[["<b>Observe page</b><br/><span>frames the embedded view</span>"]]
-  end
+  accDescr: The operator's browser requests pages through the proxy, which guards the signed-in pages. The console pages sign in and renew through the authentication routes, call the engine through the typed API client, and frame dfe-hyperdx from the Observe page.
   engine("<b>dfe-engine API</b><br/><span>the control plane</span>")
   hyperdx("<b>dfe-hyperdx</b><br/><span>search, charts, dashboards</span>")
-  browser -->|requests| proxy
+  subgraph dfeui["dfe-ui"]
+    proxy("<b>Proxy</b><br/><span>guards the signed-in pages</span>")
+    pages("<b>Console pages</b><br/><span>one feature directory per domain</span>")
+    observe("<b>Observe page</b><br/><span>frames the embedded view</span>")
+    nextauth("<b>Authentication</b><br/><span>NextAuth sign-in and renewal</span>")
+    client("<b>API client</b><br/><span>typed calls to the engine</span>")
+  end
   proxy --> pages
+  pages --> observe
   pages --> nextauth
   pages --> client
-  pages --> observe
+  observe -->|frame| hyperdx
   nextauth -->|sign-in| engine
   client -->|API calls| engine
-  observe -->|frame| hyperdx
-  class browser ext
-  class proxy,pages,nextauth,client,observe part
+  class proxy,pages,observe,nextauth,client part
   class engine control
   class hyperdx ui
-  classDef ext fill:#F4F6F8,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:5 4,color:#0F172A
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A
   classDef bus fill:#FFFFFF,stroke:#A8517F,stroke-width:3px,color:#0F172A
   classDef store fill:#FFFFFF,stroke:#00785A,stroke-width:3px,color:#0F172A
   classDef ui fill:#FFFFFF,stroke:#D9480F,stroke-width:3px,color:#0F172A
+  classDef ext fill:#F4F6F8,stroke:#94A3B8,stroke-width:1.5px,stroke-dasharray:5 4,color:#0F172A
   classDef decision fill:#FFFFFF,stroke:#9A6700,stroke-width:3px,color:#0F172A
   classDef error fill:#FFFFFF,stroke:#C2410C,stroke-width:3px,color:#0F172A
   classDef control fill:#FFFFFF,stroke:#334155,stroke-width:3px,color:#0F172A
@@ -91,7 +90,7 @@ flowchart TB
   style dfeui fill:none,stroke:#0072B2,stroke-width:1.5px,stroke-dasharray:6 4
 ```
 
-*Figure 1. L3 Components -- dfe-ui. The browser is outside dfe-ui.* Up: top of dfe-ui. Down: [L4 Detail -- Console pages](console-and-the-flow.md), [L4 Detail -- Authentication](authentication.md), [L4 Detail -- API client](engine-api-client.md), [L4 Detail -- Observe page](observe-embed.md).
+*Figure 1. L3 Components -- dfe-ui. Requests reach the proxy from the operator's browser, outside dfe-ui.* Up: top of dfe-ui. Down: [L4 Detail -- Console pages](console-and-the-flow.md), [L4 Detail -- Authentication](authentication.md), [L4 Detail -- API client](engine-api-client.md), [L4 Detail -- Observe page](observe-embed.md).
 
 ## How data flows
 
