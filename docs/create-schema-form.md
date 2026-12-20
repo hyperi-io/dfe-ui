@@ -24,11 +24,11 @@ An uploaded row is valid or invalid from import, and submit is blocked while any
 stateDiagram-v2
   direction LR
   accTitle: L4 Detail -- Uploaded row lifecycle
-  accDescr: A converted row is parsed on import. A row that parses is valid and one that fails is invalid. An invalid row is fixed or removed, and submit runs when no row is invalid, parsing every row again.
+  accDescr: A converted row is parsed on import. A row that parses is valid and one that fails is invalid. An invalid row is edited and parsed again, or removed, and submit runs when no row is invalid, parsing every row again.
   [*] --> Imported: file converted
   Imported --> Valid: passes
   Imported --> Invalid: fails
-  Invalid --> Valid: fixed
+  Invalid --> Imported: edited, parsed again
   Invalid --> [*]: removed
   Valid --> Submitted: none invalid
   Submitted --> [*]
