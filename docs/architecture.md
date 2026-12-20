@@ -56,7 +56,7 @@ config:
 ---
 flowchart LR
   accTitle: L3 Components -- dfe-ui
-  accDescr: The proxy guards the signed-in pages. The console pages sign in and renew through the authentication routes, call the engine through the typed API client, and frame dfe-hyperdx from the Observe page.
+  accDescr: The operator's browser requests pages through the proxy, which guards the signed-in pages. The console pages sign in and renew through the authentication routes, call the engine through the typed API client, and frame dfe-hyperdx from the Observe page.
   engine("<b>dfe-engine API</b><br/><span>the control plane</span>")
   hyperdx("<b>dfe-hyperdx</b><br/><span>search, charts, dashboards</span>")
   subgraph dfeui["dfe-ui"]
@@ -73,7 +73,9 @@ flowchart LR
   observe -->|frame| hyperdx
   nextauth -->|sign-in| engine
   client -->|API calls| engine
-  class proxy,pages,observe,nextauth,client,engine,hyperdx part
+  class proxy,pages,observe,nextauth,client part
+  class engine control
+  class hyperdx ui
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A
