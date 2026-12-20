@@ -167,7 +167,7 @@ flowchart LR
   accTitle: L4 Detail -- Source flow card
   accDescr: The Flow tab draws an Input, a Transform and an Output stage. Each arrow between two stages names the carrier and the topic or endpoint the records move on.
   input("<b>Input</b><br/><span>where records come from</span>")
-  transform("<b>Transform</b><br/><span>shapes the records</span>")
+  transform("<b>Transform</b><br/><span>changes the records</span>")
   output("<b>Output</b><br/><span>where records land</span>")
   input --> transform
   transform --> output
