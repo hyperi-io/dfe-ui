@@ -3,6 +3,32 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [1.7.49](https://github.com/hyperi-io/dfe-ui/compare/v1.7.48...v1.7.49) (2026-12-22)
+
+### What's Changed
+* fix: fix hunt executions by @kbrandt-hs in https://github.com/hyperi-io/dfe-ui/pull/826
+* fix(hunts): match tests to cards and faded text by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/828
+* fix(ci): grant id-token write for release signing by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/827
+* fix(ci): read dfe-engine with an App token in the dev smoke by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/831
+* fix(security): take tar to 8.0.5 for two advisories by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/829
+* fix(ci): read private sibling repos with the CI tools App by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/833
+* fix(smoke): drop the engine verify variable by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/832
+* fix(deps): move cross-spawn to 7.1.1 by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/834
+* chore: rule executions by @kbrandt-hs in https://github.com/hyperi-io/dfe-ui/pull/830
+* chore(dfe-engine-types): sync from dfe-engine by @hypersec-ci-bot[bot] in https://github.com/hyperi-io/dfe-ui/pull/835
+* fix(deps): move minimatch to 11.0.10 by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/836
+* fix(ui): wrap a notification card action below its text by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/838
+* fix(rules): correct rule execution text and wrap card headers by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/837
+* fix(rules): stop rule detail values clipping in a narrow panel by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/839
+* chore(dfe-engine-types): sync from dfe-engine by @hypersec-ci-bot[bot] in https://github.com/hyperi-io/dfe-ui/pull/840
+* fix(deps): update console dependencies by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/841
+* fix(deps): move protobufjs to 7.6.6 by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/843
+* fix(security): accept css-what advisories limited to the icon build by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/844
+* fix(security): encode observe path segments by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/845
+* fix(security): cap CSV and fetcher YAML input by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/849
+* fix(lists): type sort fields and filters from the engine spec by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/853
+* fix: refuse a reserved source name inline by @catinspace-au in https://github.com/hyperi-io/dfe-ui/pull/857
+
 ## [1.7.48](https://github.com/hyperi-io/dfe-ui/compare/v1.7.47...v1.7.48) (2026-12-01)
 
 ### What's Changed
