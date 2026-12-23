@@ -7,8 +7,12 @@
 #
 # docs/build-and-deploy.md covers the three stages.
 
-# Trixie by name: the bare node:24-slim tag is still Debian 12. Renovate moves the digest.
+# Trixie by name: the bare node:24-slim tag is still Debian 12. Renovate moves both digests.
 ARG NODE_IMAGE=node:24-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea
+ARG BASE_IMAGE=ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+
+# The target arch's official image, the source of the runtime's node binary.
+FROM ${NODE_IMAGE} AS node
 
 # --- Builder ---
 # Install and build run natively on the build host: yarn install under QEMU dies with EPIPE.
@@ -55,13 +59,21 @@ RUN --mount=type=bind,source=scripts/native-arch.mjs,target=/usr/local/lib/nativ
     node /usr/local/lib/native-arch.mjs "$TARGETARCH" /app
 
 # --- Runtime (Next.js standalone) ---
-FROM ${NODE_IMAGE} AS runner
+FROM ${BASE_IMAGE} AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-RUN groupadd -g 1001 nodejs && useradd -u 1001 -g nodejs -m nextjs
+# Unpinned: the archive removes superseded versions, so a version pin breaks the build.
+# hadolint ignore=DL3008
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 1001 nodejs && useradd -u 1001 -g nodejs -m nextjs
+
+# The binary alone, so the image ships no npm, corepack or yarn.
+COPY --from=node /usr/local/bin/node /usr/local/bin/
 
 COPY --from=app_tree --chown=nextjs:nodejs /app ./
 
