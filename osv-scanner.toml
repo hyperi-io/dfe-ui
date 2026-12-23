@@ -19,3 +19,27 @@ reason = "css-what 6.2.2 under css-select 5, which needs css-what ^6, so the 8.1
 [[IgnoredVulns]]
 id = "GHSA-9j36-46c5-8qff"
 reason = "css-what 6.2.2 under css-select 5, which needs css-what ^6, so the 8.1.0 fix is out of reach. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+reason = "domutils 3.2.2 under css-select 5, which needs domutils ^3, so the 4.1.0 fix is out of reach, and svgo 4.1.0 still takes domutils ^3 through css-select 6. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+reason = "domutils 3.2.2 under css-select 5, which needs domutils ^3, so the 4.1.0 fix is out of reach, and svgo 4.1.0 still takes domutils ^3 through css-select 6. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+reason = "domutils 3.2.2 under css-select 5, which needs domutils ^3, so the 4.1.0 fix is out of reach, and svgo 4.1.0 still takes domutils ^3 through css-select 6. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+reason = "domutils 3.2.2 under css-select 5, which needs domutils ^3, so the 4.1.0 fix is out of reach, and svgo 4.1.0 still takes domutils ^3 through css-select 6. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+reason = "domutils 3.2.2 under css-select 5, which needs domutils ^3, so the 4.1.0 fix is out of reach, and svgo 4.1.0 still takes domutils ^3 through css-select 6. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+reason = "domutils 3.2.2 under css-select 5, which needs domutils ^3, so the 4.1.0 fix is out of reach, and svgo 4.1.0 still takes domutils ^3 through css-select 6. svgo pulls it in, and only the dfe-icons generate scripts import svgo, at dev time over the Tabler icon set and our own logos. Not in the image."
