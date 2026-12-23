@@ -3,6 +3,8 @@ import { Form } from '@/core/components/Form';
 import { OrganisationSelect } from '@/core/components/OrganisationSelect';
 import { SourceSelect } from '@/core/components/SourceSelect';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
+import { useTheme } from '@/core/contexts/ClientContext/ThemeContext';
+import { colors } from '@/core/utils/theme';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { CRONBuilderDrawer } from '@/Hunts/components/CRONBuilderDrawer';
@@ -86,6 +88,7 @@ export const CreateUpdateHuntForm = ({
   ...props
 }: CreateUpdateHuntFormProps) => {
   const [form] = Form.useForm<CreateUpdateHuntFormData>();
+  const { colorMode } = useTheme();
   const formSchema = useMemo(
     () => buildFormSchema(!disabledFields?.name),
     [disabledFields?.name],
@@ -214,7 +217,18 @@ export const CreateUpdateHuntForm = ({
         name="enabled"
         label="Enabled"
         valuePropName="checked"
-        extra="A disabled hunt keeps its configuration and fires nothing."
+        extra={
+          // Ant's description grey is under 4.5:1 in light. Dark keeps it.
+          <span
+            style={
+              colorMode === 'light'
+                ? { color: colors.semantic.warningOnLight }
+                : undefined
+            }
+          >
+            A disabled hunt keeps its configuration and fires nothing.
+          </span>
+        }
       >
         <Switch />
       </Form.Item>
