@@ -38,6 +38,8 @@ const CompatibleStyleProviders = ({
             // Dark keeps Ant Design's red, which already reads at 5.64:1 there.
             ...(colorMode === 'light' && {
               colorError: colors.semantic.errorOnLight,
+              // 7:1 on white, where Ant's description grey reads at 3.36:1.
+              colorTextDescription: colors.neutral[600],
             }),
           },
           components: {
