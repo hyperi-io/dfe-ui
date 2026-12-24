@@ -156,6 +156,8 @@ export const ViewSourceDetailTabs = ({
           'flex min-h-0 flex-1 flex-col -mt-3',
           '[&_.ant-tabs-content-holder]:min-h-0 [&_.ant-tabs-content-holder]:flex-1',
           '[&_.ant-tabs-content]:h-full',
+          // This tab scrolls itself, so the box around the panes needs a height.
+          activeTab === 'configuration' && '[&_.ant-tabs-body]:h-full',
         ),
         content: 'h-full pb-8 min-h-0',
       }}
