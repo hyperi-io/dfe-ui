@@ -8,18 +8,22 @@ import { FC, useLayoutEffect, useRef, useState } from 'react';
 export const STACK_BELOW = 672;
 
 /**
- * A stacked list takes the height of its rows, and its own scroll box is held
- * inside the pane so one thing scrolls.
+ * A stacked list takes the height of its rows, and its own scroll box is capped
+ * with a floor of 12rem, which holds three two-line rows.
  */
 const STACKED_LIST = [
-  'w-full max-h-2/5 grow-0! basis-auto!',
+  'w-full grow-0! shrink-0! basis-auto!',
   '[&_.overflow-y-auto]:h-auto!',
-  '[&_.overflow-y-auto]:max-h-[calc(40vh-9rem)]!',
+  '[&_.overflow-y-auto]:max-h-[max(calc(40vh-9rem),12rem)]!',
 ].join(' ');
 
-/** A stacked detail, where every field list keeps one field to a row. */
+/**
+ * A stacked detail has its own floor and one field to a row in every field list.
+ * Its root box takes its content's height, so the pane scrolls to the foot.
+ */
 const STACKED_DETAIL = [
-  'w-full min-h-0 grow! basis-0! border-t border-foreground/15 pt-4 dark:border-dark-foreground/15',
+  'w-full min-h-64 grow! basis-0! border-t border-foreground/15 pt-4 dark:border-dark-foreground/15',
+  '[&>div]:h-auto! [&>div]:max-h-none!',
   '@container/detail',
   '[&_dl]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
   '[&_dd]:col-auto [&_dd]:[overflow-wrap:anywhere]',
@@ -61,7 +65,7 @@ const SplitterWrapper: FC<CustomSplitterProps> = ({
   return (
     <div
       ref={ref}
-      className="h-full w-full min-w-0"
+      className="relative h-full w-full min-w-0"
       data-layout={stacked ? 'stacked' : 'side-by-side'}
     >
       {/*
@@ -71,7 +75,9 @@ const SplitterWrapper: FC<CustomSplitterProps> = ({
       <AntdSplitter
         className={cn(
           '[&_.ant-splitter-bar]:px-4',
-          stacked && 'flex-col! gap-4 [&>.ant-splitter-bar]:hidden',
+          // Out of flow, so panes taller than the window scroll here as one
+          stacked &&
+            'absolute! inset-0 overflow-y-auto flex-col! gap-4 [&>.ant-splitter-bar]:hidden',
           className,
         )}
         {...props}

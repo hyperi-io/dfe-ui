@@ -58,6 +58,20 @@ describe('Splitter', () => {
     expect(panes()?.classList.contains('flex-col!')).toBe(layout === 'stacked');
   });
 
+  it('floors the stacked list and detail, and scrolls the two as one', () => {
+    const { box, panes, resize } = renderPanes();
+
+    resize(STACK_BELOW - 1);
+
+    const [list, detail] = box.querySelectorAll('.ant-splitter-panel');
+    expect(list).toHaveClass(
+      '[&_.overflow-y-auto]:max-h-[max(calc(40vh-9rem),12rem)]!',
+      'shrink-0!',
+    );
+    expect(detail).toHaveClass('min-h-64', '[&>div]:h-auto!');
+    expect(panes()).toHaveClass('absolute!', 'overflow-y-auto');
+  });
+
   it('keeps what the panes hold when the layout changes', () => {
     const { box, resize } = renderPanes();
     const detail = screen.getByRole('textbox', { name: 'Detail' });
