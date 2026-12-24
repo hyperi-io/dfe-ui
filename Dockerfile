@@ -14,6 +14,14 @@ ARG BASE_IMAGE=ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a278477
 # The target arch's official image, the source of the runtime's node binary.
 FROM ${NODE_IMAGE} AS node
 
+# --- Workspace manifests ---
+# The install layer is keyed on these alone, so a source edit leaves it cached.
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS manifests
+WORKDIR /src
+COPY apps/ apps/
+COPY packages/ packages/
+RUN mkdir /out && cp --parents apps/*/package.json packages/*/package.json /out/
+
 # --- Builder ---
 # Install and build run natively on the build host: yarn install under QEMU dies with EPIPE.
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS builder
@@ -33,15 +41,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml turbo.json ./
-COPY apps/ apps/
-COPY packages/ packages/
-# The app's lint-rule tests import repo-root scripts, and `yarn build` type-checks them.
-COPY scripts/ scripts/
+COPY --from=manifests /out/ ./
 
 # Every published arch's prebuilt packages, so the standalone trace carries each and app_tree keeps the target's.
 RUN --mount=type=cache,id=dfe-ui-yarn,target=/app/.yarn/cache,sharing=locked \
     yarn config set supportedArchitectures.cpu --json '["x64","arm64"]' \
     && yarn install --immutable
+COPY apps/ apps/
+COPY packages/ packages/
+# The app's lint-rule tests import repo-root scripts, and `yarn build` type-checks them.
+COPY scripts/ scripts/
 ENV NEXT_PUBLIC_API_URL=""
 # VERSION exists in a publish build alone, and COPY of a missing file fails.
 RUN --mount=type=bind,source=.,target=/src \
