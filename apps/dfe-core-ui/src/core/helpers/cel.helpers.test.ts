@@ -56,12 +56,20 @@ describe('plainCelRefusal', () => {
       refused: syntax('something the parser has not said before'),
       shown: 'The expression has a syntax error.',
     },
-    { expression: 'if a == 1', refused: RESERVED_IF, shown: RESERVED_IF },
-    { expression: 'var x', refused: RESERVED_VAR, shown: RESERVED_VAR },
+    {
+      expression: 'if a == 1',
+      refused: RESERVED_IF,
+      shown: 'reserved identifier: if',
+    },
+    {
+      expression: 'var x',
+      refused: RESERVED_VAR,
+      shown: 'reserved identifier: var',
+    },
     {
       expression: 'return a',
       refused: RESERVED_RETURN,
-      shown: RESERVED_RETURN,
+      shown: 'reserved identifier: return',
     },
     {
       expression: 'a == == b && (c',

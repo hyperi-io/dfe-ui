@@ -68,6 +68,14 @@ export const plainCelRefusal = (
     ? fromBytes(expression, Number(bytes[1]), Number(bytes[2]))
     : null;
 
+  // The parser's line after a reserved word only lists what it expected
+  const [, reserved] =
+    /^Invalid expression: (reserved identifier: .+)\nSyntax error:/.exec(
+      message,
+    ) ?? [];
+  if (reserved) {
+    return { message: reserved, span };
+  }
   const syntax = firstSyntaxError(message);
   if (syntax) {
     return { message: syntaxProblem(syntax), span };
