@@ -69,7 +69,7 @@ export const SourceDetailsTabContent = ({
 
       <div className="flex gap-x-2">
         <Form.Item
-          className="w-full"
+          className="w-full min-w-0"
           name="transport"
           label="Transport"
           // The effective transport and the reason a choice was refused are on

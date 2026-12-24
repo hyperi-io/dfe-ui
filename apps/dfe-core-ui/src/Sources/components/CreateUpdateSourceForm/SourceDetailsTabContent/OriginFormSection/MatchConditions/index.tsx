@@ -50,9 +50,9 @@ const SingleCondition = ({ form, formValidation }: EditorProps) => {
   const takesValue = operatorTakesValue(operator);
 
   return (
-    <div className="flex gap-x-2">
+    <div className="flex flex-wrap gap-x-2">
       <Form.Item
-        className="w-full"
+        className="min-w-0 grow basis-40"
         name={['match', 'field']}
         label="Field"
         rules={[formValidation]}
@@ -80,7 +80,7 @@ const SingleCondition = ({ form, formValidation }: EditorProps) => {
         />
       </Form.Item>
       <Form.Item
-        className="w-full"
+        className="min-w-0 grow basis-40"
         name={['match', 'value']}
         label="Value"
         rules={[formValidation]}
@@ -115,22 +115,31 @@ const ConditionRow = ({
     <div
       role="group"
       aria-label={name}
-      className="grid grid-cols-[auto_minmax(0,1fr)_9rem_minmax(0,1fr)_auto] items-start gap-x-2"
+      className="flex flex-wrap items-start gap-x-2"
     >
-      <Form.Item
-        name={[...path, 'negate']}
-        valuePropName="checked"
-        className="pt-1"
-      >
+      {/* A blank label holds the box and the button level with the inputs. */}
+      <Form.Item name={[...path, 'negate']} valuePropName="checked" label=" ">
         <Checkbox aria-label={`${name}: not`}>Not</Checkbox>
       </Form.Item>
-      <Form.Item name={[...path, 'field']} rules={[formValidation]} required>
-        <Input aria-label={`${name} field`} placeholder="Field" />
+      <Form.Item
+        className="min-w-0 grow basis-40"
+        name={[...path, 'field']}
+        label="Field"
+        rules={[formValidation]}
+        required
+      >
+        <Input aria-label={`${name} field`} placeholder="Enter field" />
       </Form.Item>
-      <Form.Item name={[...path, 'operator']} rules={[formValidation]} required>
+      <Form.Item
+        className="w-36"
+        name={[...path, 'operator']}
+        label="Operator"
+        rules={[formValidation]}
+        required
+      >
         <Select
           aria-label={`${name} operator`}
-          placeholder="Operator"
+          placeholder="Select operator"
           onChange={(value) => {
             if (!operatorTakesValue(value)) {
               untypedForm.setFields([
@@ -142,24 +151,28 @@ const ConditionRow = ({
         />
       </Form.Item>
       <Form.Item
+        className="min-w-0 grow basis-40"
         name={[...path, 'value']}
+        label="Value"
         rules={[formValidation]}
         required={takesValue}
       >
         <Input
           aria-label={`${name} value`}
           disabled={!takesValue}
-          placeholder="Value"
+          placeholder="Enter value"
         />
       </Form.Item>
-      <Tooltip title={`Remove condition ${number}`}>
-        <Button
-          type="text"
-          aria-label={`Remove condition ${number}`}
-          icon={<IconTrash className="w-4 h-4" />}
-          onClick={onRemove}
-        />
-      </Tooltip>
+      <Form.Item label=" ">
+        <Tooltip title={`Remove condition ${number}`}>
+          <Button
+            type="text"
+            aria-label={`Remove condition ${number}`}
+            icon={<IconTrash className="w-4 h-4" />}
+            onClick={onRemove}
+          />
+        </Tooltip>
+      </Form.Item>
     </div>
   );
 };
@@ -230,7 +243,7 @@ const ConditionGroup = ({
         <HiddenValue />
       </Form.Item>
       <div className="flex items-center gap-2 text-sm">
-        <span>{isRoot ? 'Match when' : 'When'}</span>
+        <span>Match when</span>
         <Select
           aria-label={`${label}: how the conditions combine`}
           className="w-28"
@@ -254,6 +267,11 @@ const ConditionGroup = ({
           </Tooltip>
         )}
       </div>
+      {isRoot && (
+        <p className="m-0 text-xs text-foreground/60 dark:text-dark-foreground/60">
+          Not reverses one condition before its group counts it.
+        </p>
+      )}
 
       {parts.map((part, index) => {
         const partPath = [...path, 'parts', index];

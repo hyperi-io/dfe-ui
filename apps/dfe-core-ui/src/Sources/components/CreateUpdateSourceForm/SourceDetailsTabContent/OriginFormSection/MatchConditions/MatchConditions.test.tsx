@@ -80,6 +80,13 @@ describe('MatchConditions', () => {
     expect(within(group).getByLabelText('Condition 1 field')).toHaveValue(
       'data_stream.dataset',
     );
+    // A filled row keeps its names on screen
+    for (const label of ['Field', 'Operator', 'Value']) {
+      expect(within(group).getAllByText(label)).toHaveLength(2);
+    }
+    expect(
+      within(group).getByText(/^Not reverses one condition/),
+    ).toBeVisible();
     await user.type(
       within(group).getByLabelText('Condition 2 field'),
       'agent.type',
@@ -176,6 +183,8 @@ describe('MatchConditions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add group' }));
     const second = await screen.findByRole('group', { name: 'Group 2' });
+    // The root group and a nested one open with the same words
+    expect(within(second).getByText('Match when')).toBeVisible();
     await user.click(within(second).getByRole('button', { name: 'Add group' }));
     const third = await screen.findByRole('group', { name: 'Group 2.3' });
     await user.click(within(third).getByRole('button', { name: 'Add group' }));

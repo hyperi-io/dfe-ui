@@ -134,4 +134,13 @@ describe('usage formatting', () => {
     expect(formatUsageValue({ unit: 'bytes' }, 3_700)).toBe('3.7 KB/day');
     expect(formatUsageValue({ unit: 'events/s' }, 0.25)).toBe('0.3/s');
   });
+
+  it.each([
+    { rate: 0, shown: '0/s' },
+    { rate: 0.0004, shown: '0.0004/s' },
+    { rate: 0.0421, shown: '0.042/s' },
+    { rate: 0.1, shown: '0.1/s' },
+  ])('reads $rate events a second as $shown', ({ rate, shown }) => {
+    expect(formatUsageValue({ unit: 'events/s' }, rate)).toBe(shown);
+  });
 });

@@ -1,6 +1,68 @@
+import { Form } from '@/core/components/Form';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { CreateUpdateSourceFormData } from '@/Sources/components/CreateUpdateSourceForm/sourceForm.schema';
+import { TRuleError } from '@/Sources/utils/ingestErrors';
 import { render, screen } from '@testing-library/react';
+import { FormRule } from 'antd';
 import { describe, expect, it } from 'vitest';
-import { ExpressionSpan } from '.';
+import { ExpressionSpan, WhenExpression } from '.';
+
+const { wrapper } = buildTestWrapper().withTheme();
+
+const acceptAll: FormRule = { validator: async () => undefined };
+
+const Refused = ({
+  when,
+  ruleErrors,
+}: {
+  when: string;
+  ruleErrors: TRuleError[];
+}) => {
+  const [form] = Form.useForm<CreateUpdateSourceFormData>();
+  return (
+    <Form form={form} layout="vertical" initialValues={{ when }}>
+      <WhenExpression
+        form={form}
+        formValidation={acceptAll}
+        ruleErrors={ruleErrors}
+      />
+    </Form>
+  );
+};
+
+describe('WhenExpression refusals', () => {
+  it.each([
+    {
+      when: 'a ==',
+      message:
+        "Invalid expression: Syntax error: mismatched input '<EOF>' expecting {'[', '{', IDENTIFIER}",
+      span: { start: 4, end: 4 },
+      shown: 'The expression ends too soon.',
+      marked: 'Refused at the end of the expression',
+    },
+    {
+      // The engine names no span here, only the bytes in its text
+      when: 'a === 1',
+      message:
+        "The expression profile can't read this expression: a character cel's grammar has no token for at bytes 4..5",
+      span: null,
+      shown: "CEL can't read the marked character.",
+      marked: 'Refused at: =',
+    },
+  ])('says "$shown" and marks the span', async ({ shown, marked, ...rest }) => {
+    render(
+      <Refused
+        when={rest.when}
+        ruleErrors={[{ field: 'when', message: rest.message, span: rest.span }]}
+      />,
+      { wrapper },
+    );
+
+    expect(await screen.findByText(shown)).toBeInTheDocument();
+    expect(screen.getByLabelText(marked)).toBeInTheDocument();
+    expect(screen.queryByText(/Syntax error|at bytes/)).not.toBeInTheDocument();
+  });
+});
 
 describe('ExpressionSpan', () => {
   it('marks the characters the engine stopped at', () => {
