@@ -87,15 +87,18 @@ describe('Sidebar footer and menu share one column', () => {
 });
 
 describe('Sidebar width', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => vi.unstubAllGlobals());
 
   it.each([
     { screenWidth: 'a narrow', narrow: true, button: 'Expand sidebar' },
     { screenWidth: 'a wide', narrow: false, button: 'Collapse sidebar' },
   ])('offers to $button on $screenWidth screen', ({ narrow, button }) => {
-    const stub = window.matchMedia;
-    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-      ...stub(query),
+    // Stubbed, not spied: another file in the worker may leave matchMedia a
+    // mock, which spyOn hands back to call itself.
+    const list = window.matchMedia('(max-width: 767px)');
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      ...list,
+      media: query,
       matches: narrow && query.includes('max-width: 767'),
     }));
 
