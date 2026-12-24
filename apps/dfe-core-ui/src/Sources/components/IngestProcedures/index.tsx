@@ -53,7 +53,7 @@ export const IngestProcedures = () => {
     return id === 'default' ? 'Default' : id;
   };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <NotificationCard
         type="info"
         title="Rule order"
@@ -79,7 +79,8 @@ export const IngestProcedures = () => {
         />
       )}
 
-      <div className="grid grid-cols-2 gap-12">
+      {/* One column where the box is too narrow to read two */}
+      <div className="grid grid-cols-1 @xl:grid-cols-2 gap-12">
         {data ? (
           <RuleOrderList
             componentHeight={{
