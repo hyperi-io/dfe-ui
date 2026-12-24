@@ -3,7 +3,10 @@ import { Tooltip } from '@/core/components/Tooltip';
 import { cn } from '@/core/utils/style';
 import { usePatchSource } from '@/Sources/hooks/usePatchSource';
 import { TSourcePatchResponse } from '@/Sources/hooks/usePatchSource/types';
-import { AwaitingReviewNote, awaitsReview } from '@/Sources/utils/sourceReview';
+import {
+  AwaitingReviewNote,
+  awaitsReview,
+} from '@/core/components/AwaitingReview';
 import {
   DORMANT_HINT,
   SOURCE_STATE_LABEL,

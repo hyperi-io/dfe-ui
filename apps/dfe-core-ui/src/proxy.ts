@@ -11,10 +11,8 @@ import {
   LOGIN_CALLBACK_PATH_HEADER,
   pathWithSearch,
 } from '@/core/config/loginCallback';
-import {
-  EngineUnreachableError,
-  getSetupStatus,
-} from '@/core/server/actions/getSetupStatus';
+import { EngineUnreachableError } from '@/core/server/actions/getSetupStatus';
+import { isSetupComplete } from '@/core/server/actions/isSetupComplete';
 import { getToken } from 'next-auth/jwt';
 import { withAuth } from 'next-auth/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -71,10 +69,9 @@ type SetupProbe = 'complete' | 'incomplete' | 'unreachable' | 'unknown';
 // Only an engine that did not answer is answered here, with the unavailable page. A
 // missing URL passes through for the login page or the authenticated layout to
 // name, and any other failure is left to the page.
-async function probeSetup(): Promise<SetupProbe> {
+async function probeSetup({ fresh = false } = {}): Promise<SetupProbe> {
   try {
-    const { initial_setup } = await getSetupStatus();
-    return initial_setup.complete ? 'complete' : 'incomplete';
+    return (await isSetupComplete({ fresh })) ? 'complete' : 'incomplete';
   } catch (error) {
     return error instanceof EngineUnreachableError ? 'unreachable' : 'unknown';
   }
@@ -96,7 +93,7 @@ function isSelfGuardedPage(pathname: string): boolean {
   );
 }
 
-// The self-guarded pages that call getSetupStatus on render and so fail without the engine.
+// The self-guarded pages that read the setup status on render and so fail without the engine.
 function readsSetupStatusOnRender(pathname: string): boolean {
   return (
     pathname === '/login' ||
@@ -169,9 +166,10 @@ export default async function proxy(
   const { pathname } = req.nextUrl;
 
   if (isSelfGuardedPage(pathname)) {
+    // Sign-in and the wizard follow a sign-out or a reset, so neither takes a remembered answer.
     if (
       readsSetupStatusOnRender(pathname) &&
-      (await probeSetup()) === 'unreachable'
+      (await probeSetup({ fresh: true })) === 'unreachable'
     ) {
       return engineUnavailable(req);
     }

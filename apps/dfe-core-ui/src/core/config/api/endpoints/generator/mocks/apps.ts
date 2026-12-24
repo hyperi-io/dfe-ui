@@ -717,6 +717,19 @@ export const apps = {
           withInstance(apps.metricsSeries.mockedUrl, service, instance),
           () => HttpResponse.json(mockedResponse),
         ),
+      unavailable: ({
+        detail = 'the telemetry store is not reachable',
+        service = 'service',
+        instance = 'instance',
+      }: { detail?: string; service?: string; instance?: string } = {}) =>
+        http.get(
+          withInstance(apps.metricsSeries.mockedUrl, service, instance),
+          () =>
+            HttpResponse.json(
+              { title: 'Error', code: 'metrics_unavailable', detail },
+              { status: 503 },
+            ),
+        ),
     },
   },
   metricsTotals: {
@@ -738,6 +751,19 @@ export const apps = {
         http.get(
           withInstance(apps.metricsTotals.mockedUrl, service, instance),
           () => HttpResponse.json(mockedResponse),
+        ),
+      unavailable: ({
+        detail = 'the telemetry store is not reachable',
+        service = 'service',
+        instance = 'instance',
+      }: { detail?: string; service?: string; instance?: string } = {}) =>
+        http.get(
+          withInstance(apps.metricsTotals.mockedUrl, service, instance),
+          () =>
+            HttpResponse.json(
+              { title: 'Error', code: 'metrics_unavailable', detail },
+              { status: 503 },
+            ),
         ),
     },
   },

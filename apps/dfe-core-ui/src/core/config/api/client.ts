@@ -8,6 +8,7 @@ import type {
   DfeClientOperationFor,
   DfeClientPageItem,
   DfeClientRequestOptions,
+  DfeClientReviewableBody,
   DfeClientSuccessResponseBody,
 } from './client.types';
 import { fetchAllPages, MAX_PAGE_SIZE } from './pagination';
@@ -313,6 +314,37 @@ export function createApiClient(config: ApiClientConfig) {
     }> {
       const { data, headers } = await send(path, 'get', options);
       return { data, etag: headers.get('ETag') };
+    },
+
+    /**
+     * A write answered with the resource itself or with nothing, so the engine
+     * says in headers that it went to a review branch. The answer then carries
+     * the review fields a write result does.
+     */
+    async writeReviewable<
+      Path extends keyof paths,
+      Method extends 'post' | 'put' | 'delete',
+    >(
+      path: Path,
+      method: Method,
+      options?: DfeClientRequestOptions<Path, Method>,
+    ): Promise<
+      DfeClientReviewableBody<
+        DfeClientSuccessResponseBody<DfeClientOperationFor<Path, Method>>
+      >
+    > {
+      const { data, headers } = await send(path, method, options);
+      const answer =
+        headers.get('X-DFE-Review-Required') === 'true'
+          ? {
+              ...(data as object | undefined),
+              review_required: true,
+              pr_url: headers.get('X-DFE-PR-Url'),
+            }
+          : data;
+      return answer as DfeClientReviewableBody<
+        DfeClientSuccessResponseBody<DfeClientOperationFor<Path, Method>>
+      >;
     },
 
     get<Path extends keyof paths>(

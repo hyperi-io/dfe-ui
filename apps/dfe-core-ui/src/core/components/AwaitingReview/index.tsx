@@ -1,11 +1,6 @@
+import type { ReviewFields } from '@/core/config/api/client.types';
 import type { NotificationInstance } from 'antd/es/notification/interface';
-
-/** The fields a source write carries when production sends it to review. */
-interface ReviewFields {
-  review_required?: boolean;
-  pr_url?: string | null;
-  review_branch?: string | null;
-}
+import type { ReactNode } from 'react';
 
 /** True when the engine saved the write on a review branch and main is unchanged. */
 export const awaitsReview = (response: ReviewFields | undefined): boolean =>
@@ -17,9 +12,11 @@ const isWebAddress = (url: string | null | undefined): url is string =>
 export const AwaitingReviewNote = ({
   detail,
   review,
+  children,
 }: {
   detail?: string;
   review: ReviewFields;
+  children?: ReactNode;
 }) => (
   <div className="text-sm text-foreground-muted dark:text-dark-foreground-muted">
     {detail && <p className="m-0">{detail}</p>}
@@ -29,7 +26,10 @@ export const AwaitingReviewNote = ({
       </a>
     ) : review.review_branch ? (
       <p className="m-0">Review branch: {review.review_branch}</p>
-    ) : null}
+    ) : (
+      <p className="m-0">Ask your DFE administrator to review it.</p>
+    )}
+    {children}
   </div>
 );
 
@@ -44,14 +44,20 @@ export const announceAwaitingReview = (
   {
     detail,
     review,
+    children,
   }: {
     detail: string;
     review: ReviewFields;
+    children?: ReactNode;
   },
 ) =>
   api.info({
     title,
-    description: <AwaitingReviewNote detail={detail} review={review} />,
+    description: (
+      <AwaitingReviewNote detail={detail} review={review}>
+        {children}
+      </AwaitingReviewNote>
+    ),
     placement: 'bottomRight',
     duration: 0,
   });

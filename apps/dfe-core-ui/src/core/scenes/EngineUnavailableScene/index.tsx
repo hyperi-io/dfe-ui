@@ -10,7 +10,7 @@ import { Button } from 'antd';
 // reload re-requests the URL the user is on.
 export const EngineUnavailableScene = () => (
   <GenericErrorPage
-    className="min-h-screen w-full px-4"
+    className="min-h-screen w-full px-4 bg-background text-foreground dark:bg-dark-background dark:text-dark-foreground"
     title="Cannot reach the DFE engine"
     description="The console could not connect to the engine. Check that it is running, then try again."
     action={

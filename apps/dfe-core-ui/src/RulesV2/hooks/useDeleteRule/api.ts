@@ -6,4 +6,4 @@ export const deleteRulePath = API_CONFIG.rulesV2.rule;
 
 export const deleteRule = (
   options: DfeClientRequestOptions<typeof deleteRulePath, 'delete'>,
-) => apiClient.delete(deleteRulePath, options);
+) => apiClient.writeReviewable(deleteRulePath, 'delete', options);

@@ -6,4 +6,4 @@ export const updateRulePath = API_CONFIG.rulesV2.rule;
 
 export const updateRule = (
   options: DfeClientRequestOptions<typeof updateRulePath, 'put'>,
-) => apiClient.put(updateRulePath, options);
+) => apiClient.writeReviewable(updateRulePath, 'put', options);

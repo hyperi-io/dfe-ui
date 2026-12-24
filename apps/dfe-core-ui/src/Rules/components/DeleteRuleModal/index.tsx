@@ -1,11 +1,13 @@
 import { useDeleteRule } from '@/Rules/hooks/useDeleteRule';
 import { TRuleDetail } from '@/Rules/hooks/useFetchRuleDetail/types';
 
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { IconTrash } from '@repo/dfe-icons';
-import { Button, ButtonProps } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 
 interface DeleteRuleModalProps {
@@ -20,9 +22,18 @@ export const DeleteRuleModal = ({
   trigger,
 }: DeleteRuleModalProps) => {
   const [open, setOpen] = useState(false);
+  const { notification } = App.useApp();
   const { mutate, isPending, error } = useDeleteRule({
-    onSuccess: () => {
+    onSuccess: (response) => {
       setOpen(false);
+      // Main still carries the rule, so the caller has nothing to move off.
+      if (response && awaitsReview(response)) {
+        announceRuleAwaitingReview(notification, 'delete', {
+          rule,
+          review: response,
+        });
+        return;
+      }
       onSuccess?.();
     },
   });

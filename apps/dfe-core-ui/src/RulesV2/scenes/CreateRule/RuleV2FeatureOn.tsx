@@ -1,9 +1,14 @@
 'use client';
 
+import { awaitsReview } from '@/core/components/AwaitingReview';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { CreateUpdateRuleForm } from '@/core/components/CreateUpdateRuleFormV2';
 import { CreateUpdateRuleFormData } from '@/core/components/CreateUpdateRuleFormV2/schema';
 import { useCreateRule } from '@/core/hooks/useCreateRuleV2';
-import { ruleSaveNotice } from '@/RulesV2/components/RuleSaveNotice';
+import {
+  RuleSaveSummary,
+  ruleSaveNotice,
+} from '@/RulesV2/components/RuleSaveNotice';
 import { toApiRootMatch } from '@/RulesV2/utils/ruleMatch';
 import { App } from 'antd';
 import { useRouter } from 'next/navigation';
@@ -17,6 +22,16 @@ export const RuleV2FeatureOn = () => {
     error: createRuleError,
   } = useCreateRule({
     onSuccess: (response) => {
+      // A held rule has no page yet, so the list opens instead of it.
+      if (awaitsReview(response)) {
+        announceRuleAwaitingReview(notification, 'create', {
+          rule: response.rule,
+          review: response,
+          children: <RuleSaveSummary response={response} />,
+        });
+        router.push('/rules');
+        return;
+      }
       notification.open(ruleSaveNotice(response, 'created'));
       router.push(`/rules?name=${encodeURIComponent(response.rule.name)}`);
     },

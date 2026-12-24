@@ -1,4 +1,5 @@
 import { Form } from '@/core/components/Form';
+import { plainCelRefusal } from '@/core/helpers/cel.helpers';
 import { cn } from '@/core/utils/style';
 import { CreateUpdateSourceFormData } from '@/Sources/components/CreateUpdateSourceForm';
 import { TRuleError } from '@/Sources/utils/ingestErrors';
@@ -82,7 +83,12 @@ export const WhenExpression = ({
 }) => {
   const textAreaRef = useRef<TextAreaRef>(null);
   const expression = (Form.useWatch('when', form) as string | undefined) ?? '';
-  const refusals = ruleErrors.filter((error) => error.field === 'when');
+  const refusals = ruleErrors
+    .filter((error) => error.field === 'when')
+    .map((error) => {
+      const plain = plainCelRefusal(error.message, expression);
+      return { message: plain.message, span: error.span ?? plain.span };
+    });
   const firstSpan = refusals.find((error) => error.span)?.span;
   // The errors are re-derived on every render, so the effects key on their values.
   const spanStart = firstSpan?.start;

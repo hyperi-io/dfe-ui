@@ -1510,6 +1510,9 @@ export interface paths {
          * Delete Source
          * @description Delete a source by name. Its fetcher instance, receiver rule and topics go with it.
          *
+         *     Events still on those topics, sent but not loaded yet, are lost. The ClickHouse
+         *     table and its rows stay, but the all-sources dashboards stop counting them.
+         *
          *     An engine-owned source -- the landing table's own -- is refused with 409
          *     ``conflict``, the same answer PUT and PATCH give.
          *
@@ -2736,7 +2739,8 @@ export interface paths {
          * @description Conditions that leave the engine degraded while it keeps serving.
          *
          *     A refused YAML write keeps the old file or the old deploy-repo content, so reads
-         *     stay correct and readiness is not failed. This is where the refusal shows.
+         *     stay correct. A failed Kubernetes API call stops one feature, such as a revoked
+         *     ingest token reaching the receiver. Neither fails readiness, so both show here.
          */
         get: operations["system.status"];
         put?: never;
@@ -9046,34 +9050,34 @@ export interface components {
         };
         /**
          * DegradedCondition
-         * @description One condition the engine keeps serving through, with the old content in place.
+         * @description One condition the engine keeps serving through.
          */
         DegradedCondition: {
             /**
              * Kind
-             * @description yaml_write: a write was refused and its target kept the content it had.
-             * @constant
+             * @description yaml_write: a write was refused and its target kept the content it had. kubernetes_api: the last Kubernetes API call for the target failed.
+             * @enum {string}
              */
-            kind: "yaml_write";
+            kind: "yaml_write" | "kubernetes_api";
             /**
              * Target
-             * @description The file path, or deploy-repo:<path> for a file in the deploy repo.
+             * @description For yaml_write the file path, or deploy-repo:<path> for a file in the deploy repo. For kubernetes_api what the call was for: bearer_token_mirror, alert_destination_mirror or argo_applications.
              */
             target: string;
             /**
              * Reason
-             * @description dump: turning the data into YAML failed. verify: the YAML produced does not read back as the data.
+             * @description dump: turning the data into YAML failed. verify: the YAML produced does not read back as the data. call_failed: the API did not answer, or refused.
              * @enum {string}
              */
-            reason: "dump" | "verify";
+            reason: "dump" | "verify" | "call_failed";
             /**
              * Error
-             * @description The exception type behind the refusal.
+             * @description The exception type behind the condition.
              */
             error: string;
             /**
              * Since
-             * @description RFC 3339 time of the first refusal since the target last wrote cleanly.
+             * @description RFC 3339 time of the first failure since the target last succeeded.
              */
             since: string;
         };
@@ -9084,7 +9088,7 @@ export interface components {
         DeploymentResponse: {
             /**
              * Profile
-             * @description The tier this deployment was stood up as (DFE_ENGINE_PROFILE). Empty means the deployer named none, and every optional app is then reported as offered rather than hidden.
+             * @description The tier this deployment was stood up as (DFE_ENGINE_DEPLOYMENT_PROFILE). Empty means the deployer named none, and every optional app is then reported as offered rather than hidden.
              */
             profile: string;
             transports: components["schemas"]["TransportFacts"];
@@ -12124,8 +12128,6 @@ export interface components {
          *         display_name: Human-readable label for UI display.
          *         org_ids: Tenant IDs used for ClickHouse row-level security filters.
          *         enabled: Whether this org is active.
-         *         hyperdx_team_api_key_env: Environment variable name holding the org's dfe-hyperdx team API key.
-         *         ch_password_env: Environment variable name holding the ClickHouse password.
          *         created_at: ISO 8601 timestamp of creation.
          *         updated_at: ISO 8601 timestamp of last update.
          */
@@ -12144,16 +12146,6 @@ export interface components {
              * @default true
              */
             enabled: boolean;
-            /**
-             * Hyperdx Team Api Key Env
-             * @default
-             */
-            hyperdx_team_api_key_env: string;
-            /**
-             * Ch Password Env
-             * @default
-             */
-            ch_password_env: string;
             /**
              * Created At
              * @default
@@ -17360,9 +17352,14 @@ export interface components {
             telemetry_name: string;
             /**
              * Reporting
-             * @description Whether the instance is reporting. Null for an app that emits no scalo telemetry (telemetry: none in the app manifest), whose state is unknown rather than not reporting.
+             * @description Whether the instance is reporting. Null when its state is unknown rather than not reporting: the app emits no scalo telemetry (telemetry: none in the app manifest), or the telemetry tables could not be read (telemetry_unavailable).
              */
             reporting: boolean | null;
+            /**
+             * Telemetry Unavailable
+             * @description Why the telemetry tables could not be read, or null when they were not asked or answered.
+             */
+            telemetry_unavailable?: string | null;
             /** Last Seen Epoch */
             last_seen_epoch?: number | null;
             /** Started Epoch */
@@ -17565,7 +17562,7 @@ export interface components {
             status: "ok" | "degraded";
             /**
              * Degraded
-             * @description Each condition, cleared when its target next writes cleanly.
+             * @description Each condition, cleared when its target next succeeds.
              */
             degraded?: components["schemas"]["DegradedCondition"][];
         };
@@ -24150,7 +24147,7 @@ export interface operations {
             query?: {
                 /** @description Source version id (defaults to the source's current version) */
                 version?: string | null;
-                /** @description Plan only: generate + validate the DDL without applying it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -25411,7 +25408,7 @@ export interface operations {
             query?: {
                 /** @description Limit to one source's topics; omitted means every source */
                 source?: string | null;
-                /** @description Report what would change without changing it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -25472,7 +25469,7 @@ export interface operations {
             query?: {
                 /** @description Limit to one source's topics; omitted means every source */
                 source?: string | null;
-                /** @description Report what would change without changing it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -25535,7 +25532,7 @@ export interface operations {
                 source: string;
                 /** @description Must be true: the topic's records go with it and do not come back */
                 confirm?: boolean;
-                /** @description Report what would change without changing it */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -32032,7 +32029,7 @@ export interface operations {
     "schemas.promote-field": {
         parameters: {
             query?: {
-                /** @description Return the proposed diff without committing */
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;
@@ -38271,6 +38268,7 @@ export interface operations {
     "governance.actions.invoke": {
         parameters: {
             query?: {
+                /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
             header?: never;

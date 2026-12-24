@@ -2,7 +2,15 @@ import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Sidebar } from './index';
 import { server } from './SuiteVersion/SuiteVersion.mocks';
 
@@ -75,5 +83,27 @@ describe('Sidebar footer and menu share one column', () => {
     expect(menuBox).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto');
     expect(menuBox?.style.height).toBe('100%');
     expect(menuBox?.nextElementSibling).toBe(footer);
+  });
+});
+
+describe('Sidebar width', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    { screenWidth: 'a narrow', narrow: true, button: 'Expand sidebar' },
+    { screenWidth: 'a wide', narrow: false, button: 'Collapse sidebar' },
+  ])('offers to $button on $screenWidth screen', ({ narrow, button }) => {
+    // Stubbed, not spied: another file in the worker may leave matchMedia a
+    // mock, which spyOn hands back to call itself.
+    const list = window.matchMedia('(max-width: 767px)');
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      ...list,
+      media: query,
+      matches: narrow && query.includes('max-width: 767'),
+    }));
+
+    render(<Sidebar />, { wrapper });
+
+    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
+import { SETUP_COMPLETE_TTL_MS } from '@/core/config/engineTimeout';
 import { expiredEngineTokenCookies } from '@/core/config/engineTokenCookie';
 
 const { authMiddleware, getSetupStatus, getToken } = vi.hoisted(() => ({
@@ -28,6 +29,10 @@ vi.mock('@/core/server/actions/getSetupStatus', async () => ({
 }));
 
 const { default: proxy, config } = await import('./proxy');
+const { EngineUnreachableError } =
+  await import('@/core/server/actions/getSetupStatus');
+const { forgetSetupComplete } =
+  await import('@/core/server/actions/isSetupComplete');
 
 const setupStatus = (complete: boolean): TFetchSetupStatusResponse => ({
   initial_setup: {
@@ -73,6 +78,7 @@ describe('proxy (auth middleware)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
+    forgetSetupComplete();
     getToken.mockResolvedValue(null);
     getSetupStatus.mockResolvedValue(setupStatus(true));
     authMiddleware.mockResolvedValue(
@@ -214,6 +220,7 @@ describe('proxy (content security policy)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
+    forgetSetupComplete();
     getToken.mockResolvedValue({
       accessToken: 'engine-jwt',
       passwordChangeRequired: false,
@@ -273,5 +280,111 @@ describe('proxy (content security policy)', () => {
     expect(policyOf(response)).toContain(
       'frame-src https://hyperdx.example.com',
     );
+  });
+});
+
+describe('how often the setup status is asked for', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    forgetSetupComplete();
+    getToken.mockResolvedValue({
+      accessToken: 'engine-jwt',
+      passwordChangeRequired: false,
+    });
+    getSetupStatus.mockResolvedValue(setupStatus(true));
+    authMiddleware.mockImplementation(() => NextResponse.next());
+  });
+
+  const visit = () => proxy(request('/sources'), undefined as never);
+
+  const locationsOf = async (visits: number) => {
+    const locations = [];
+    for (let turn = 0; turn < visits; turn += 1) {
+      locations.push((await visit()).headers.get('location'));
+    }
+    return locations;
+  };
+
+  const TO_SETUP = 'http://localhost/setup';
+
+  test('requests that arrive together share one call', async () => {
+    let answer = () => {};
+    getSetupStatus.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve(setupStatus(false));
+      }),
+    );
+    const visits = Promise.all([visit(), visit(), visit()]);
+    await vi.waitFor(() => expect(getSetupStatus).toHaveBeenCalled());
+
+    answer();
+    const responses = await visits;
+
+    expect(responses.map((r) => r?.headers.get('location'))).toEqual(
+      Array(3).fill(TO_SETUP),
+    );
+    expect(getSetupStatus).toHaveBeenCalledTimes(1);
+  });
+
+  test('a finished setup is asked about once for requests that follow', async () => {
+    expect(await locationsOf(3)).toEqual([null, null, null]);
+    expect(getSetupStatus).toHaveBeenCalledTimes(1);
+  });
+
+  // The proxy and the pages are built apart, so each loads its own module.
+  test('a second copy of the module has the same answer', async () => {
+    await visit();
+    vi.resetModules();
+    const copy = await import('@/core/server/actions/isSetupComplete');
+
+    expect(await copy.isSetupComplete()).toBe(true);
+    expect(getSetupStatus).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unfinished setup is asked about every time', async () => {
+    getSetupStatus.mockResolvedValue(setupStatus(false));
+
+    expect(await locationsOf(3)).toEqual(Array(3).fill(TO_SETUP));
+    expect(getSetupStatus).toHaveBeenCalledTimes(3);
+  });
+
+  test.each([
+    { engine: 'a silent', failure: new EngineUnreachableError() },
+    { engine: 'a failing', failure: new Error('500') },
+  ])('$engine engine is asked every time', async ({ failure }) => {
+    getSetupStatus.mockRejectedValue(failure);
+    await locationsOf(3);
+    getSetupStatus.mockResolvedValue(setupStatus(false));
+
+    expect(await locationsOf(1)).toEqual([TO_SETUP]);
+    expect(getSetupStatus).toHaveBeenCalledTimes(4);
+  });
+
+  test.each(['/login', '/setup', '/setup/welcome'])(
+    '%s asks again, and an unfinished answer is forgotten',
+    async (path) => {
+      await visit();
+      getSetupStatus.mockResolvedValue(setupStatus(false));
+
+      await proxy(request(path), undefined as never);
+
+      expect(await locationsOf(1)).toEqual([TO_SETUP]);
+      expect(getSetupStatus).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  test('an engine reset to empty is met once the answer has aged', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    await visit();
+    getSetupStatus.mockResolvedValue(setupStatus(false));
+
+    now = SETUP_COMPLETE_TTL_MS - 1;
+    expect(await locationsOf(1)).toEqual([null]);
+
+    now = SETUP_COMPLETE_TTL_MS;
+    expect(await locationsOf(1)).toEqual([TO_SETUP]);
   });
 });

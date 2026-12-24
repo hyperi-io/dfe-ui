@@ -384,6 +384,53 @@ describe('createApiClient', () => {
     expect(data).toBeUndefined();
   });
 
+  const PR = 'https://github.com/acme/deploy/pull/7';
+  test.each<{
+    answer: string;
+    body: object | null;
+    headers: Record<string, string>;
+    read: object | undefined;
+  }>([
+    {
+      answer: 'a body',
+      body: { name: 'a' },
+      headers: { 'X-DFE-Review-Required': 'true', 'X-DFE-PR-Url': PR },
+      read: { name: 'a', review_required: true, pr_url: PR },
+    },
+    {
+      answer: 'a 204 with no address',
+      body: null,
+      headers: { 'X-DFE-Review-Required': 'true' },
+      read: { review_required: true, pr_url: null },
+    },
+    {
+      answer: 'a write that landed',
+      body: { name: 'a' },
+      headers: {},
+      read: { name: 'a' },
+    },
+    { answer: 'a 204 that landed', body: null, headers: {}, read: undefined },
+  ])(
+    'writeReviewable reads the review headers of $answer',
+    async ({ body, headers, read }) => {
+      server.use(
+        http.put(`${BASE_URL}/api/v1/rules/a`, () =>
+          body === null
+            ? new HttpResponse(null, { status: 204, headers })
+            : HttpResponse.json(body, { headers }),
+        ),
+      );
+
+      const client = createApiClient({ baseUrl: BASE_URL });
+      const data = await client.writeReviewable('/api/v1/rules/{name}', 'put', {
+        pathParams: { name: 'a' },
+        body: { severity: 'high', estimate_cost: false },
+      });
+
+      expect(data).toEqual(read);
+    },
+  );
+
   test('throws ApiError on non-ok response', async () => {
     server.use(
       http.get(`${BASE_URL}/api/v1/auth/me`, () =>

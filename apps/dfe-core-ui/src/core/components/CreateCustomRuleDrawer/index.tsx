@@ -6,12 +6,17 @@ import {
 } from '@/core/components/CreateUpdateRuleForm';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import { ruleSaveNotice } from '@/core/components/RuleSaveNotice';
+import {
+  RuleSaveSummary,
+  ruleSaveNotice,
+} from '@/core/components/RuleSaveNotice';
+import { awaitsReview } from '@/core/components/AwaitingReview';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { useListRulesContext } from '@/core/contexts/ListRulesContext';
 import { useCreateRule } from '@/core/hooks/useCreateRule';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRule/types';
 
-import { Button, ButtonProps, notification } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { useState } from 'react';
 
 export const CreateCustomRuleDrawer = ({
@@ -40,7 +45,7 @@ export const CreateCustomRuleDrawer = ({
   showCreateFromSearch?: boolean;
 }) => {
   const title = 'Add Custom Rule';
-  const [api, contextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const handleClose = () => {
@@ -56,11 +61,21 @@ export const CreateCustomRuleDrawer = ({
     reset: resetCreateRule,
   } = useCreateRule({
     onSuccess: (response) => {
+      // A held rule is not on main, so nothing may select or use it yet.
+      if (awaitsReview(response)) {
+        setIsDrawerVisible(false);
+        announceRuleAwaitingReview(notification, 'create', {
+          rule: response.rule,
+          review: response,
+          children: <RuleSaveSummary response={response} />,
+        });
+        return;
+      }
       if (redirectOnCreate) {
         setSelectedRuleName(response.rule.name);
       }
       setIsDrawerVisible(false);
-      api.open(ruleSaveNotice(response, 'created'));
+      notification.open(ruleSaveNotice(response, 'created'));
       onSuccess?.(response);
     },
   });
@@ -76,7 +91,6 @@ export const CreateCustomRuleDrawer = ({
   };
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.rule_write}>
         <RbacProtected.Unrestricted>
           <Button

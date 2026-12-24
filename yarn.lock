@@ -5773,7 +5773,7 @@ __metadata:
   resolution: "dfe-ui@workspace:."
   dependencies:
     prettier: "npm:3.10.2"
-    turbo: "npm:^2.11.14"
+    turbo: "npm:2.11.14"
     typescript: "npm:5.9.3"
   languageName: unknown
   linkType: soft
@@ -10455,7 +10455,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"turbo@npm:^2.11.14":
+"turbo@npm:2.11.14":
   version: 2.11.14
   resolution: "turbo@npm:2.11.14"
   dependencies:

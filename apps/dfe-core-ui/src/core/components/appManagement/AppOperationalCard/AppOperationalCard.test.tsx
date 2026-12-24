@@ -13,18 +13,25 @@ afterAll(() => server.close());
 
 const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
 
-const statusOf = (reporting: boolean | null, sync?: TArgoSync | null) =>
+const statusOf = (
+  reporting: boolean | null,
+  sync?: TArgoSync | null,
+  telemetryUnavailable: string | null = null,
+) =>
   API_CONFIG_MOCKS.apps.status.get.success({
     ...COMPONENT,
     mockedResponse: {
       telemetry_name: 'dfe-ui',
       reporting,
+      telemetry_unavailable: telemetryUnavailable,
       last_seen_epoch: null,
       started_epoch: null,
       uptime_seconds: null,
       ...(sync === undefined ? {} : { sync }),
     },
   });
+
+const UNREADABLE = 'the telemetry tables could not be read';
 
 describe('AppOperationalCard reporting tag', () => {
   it.each([
@@ -41,21 +48,97 @@ describe('AppOperationalCard reporting tag', () => {
     {
       reporting: null,
       shown: 'no telemetry',
-      hidden: ['reporting', 'not reporting'],
+      hidden: ['reporting', 'not reporting', 'telemetry unavailable'],
+    },
+    {
+      reporting: null,
+      unavailable: UNREADABLE,
+      shown: 'telemetry unavailable',
+      hidden: ['reporting', 'not reporting', 'no telemetry'],
     },
   ])(
-    'reads reporting=$reporting as "$shown"',
-    async ({ reporting, shown, hidden }) => {
-      server.use(statusOf(reporting));
+    'reads reporting=$reporting, unavailable=$unavailable as "$shown"',
+    async ({ reporting, unavailable, shown, hidden }) => {
+      server.use(statusOf(reporting, undefined, unavailable));
+      const user = userEvent.setup();
 
       render(<AppOperationalCard {...COMPONENT} />, { wrapper });
 
-      expect(await screen.findByText(shown)).toBeInTheDocument();
+      const tag = await screen.findByText(shown);
       hidden.forEach((text) =>
         expect(screen.queryByText(text)).not.toBeInTheDocument(),
       );
+      if (unavailable) {
+        await user.hover(tag);
+        expect(await screen.findByText(unavailable)).toBeInTheDocument();
+      }
     },
   );
+});
+
+const SERIES_REASON = 'the resource table could not be read';
+const TOTALS_REASON = 'the counter table could not be read';
+const EMPTY_USAGE = 'Nothing reported in this range';
+const seriesDown = API_CONFIG_MOCKS.apps.metricsSeries.get.unavailable({
+  ...COMPONENT,
+  detail: SERIES_REASON,
+});
+const totalsDown = API_CONFIG_MOCKS.apps.metricsTotals.get.unavailable({
+  ...COMPONENT,
+  detail: TOTALS_REASON,
+});
+
+describe('AppOperationalCard usage', () => {
+  it.each([
+    {
+      failed: 'both reads',
+      handlers: [seriesDown, totalsDown],
+      title: 'Usage is not available',
+      reason: SERIES_REASON,
+    },
+    {
+      failed: 'the series read',
+      handlers: [seriesDown],
+      title: 'Resources are not available',
+      reason: SERIES_REASON,
+    },
+    {
+      failed: 'the totals read',
+      handlers: [totalsDown],
+      title: 'Totals are not available',
+      reason: TOTALS_REASON,
+    },
+  ])(
+    'says it could not be read when $failed failed',
+    async ({ handlers, title, reason }) => {
+      server.use(statusOf(true), ...handlers);
+
+      render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      expect(screen.queryByText(EMPTY_USAGE)).not.toBeInTheDocument();
+    },
+  );
+
+  it('says nothing was reported when both reads answer empty', async () => {
+    server.use(
+      statusOf(true),
+      API_CONFIG_MOCKS.apps.metricsTotals.get.success({
+        ...COMPONENT,
+        mockedResponse: {
+          telemetry_name: 'dfe-ui',
+          window_seconds: 3600,
+          totals: {},
+        },
+      }),
+    );
+
+    render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+
+    expect(await screen.findByText(EMPTY_USAGE)).toBeInTheDocument();
+    expect(screen.queryByText(/not available/)).not.toBeInTheDocument();
+  });
 });
 
 const REVISION = '4b24b1f3c0ffee4b24b1f3c0ffee4b24b1f3c0ff';

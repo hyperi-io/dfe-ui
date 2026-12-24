@@ -94,8 +94,21 @@ const logsHref = (telemetryName: string) =>
     source: 'otel_logs',
   }).toString()}`;
 
-/** Null is an app that emits no scalo telemetry, so its state is unknown. */
-const ReportingTag = ({ reporting }: { reporting?: boolean | null }) => {
+/** Null is an app that emits no scalo telemetry, or one the engine could not read. */
+const ReportingTag = ({
+  reporting,
+  unavailable,
+}: {
+  reporting?: boolean | null;
+  unavailable?: string | null;
+}) => {
+  if (unavailable) {
+    return (
+      <Tooltip title={unavailable}>
+        <Tag color="orange">telemetry unavailable</Tag>
+      </Tooltip>
+    );
+  }
   if (reporting === null) return <Tag>no telemetry</Tag>;
   return reporting ? (
     <Tag color="green">reporting</Tag>
@@ -170,6 +183,20 @@ const rangeTitle = ({
       </Dropdown>
     </span>
   );
+};
+
+// Usage is two reads, so the notice names the part that's missing
+const unreadTitle = ({
+  seriesError,
+  totalsError,
+}: {
+  seriesError: Error | null;
+  totalsError: Error | null;
+}) => {
+  if (seriesError && totalsError) return 'Usage is not available';
+  return seriesError
+    ? 'Resources are not available'
+    : 'Totals are not available';
 };
 
 // The memory limit and the CPU time over the range sit beside their rows
@@ -256,7 +283,7 @@ export const AppOperationalCard = ({
     process,
     refetchInterval,
   });
-  const { data: series } = useFetchAppResourceSeries({
+  const { data: series, error: seriesError } = useFetchAppResourceSeries({
     service,
     instance,
     process,
@@ -264,7 +291,7 @@ export const AppOperationalCard = ({
     bucketSeconds: ONE_BUCKET,
     refetchInterval,
   });
-  const { data: counted } = useFetchAppTotals({
+  const { data: counted, error: totalsError } = useFetchAppTotals({
     service,
     instance,
     process,
@@ -334,6 +361,10 @@ export const AppOperationalCard = ({
     .sort(byText);
   const startTime = status?.started_epoch ?? gauges[START_TIME];
   const uptime = status?.uptime_seconds;
+  const usageError = seriesError ?? totalsError;
+  // An empty range is only known once both reads have answered
+  const nothingReported =
+    series && counted && totals.length === 0 && resourceRows.length === 0;
 
   return (
     <>
@@ -342,7 +373,10 @@ export const AppOperationalCard = ({
           {`Telemetry name: ${status?.telemetry_name ?? '-'}`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <ReportingTag reporting={status?.reporting} />
+          <ReportingTag
+            reporting={status?.reporting}
+            unavailable={status?.telemetry_unavailable}
+          />
           <Tooltip
             title={
               startTime == null
@@ -402,6 +436,15 @@ export const AppOperationalCard = ({
           retentionSeconds: series?.retention_seconds,
         })}
       >
+        {usageError && (
+          <NotificationCard
+            type="info"
+            variant="subtle"
+            title={unreadTitle({ seriesError, totalsError })}
+            description={usageError.message}
+          />
+        )}
+
         {totals.length > 0 && <MetricTags items={totals} title="Totals" />}
 
         {resourceRows.length > 0 && (
@@ -422,7 +465,7 @@ export const AppOperationalCard = ({
           </div>
         )}
 
-        {totals.length === 0 && resourceRows.length === 0 && (
+        {!usageError && nothingReported && (
           <p className="text-foreground/60 dark:text-dark-foreground/60 text-sm">
             Nothing reported in this range
           </p>

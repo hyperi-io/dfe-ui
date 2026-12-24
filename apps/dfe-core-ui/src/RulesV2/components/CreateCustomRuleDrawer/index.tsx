@@ -7,9 +7,14 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
 import { useCreateRule } from '@/core/hooks/useCreateRuleV2';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRuleV2/types';
-import { ruleSaveNotice } from '@/RulesV2/components/RuleSaveNotice';
+import {
+  RuleSaveSummary,
+  ruleSaveNotice,
+} from '@/RulesV2/components/RuleSaveNotice';
+import { awaitsReview } from '@/core/components/AwaitingReview';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 
-import { Button, ButtonProps, notification } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { useState } from 'react';
 
 export const CreateCustomRuleDrawer = ({
@@ -38,7 +43,7 @@ export const CreateCustomRuleDrawer = ({
   showCreateFromSearch?: boolean;
 }) => {
   const title = 'Add Custom Rule';
-  const [api, contextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const handleClose = () => {
@@ -54,11 +59,21 @@ export const CreateCustomRuleDrawer = ({
     reset: resetCreateRule,
   } = useCreateRule({
     onSuccess: (response) => {
+      // A held rule is not on main, so nothing may select or use it yet.
+      if (awaitsReview(response)) {
+        setIsDrawerVisible(false);
+        announceRuleAwaitingReview(notification, 'create', {
+          rule: response.rule,
+          review: response,
+          children: <RuleSaveSummary response={response} />,
+        });
+        return;
+      }
       if (redirectOnCreate) {
         setSelectedRuleName(response.rule.name);
       }
       setIsDrawerVisible(false);
-      api.open(ruleSaveNotice(response, 'created'));
+      notification.open(ruleSaveNotice(response, 'created'));
       onSuccess?.(response);
     },
   });
@@ -71,7 +86,6 @@ export const CreateCustomRuleDrawer = ({
   };
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.rule_write}>
         <RbacProtected.Unrestricted>
           <Button

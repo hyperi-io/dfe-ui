@@ -253,7 +253,7 @@ export const ViewSchemaDetails = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex w-full justify-between">
+      <div className="flex w-full justify-between @max-md/detail:flex-wrap @max-md/detail:gap-4">
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
           <dt className="font-medium text-foreground/40 dark:text-dark-foreground/40">
             File pathname:
@@ -360,7 +360,7 @@ export const ViewSchemaDetails = ({
         lockedColumns={['_field_type', 'name']}
         showSearchableColumns={showSearchableColumns}
         title={() => (
-          <div className="flex items-center justify-between w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2 w-full">
             <p>
               {totalColumns > 0 ? (
                 <>{totalColumns} columns</>
@@ -369,7 +369,7 @@ export const ViewSchemaDetails = ({
               )}
             </p>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input.Search
                 allowClear
                 className="w-48"
