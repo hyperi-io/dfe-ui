@@ -50,7 +50,7 @@ export const RulesToolbar = () => {
 
   return (
     <Toolbar>
-      <nav className="flex w-full gap-x-6">
+      <nav className="flex gap-x-6">
         {routes.map((route) => (
           <Link
             className={cn(

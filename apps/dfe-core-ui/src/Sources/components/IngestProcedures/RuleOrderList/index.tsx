@@ -15,6 +15,9 @@ import { useMemo, useState } from 'react';
 import { RbacOrderList } from './RbacOrderList';
 import { moveId, sameOrder } from './RuleOrderList.helpers';
 
+/** About three blocks, however short the window is. */
+const LIST_FLOOR_PX = 160;
+
 interface RuleOrderListProps {
   target: TRuleTarget;
   title: string;
@@ -155,7 +158,11 @@ export const RuleOrderList = ({
         </p>
       )}
 
-      <CustomScrollbar height={componentHeight}>
+      {/* In one column the page scrolls, so the list takes its own height */}
+      <CustomScrollbar
+        height={Math.max(componentHeight, LIST_FLOOR_PX)}
+        className="@max-xl:h-auto! @max-xl:max-h-none!"
+      >
         <RbacOrderList
           label={`${title} order`}
           ordered={ordered}
