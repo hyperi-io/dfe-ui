@@ -31,6 +31,8 @@ const redirect = vi.mocked((await import('next/navigation')).redirect);
 const { getSetupStatus, MissingApiUrlError } =
   await import('@/core/server/actions/getSetupStatus');
 const getSetupStatusMock = vi.mocked(getSetupStatus);
+const { forgetSetupComplete } =
+  await import('@/core/server/actions/isSetupComplete');
 const headers = vi.mocked((await import('next/headers')).headers);
 
 const setupComplete: Awaited<ReturnType<typeof getSetupStatusMock>> = {
@@ -57,6 +59,7 @@ const setupComplete: Awaited<ReturnType<typeof getSetupStatusMock>> = {
 describe('Layout (auth)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetSetupComplete();
     getSetupStatusMock.mockResolvedValue(setupComplete);
     headers.mockResolvedValue(new Headers());
   });

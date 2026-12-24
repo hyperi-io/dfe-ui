@@ -10,17 +10,15 @@ import {
 } from '@/core/config/loginCallback';
 import { HyperdxPortProvider } from '@/core/contexts/HyperdxContext';
 import { MissingApiUrlScene } from '@/core/scenes/MissingApiUrlScene';
-import {
-  getSetupStatus,
-  MissingApiUrlError,
-} from '@/core/server/actions/getSetupStatus';
+import { MissingApiUrlError } from '@/core/server/actions/getSetupStatus';
+import { isSetupComplete } from '@/core/server/actions/isSetupComplete';
 import { getServerSession } from 'next-auth';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 // Authenticated pages are never static: prerendering them at build time runs
-// getSetupStatus with no deployment env and fails the build.
+// the setup check with no deployment env and fails the build.
 export const dynamic = 'force-dynamic';
 
 async function redirectToLogin(): Promise<never> {
@@ -79,8 +77,7 @@ export default async function RootLayout({
   );
 
   try {
-    const { initial_setup } = await getSetupStatus();
-    if (!initial_setup.complete) {
+    if (!(await isSetupComplete())) {
       redirect('/setup');
     }
   } catch (error) {
