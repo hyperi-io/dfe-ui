@@ -94,7 +94,7 @@ flowchart LR
 
 ## How data flows
 
-1. The **Proxy** takes every request for a signed-in page. It checks the session, then the forced password change, then asks the engine for the setup status. When the engine does not answer it rewrites the request to the engine-unavailable page.
+1. The **Proxy** takes every request for a signed-in page. It checks the session, then the forced password change, then asks the engine for the setup status. It reuses a finished answer for 30 seconds, so a reset or silent engine can take that long to be noticed. When the engine doesn't answer it rewrites the request to the engine-unavailable page.
 2. The **Console pages** render the domain the operator opened, one feature directory per domain.
 3. **Authentication** signs the operator in, renews the session and signs out, all against the engine.
 4. Every engine call from feature code goes through the **API client**. Feature code makes no raw fetch.
