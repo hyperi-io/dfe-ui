@@ -14,7 +14,7 @@ import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { TRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail/types';
 import { IconCopy } from '@repo/dfe-icons';
-import { Button, ButtonProps, Input, notification } from 'antd';
+import { App, Button, ButtonProps, Input } from 'antd';
 import { cloneElement, useState } from 'react';
 import z from 'zod';
 
@@ -64,14 +64,15 @@ export const CloneRuleModal = ({
   const formValidation = useAntdZodResolver<FormData>(formSchema);
   const [open, setOpen] = useState(false);
 
-  const [api, contextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
 
   const onSuccess = (data: TRuleCreateResponse) => {
     setOpen(false);
     // A held copy is not on main, so the caller has nothing to move to.
     if (awaitsReview(data)) {
-      announceRuleAwaitingReview(api, 'create', {
-        rule: data.rule,
+      announceRuleAwaitingReview(notification, 'create', {
+        // The copy keeps the original's display name.
+        rule: { name: data.rule.name },
         review: data,
       });
       return;
@@ -105,7 +106,6 @@ export const CloneRuleModal = ({
 
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.rule_write}>
         <RbacProtected.Unrestricted>
           {trigger ? (

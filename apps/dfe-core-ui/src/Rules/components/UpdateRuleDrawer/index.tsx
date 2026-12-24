@@ -9,7 +9,7 @@ import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { TRuleDetail } from '@/Rules/hooks/useFetchRuleDetail/types';
 import { TRuleUpdateResponse } from '@/Rules/hooks/useUpdateRule/types';
 import { IconEdit } from '@repo/dfe-icons';
-import { Button, ButtonProps, notification } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 import { UpdateRuleForm } from './UpdateRuleForm';
 
@@ -29,7 +29,7 @@ export const UpdateRuleDrawer = ({
   onSuccess,
 }: UpdateRuleDrawerProps) => {
   const title = 'Edit Rule';
-  const [api, contextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const handleClose = () => {
@@ -42,19 +42,18 @@ export const UpdateRuleDrawer = ({
     onClose?.();
     onSuccess?.(response);
     if (awaitsReview(response)) {
-      announceRuleAwaitingReview(api, 'update', {
+      announceRuleAwaitingReview(notification, 'update', {
         rule: response.rule,
         review: response,
         children: <RuleSaveSummary response={response} />,
       });
       return;
     }
-    api.open(ruleSaveNotice(response, 'updated'));
+    notification.open(ruleSaveNotice(response, 'updated'));
   };
 
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.rule_write}>
         <RbacProtected.Unrestricted>
           {trigger ? (

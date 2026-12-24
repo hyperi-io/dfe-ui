@@ -109,6 +109,7 @@ describe('a rule write held for review, on the first Rules pages', () => {
       handler: http.post(collection, saved),
       presses: ['Save rule'],
       detail: NEW_RULE,
+      dialog: true,
     },
     {
       write: 'a clone',
@@ -136,18 +137,15 @@ describe('a rule write held for review, on the first Rules pages', () => {
     },
   ])(
     'says so after $write, and opens no rule',
-    async ({ ui, handler, presses, detail }) => {
+    async ({ ui, handler, presses, detail, dialog }) => {
+      const title = 'Brute force is waiting for review';
       server.use(handler);
-      render(ui, { wrapper });
+      const { rerender } = render(ui, { wrapper });
 
       for (const name of presses) await press(name);
 
       expect(
-        await screen.findByText(
-          'Brute force is waiting for review',
-          {},
-          { timeout: 5000 },
-        ),
+        await screen.findByText(title, {}, { timeout: 5000 }),
       ).toBeInTheDocument();
       expect(screen.getByText(detail)).toBeInTheDocument();
       expect(
@@ -158,6 +156,11 @@ describe('a rule write held for review, on the first Rules pages', () => {
       expect(nav.push).not.toHaveBeenCalledWith(
         expect.stringContaining('name='),
       );
+
+      // A dialog closes with its page, a notice does not.
+      if (dialog) return;
+      rerender(<></>);
+      expect(screen.getByText(title)).toBeInTheDocument();
     },
   );
 });

@@ -108,9 +108,15 @@ describe('a rule write held for review', () => {
     {
       write: 'a clone',
       ui: <CloneRuleModal rule={rule} onSuccess={onSuccess} />,
-      handler: http.post(collection, saved),
+      handler: http.post(collection, () =>
+        HttpResponse.json(
+          { rule: { ...rule, name: 'brute_force_copy' } },
+          { headers: HELD },
+        ),
+      ),
       presses: ['Clone Brute force', 'Clone'],
       detail: NEW_RULE,
+      title: 'brute_force_copy is waiting for review',
     },
     {
       write: 'an edit',
@@ -130,19 +136,21 @@ describe('a rule write held for review', () => {
       detail: `The delete is saved for review. ${IN_USE}`,
     },
   ])(
-    'says so after $write, and opens no rule',
-    async ({ ui, handler, presses, detail }) => {
+    'says so after $write, opens no rule and outlives its opener',
+    async ({
+      ui,
+      handler,
+      presses,
+      detail,
+      title = 'Brute force is waiting for review',
+    }) => {
       server.use(handler);
-      render(ui, { wrapper });
+      const { rerender } = render(ui, { wrapper });
 
       for (const name of presses) await press(name);
 
       expect(
-        await screen.findByText(
-          'Brute force is waiting for review',
-          {},
-          { timeout: 5000 },
-        ),
+        await screen.findByText(title, {}, { timeout: 5000 }),
       ).toBeInTheDocument();
       expect(screen.getByText(detail)).toBeInTheDocument();
       expect(
@@ -153,6 +161,9 @@ describe('a rule write held for review', () => {
       expect(nav.push).not.toHaveBeenCalledWith(
         expect.stringContaining('name='),
       );
+
+      rerender(<></>);
+      expect(screen.getByText(title)).toBeInTheDocument();
     },
   );
 });

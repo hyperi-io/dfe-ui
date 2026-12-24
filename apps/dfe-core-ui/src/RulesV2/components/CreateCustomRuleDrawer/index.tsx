@@ -14,7 +14,7 @@ import {
 import { awaitsReview } from '@/core/components/AwaitingReview';
 import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 
-import { Button, ButtonProps, notification } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { useState } from 'react';
 
 export const CreateCustomRuleDrawer = ({
@@ -43,7 +43,7 @@ export const CreateCustomRuleDrawer = ({
   showCreateFromSearch?: boolean;
 }) => {
   const title = 'Add Custom Rule';
-  const [api, contextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const handleClose = () => {
@@ -62,7 +62,7 @@ export const CreateCustomRuleDrawer = ({
       // A held rule is not on main, so nothing may select or use it yet.
       if (awaitsReview(response)) {
         setIsDrawerVisible(false);
-        announceRuleAwaitingReview(api, 'create', {
+        announceRuleAwaitingReview(notification, 'create', {
           rule: response.rule,
           review: response,
           children: <RuleSaveSummary response={response} />,
@@ -73,7 +73,7 @@ export const CreateCustomRuleDrawer = ({
         setSelectedRuleName(response.rule.name);
       }
       setIsDrawerVisible(false);
-      api.open(ruleSaveNotice(response, 'created'));
+      notification.open(ruleSaveNotice(response, 'created'));
       onSuccess?.(response);
     },
   });
@@ -86,7 +86,6 @@ export const CreateCustomRuleDrawer = ({
   };
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.rule_write}>
         <RbacProtected.Unrestricted>
           <Button
