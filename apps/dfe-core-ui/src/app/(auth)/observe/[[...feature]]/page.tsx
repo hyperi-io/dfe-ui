@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { useTheme } from '@/core/contexts/ClientContext/ThemeContext';
@@ -72,12 +72,18 @@ export default function ObservePage() {
     );
   }, [colorMode, hyperdxUrl]);
 
+  // A loaded frame keeps the theme in its address, since a new one reloads the app.
+  const view = `${path}?${searchParams?.toString() ?? ''}`;
+  const [loaded, setLoaded] = useState<{ view: string; theme: string }>();
+  const urlTheme = loaded?.view === view ? loaded.theme : colorMode;
+
   const handleLoad = useCallback(() => {
     hasNavigated.current = true;
+    setLoaded({ view, theme: urlTheme });
     sendTheme();
-  }, [sendTheme]);
+  }, [sendTheme, view, urlTheme]);
 
-  // Re-sync on every dfe-ui theme toggle (no iframe reload).
+  // Re-sync on every dfe-ui theme toggle.
   useEffect(() => {
     sendTheme();
   }, [sendTheme]);
@@ -106,7 +112,7 @@ export default function ObservePage() {
     query.set(key, value);
   }
   query.set('embed', '1');
-  query.set('theme', colorMode);
+  query.set('theme', urlTheme);
   const src = `${hyperdxUrl}/${feature}?${query.toString()}`;
 
   const iframe = (
