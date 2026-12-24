@@ -9,6 +9,16 @@ import { IconInfoCircle } from '@repo/dfe-icons';
 import { Spin, Tag } from 'antd';
 import { useCallback } from 'react';
 
+// Each box from the tab to the table body may shrink, so the body alone scrolls.
+const FIT_TABLE = [
+  'flex flex-col',
+  '[&_:is(.ant-table-wrapper,.ant-spin,.ant-spin-container,.ant-table,.ant-table-container)]:flex',
+  '[&_:is(.ant-table-wrapper,.ant-spin,.ant-spin-container,.ant-table,.ant-table-container)]:flex-col',
+  '[&_:is(.ant-table-wrapper,.ant-spin,.ant-spin-container,.ant-table,.ant-table-container)]:min-h-0',
+  '[&_.ant-table-header]:shrink-0',
+  '[&_.ant-table-body]:min-h-32',
+].join(' ');
+
 export const SourceColumnsTabContent = ({
   source_name,
 }: {
@@ -16,9 +26,6 @@ export const SourceColumnsTabContent = ({
 }) => {
   const { componentHeight: tableHeight } = useSetComponentHeight({
     offset: 400,
-  });
-  const { componentHeight: contentHeight } = useSetComponentHeight({
-    offset: 300,
   });
   const {
     data: { items: sourceColumns = [], total_size: total = 0 } = {},
@@ -147,7 +154,7 @@ export const SourceColumnsTabContent = ({
   ];
 
   return (
-    <CustomScrollbar height={contentHeight} className="flex flex-col">
+    <CustomScrollbar className={FIT_TABLE}>
       <SchemaTable<SchemaColumnRow>
         rowKey="name"
         title={() => (

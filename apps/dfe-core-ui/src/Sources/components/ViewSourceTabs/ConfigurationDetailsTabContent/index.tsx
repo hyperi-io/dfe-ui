@@ -3,7 +3,6 @@ import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { SimpleCollapse } from '@/core/components/SimpleCollapse';
 import { YAML_POSTFIX } from '@/core/config/environmentVariables';
 import { useFetchSystemDefaults } from '@/core/hooks/useFetchSystemDefaults';
-import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
 import { FETCHER_TOPIC_LABELS } from '@/Sources/components/CreateUpdateSourceForm/sourceForm.schema';
 import {
@@ -25,6 +24,11 @@ const dataListTermStyle =
   'font-medium text-foreground/40 dark:text-dark-foreground/40';
 const formCollapseTitleStyle =
   'font-medium text-foreground/60 dark:text-dark-foreground/60';
+// Two label and value pairs a line, or one where the pane is too narrow for two.
+const pairedListStyle = cn(
+  'grid gap-x-6 gap-y-1 [&_dd]:wrap-anywhere',
+  'grid-cols-[155px_1fr] @2xl:grid-cols-[155px_1fr_155px_1fr]',
+);
 const EmptyData = () => (
   <span className="text-foreground/40 dark:text-dark-foreground/40">None</span>
 );
@@ -136,12 +140,8 @@ export const ConfigurationDetailsTabContent = ({
 
   const isMainSource = sourceName === 'main';
 
-  const { componentHeight } = useSetComponentHeight({
-    offset: 200,
-  });
-
   return (
-    <CustomScrollbar height={componentHeight} innerPadding={false}>
+    <CustomScrollbar className="@container" innerPadding={false}>
       <dl className="grid grid-cols-[155px_1fr] gap-x-6 gap-y-1 mb-4">
         <dt className={dataListTermStyle}>File Pathname:</dt>
         <dd>{sourceName}</dd>
@@ -180,7 +180,7 @@ export const ConfigurationDetailsTabContent = ({
           title="Schema"
           defaultOpen={true}
         >
-          <dl className="grid grid-cols-[155px_1fr_155px_1fr] gap-x-6 gap-y-1">
+          <dl className={pairedListStyle}>
             {header?.type && (
               <>
                 <dt className={dataListTermStyle}>Header Type:</dt>
@@ -261,7 +261,7 @@ export const ConfigurationDetailsTabContent = ({
         >
           {isFetcherOrigin ? (
             <div className="flex flex-col gap-2">
-              <dl className="grid grid-cols-[155px_1fr_155px_1fr] gap-x-6 gap-y-1">
+              <dl className={pairedListStyle}>
                 <dt className={dataListTermStyle}>Source Type:</dt>
                 <dd>
                   {fetcher?.source_type ? fetcher?.source_type : <EmptyData />}
@@ -297,7 +297,7 @@ export const ConfigurationDetailsTabContent = ({
               <dd>{match ? <MatchTree match={match} /> : <EmptyData />}</dd>
             </dl>
           ) : (
-            <dl className="grid grid-cols-[155px_1fr_155px_1fr] gap-x-6 gap-y-1">
+            <dl className={pairedListStyle}>
               <dt className={dataListTermStyle}>Field:</dt>
               <dd>{match?.field ? match?.field : <EmptyData />}</dd>
               <dt className={dataListTermStyle}>Value:</dt>
@@ -316,7 +316,7 @@ export const ConfigurationDetailsTabContent = ({
           title="Transform"
           defaultOpen={true}
         >
-          <dl className="grid grid-cols-[155px_1fr_155px_1fr] gap-x-6 gap-y-1">
+          <dl className={pairedListStyle}>
             <dt className={dataListTermStyle}>Engine:</dt>
             <dd>{transform?.engine ? transform?.engine : <EmptyData />}</dd>
             <dt className={dataListTermStyle}>Config File:</dt>
@@ -354,7 +354,7 @@ export const ConfigurationDetailsTabContent = ({
           }}
           title="Views"
         >
-          <ul className="flex gap-2">
+          <ul className="flex flex-wrap gap-2">
             {views?.map((view) => (
               <li
                 key={view.standard}

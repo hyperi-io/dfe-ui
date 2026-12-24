@@ -6,6 +6,7 @@ import { SourceProcessingTabContent } from '@/Sources/components/ViewSourceTabs/
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
 import { useSourceDetailsContext } from '@/Sources/contexts/SourceDetailsContext';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
+import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { cn } from '@/core/utils/style';
 import { Tabs } from 'antd';
@@ -154,8 +155,8 @@ export const ViewSourceDetailTabs = ({
       classNames={{
         root: cn(
           'flex min-h-0 flex-1 flex-col -mt-3',
-          '[&_.ant-tabs-content-holder]:min-h-0 [&_.ant-tabs-content-holder]:flex-1',
-          '[&_.ant-tabs-content]:h-full',
+          '[&>.ant-tabs-body-holder]:min-h-0 [&>.ant-tabs-body-holder]:flex-1',
+          '[&>.ant-tabs-body-holder>.ant-tabs-body]:h-full',
         ),
         content: 'h-full pb-8 min-h-0',
       }}
@@ -168,7 +169,9 @@ export const ViewSourceDetailTabs = ({
           children: (
             <RbacProtected action={RbacProtected.rbacActions.source_read}>
               <RbacProtected.Unrestricted>
-                <SourceFlowTabContent source={selectedSourceName} />
+                <CustomScrollbar innerPadding={false}>
+                  <SourceFlowTabContent source={selectedSourceName} />
+                </CustomScrollbar>
               </RbacProtected.Unrestricted>
               <RbacProtected.Restricted className="h-full">
                 <RbacProtected.RestrictedRoute />
@@ -274,14 +277,16 @@ export const ViewSourceDetailTabs = ({
                 children: (
                   <RbacProtected action={RbacProtected.rbacActions.source_read}>
                     <RbacProtected.Unrestricted>
-                      <SourceBuildDeployTabContent
-                        source_name={selectedSourceName}
-                        source_version={selectedSourceVersion}
-                        build_result={sourceDetailData.version.source_build}
-                        deploy_result={
-                          sourceDetailData.version.source_deployment
-                        }
-                      />
+                      <CustomScrollbar innerPadding={false}>
+                        <SourceBuildDeployTabContent
+                          source_name={selectedSourceName}
+                          source_version={selectedSourceVersion}
+                          build_result={sourceDetailData.version.source_build}
+                          deploy_result={
+                            sourceDetailData.version.source_deployment
+                          }
+                        />
+                      </CustomScrollbar>
                     </RbacProtected.Unrestricted>
                     <RbacProtected.Restricted className="h-full">
                       <RbacProtected.RestrictedRoute />

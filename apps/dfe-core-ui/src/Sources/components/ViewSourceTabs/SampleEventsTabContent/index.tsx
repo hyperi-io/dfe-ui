@@ -1,7 +1,6 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { usePromoteRowsContext } from '@/Sources/components/ViewSourceTabs/contexts/PromoteRows.context';
 import { useSourceDetailsContext } from '@/Sources/contexts/SourceDetailsContext';
 import { isMatchNotSampleable } from '@/Sources/utils/ingestErrors';
@@ -21,11 +20,6 @@ export const SampleEventsTabContent = () => {
 
   const showPromoteBanner =
     fieldsToPromote.size > 0 && (isMainSource || canPromoteFields);
-
-  const promoteBannerHeight = showPromoteBanner ? 80 : 0;
-  const { componentHeight } = useSetComponentHeight({
-    offset: 200 + promoteBannerHeight,
-  });
 
   if (isLoadingSampleRows) {
     return (
@@ -56,17 +50,13 @@ export const SampleEventsTabContent = () => {
   }
 
   return (
-    <>
+    <div className="flex h-full flex-col">
       {showPromoteBanner && (
-        <div className="relative mb-4">
-          <FieldPromoteBanner
-            classNames={{
-              root: 'sticky w-full top-0 left-0',
-            }}
-          />
+        <div className="mb-4 shrink-0">
+          <FieldPromoteBanner classNames={{ root: 'w-full' }} />
         </div>
       )}
-      <div className="flex flex-col gap-y-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-y-3">
         {sampleRows?.rows.length === 0 && (
           <NotificationCard
             title="No sample events"
@@ -90,8 +80,8 @@ export const SampleEventsTabContent = () => {
           />
         )}
 
-        <CustomScrollbar height={componentHeight}>
-          <ul className="flex flex-col gap-y-3 mt-2 mb-24">
+        <CustomScrollbar className="min-h-0 flex-1">
+          <ul className="flex flex-col gap-y-3 mt-2">
             {sampleRows?.rows.map((row) => (
               <li key={row._uuid as string}>
                 <SampleRowsCard row={row} />
@@ -100,6 +90,6 @@ export const SampleEventsTabContent = () => {
           </ul>
         </CustomScrollbar>
       </div>
-    </>
+    </div>
   );
 };

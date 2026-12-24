@@ -10,6 +10,7 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { useComponentPools } from '@/core/hooks/apps/instances/useComponentPools';
 import { useFetchApps } from '@/core/hooks/apps/instances/useFetchApps';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
+import { cn } from '@/core/utils/style';
 import { Input, Spin, Tabs } from 'antd';
 import { useState } from 'react';
 
@@ -91,7 +92,7 @@ export const ComponentsScene = () => {
     visiblePools[0]?.key;
 
   return (
-    <MainContentCard className="pl-0">
+    <MainContentCard className="pl-0 @container">
       <RbacProtected action={RbacProtected.rbacActions.deployment_read}>
         <RbacProtected.Unrestricted>
           <div className="mb-3 max-w-68">
@@ -114,10 +115,16 @@ export const ComponentsScene = () => {
               onChange={openPool}
               style={{ height: componentHeight }}
               tabPlacement="start"
+              // Too narrow for both side by side, the list sits above its pane.
               classNames={{
-                root: 'min-h-0',
-                header: 'w-full max-w-68 shrink-0',
-                content: 'min-w-0 flex-1 pl-6',
+                root: cn(
+                  'min-h-0 @max-md:flex-col!',
+                  '@max-md:[&_.ant-tabs-body-holder]:min-h-0',
+                  '@max-md:[&_.ant-tabs-body]:h-full',
+                ),
+                header:
+                  'w-full max-w-68 shrink-0 @max-md:max-h-56 @max-md:max-w-none',
+                content: 'min-w-0 flex-1 pl-6 @max-md:h-full @max-md:min-h-0',
               }}
               items={visiblePools.map((pool) => ({
                 key: pool.key,
@@ -135,7 +142,10 @@ export const ComponentsScene = () => {
                 ),
                 children: (
                   // Only the pane scrolls, so every tab stays in view
-                  <CustomScrollbar height={componentHeight}>
+                  <CustomScrollbar
+                    className="@max-md:h-full!"
+                    height={componentHeight}
+                  >
                     {pool.process ? (
                       // Its settings and history are its app's
                       <AppOperationalCard

@@ -24,6 +24,8 @@ interface SchemaTableProps<T extends object> extends TableProps<T> {
   searchableColumns?: string[];
   visibleColumns?: string[];
   lockedColumns?: string[];
+  /** The width a column with none of its own keeps before the table scrolls sideways. */
+  columnMinWidth?: number;
   showSearchableColumns?: {
     searchableColumnsOptions: { label: string; value: string }[];
     selectedSearchableColumns: string[];
@@ -37,6 +39,8 @@ export const SchemaTable = <T extends object>({
   columns: originalColumns = [],
   title,
   showSearchableColumns,
+  columnMinWidth,
+  scroll,
   ...props
 }: SchemaTableProps<T>) => {
   const visibleColumns = useMemo(() => {
@@ -129,6 +133,17 @@ export const SchemaTable = <T extends object>({
     },
   ]);
 
+  // A fixed-layout table shares its width out however narrow that gets.
+  const scrollWithFloor = columnMinWidth
+    ? {
+        ...scroll,
+        x: displayedColumns.reduce(
+          (total, column) => total + Number(column.width ?? columnMinWidth),
+          0,
+        ),
+      }
+    : scroll;
+
   return (
     <Table<T>
       title={() => (
@@ -142,6 +157,7 @@ export const SchemaTable = <T extends object>({
         />
       )}
       columns={displayedColumns}
+      {...(scrollWithFloor && { scroll: scrollWithFloor })}
       {...props}
     />
   );
