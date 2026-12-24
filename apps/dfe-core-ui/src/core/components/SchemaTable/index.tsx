@@ -91,16 +91,22 @@ export const SchemaTable = <T extends object>({
             (column) => !selectedVisibleColumns.includes(column),
           ) ?? [];
 
+        const searchMatchesLabel = `Additional search matches on columns: ${columnSearchMatches.map((column) => TABLE_COLUMN_TITLE_DICT[column as keyof typeof TABLE_COLUMN_TITLE_DICT] ?? column).join(', ')}`;
+        const advancedLabel = isAllColumnsVisible
+          ? 'Hide Advanced'
+          : 'Show Advanced';
+
         return (
           <div className="flex items-center justify-center relative">
             {columnSearchMatches.length > 0 && (
               <Tooltip
-                title={`Additional search matches on columns: ${columnSearchMatches.map((column) => TABLE_COLUMN_TITLE_DICT[column as keyof typeof TABLE_COLUMN_TITLE_DICT] ?? column).join(', ')}`}
+                title={searchMatchesLabel}
                 destroyOnHidden
                 key={index}
                 placement="left"
               >
                 <Button
+                  aria-label={searchMatchesLabel}
                   className="absolute -left-5 bg-yellow-500"
                   htmlType="button"
                   size="small"
@@ -111,11 +117,9 @@ export const SchemaTable = <T extends object>({
                 />
               </Tooltip>
             )}
-            <Tooltip
-              title={isAllColumnsVisible ? 'Hide Advanced' : 'Show Advanced'}
-              destroyOnHidden
-            >
+            <Tooltip title={advancedLabel} destroyOnHidden>
               <Button
+                aria-label={advancedLabel}
                 htmlType="button"
                 size="small"
                 shape="circle"
