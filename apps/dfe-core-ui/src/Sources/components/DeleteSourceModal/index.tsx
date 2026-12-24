@@ -4,7 +4,6 @@ import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Tooltip } from '@/core/components/Tooltip';
-import { useFetchDeployment } from '@/core/hooks/useFetchDeployment';
 import {
   announceAwaitingReview,
   awaitsReview,
@@ -26,10 +25,6 @@ export const DeleteSourceModal = ({
 }: DeleteSourceModalProps) => {
   const [open, setOpen] = useState(false);
   const [api, contextHolder] = notification.useNotification();
-  const { data: deployment } = useFetchDeployment();
-  const transports = deployment?.transports?.available ?? [];
-  // A direct-only deployment has no topic for a delete to take.
-  const hasNoBus = transports.includes('direct') && !transports.includes('bus');
   const { mutate, isPending, error } = useDeleteSource({
     onSuccess: (response) => {
       setOpen(false);
@@ -133,10 +128,9 @@ export const DeleteSourceModal = ({
       >
         <p>Are you sure you want to delete this source?</p>
         <p className="mt-2">
-          {!hasNoBus &&
-            'Its topics go too, along with any events sent but not loaded yet. '}
-          The ClickHouse table and its rows stay, but DFE Throughput stops
-          counting them.
+          Any topics of its own go too, along with events on them not loaded
+          yet. The ClickHouse table and its rows stay. If the source had its own
+          table, DFE Throughput stops counting them.
         </p>
         {error && <FormNotification text={error.message} type="error" />}
       </Modal>

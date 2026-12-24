@@ -3,7 +3,6 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { useFetchApps } from '@/core/hooks/apps/instances/useFetchApps';
-import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { SourceAppInstance } from '@/Sources/components/ViewSourceTabs/SourceProcessingTabContent/SourceAppInstance';
 import { SourceRoutingCard } from '@/Sources/components/ViewSourceTabs/SourceProcessingTabContent/SourceRoutingCard';
 import { isTransformApp } from '@/Sources/components/ViewSourceTabs/SourceProcessingTabContent/transformApps';
@@ -51,12 +50,6 @@ export const SourceProcessingTabContent = ({
   const { originType, sourceDetail, isLoadingSourceDetail } =
     useSourceDetailsContext();
 
-  // The source detail chrome ends 260px down and the page clips 45px short of
-  // the window, so an offset under 305 leaves the last rows unreachable.
-  const { componentHeight } = useSetComponentHeight({
-    offset: 320,
-  });
-
   // Every card below is placed by the source's origin, so none is guessed before it is known.
   if (isLoading || isLoadingSourceDetail) return <Spin size="small" />;
 
@@ -85,7 +78,7 @@ export const SourceProcessingTabContent = ({
     : [];
 
   return (
-    <CustomScrollbar height={componentHeight} className="flex flex-col">
+    <CustomScrollbar className="flex flex-col">
       {originType === 'receiver' &&
         singleApps.flatMap((app) =>
           app.instances.map((instance) => (
