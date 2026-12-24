@@ -213,7 +213,7 @@ describe('Edit Hunt target and source table', () => {
 
       await paste(drawer.getByLabelText('Source picker'), 'dns_audit');
       await paste(drawer.getByLabelText(/^Target Table/), 'dns_alerts');
-      await userEvent.click(drawer.getByRole('button', { name: 'Edit Hunt' }));
+      await userEvent.click(drawer.getByRole('button', { name: 'Save Hunt' }));
 
       await waitFor(() => expect(sent.body).toBeDefined());
       expect(sent.body).toMatchObject({
@@ -233,7 +233,7 @@ describe('Edit Hunt target and source table', () => {
 
       expect(drawer.getByLabelText(/^Target Table/)).toHaveValue('alerts');
       await paste(drawer.getByLabelText(/^Target Table/), '');
-      await userEvent.click(drawer.getByRole('button', { name: 'Edit Hunt' }));
+      await userEvent.click(drawer.getByRole('button', { name: 'Save Hunt' }));
 
       await waitFor(() => expect(sent.body).toBeDefined());
       expect(sent.body).not.toHaveProperty('global_target_table_name');
@@ -301,7 +301,7 @@ describe('Edit Hunt enabled', () => {
       for (let i = 0; i < clicks; i++) {
         await userEvent.click(toggle);
       }
-      await userEvent.click(drawer.getByRole('button', { name: 'Edit Hunt' }));
+      await userEvent.click(drawer.getByRole('button', { name: 'Save Hunt' }));
 
       await waitFor(() => expect(sent.body).toBeDefined());
       if (expected === undefined) {
@@ -339,7 +339,7 @@ describe('Edit Hunt runner stop', () => {
       ).toBeInTheDocument();
       // The switch shows the effective state, off, and an untouched switch names nothing.
       expect(drawer.getByRole('switch', { name: 'Enabled' })).not.toBeChecked();
-      await userEvent.click(drawer.getByRole('button', { name: 'Edit Hunt' }));
+      await userEvent.click(drawer.getByRole('button', { name: 'Save Hunt' }));
 
       await waitFor(() => expect(sent.body).toBeDefined());
       expect(sent.body).not.toHaveProperty('enabled');

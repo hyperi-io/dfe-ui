@@ -122,7 +122,6 @@ export const UpdateHuntDrawer = ({
           onFinish={handleUpdateHunt}
           isPending={isPending}
           error={error}
-          buttonLabel={title}
           initialValues={initialValues}
           autoDisabled={autoDisabled}
           disabledFields={{

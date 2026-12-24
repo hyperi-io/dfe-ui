@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
 import { BASE_URL, e2eClient } from '@e2e/config/e2e.client';
 import { engine, forgetEngineToken } from '@e2e/config/engineApi.helpers';
@@ -24,6 +24,20 @@ const OUT = 'test-results/hunt-shots';
 
 const THEMES = ['light', 'dark'] as const;
 const WIDTHS = [1920, 1280] as const;
+
+// WCAG contrast of an element's text against the drawer's white.
+const contrastOnWhite = (target: Locator) =>
+  target.evaluate((element) => {
+    const channels = getComputedStyle(element).color.match(/[\d.]+/g) ?? [];
+    const [red = 0, green = 0, blue = 0, alpha = 1] = channels.map(Number);
+    const linear = (channel: number) => {
+      const s = (channel * alpha + 255 * (1 - alpha)) / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance =
+      0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+    return 1.05 / (luminance + 0.05);
+  });
 
 const deleteIfPresent = async (path: string) => {
   try {
@@ -62,7 +76,7 @@ const menuButton = (page: Page, name: string) =>
 // button are in the shot at the smaller height too.
 const settledDrawer = async (page: Page) => {
   const drawer = page.getByRole('dialog');
-  const submit = drawer.getByRole('button', { name: 'Edit Hunt', exact: true });
+  const submit = drawer.getByRole('button', { name: 'Save Hunt', exact: true });
   await expect(drawer.getByRole('switch', { name: 'Enabled' })).toBeVisible();
   await expect(submit).toBeVisible();
   await submit.scrollIntoViewIfNeeded();
@@ -161,6 +175,12 @@ test('the enabled state in every theme and width', async ({ page }) => {
         drawer.getByRole('switch', { name: 'Enabled' }),
       ).not.toBeChecked();
       await capture(page, `${tag}-disabled-edit`);
+      if (theme === 'light') {
+        const helper = drawer.getByText(
+          'A disabled hunt keeps its configuration and fires nothing.',
+        );
+        expect(await contrastOnWhite(helper)).toBeGreaterThanOrEqual(4.5);
+      }
       await drawer.getByRole('button', { name: 'Close' }).click();
       await expect(drawer).toBeHidden();
 
@@ -189,6 +209,11 @@ test('the enabled state in every theme and width', async ({ page }) => {
       await openMenu(page);
       await expect(menuButton(page, 'Re-enable Hunt')).toBeVisible();
       await capture(page, `${tag}-stopped-menu`);
+      // Fails if the open menu covers the alert's button.
+      await page
+        .getByRole('alert')
+        .getByRole('button', { name: 'Re-enable Hunt' })
+        .click({ trial: true });
       await menuButton(page, 'Edit Hunt').click();
       const stopDrawer = await settledDrawer(page);
       await expect(stopDrawer.getByRole('alert')).toBeVisible();
