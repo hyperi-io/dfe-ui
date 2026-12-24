@@ -65,7 +65,7 @@ describe('Splitter', () => {
 
     const [list, detail] = box.querySelectorAll('.ant-splitter-panel');
     expect(list).toHaveClass(
-      '[&_.overflow-y-auto]:max-h-[max(calc(40vh-9rem),12rem)]!',
+      '[&_.overflow-y-auto]:max-h-[max(calc(40vh-9rem),13rem)]!',
       'shrink-0!',
     );
     expect(detail).toHaveClass('min-h-64', '[&>div]:h-auto!');

@@ -9,12 +9,12 @@ export const STACK_BELOW = 672;
 
 /**
  * A stacked list takes the height of its rows, and its own scroll box is capped
- * with a floor of 12rem, which holds three two-line rows.
+ * with a floor of 13rem, which holds a filter header and three two-line rows.
  */
 const STACKED_LIST = [
   'w-full grow-0! shrink-0! basis-auto!',
   '[&_.overflow-y-auto]:h-auto!',
-  '[&_.overflow-y-auto]:max-h-[max(calc(40vh-9rem),12rem)]!',
+  '[&_.overflow-y-auto]:max-h-[max(calc(40vh-9rem),13rem)]!',
 ].join(' ');
 
 /**
