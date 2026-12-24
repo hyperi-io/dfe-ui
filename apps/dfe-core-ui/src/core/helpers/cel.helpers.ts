@@ -22,6 +22,26 @@ const syntaxProblem = (detail: string) => {
     : `${unexpected[1]} is not expected here.`;
 };
 
+/** A parser line that only says what it was part way through reading. */
+const INCOMPLETE = /^Incomplete `\w+Context` /;
+
+/**
+ * The parser's first complaint, or null where the refusal has another reason.
+ *
+ * Any other line ahead of it, such as a reserved identifier, is the reason.
+ */
+const firstSyntaxError = (message: string) => {
+  const at = message.indexOf('Syntax error:');
+  if (at === -1) return null;
+  const ahead = message
+    .slice(0, at)
+    .replace(/^Invalid expression: /, '')
+    .split('\n');
+  return ahead.every((line) => !line || INCOMPLETE.test(line))
+    ? message.slice(at).split('\n', 1)[0]
+    : null;
+};
+
 /** Some refusals count in UTF-8 bytes, which only match the text while it is ASCII. */
 const fromBytes = (
   text: string,
@@ -48,8 +68,9 @@ export const plainCelRefusal = (
     ? fromBytes(expression, Number(bytes[1]), Number(bytes[2]))
     : null;
 
-  if (message.includes('Syntax error:')) {
-    return { message: syntaxProblem(message), span };
+  const syntax = firstSyntaxError(message);
+  if (syntax) {
+    return { message: syntaxProblem(syntax), span };
   }
   if (message.includes('a string literal with no closing quote')) {
     return { message: 'A string is missing its closing quote.', span };

@@ -242,7 +242,7 @@ const ConditionGroup = ({
       <Form.Item name={[...path, 'negate']} hidden>
         <HiddenValue />
       </Form.Item>
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>Match when</span>
         <Select
           aria-label={`${label}: how the conditions combine`}
@@ -301,7 +301,7 @@ const ConditionGroup = ({
         );
       })}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-x-2">
         <Button
           type="link"
           className="px-0"

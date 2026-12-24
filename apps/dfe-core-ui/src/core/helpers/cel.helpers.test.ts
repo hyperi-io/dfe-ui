@@ -8,6 +8,11 @@ const syntax = (detail: string) =>
 const PROFILE = "The expression profile can't read this expression:";
 const NO_TOKEN = `${PROFILE} a character cel's grammar has no token for`;
 const UNKNOWN_FUNCTION = "Function 'nope()' is not in the expression profile.";
+// The engine's own words, as scalo's rule check writes them
+const RESERVED_IF = `Invalid expression: reserved identifier: if\nSyntax error: mismatched input 'a' expecting {<EOF>, '==', '!=', 'in', '<', '<=', '>=', '>', '&&', '||', '[', '.', '-', '?', '+', '*', '/', '%'}`;
+const RESERVED_VAR = `Invalid expression: reserved identifier: var\nSyntax error: extraneous input 'x' expecting <EOF>`;
+const RESERVED_RETURN = `Invalid expression: reserved identifier: return\nSyntax error: extraneous input 'a' expecting <EOF>`;
+const TWO_FAULTS = `Invalid expression: Syntax error: extraneous input '==' expecting {'[', '{', '(', '.', '-', '!', 'true', 'false', 'null', NUM_FLOAT, NUM_INT, NUM_UINT, STRING, BYTES, IDENTIFIER}\nSyntax error: missing ')' at '<EOF>'`;
 
 describe('plainCelRefusal', () => {
   it.each([
@@ -50,6 +55,18 @@ describe('plainCelRefusal', () => {
       expression: 'a',
       refused: syntax('something the parser has not said before'),
       shown: 'The expression has a syntax error.',
+    },
+    { expression: 'if a == 1', refused: RESERVED_IF, shown: RESERVED_IF },
+    { expression: 'var x', refused: RESERVED_VAR, shown: RESERVED_VAR },
+    {
+      expression: 'return a',
+      refused: RESERVED_RETURN,
+      shown: RESERVED_RETURN,
+    },
+    {
+      expression: 'a == == b && (c',
+      refused: TWO_FAULTS,
+      shown: '== is not expected here.',
     },
   ])('says "$shown" for $expression', ({ expression, refused, shown }) => {
     expect(plainCelRefusal(refused, expression)).toEqual({
