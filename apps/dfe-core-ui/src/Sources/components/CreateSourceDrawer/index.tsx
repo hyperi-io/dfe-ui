@@ -9,7 +9,7 @@ import { useCreateSource } from '@/Sources/hooks/useCreateSource';
 import {
   announceAwaitingReview,
   awaitsReview,
-} from '@/Sources/utils/sourceReview';
+} from '@/core/components/AwaitingReview';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import { IconPlus } from '@repo/dfe-icons';
 import { Button, notification } from 'antd';

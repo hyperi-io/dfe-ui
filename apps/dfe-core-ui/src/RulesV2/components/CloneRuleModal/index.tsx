@@ -1,8 +1,10 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { Form } from '@/core/components/Form';
 
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { useCreateRule } from '@/core/hooks/useCreateRuleV2';
 import {
   TRuleCreateRequest,
@@ -12,7 +14,7 @@ import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { TRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail/types';
 import { IconCopy } from '@repo/dfe-icons';
-import { Button, ButtonProps, Input } from 'antd';
+import { App, Button, ButtonProps, Input } from 'antd';
 import { cloneElement, useState } from 'react';
 import z from 'zod';
 
@@ -62,9 +64,20 @@ export const CloneRuleModal = ({
   const formValidation = useAntdZodResolver<FormData>(formSchema);
   const [open, setOpen] = useState(false);
 
+  const { notification } = App.useApp();
+
   const onSuccess = (data: TRuleCreateResponse) => {
-    onSuccessProp?.(data);
     setOpen(false);
+    // A held copy is not on main, so the caller has nothing to move to.
+    if (awaitsReview(data)) {
+      announceRuleAwaitingReview(notification, 'create', {
+        // The copy keeps the original's display name.
+        rule: { name: data.rule.name },
+        review: data,
+      });
+      return;
+    }
+    onSuccessProp?.(data);
   };
 
   const {

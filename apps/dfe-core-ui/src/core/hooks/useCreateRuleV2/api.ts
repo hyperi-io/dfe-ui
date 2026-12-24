@@ -6,4 +6,4 @@ export const createRulePath = API_CONFIG.rulesV2.default;
 
 export const createRule = (
   options: DfeClientRequestOptions<typeof createRulePath, 'post'>,
-) => apiClient.post(createRulePath, options);
+) => apiClient.writeReviewable(createRulePath, 'post', options);
