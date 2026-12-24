@@ -22,6 +22,8 @@ const redirect = vi.mocked((await import('next/navigation')).redirect);
 const { getSetupStatus, MissingApiUrlError, EngineUnreachableError } =
   await import('@/core/server/actions/getSetupStatus');
 const getSetupStatusMock = vi.mocked(getSetupStatus);
+const { forgetSetupComplete } =
+  await import('@/core/server/actions/isSetupComplete');
 
 const setupComplete: Awaited<ReturnType<typeof getSetupStatusMock>> = {
   initial_setup: {
@@ -49,6 +51,7 @@ const page = () => Login({ searchParams: Promise.resolve({}) });
 describe('Login page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetSetupComplete();
     getServerSession.mockResolvedValue(null);
     getSetupStatusMock.mockResolvedValue(setupComplete);
   });

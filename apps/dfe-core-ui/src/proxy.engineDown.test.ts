@@ -31,6 +31,8 @@ const NO_TIMEOUT_FAILS_AFTER_MS = 3000;
 // getSetupStatus is the real one: the engine is a real listener, or a port
 // nothing listens on, so the proxy meets the failure the way production does.
 const { default: proxy } = await import('./proxy');
+const { forgetSetupComplete } =
+  await import('@/core/server/actions/isSetupComplete');
 
 const servers: Server[] = [];
 
@@ -218,6 +220,7 @@ describe('proxy with an engine that answers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
+    forgetSetupComplete();
     getToken.mockResolvedValue(null);
   });
 

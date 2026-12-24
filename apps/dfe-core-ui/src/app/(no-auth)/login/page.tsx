@@ -8,14 +8,12 @@ import { safeRedirectPath } from '@/core/config/loginCallback';
 import { LOGIN_NOTICE_PARAM } from '@/core/config/loginNotice';
 import { LoginScene } from '@/core/scenes/LoginScene';
 import { MissingApiUrlScene } from '@/core/scenes/MissingApiUrlScene';
-import {
-  getSetupStatus,
-  MissingApiUrlError,
-} from '@/core/server/actions/getSetupStatus';
+import { MissingApiUrlError } from '@/core/server/actions/getSetupStatus';
+import { isSetupComplete } from '@/core/server/actions/isSetupComplete';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 
-// Consults deployment state (getSetupStatus): never static -- build-time
+// Consults deployment state (the setup check): never static -- build-time
 // prerender has no env and fails the build.
 export const dynamic = 'force-dynamic';
 
@@ -35,16 +33,15 @@ export default async function Login({
   // herded into the wizard.
   const session = await getServerSession(authOptions);
   // A missing engine URL is a deployment fault: name it rather than answer 500.
-  const setup = await getSetupStatus().catch((error: unknown) => {
+  const setupComplete = await isSetupComplete().catch((error: unknown) => {
     if (error instanceof MissingApiUrlError) {
       return null;
     }
     throw error;
   });
-  if (setup === null) {
+  if (setupComplete === null) {
     return <MissingApiUrlScene />;
   }
-  const { initial_setup } = setup;
 
   if (isAppShellSession(session) && isPasswordChangeRequired(session)) {
     redirect(CHANGE_PASSWORD_PATH);
@@ -52,7 +49,7 @@ export default async function Login({
   // isAppShellSession, not a bare truthy check: a session whose engine token is
   // missing or expired cannot run the wizard, so sending it there strands the
   // operator on a form that 401s with no way back to this page.
-  if (isAppShellSession(session) && !initial_setup.complete) {
+  if (isAppShellSession(session) && !setupComplete) {
     redirect('/setup');
   }
   if (isAppShellSession(session)) {

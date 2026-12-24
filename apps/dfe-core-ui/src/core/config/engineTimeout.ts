@@ -18,3 +18,6 @@ export const ENGINE_CLICKHOUSE_CLOUD_DEADLINE_MS = 100_000;
 
 /** What a gateway answers for an engine that is down or restarting, which says nothing about the request. */
 export const GATEWAY_UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
+
+/** How long the console's server takes "setup is complete" as still true before it asks the engine again. */
+export const SETUP_COMPLETE_TTL_MS = 30_000;
