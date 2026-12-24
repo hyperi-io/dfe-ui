@@ -13717,7 +13717,7 @@
           "Rules"
         ],
         "summary": "Create Rule From Search",
-        "description": "Create a hunt rule from the SQL a Search view renders to.\n\nWraps the create pipeline with ``source_type='hyperdx'`` and auto-derives a\nunique rule id from the saved-search name, so the caller need not supply one.\nA view whose SQL the hunt runner could not compile, or that matches every\nevent, is refused with 422. RBAC: ``rule:write`` (data_analyst) --\n``org_viewer`` has neither this grant nor the UI button.\n``POST /rules/from-hyperdx/validate`` runs the same checks and writes nothing.",
+        "description": "Create a hunt rule from the SQL a Search view renders to.\n\nWraps the create pipeline with ``source_type='hyperdx'`` and auto-derives a\nunique rule id from the saved-search name, so the caller need not supply one.\nA view whose SQL the hunt runner could not compile, or that matches every\nevent, is refused with 422. RBAC: ``rule:write`` (data_analyst) --\n``org_viewer`` has neither this grant nor the UI button.\n``POST /rules/from-hyperdx/validate`` runs the same checks and writes nothing.\n\nA create is safe to send again. Where a rule the caller may read already has this\nsaved-search name, table, condition, severity, hunt and source, that rule comes back\nas it stands, with 201 and nothing written, and a warning that its alert volume was not\nmeasured again. A difference in any of them makes a new rule. In production+team a rule\nwaiting on a review branch counts too, and ``X-DFE-Review-Required`` is set for it.",
         "operationId": "rules.from-hyperdx",
         "requestBody": {
           "content": {
@@ -14677,7 +14677,7 @@
           "Rules V2"
         ],
         "summary": "Create Rule From Search",
-        "description": "Create a rule from the SQL a Search view renders to.\n\nThe pipeline keeps the detection WHERE and drops the query's FROM, so the\nstored rule names no source and no hunt. A view that does not compile, or\nthat matches every event, is refused with 422. RBAC: ``rule:write``\n(data_analyst) -- ``org_viewer`` has neither this grant nor the UI button.",
+        "description": "Create a rule from the SQL a Search view renders to.\n\nThe pipeline keeps the detection WHERE and drops the query's FROM, so the\nstored rule names no source and no hunt. A view that does not compile, or\nthat matches every event, is refused with 422. RBAC: ``rule:write``\n(data_analyst) -- ``org_viewer`` has neither this grant nor the UI button.\n\nA create sent again returns the rule the first one made, on main or in review,\nwith a warning that says so. No second rule is written.",
         "operationId": "rules-v2.from-hyperdx",
         "requestBody": {
           "content": {
@@ -55200,7 +55200,8 @@
           "default": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55224,7 +55225,8 @@
           "expr": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55236,7 +55238,8 @@
           "comment": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55260,7 +55263,8 @@
           "ch_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55272,7 +55276,8 @@
           "codec": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55357,7 +55362,8 @@
           "default": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55381,7 +55387,8 @@
           "expr": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55393,7 +55400,8 @@
           "comment": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55410,7 +55418,8 @@
           "ch_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -55422,7 +55431,8 @@
           "codec": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -56648,7 +56658,8 @@
           "type": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -58296,6 +58307,7 @@
           },
           "engine": {
             "type": "string",
+            "maxLength": 10000,
             "title": "Engine",
             "description": "MergeTree-family engine VARIANT, optionally parameterised - e.g. MergeTree, ReplacingMergeTree, ReplacingMergeTree(version_col), SummingMergeTree(a, b). Declare the base variant only: the Replicated form every DFE table takes is added at DDL time, so do NOT prefix Replicated/Shared here. Empty (the default) means inherit the deployment default (clickhouse.default_engine, itself MergeTree unless overridden).",
             "default": ""
@@ -59958,7 +59970,8 @@
           "engine": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -62943,7 +62956,8 @@
           "default": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -62967,7 +62981,8 @@
           "expr": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -62979,7 +62994,8 @@
           "comment": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -63003,7 +63019,8 @@
           "ch_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
@@ -63015,7 +63032,8 @@
           "codec": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 10000
               },
               {
                 "type": "null"
