@@ -18,6 +18,10 @@ FROM ${NODE_IMAGE} AS node
 # Install and build run natively on the build host: yarn install under QEMU dies with EPIPE.
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS builder
 WORKDIR /app
+# Yarn's global cache sits outside the project, out of reach of the cache mount below.
+ENV YARN_ENABLE_GLOBAL_CACHE=0
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV TURBO_TELEMETRY_DISABLED=1
 
 # node-gyp toolchain for native dependencies, in the builder stage alone.
 # Unpinned: Debian removes superseded versions from its archive, so a version pin breaks the build at the next point release.
@@ -35,7 +39,8 @@ COPY packages/ packages/
 COPY scripts/ scripts/
 
 # Every published arch's prebuilt packages, so the standalone trace carries each and app_tree keeps the target's.
-RUN yarn config set supportedArchitectures.cpu --json '["x64","arm64"]' \
+RUN --mount=type=cache,id=dfe-ui-yarn,target=/app/.yarn/cache,sharing=locked \
+    yarn config set supportedArchitectures.cpu --json '["x64","arm64"]' \
     && yarn install --immutable
 ENV NEXT_PUBLIC_API_URL=""
 # VERSION exists in a publish build alone, and COPY of a missing file fails.
@@ -64,6 +69,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+ENV NEXT_TELEMETRY_DISABLED=1
 
 # Unpinned: the archive removes superseded versions, so a version pin breaks the build.
 # hadolint ignore=DL3008
