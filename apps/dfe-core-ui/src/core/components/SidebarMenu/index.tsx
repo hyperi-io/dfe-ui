@@ -31,6 +31,9 @@ export const Sidebar = () => {
       collapsible
       collapsed={collapsed}
       width={250}
+      // Under 768px the open sidebar leaves the page too narrow to read
+      breakpoint="md"
+      onBreakpoint={setCollapsed}
     >
       {/* One column: the menu takes what the logo and footer leave and
           scrolls inside it, so the footer can never sit over a nav item. */}

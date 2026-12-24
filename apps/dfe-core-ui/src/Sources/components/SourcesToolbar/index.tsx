@@ -27,8 +27,8 @@ export const SourcesToolbar = () => {
 
   return (
     <ListSourcesProvider defaultFilters={{}}>
-      <Toolbar>
-        <nav className="flex w-full gap-x-6">
+      <Toolbar className="flex-wrap gap-2">
+        <nav className="flex grow gap-x-6">
           {routes.map((route) => (
             <Link
               className={cn(
@@ -47,7 +47,7 @@ export const SourcesToolbar = () => {
           ))}
         </nav>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <AddFromCatalogueDrawer />
           <CreateSourceDrawer />
         </div>
