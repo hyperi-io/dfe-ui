@@ -15,6 +15,8 @@ type ColorMode = 'light' | 'dark';
 // Extended theme context interface
 interface ThemeContextType {
   colorMode: ColorMode;
+  /** False until the stored choice has been read, while colorMode is a stand-in. */
+  restored: boolean;
   toggleColorMode: () => void;
 }
 
@@ -65,6 +67,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     <ThemeContext.Provider
       value={{
         colorMode,
+        restored,
         toggleColorMode,
       }}
     >

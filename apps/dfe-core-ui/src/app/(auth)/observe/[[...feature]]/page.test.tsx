@@ -3,14 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ObservePage from './page';
 
-const shown = vi.hoisted(() => ({ feature: 'search', colorMode: 'light' }));
+const shown = vi.hoisted(() => ({
+  feature: 'search',
+  colorMode: 'light',
+  restored: true,
+}));
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ feature: [shown.feature] }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('@/core/contexts/ClientContext/ThemeContext', () => ({
-  useTheme: () => ({ colorMode: shown.colorMode }),
+  useTheme: () => ({
+    colorMode: shown.colorMode,
+    restored: shown.restored,
+  }),
 }));
 vi.mock('@/core/contexts/HyperdxContext', () => ({
   useHyperdxUrl: () => 'https://hyperdx.test',
@@ -23,6 +30,7 @@ describe('the framed HyperDX and the console theme', () => {
   beforeEach(() => {
     shown.feature = 'search';
     shown.colorMode = 'light';
+    shown.restored = true;
   });
 
   it('posts a toggle to a loaded frame and leaves its address alone', () => {
@@ -46,6 +54,18 @@ describe('the framed HyperDX and the console theme', () => {
   it('follows the theme until the frame has loaded', () => {
     const { rerender } = render(<ObservePage />);
 
+    shown.colorMode = 'dark';
+    rerender(<ObservePage />);
+
+    expect(addressTheme()).toBe('dark');
+  });
+
+  it('opens no frame until the saved theme has been read', () => {
+    shown.restored = false;
+    const { rerender } = render(<ObservePage />);
+    expect(screen.queryByTitle('DFE Observe')).toBeNull();
+
+    shown.restored = true;
     shown.colorMode = 'dark';
     rerender(<ObservePage />);
 

@@ -52,7 +52,7 @@ const OBSERVE_ALIASES: Record<
 export default function ObservePage() {
   const params = useParams<{ feature?: string[] }>();
   const searchParams = useSearchParams();
-  const { colorMode } = useTheme();
+  const { colorMode, restored } = useTheme();
   const hyperdxUrl = useHyperdxUrl();
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -104,6 +104,10 @@ export default function ObservePage() {
       </div>
     );
   }
+
+  // A frame opened before the saved theme is read can load in the wrong one and
+  // miss the message that corrects it.
+  if (!restored) return null;
 
   // Initial theme in the URL so the first paint already matches (avoids a flash);
   // subsequent toggles go via postMessage above.
