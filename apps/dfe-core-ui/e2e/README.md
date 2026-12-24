@@ -32,6 +32,10 @@ A disposable dfe-docker or cluster engine takes the same specs once it mounts th
 
 Point `BASE_URL` at the console and `NEXT_PUBLIC_API_URL` at the engine. A stack on non-default ports also takes `DFE_LOADER_METRICS_URL` and `DFE_RECEIVER_URL` for the specs that read the loader and receiver directly.
 
+A published dfe-docker stack already serves one origin: its proxy sends `/api/v1/` to the engine and `/` to the console on one port, 3000 by default. It does not send `/api/e2e/` to the engine, so for the seed calls `NEXT_PUBLIC_API_URL` has to be the engine's own port, 8003 by default. `make e2e-posture` in the dfe-docker checkout writes both settings above, and `make e2e-posture-off` puts the files back.
+
+A console served from a checkout needs no proxy in front of it, because an engine in the `test` posture accepts its cross-origin calls from the ports above. The embedded Search frame signs in with the `dfe_token` cookie the console sets, so HyperDX has to be on the console's host, or on a subdomain that `DFE_COOKIE_DOMAIN` covers.
+
 ## Two passwords, and the names in `.env.local`
 
 Every account `seed_setup_complete` and the `seed_dfe_*` scripts make takes the engine's well-known e2e password (`_WELL_KNOWN_E2E_PASSWORD` in dfe-engine's `src/dfe_engine/api/e2e/seed/accounts.py`), which `E2E_ADMIN_PASSWORD` has to be. `seed_setup_complete` moves `admin` to `_SETUP_ADMIN_PASSWORD` (`src/dfe_engine/api/e2e/seed/base.py`), so specs that run after it, `ingestRules.spec.ts` among them, sign in as `initial_user`, who keeps the suite password.
