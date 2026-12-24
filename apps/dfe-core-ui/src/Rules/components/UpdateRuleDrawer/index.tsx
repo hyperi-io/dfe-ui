@@ -1,6 +1,11 @@
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import { ruleSaveNotice } from '@/core/components/RuleSaveNotice';
+import {
+  RuleSaveSummary,
+  ruleSaveNotice,
+} from '@/core/components/RuleSaveNotice';
+import { awaitsReview } from '@/core/components/AwaitingReview';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { TRuleDetail } from '@/Rules/hooks/useFetchRuleDetail/types';
 import { TRuleUpdateResponse } from '@/Rules/hooks/useUpdateRule/types';
 import { IconEdit } from '@repo/dfe-icons';
@@ -36,6 +41,14 @@ export const UpdateRuleDrawer = ({
     setIsDrawerVisible(false);
     onClose?.();
     onSuccess?.(response);
+    if (awaitsReview(response)) {
+      announceRuleAwaitingReview(api, 'update', {
+        rule: response.rule,
+        review: response,
+        children: <RuleSaveSummary response={response} />,
+      });
+      return;
+    }
     api.open(ruleSaveNotice(response, 'updated'));
   };
 

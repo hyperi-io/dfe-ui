@@ -6,7 +6,12 @@ import {
 } from '@/core/components/CreateUpdateRuleForm';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import { ruleSaveNotice } from '@/core/components/RuleSaveNotice';
+import {
+  RuleSaveSummary,
+  ruleSaveNotice,
+} from '@/core/components/RuleSaveNotice';
+import { awaitsReview } from '@/core/components/AwaitingReview';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { useListRulesContext } from '@/core/contexts/ListRulesContext';
 import { useCreateRule } from '@/core/hooks/useCreateRule';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRule/types';
@@ -56,6 +61,16 @@ export const CreateCustomRuleDrawer = ({
     reset: resetCreateRule,
   } = useCreateRule({
     onSuccess: (response) => {
+      // A held rule is not on main, so nothing may select or use it yet.
+      if (awaitsReview(response)) {
+        setIsDrawerVisible(false);
+        announceRuleAwaitingReview(api, 'create', {
+          rule: response.rule,
+          review: response,
+          children: <RuleSaveSummary response={response} />,
+        });
+        return;
+      }
       if (redirectOnCreate) {
         setSelectedRuleName(response.rule.name);
       }

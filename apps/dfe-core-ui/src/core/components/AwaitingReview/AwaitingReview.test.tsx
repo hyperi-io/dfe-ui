@@ -64,10 +64,13 @@ describe('AwaitingReviewNote', () => {
     );
   });
 
-  it('says only the detail when the engine named neither', () => {
+  it('sends the reader to an administrator when the engine named neither', () => {
     render(<AwaitingReviewNote detail="Only this." review={{}} />);
 
     expect(screen.getByText('Only this.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Ask your DFE administrator to review it.'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Review branch/)).toBeNull();
   });
 });

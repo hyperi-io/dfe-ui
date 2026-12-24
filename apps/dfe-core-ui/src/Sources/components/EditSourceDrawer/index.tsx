@@ -4,7 +4,7 @@ import { TSourceUpdateResponse } from '@/Sources/hooks/useUpdateSource/types';
 import {
   announceAwaitingReview,
   awaitsReview,
-} from '@/Sources/utils/sourceReview';
+} from '@/core/components/AwaitingReview';
 import { IconEdit } from '@repo/dfe-icons';
 import { Button, ButtonProps, notification } from 'antd';
 import { cloneElement, useState } from 'react';

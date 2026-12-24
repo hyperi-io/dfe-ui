@@ -7,7 +7,7 @@ import { Tooltip } from '@/core/components/Tooltip';
 import {
   announceAwaitingReview,
   awaitsReview,
-} from '@/Sources/utils/sourceReview';
+} from '@/core/components/AwaitingReview';
 import { IconTrash } from '@repo/dfe-icons';
 import { Button, ButtonProps, notification } from 'antd';
 import { cloneElement, useState } from 'react';

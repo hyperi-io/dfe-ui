@@ -1,11 +1,13 @@
 import { useDeleteRule } from '@/RulesV2/hooks/useDeleteRule';
 
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
 import { IconExternalLink, IconTrash } from '@repo/dfe-icons';
-import { Button, ButtonProps } from 'antd';
+import { Button, ButtonProps, notification } from 'antd';
 import { cloneElement, useState } from 'react';
 
 interface DeleteRuleModalProps {
@@ -22,9 +24,15 @@ export const DeleteRuleModal = ({
   trigger,
 }: DeleteRuleModalProps) => {
   const [open, setOpen] = useState(false);
+  const [api, contextHolder] = notification.useNotification();
   const { mutate, isPending, error } = useDeleteRule({
-    onSuccess: () => {
+    onSuccess: (response) => {
       setOpen(false);
+      // Main still carries the rule, so the caller has nothing to move off.
+      if (response && awaitsReview(response)) {
+        announceRuleAwaitingReview(api, 'delete', { rule, review: response });
+        return;
+      }
       onSuccess?.();
     },
   });
@@ -34,6 +42,7 @@ export const DeleteRuleModal = ({
 
   return (
     <>
+      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.rule_delete}>
         <RbacProtected.Unrestricted>
           {trigger ? (

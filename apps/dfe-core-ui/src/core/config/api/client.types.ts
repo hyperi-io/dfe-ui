@@ -29,6 +29,18 @@ export type DfeClientSuccessResponseBody<Op> = Op extends {
       ? R
       : never;
 
+/** What says a write went to a review branch rather than to main. */
+export interface ReviewFields {
+  review_required?: boolean;
+  pr_url?: string | null;
+  review_branch?: string | null;
+}
+
+/** A write's answer with its review fields, which are all there is for a 204. */
+export type DfeClientReviewableBody<Body> = [Body] extends [never]
+  ? ReviewFields | undefined
+  : Body & ReviewFields;
+
 /** The item type of a list response: `{items: T[], next_page_token}`. */
 export type DfeClientPageItem<R> = R extends { items: (infer T)[] } ? T : never;
 
