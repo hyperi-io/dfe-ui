@@ -19,7 +19,11 @@ const FRAME = 'iframe[title="DFE Observe"]';
 const SCHEME = 'data-mantine-color-scheme';
 const OTHER_ORIGIN = 'https://other-origin.test';
 
-type TestWindow = Window & { opened?: Window | null; heardFrom?: string[] };
+type TestWindow = Window & {
+  opened?: Window | null;
+  heard?: boolean;
+  kept?: boolean;
+};
 
 test.beforeEach(async ({ page }) => {
   await loginAs(page, JOURNEY_USER);
@@ -84,7 +88,7 @@ test.describe('', { tag: [TAGS.core] }, () => {
     await expect(html).toHaveAttribute(SCHEME, 'light');
     const loaded = await innerFrame(page);
     await loaded.evaluate(() => {
-      (window as TestWindow).heardFrom = [];
+      (window as TestWindow).kept = true;
     });
 
     await page.getByRole('button', { name: 'Switch to dark mode' }).click();
@@ -93,11 +97,8 @@ test.describe('', { tag: [TAGS.core] }, () => {
     await expect(html).toHaveAttribute(SCHEME, 'light');
 
     // A reload would have dropped what was set on the frame's window.
-    expect(
-      await (
-        await innerFrame(page)
-      ).evaluate(() => (window as TestWindow).heardFrom),
-    ).toEqual([]);
+    const after = await innerFrame(page);
+    expect(await after.evaluate(() => (window as TestWindow).kept)).toBe(true);
   });
 
   test('a theme message from another origin is ignored', async ({
@@ -122,24 +123,22 @@ test.describe('', { tag: [TAGS.core] }, () => {
     await expect(html).toHaveAttribute(SCHEME, 'light');
 
     const inner = await innerFrame(consolePage);
-    await inner.evaluate(() => {
-      const target = window as TestWindow;
-      target.heardFrom = [];
-      window.addEventListener('message', (event) =>
-        target.heardFrom?.push(event.origin),
-      );
-    });
-    await other.evaluate(() => {
+    await inner.evaluate((from) => {
+      window.addEventListener('message', (event) => {
+        if (event.origin === from) (window as TestWindow).heard = true;
+      });
+    }, OTHER_ORIGIN);
+    await other.evaluate((to) => {
       (window as TestWindow).opened?.frames[0]?.postMessage(
         { type: 'DFE_SET_THEME', theme: 'dark' },
-        '*',
+        to,
       );
-    });
+    }, new URL(inner.url()).origin);
 
     // It arrived, and two painted frames later the app still has not taken it.
     await expect
-      .poll(() => inner.evaluate(() => (window as TestWindow).heardFrom))
-      .toContain(OTHER_ORIGIN);
+      .poll(() => inner.evaluate(() => (window as TestWindow).heard))
+      .toBe(true);
     await inner.evaluate(
       () =>
         new Promise((done) =>

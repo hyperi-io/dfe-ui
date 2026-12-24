@@ -54,7 +54,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const option = (page: Page, transform: string) =>
-  page.getByRole('radio', { name: new RegExp(`dfe-transform-${transform}`) });
+  page.getByRole('radio', { name: `dfe-transform-${transform}` });
 
 /** The engine's own answer for which transform a source names. */
 const namedTransform = async (source: string) => {
