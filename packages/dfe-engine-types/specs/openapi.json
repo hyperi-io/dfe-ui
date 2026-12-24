@@ -3,7 +3,7 @@
   "info": {
     "title": "DFE Engine API",
     "description": "Configuration, scheduling and query API for the Data Fusion Engine.\n\nEvery route sits under `/api/v1` on the engine URL your deployment publishes. Get a token with `POST /api/v1/auth/login` (JSON body `username` and `password`, the console's accounts work here), then send it as `Authorization: Bearer <token>` on every other call.",
-    "version": "1.22.94"
+    "version": "1.22.96"
   },
   "paths": {
     "/api/v1/auth/login": {
@@ -9319,11 +9319,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Plan only: generate + validate the DDL without applying it",
+              "description": "Validate and report the change without committing it",
               "default": false,
               "title": "Dry Run"
             },
-            "description": "Plan only: generate + validate the DDL without applying it"
+            "description": "Validate and report the change without committing it"
           }
         ],
         "responses": {
@@ -11464,11 +11464,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Report what would change without changing it",
+              "description": "Validate and report the change without committing it",
               "default": false,
               "title": "Dry Run"
             },
-            "description": "Report what would change without changing it"
+            "description": "Validate and report the change without committing it"
           }
         ],
         "responses": {
@@ -11579,11 +11579,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Report what would change without changing it",
+              "description": "Validate and report the change without committing it",
               "default": false,
               "title": "Dry Run"
             },
-            "description": "Report what would change without changing it"
+            "description": "Validate and report the change without committing it"
           }
         ],
         "responses": {
@@ -11699,11 +11699,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Report what would change without changing it",
+              "description": "Validate and report the change without committing it",
               "default": false,
               "title": "Dry Run"
             },
-            "description": "Report what would change without changing it"
+            "description": "Validate and report the change without committing it"
           }
         ],
         "responses": {
@@ -16267,7 +16267,7 @@
           "System"
         ],
         "summary": "Get System Status",
-        "description": "Conditions that leave the engine degraded while it keeps serving.\n\nA refused YAML write keeps the old file or the old deploy-repo content, so reads\nstay correct and readiness is not failed. This is where the refusal shows.",
+        "description": "Conditions that leave the engine degraded while it keeps serving.\n\nA refused YAML write keeps the old file or the old deploy-repo content, so reads\nstay correct. A failed Kubernetes API call stops one feature, such as a revoked\ningest token reaching the receiver. Neither fails readiness, so both show here.",
         "operationId": "system.status",
         "responses": {
           "200": {
@@ -23818,11 +23818,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Return the proposed diff without committing",
+              "description": "Validate and report the change without committing it",
               "default": false,
               "title": "Dry Run"
             },
-            "description": "Return the proposed diff without committing"
+            "description": "Validate and report the change without committing it"
           }
         ],
         "requestBody": {
@@ -35522,9 +35522,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
+              "description": "Validate and report the change without committing it",
               "default": false,
               "title": "Dry Run"
-            }
+            },
+            "description": "Validate and report the change without committing it"
           }
         ],
         "requestBody": {
@@ -43189,33 +43191,37 @@
         "properties": {
           "kind": {
             "type": "string",
-            "const": "yaml_write",
+            "enum": [
+              "yaml_write",
+              "kubernetes_api"
+            ],
             "title": "Kind",
-            "description": "yaml_write: a write was refused and its target kept the content it had."
+            "description": "yaml_write: a write was refused and its target kept the content it had. kubernetes_api: the last Kubernetes API call for the target failed."
           },
           "target": {
             "type": "string",
             "title": "Target",
-            "description": "The file path, or deploy-repo:<path> for a file in the deploy repo."
+            "description": "For yaml_write the file path, or deploy-repo:<path> for a file in the deploy repo. For kubernetes_api what the call was for: bearer_token_mirror, alert_destination_mirror or argo_applications."
           },
           "reason": {
             "type": "string",
             "enum": [
               "dump",
-              "verify"
+              "verify",
+              "call_failed"
             ],
             "title": "Reason",
-            "description": "dump: turning the data into YAML failed. verify: the YAML produced does not read back as the data."
+            "description": "dump: turning the data into YAML failed. verify: the YAML produced does not read back as the data. call_failed: the API did not answer, or refused."
           },
           "error": {
             "type": "string",
             "title": "Error",
-            "description": "The exception type behind the refusal."
+            "description": "The exception type behind the condition."
           },
           "since": {
             "type": "string",
             "title": "Since",
-            "description": "RFC 3339 time of the first refusal since the target last wrote cleanly."
+            "description": "RFC 3339 time of the first failure since the target last succeeded."
           }
         },
         "type": "object",
@@ -43227,7 +43233,7 @@
           "since"
         ],
         "title": "DegradedCondition",
-        "description": "One condition the engine keeps serving through, with the old content in place."
+        "description": "One condition the engine keeps serving through."
       },
       "DeploymentResponse": {
         "properties": {
@@ -48459,16 +48465,6 @@
             "title": "Enabled",
             "default": true
           },
-          "hyperdx_team_api_key_env": {
-            "type": "string",
-            "title": "Hyperdx Team Api Key Env",
-            "default": ""
-          },
-          "ch_password_env": {
-            "type": "string",
-            "title": "Ch Password Env",
-            "default": ""
-          },
           "created_at": {
             "type": "string",
             "title": "Created At",
@@ -48485,7 +48481,7 @@
           "name"
         ],
         "title": "Org",
-        "description": "A customer organisation.\n\nAttributes:\n    name: Primary identifier (filename stem).\n    display_name: Human-readable label for UI display.\n    org_ids: Tenant IDs used for ClickHouse row-level security filters.\n    enabled: Whether this org is active.\n    hyperdx_team_api_key_env: Environment variable name holding the org's dfe-hyperdx team API key.\n    ch_password_env: Environment variable name holding the ClickHouse password.\n    created_at: ISO 8601 timestamp of creation.\n    updated_at: ISO 8601 timestamp of last update."
+        "description": "A customer organisation.\n\nAttributes:\n    name: Primary identifier (filename stem).\n    display_name: Human-readable label for UI display.\n    org_ids: Tenant IDs used for ClickHouse row-level security filters.\n    enabled: Whether this org is active.\n    created_at: ISO 8601 timestamp of creation.\n    updated_at: ISO 8601 timestamp of last update."
       },
       "OrgResponse": {
         "properties": {
@@ -59543,7 +59539,19 @@
               }
             ],
             "title": "Reporting",
-            "description": "Whether the instance is reporting. Null for an app that emits no scalo telemetry (telemetry: none in the app manifest), whose state is unknown rather than not reporting."
+            "description": "Whether the instance is reporting. Null when its state is unknown rather than not reporting: the app emits no scalo telemetry (telemetry: none in the app manifest), or the telemetry tables could not be read (telemetry_unavailable)."
+          },
+          "telemetry_unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telemetry Unavailable",
+            "description": "Why the telemetry tables could not be read, or null when they were not asked or answered."
           },
           "last_seen_epoch": {
             "anyOf": [
@@ -59981,7 +59989,7 @@
             },
             "type": "array",
             "title": "Degraded",
-            "description": "Each condition, cleared when its target next writes cleanly."
+            "description": "Each condition, cleared when its target next succeeds."
           }
         },
         "type": "object",

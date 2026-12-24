@@ -13,18 +13,25 @@ afterAll(() => server.close());
 
 const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
 
-const statusOf = (reporting: boolean | null, sync?: TArgoSync | null) =>
+const statusOf = (
+  reporting: boolean | null,
+  sync?: TArgoSync | null,
+  telemetryUnavailable: string | null = null,
+) =>
   API_CONFIG_MOCKS.apps.status.get.success({
     ...COMPONENT,
     mockedResponse: {
       telemetry_name: 'dfe-ui',
       reporting,
+      telemetry_unavailable: telemetryUnavailable,
       last_seen_epoch: null,
       started_epoch: null,
       uptime_seconds: null,
       ...(sync === undefined ? {} : { sync }),
     },
   });
+
+const UNREADABLE = 'the telemetry tables could not be read';
 
 describe('AppOperationalCard reporting tag', () => {
   it.each([
@@ -41,19 +48,30 @@ describe('AppOperationalCard reporting tag', () => {
     {
       reporting: null,
       shown: 'no telemetry',
-      hidden: ['reporting', 'not reporting'],
+      hidden: ['reporting', 'not reporting', 'telemetry unavailable'],
+    },
+    {
+      reporting: null,
+      unavailable: UNREADABLE,
+      shown: 'telemetry unavailable',
+      hidden: ['reporting', 'not reporting', 'no telemetry'],
     },
   ])(
-    'reads reporting=$reporting as "$shown"',
-    async ({ reporting, shown, hidden }) => {
-      server.use(statusOf(reporting));
+    'reads reporting=$reporting, unavailable=$unavailable as "$shown"',
+    async ({ reporting, unavailable, shown, hidden }) => {
+      server.use(statusOf(reporting, undefined, unavailable));
+      const user = userEvent.setup();
 
       render(<AppOperationalCard {...COMPONENT} />, { wrapper });
 
-      expect(await screen.findByText(shown)).toBeInTheDocument();
+      const tag = await screen.findByText(shown);
       hidden.forEach((text) =>
         expect(screen.queryByText(text)).not.toBeInTheDocument(),
       );
+      if (unavailable) {
+        await user.hover(tag);
+        expect(await screen.findByText(unavailable)).toBeInTheDocument();
+      }
     },
   );
 });
