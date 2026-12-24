@@ -1510,6 +1510,9 @@ export interface paths {
          * Delete Source
          * @description Delete a source by name. Its fetcher instance, receiver rule and topics go with it.
          *
+         *     Events still on those topics, sent but not loaded yet, are lost. The ClickHouse
+         *     table and its rows stay, but the all-sources dashboards stop counting them.
+         *
          *     An engine-owned source -- the landing table's own -- is refused with 409
          *     ``conflict``, the same answer PUT and PATCH give.
          *
@@ -9085,7 +9088,7 @@ export interface components {
         DeploymentResponse: {
             /**
              * Profile
-             * @description The tier this deployment was stood up as (DFE_ENGINE_PROFILE). Empty means the deployer named none, and every optional app is then reported as offered rather than hidden.
+             * @description The tier this deployment was stood up as (DFE_ENGINE_DEPLOYMENT_PROFILE). Empty means the deployer named none, and every optional app is then reported as offered rather than hidden.
              */
             profile: string;
             transports: components["schemas"]["TransportFacts"];
