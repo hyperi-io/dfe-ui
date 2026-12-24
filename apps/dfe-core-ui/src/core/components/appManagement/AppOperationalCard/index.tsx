@@ -94,8 +94,21 @@ const logsHref = (telemetryName: string) =>
     source: 'otel_logs',
   }).toString()}`;
 
-/** Null is an app that emits no scalo telemetry, so its state is unknown. */
-const ReportingTag = ({ reporting }: { reporting?: boolean | null }) => {
+/** Null is an app that emits no scalo telemetry, or one the engine could not read. */
+const ReportingTag = ({
+  reporting,
+  unavailable,
+}: {
+  reporting?: boolean | null;
+  unavailable?: string | null;
+}) => {
+  if (unavailable) {
+    return (
+      <Tooltip title={unavailable}>
+        <Tag color="orange">telemetry unavailable</Tag>
+      </Tooltip>
+    );
+  }
   if (reporting === null) return <Tag>no telemetry</Tag>;
   return reporting ? (
     <Tag color="green">reporting</Tag>
@@ -342,7 +355,10 @@ export const AppOperationalCard = ({
           {`Telemetry name: ${status?.telemetry_name ?? '-'}`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <ReportingTag reporting={status?.reporting} />
+          <ReportingTag
+            reporting={status?.reporting}
+            unavailable={status?.telemetry_unavailable}
+          />
           <Tooltip
             title={
               startTime == null
