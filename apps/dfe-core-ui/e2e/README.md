@@ -36,6 +36,10 @@ A published dfe-docker stack already serves one origin: its proxy sends `/api/v1
 
 A console served from a checkout needs no proxy, because a `test` engine accepts calls from `http://localhost` on ports 3000, 5173 and 5174. The embedded Search frame signs in with the `dfe_token` cookie the console sets, so HyperDX has to be on the console's host, or on a subdomain that `DFE_COOKIE_DOMAIN` covers.
 
+## Specs that share a stack
+
+The journeys, `embed.spec.ts`, `sourcesProcessing.spec.ts` and `transformSelector.spec.ts` reset nothing. They make their own objects through the engine's public API and remove them, so they also run against a stack with no e2e helpers once `E2E_USER` names an admin on it. A deleted source leaves its empty ClickHouse table behind.
+
 ## Two passwords, and the names in `.env.local`
 
 Every account `seed_setup_complete` and the `seed_dfe_*` scripts make takes the engine's well-known e2e password (`_WELL_KNOWN_E2E_PASSWORD` in dfe-engine's `src/dfe_engine/api/e2e/seed/accounts.py`), which `E2E_ADMIN_PASSWORD` has to be. `seed_setup_complete` moves `admin` to `_SETUP_ADMIN_PASSWORD` (`src/dfe_engine/api/e2e/seed/base.py`), so specs that run after it, `ingestRules.spec.ts` among them, sign in as `initial_user`, who keeps the suite password.
@@ -44,6 +48,7 @@ The suite loads `apps/dfe-core-ui/.env.local`, then `.env`, and leaves any name 
 
 | Name                                                                 | Required for the folder                                                                                                                                   |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E2E_USER`                                                           | optional. The account the specs above sign in as, `initial_user` when unset.                                                                              |
 | `E2E_ADMIN_PASSWORD`                                                 | the password seeded accounts sign in with. Falls back to `DFE_ENGINE_AUTH_LOCAL_ADMIN_PASSWORD`. On a stack with the e2e helpers, the well-known e2e one. |
 | `E2E_ADMIN_NEW_PASSWORD`                                             | the password the suite changes an issued one to at the forced first-login change. At least 12 characters, or the engine refuses the change.               |
 | `DFE_OIDC_FIXTURE_PASSWORD`                                          | OIDC login only. A provider with no password is skipped. The user defaults to `dfe-test@dfe-oidc.test`.                                                   |
@@ -53,7 +58,7 @@ Some specs need more than the engine.
 
 A spec or case tagged `@docker-only` (`TAGS.docker` in `apps/dfe-core-ui/e2e/config/tags.constants.ts`) shells out to `docker`, so it needs a docker daemon and the stack's containers. `git grep -n TAGS.docker -- apps/dfe-core-ui/e2e` lists them, and `--grep-invert @docker-only` skips them. `DFE_CONTAINER_PREFIX` defaults to `e2e-`, and a dfe-docker checkout names containers after their compose services, so set the prefix empty there. `DFE_DOCKER_DIR` is that checkout, so `make apply` can create a container the suite just asked for. `DFE_ENGINE_DIR` is a dfe-engine checkout holding the synthetic filebeat cases, and those corpus cases skip when it is unset.
 
-`apps/dfe-core-ui/e2e/specs/library.spec.ts` and `apps/dfe-core-ui/e2e/specs/Sources/sourcesProcessing.spec.ts` seed a fetcher source, which a docker-slim engine refuses because that tier does not offer `dfe-fetcher`.
+`apps/dfe-core-ui/e2e/specs/library.spec.ts` and `apps/dfe-core-ui/e2e/specs/Sources/sourcesProcessing.spec.ts` need a fetcher source, which a docker-slim engine refuses because that tier does not offer `dfe-fetcher`.
 
 Leave `fullyParallel: false` and `workers: 1`. The specs share one engine, and workers race on `seed-static`.
 

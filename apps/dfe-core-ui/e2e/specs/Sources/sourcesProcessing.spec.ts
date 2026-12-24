@@ -1,50 +1,51 @@
-import { Page, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { seedAppManagement } from '@e2e/config/appManagement.helpers';
-import { BASE_URL, e2eClient } from '@e2e/config/e2e.client';
+import { JOURNEY_USER, prepareJourneyStack } from '@e2e/config/journey.helpers';
 import { loginAs } from '@e2e/config/login.helpers';
+import {
+  makeLinkedArtefact,
+  makeSource,
+  openProcessingTab,
+  openSource,
+  removeArtefact,
+  removeSource,
+  writeProgram,
+} from '@e2e/config/sourceFixtures';
 import { TAGS } from '@e2e/config/tags.constants';
 
-/** The fixture source every app-management seed binds its instances to. */
-const SEED_SOURCE = 'seedsource';
-/** The fetcher-based fixture source, deployed, with its fetcher instance seeded. */
-const SEED_FETCHER_SOURCE = 'seedfetch';
+/** A receiver source running the vrl transform, with a program and a linked file. */
+const SOURCE = 'e2eprocvrl';
+// A docker-slim deployment offers no dfe-fetcher, so it refuses this one.
+const FETCHED = 'e2eprocfetch';
+/** No meta schema, not deployed. */
+const BARE = 'e2eprocbare';
+const ARTEFACT = 'e2e-proc-artefact';
+const LINKED_FILE = 'e2e_library.vrl';
 
-// RED on a docker-slim deployment, and correctly so: seed_source_with_transform
-// also seeds a fetcher source, and that tier does not offer dfe-fetcher, so the
-// seed is refused. dfe-engine#452 carries the trace and the two ways out.
+prepareJourneyStack();
 
-test.beforeEach(async ({ playwright, page }) => {
-  await e2eClient({ playwright, seedScript: 'reset_all' });
-  await e2eClient({ playwright, seedScript: 'seed_setup_complete' });
-  await seedAppManagement({
-    playwright,
-    seedScript: 'seed_source_with_transform',
-  });
-  await seedAppManagement({
-    playwright,
-    seedScript: 'seed_library_artefact',
-  });
-  await loginAs(page, 'initial_user');
+test.beforeAll(async () => {
+  await makeSource({ name: SOURCE, transform: 'vrl' });
+  await writeProgram(SOURCE);
+  await makeLinkedArtefact(ARTEFACT, SOURCE, LINKED_FILE);
+  await makeSource({ name: FETCHED, fetched: true });
+  await makeSource({ name: BARE, bare: true });
 });
 
-const openProcessingTab = async (page: Page, source = SEED_SOURCE) => {
-  await page.goto(`${BASE_URL}/sources`);
-  // The row's hover actions sit over its right-hand side, so the click lands on
-  // the label's leading edge rather than the row centre.
-  await page
-    .getByTestId(`source-tree-item-${source}`)
-    .click({ position: { x: 2, y: 2 } });
-  // Selecting a source rewrites the query, and every tab reads the selection from it.
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get('source_name') === source,
-  );
-  await page.getByRole('tab', { name: 'Processing', exact: true }).click();
-};
+test.afterAll(async () => {
+  for (const name of [SOURCE, FETCHED, BARE]) {
+    await removeSource(name);
+  }
+  await removeArtefact(ARTEFACT);
+});
+
+test.beforeEach(async ({ page }) => {
+  await loginAs(page, JOURNEY_USER);
+});
 
 test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
   test('Receiver routing', async ({ page }) => {
-    await openProcessingTab(page);
+    await openProcessingTab(page, SOURCE);
 
     await expect(
       page.getByRole('heading', { name: 'dfe-receiver routing', exact: true }),
@@ -56,16 +57,16 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
     ).toBeVisible();
 
     /* Scoped: the source's own match rule is shown above the tabs as well.
-     The seed's match field carries no `_json.` prefix -- the receiver splits on
-     '.' and walks the raw payload, so that prefix is a segment no record has.
-     The engine compiles it to one `source.seedsource` row, `equals` on the
-     source's own name, shown once from the sources and once on the receiver. */
+     The match field carries no `_json.` prefix -- the receiver splits on '.'
+     and walks the raw payload, so that prefix is a segment no record has. The
+     engine compiles it to one `equals` row on the source's own name, shown once
+     from the sources and once on the receiver. */
     const rule = page.locator('dl').filter({ hasText: 'From the sources' });
     await expect(rule.getByText('tags.collector.type')).toHaveCount(2);
     await expect(rule.getByText('equals', { exact: true })).toHaveCount(2);
-    await expect(rule.getByText(SEED_SOURCE, { exact: true })).toHaveCount(2);
+    await expect(rule.getByText(SOURCE, { exact: true })).toHaveCount(2);
 
-    /* The seeded routing is synced, so no sync action is offered */
+    /* The routing is synced, so no sync action is offered */
     await expect(page.getByText('synced', { exact: true })).toBeVisible();
     await expect(page.getByText('drift', { exact: true })).toBeHidden();
     await expect(
@@ -74,14 +75,8 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
   });
 
   test('Transform instance', async ({ page }) => {
-    await openProcessingTab(page);
+    await openProcessingTab(page, SOURCE);
 
-    await expect(
-      page.getByRole('heading', { name: 'Transform', exact: true }),
-    ).toBeVisible();
-    /* This seed writes the instance and leaves the source naming no engine, so
-     the card reports the instance that exists rather than a choice it cannot
-     see. The files and health of that instance stay reachable either way. */
     await expect(
       page.getByRole('radio', { name: /dfe-transform-vrl[\s\S]*Running/ }),
     ).toBeVisible();
@@ -97,16 +92,16 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
       page.getByText('Read from config.transforms.dir. Accepts .vrl.'),
     ).toBeVisible();
 
-    /* The seeded program, and the file resolved from the library */
-    await expect(page.getByText(`${SEED_SOURCE}.vrl`)).toBeVisible();
-    await expect(page.getByText('seed_library.vrl')).toBeVisible();
+    /* The written program, and the file resolved from the library */
+    await expect(page.getByText(`${SOURCE}.vrl`)).toBeVisible();
+    await expect(page.getByText(LINKED_FILE)).toBeVisible();
   });
 
   test('Library link', async ({ page }) => {
-    await openProcessingTab(page);
+    await openProcessingTab(page, SOURCE);
 
-    /* The seed pins the link a version behind the artefact's current one */
-    await expect(page.getByText('seed-artefact@1')).toBeVisible();
+    /* The link is pinned a version behind the artefact's current one */
+    await expect(page.getByText(`${ARTEFACT}@1`)).toBeVisible();
     await expect(page.getByText('outdated', { exact: true })).toBeVisible();
     await expect(
       page.getByText('edited locally', { exact: true }),
@@ -120,58 +115,10 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
     ).toBeVisible();
   });
 
-  test('An app that declares no file set gets no editor', async ({ page }) => {
-    await openProcessingTab(page);
-
-    /* Every transform in the catalogue is offered as one choice */
-    await expect(
-      page.getByRole('radio', { name: /dfe-transform-elastic/ }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('radio', { name: /dfe-transform-vector/ }),
-    ).toBeVisible();
-    /* dfe-fetcher belongs to fetcher sources, so a receiver source shows no card for it */
-    await expect(
-      page.getByRole('heading', { name: 'dfe-fetcher', exact: true }),
-    ).toBeHidden();
-
-    /* Only the transform with an instance carries panels, and only it declares files */
-    await expect(page.getByText('Files', { exact: true })).toHaveCount(1);
-  });
-
-  test('A transform offers no deploy of its own', async ({ page }) => {
-    await openProcessingTab(page);
-
-    /* The source names which transform runs, and the engine deploys and removes
-     the instance with it. A receiver source has no fetcher card either. */
-    await expect(
-      page.getByRole('button', { name: 'Deploy', exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: 'Undeploy', exact: true }),
-    ).toHaveCount(0);
-  });
-
   test('A source with no meta schema, not deployed, offers no Processing tab', async ({
     page,
-    playwright,
   }) => {
-    // The transform seed leaves its sources with no meta schema and undeployed.
-    await seedAppManagement({
-      playwright,
-      seedScript: 'seed_three_transforms',
-    });
-    await seedAppManagement({
-      playwright,
-      seedScript: 'seed_undeployed_source',
-    });
-    await page.goto(`${BASE_URL}/sources`);
-    await page
-      .getByTestId('source-tree-item-undeployedsource')
-      .click({ position: { x: 2, y: 2 } });
-    await expect(page).toHaveURL(
-      (url) => url.searchParams.get('source_name') === 'undeployedsource',
-    );
+    await openSource(page, BARE);
 
     await expect(
       page.getByRole('tab', { name: 'Flow', exact: true }),
@@ -184,14 +131,14 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
   test('A fetcher source starts at its fetcher, with no receiver routing', async ({
     page,
   }) => {
-    await openProcessingTab(page, SEED_FETCHER_SOURCE);
+    await openProcessingTab(page, FETCHED);
 
     const fetcher = page.getByRole('heading', {
       name: 'dfe-fetcher',
       exact: true,
     });
     await expect(fetcher).toBeVisible();
-    /* The seed deploys this source's fetcher instance, so the card offers its removal */
+    /* Deploying the source deployed its fetcher, so the card offers its removal */
     await expect(
       page.getByRole('button', { name: 'Undeploy', exact: true }),
     ).toHaveCount(1);

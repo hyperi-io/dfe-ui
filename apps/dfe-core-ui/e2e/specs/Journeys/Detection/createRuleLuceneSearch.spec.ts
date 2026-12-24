@@ -1,12 +1,13 @@
 import { expect as baseExpect, test } from '@playwright/test';
 
-import { engineToken } from '@e2e/config/engineApi.helpers';
+import { engine, engineToken } from '@e2e/config/engineApi.helpers';
 import { prepareJourneyStack, JOURNEY_USER } from '@e2e/config/journey.helpers';
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
 import { apiPrimaryOrganisation, engineClient } from './detection.helpers';
 import {
+  captureDialog,
   clickCreateRule,
   createdRuleId,
   hyperdxOrigin,
@@ -98,6 +99,70 @@ test(
     } finally {
       await api.del(`/hunts/${HUNT}`);
       await api.del(`/rules/${id}`);
+    }
+  },
+);
+
+// A field term matches any value holding it, and a bare term whole words only.
+const userBatch = () =>
+  ['u1', 'u10', 'xu1y', 'sam'].map((name, i) => ({
+    cr_kind: 'crloose',
+    cr_mark: `${MARK}loose`,
+    cr_id: i + 1,
+    user: { name },
+  }));
+
+test(
+  'Create Rule warns that a loose term matches longer values, before and after saving',
+  { tag: [TAGS.core, TAGS.docker] },
+  async ({ page, context }) => {
+    await loginAs(page, JOURNEY_USER);
+    const origin = await hyperdxOrigin(page);
+    const sourceId = await hyperdxSourceId(page, origin, 'main');
+    await sendEvents(userBatch());
+    await expectLanded('main', `${MARK}loose`, 4);
+    const marked = `_json.cr_mark:"${MARK}loose"`;
+
+    await openSearch(page, origin, sourceId, {
+      language: 'lucene',
+      where: `${marked} AND u1`,
+    });
+    await expect(page.getByText('1 Results')).toBeVisible();
+
+    await openSearch(page, origin, sourceId, {
+      language: 'lucene',
+      where: `${marked} AND _json.user.name:u1`,
+    });
+    await expect(page.getByText('3 Results')).toBeVisible();
+
+    const warning = /matches part of a value: 'u1'/;
+    await page.getByTestId('create-rule-from-search-button').click();
+    await expect(page.getByTestId('create-rule-precheck')).toContainText(
+      warning,
+    );
+    // The list fades in, and a shot taken mid-way reads as see-through.
+    await expect(page.getByTestId('create-rule-precheck')).toHaveCSS(
+      'opacity',
+      '1',
+    );
+    await captureDialog(page, 'loose-term-warning');
+
+    const created = await clickCreateRule(
+      page,
+      context,
+      page.getByTestId('create-rule-confirm'),
+    );
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = createdRuleId(created.body);
+    try {
+      const rule = await storedRule(id);
+      expect(rule.warnings?.join('\n')).toMatch(warning);
+      const editor = created.editor;
+      if (!editor) throw new Error('the saved rule opened in no tab');
+      await expect(editor.getByText(warning)).toBeVisible();
+      await captureDialog(editor, 'loose-term-rule');
+    } finally {
+      await engine('DELETE', `/api/v1/rules/${id}`);
     }
   },
 );
