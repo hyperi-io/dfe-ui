@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Form } from '@/core/components/Form';
 
 import { FormNotification } from '@/core/components/FormNotification';
@@ -9,7 +15,7 @@ import { useCreateHunt } from '@/Hunts/hooks/useCreateHunt';
 import { THuntCreateResponse } from '@/Hunts/hooks/useCreateHunt/types';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { IconCopy } from '@repo/dfe-icons';
-import { Button, ButtonProps, Input } from 'antd';
+import { App, Button, ButtonProps, Input } from 'antd';
 import { cloneElement, useState } from 'react';
 import z from 'zod';
 
@@ -40,10 +46,20 @@ export const CloneHuntModal = ({
   const [form] = Form.useForm<FormData>();
   const formValidation = useAntdZodResolver<FormData>(formSchema);
   const [open, setOpen] = useState(false);
+  const { notification } = App.useApp();
 
   const onSuccess = (data: THuntCreateResponse) => {
-    onSuccessProp?.(data);
     setOpen(false);
+    // A held copy is not on main, so the caller has nothing to open.
+    if (awaitsReview(data)) {
+      announceAwaitingReview(
+        notification,
+        reviewTitle(data.display_name || data.name),
+        { detail: REVIEW_DETAIL.huntCreate, review: data },
+      );
+      return;
+    }
+    onSuccessProp?.(data);
   };
 
   const {

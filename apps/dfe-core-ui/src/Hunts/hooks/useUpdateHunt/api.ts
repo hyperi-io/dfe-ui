@@ -6,4 +6,4 @@ export const updateHuntPath = API_CONFIG.hunts.hunt;
 
 export const updateHunt = (
   options: DfeClientRequestOptions<typeof updateHuntPath, 'put'>,
-) => apiClient.put(updateHuntPath, options);
+) => apiClient.writeReviewable(updateHuntPath, 'put', options);

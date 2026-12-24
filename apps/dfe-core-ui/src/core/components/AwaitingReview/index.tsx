@@ -33,6 +33,34 @@ export const AwaitingReviewNote = ({
   </div>
 );
 
+/** What a held write of each kind leaves behind. */
+export const REVIEW_DETAIL = {
+  huntCreate:
+    'It is saved but not in Hunts yet. It appears there once a reviewer accepts it.',
+  huntUpdate:
+    'The change is saved for review. The hunt in use stays as it was until a reviewer accepts it.',
+  huntEnable:
+    'The change is saved for review. The hunt stays stopped until a reviewer accepts it.',
+  huntDisable:
+    'The change is saved for review. The hunt keeps running until a reviewer accepts it.',
+  huntDelete:
+    'The delete is saved for review. The hunt stays listed until a reviewer accepts it.',
+  sourceDeploy:
+    'Nothing is applied yet. The engine deploys this version once a reviewer accepts it.',
+  catalogueCreate:
+    'Saved for review. Not in Sources until a reviewer accepts it.',
+  helmVariableDelete:
+    'The delete is saved for review. The variable stays set until a reviewer accepts it.',
+  artifactDelete:
+    'The delete is saved for review. The artefact stays in the Library until a reviewer accepts it.',
+  appFileDelete:
+    'The delete is saved for review. The app keeps the file until a reviewer accepts it.',
+  appFileRelink:
+    'The relink is saved for review. The app keeps its files as they were until a reviewer accepts it.',
+} as const;
+
+export const reviewTitle = (name: string) => `${name} is waiting for review`;
+
 /**
  * Stays on screen until closed: a held change is still waiting after the toast
  * would have gone. Bottom right, because bottom left covers the sidebar's

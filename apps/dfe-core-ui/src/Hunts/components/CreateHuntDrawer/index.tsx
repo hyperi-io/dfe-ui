@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import {
@@ -9,7 +15,7 @@ import { useCreateHunt } from '@/Hunts/hooks/useCreateHunt';
 import { transformHuntFormDataToCreateRequest } from '@/Hunts/utils/transformHuntData/transformHuntDetailToFormData';
 
 import { IconPlus } from '@repo/dfe-icons';
-import { Button, notification } from 'antd';
+import { App, Button } from 'antd';
 import { useState } from 'react';
 
 export const CreateHuntDrawer = ({
@@ -20,7 +26,7 @@ export const CreateHuntDrawer = ({
   onClose?: () => void;
 }) => {
   const title = 'Add Hunt';
-  const [api, contextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const handleClose = () => {
@@ -35,9 +41,18 @@ export const CreateHuntDrawer = ({
     error,
   } = useCreateHunt({
     onSuccess: (response) => {
-      setSelectedHuntName(response.name);
       setIsDrawerVisible(false);
-      api.success({
+      // A held hunt is not on main, so nothing may select it yet.
+      if (awaitsReview(response)) {
+        announceAwaitingReview(
+          notification,
+          reviewTitle(response.display_name || response.name),
+          { detail: REVIEW_DETAIL.huntCreate, review: response },
+        );
+        return;
+      }
+      setSelectedHuntName(response.name);
+      notification.success({
         title: 'Hunt created successfully',
         placement: 'bottomLeft',
       });
@@ -48,7 +63,6 @@ export const CreateHuntDrawer = ({
   };
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.hunt_write}>
         <RbacProtected.Unrestricted>
           <Button

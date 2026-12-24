@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { cn } from '@/core/utils/style';
@@ -5,7 +11,7 @@ import { DeployedSourceDetails } from '@/Sources/components/DeployedSourceDetail
 import { useDeploySource } from '@/Sources/hooks/useDeploySource';
 import { usePlanSource } from '@/Sources/hooks/usePlanSource';
 import { IconRocket } from '@repo/dfe-icons';
-import { Button } from 'antd';
+import { App, Button } from 'antd';
 import { useState } from 'react';
 import { PlanSourceDetails } from './PlanSourceDetails';
 
@@ -43,9 +49,17 @@ export const DeploySourceDrawer = ({
     planSourceMutation({ name: source_name, version });
   };
 
+  const { notification } = App.useApp();
   const { mutate: deployMutation, ...deploySourceData } = useDeploySource({
-    onSuccess: () => {
+    onSuccess: (response) => {
       handleClose();
+      if (awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(source_name), {
+          detail: REVIEW_DETAIL.sourceDeploy,
+          review: response,
+        });
+        return;
+      }
       onSuccess?.onDeploySuccess?.();
     },
   });

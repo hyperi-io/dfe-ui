@@ -1,4 +1,10 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { fetchHuntDetail } from '@/Hunts/hooks/useFetchHuntDetail/api';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
@@ -52,6 +58,16 @@ export const useToggleHuntEnabled = ({
   const { mutate, isPending } = useUpdateHunt({
     name: hunt.name,
     onSuccess: async (response) => {
+      // A held toggle changes nothing yet, so the row keeps the state in use.
+      if (awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(huntLabel), {
+          detail: sent.current
+            ? REVIEW_DETAIL.huntEnable
+            : REVIEW_DETAIL.huntDisable,
+          review: response,
+        });
+        return;
+      }
       onSuccess?.(response);
       // The notice waits for the refetch, so the row, header and menu no longer say Auto-disabled when it shows.
       await queryClient.invalidateQueries({

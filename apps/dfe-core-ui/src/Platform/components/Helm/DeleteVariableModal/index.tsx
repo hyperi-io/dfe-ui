@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Tooltip } from '@/core/components/Tooltip';
@@ -34,9 +40,17 @@ export const DeleteVariableModal = ({
     isPending,
     error,
   } = useDeleteHelmFileVariable({
-    onSuccess: () => {
-      onSuccess?.();
+    onSuccess: (response) => {
       setOpen(false);
+      // The variable is still set, so the caller has nothing to drop.
+      if (response && awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(path), {
+          detail: REVIEW_DETAIL.helmVariableDelete,
+          review: response,
+        });
+        return;
+      }
+      onSuccess?.();
       notification.success({
         title: (
           <>

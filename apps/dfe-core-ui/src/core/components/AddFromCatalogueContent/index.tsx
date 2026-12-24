@@ -1,6 +1,12 @@
+import {
+  announceAwaitingReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { useCreateBulkSourceFromCatalogue } from '@/core/hooks/useCreateBulkSourceFromCatalogue';
 import { TCatalogueBulkSourceResponse } from '@/core/hooks/useCreateBulkSourceFromCatalogue/types';
 import { cn } from '@repo/dfe-shared-ui';
+import { App } from 'antd';
 import { useState } from 'react';
 import {
   AddFromCatalogueForm,
@@ -31,6 +37,7 @@ export const AddFromCatalogueContent = ({
 
   const [showForm, setShowForm] = useState(false);
   const [showResponse, setShowResponse] = useState(false);
+  const { notification } = App.useApp();
 
   const {
     data: createBulkSourcesResponse,
@@ -44,6 +51,15 @@ export const AddFromCatalogueContent = ({
         setShowResponse(true);
       }
       responseController?.setResponse(data);
+      // Without a response view, the notice is all that says a source is held.
+      if (!responseController?.displayEnabled) {
+        data.awaiting_review?.forEach((name) =>
+          announceAwaitingReview(notification, reviewTitle(name), {
+            detail: REVIEW_DETAIL.catalogueCreate,
+            review: data,
+          }),
+        );
+      }
       onSuccess?.();
     },
   });

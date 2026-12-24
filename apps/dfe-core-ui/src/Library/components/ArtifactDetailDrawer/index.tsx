@@ -1,6 +1,11 @@
 'use client';
 
-import { WriteResultFeedback } from '@/core/components/WriteResultFeedback';
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { ArtifactLabels } from '@/Library/components/ArtifactLabels';
 import { ArtifactTags } from '@/Library/components/ArtifactTags';
 import { ArtifactUsage } from '@/Library/components/ArtifactUsage';
@@ -12,7 +17,7 @@ import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { IconTrash } from '@repo/dfe-icons';
-import { Button, Spin, Tabs } from 'antd';
+import { App, Button, Spin, Tabs } from 'antd';
 
 /** One artefact: its versions, its tags, its labels and who uses it. */
 export const ArtifactDetailDrawer = ({
@@ -26,14 +31,22 @@ export const ArtifactDetailDrawer = ({
     artifact: artifact ?? '',
     queryEnabled: artifact !== null,
   });
+  const { notification } = App.useApp();
   const {
-    data: deleteResult,
     mutate: deleteArtifact,
     isPending: isDeleting,
     error: deleteError,
   } = useDeleteLibraryArtifact({
     artifact: artifact ?? '',
-    onSuccess: onClose,
+    onSuccess: (response) => {
+      onClose();
+      if (artifact && awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(artifact), {
+          detail: REVIEW_DETAIL.artifactDelete,
+          review: response,
+        });
+      }
+    },
   });
 
   const deleteMessage =
@@ -82,7 +95,6 @@ export const ArtifactDetailDrawer = ({
               description={deleteMessage}
             />
           )}
-          {deleteResult && <WriteResultFeedback result={deleteResult} />}
 
           <Tabs
             items={[

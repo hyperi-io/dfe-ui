@@ -65,7 +65,10 @@ export const ConfigureSourceStep = ({
               responseController={{
                 displayEnabled: false,
                 setResponse: (data) => {
-                  rememberCreatedSources(data.created.length);
+                  // Held sources are not created yet, so they are not counted.
+                  if (data.created.length || !data.awaiting_review?.length) {
+                    rememberCreatedSources(data.created.length);
+                  }
                 },
               }}
             />

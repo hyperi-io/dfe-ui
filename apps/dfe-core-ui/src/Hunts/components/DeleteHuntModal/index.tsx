@@ -1,11 +1,17 @@
 import { useDeleteHunt } from '@/Hunts/hooks/useDeleteHunt';
 
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Tooltip } from '@/core/components/Tooltip';
 import { IconTrash } from '@repo/dfe-icons';
-import { Button, ButtonProps } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 
 interface DeleteHuntModalProps {
@@ -20,9 +26,19 @@ export const DeleteHuntModal = ({
   trigger,
 }: DeleteHuntModalProps) => {
   const [open, setOpen] = useState(false);
+  const { notification } = App.useApp();
   const { mutate, isPending, error } = useDeleteHunt({
-    onSuccess: () => {
+    onSuccess: (response) => {
       setOpen(false);
+      // Main still carries the hunt, so the caller has nothing to move off.
+      if (response && awaitsReview(response)) {
+        announceAwaitingReview(
+          notification,
+          reviewTitle(hunt.display_name || hunt.name),
+          { detail: REVIEW_DETAIL.huntDelete, review: response },
+        );
+        return;
+      }
       onSuccess?.();
     },
   });
