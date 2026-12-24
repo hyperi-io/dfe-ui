@@ -1,41 +1,39 @@
 import { SETUP_COMPLETE_TTL_MS } from '@/core/config/engineTimeout';
 import { getSetupStatus } from '@/core/server/actions/getSetupStatus';
 
-type TSetupMemory = {
-  completeUntil: number;
-  asking: Promise<boolean> | null;
-};
-
 declare global {
-  var setupMemory: TSetupMemory | undefined;
+  var setupCompleteUntil: number | undefined;
 }
 
-// The proxy and the pages are built apart, so only globalThis is common to both.
-const memory = (globalThis.setupMemory ??= { completeUntil: 0, asking: null });
+// One per bundle, so a waiter is rejected with its own bundle's error class.
+let asking: Promise<boolean> | null = null;
 
 const askEngine = async (): Promise<boolean> => {
   const { initial_setup } = await getSetupStatus();
-  if (initial_setup.complete) {
-    memory.completeUntil = performance.now() + SETUP_COMPLETE_TTL_MS;
-  }
+  // The proxy and the pages are built apart, so only globalThis is common to both.
+  globalThis.setupCompleteUntil = initial_setup.complete
+    ? performance.now() + SETUP_COMPLETE_TTL_MS
+    : 0;
   return initial_setup.complete;
 };
 
 /**
- * Whether initial setup is finished. Requests share one call, and only "yes" is
- * remembered, so an unfinished or silent engine is asked every time.
+ * Whether initial setup is finished. Only "yes" is remembered, so an unfinished
+ * or silent engine is asked every time. `fresh` asks even while "yes" is held.
  */
-export const isSetupComplete = async (): Promise<boolean> => {
-  if (performance.now() < memory.completeUntil) {
+export const isSetupComplete = async ({
+  fresh = false,
+} = {}): Promise<boolean> => {
+  if (!fresh && performance.now() < (globalThis.setupCompleteUntil ?? 0)) {
     return true;
   }
-  memory.asking ??= askEngine().finally(() => {
-    memory.asking = null;
+  asking ??= askEngine().finally(() => {
+    asking = null;
   });
-  return memory.asking;
+  return asking;
 };
 
 export const forgetSetupComplete = (): void => {
-  memory.completeUntil = 0;
-  memory.asking = null;
+  globalThis.setupCompleteUntil = 0;
+  asking = null;
 };

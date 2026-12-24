@@ -267,3 +267,41 @@ describe('proxy with an engine that answers', () => {
     expect(passesThrough(response)).toBe(true);
   });
 });
+
+describe('requests waiting on a setup check that fails', () => {
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    forgetSetupComplete();
+  });
+
+  afterEach(closeServers);
+
+  // The proxy and the pages are built apart, so each has its own error class.
+  const loadCopy = async () => {
+    vi.resetModules();
+    const { isSetupComplete } =
+      await import('@/core/server/actions/isSetupComplete');
+    const { EngineUnreachableError } =
+      await import('@/core/server/actions/getSetupStatus');
+    return { isSetupComplete, EngineUnreachableError };
+  };
+
+  test('each copy shares one call and rejects with its own error', async () => {
+    vi.stubEnv('INTERNAL_API_URL', await engineAnswering(503));
+    let calls = 0;
+    servers.at(-1)?.on('request', () => {
+      calls += 1;
+    });
+    const proxyCopy = await loadCopy();
+    const pageCopy = await loadCopy();
+
+    await Promise.all(
+      [proxyCopy, proxyCopy, pageCopy, pageCopy].map((copy) =>
+        expect(copy.isSetupComplete()).rejects.toBeInstanceOf(
+          copy.EngineUnreachableError,
+        ),
+      ),
+    );
+    expect(calls).toBe(2);
+  });
+});

@@ -6,9 +6,13 @@ import {
 } from '@/core/config/authSession';
 import { safeRedirectPath } from '@/core/config/loginCallback';
 import { LOGIN_NOTICE_PARAM } from '@/core/config/loginNotice';
+import { EngineUnavailableScene } from '@/core/scenes/EngineUnavailableScene';
 import { LoginScene } from '@/core/scenes/LoginScene';
 import { MissingApiUrlScene } from '@/core/scenes/MissingApiUrlScene';
-import { MissingApiUrlError } from '@/core/server/actions/getSetupStatus';
+import {
+  EngineUnreachableError,
+  MissingApiUrlError,
+} from '@/core/server/actions/getSetupStatus';
 import { isSetupComplete } from '@/core/server/actions/isSetupComplete';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
@@ -32,15 +36,19 @@ export default async function Login({
   // reachable while setup is incomplete -- only signed-in users are
   // herded into the wizard.
   const session = await getServerSession(authOptions);
-  // A missing engine URL is a deployment fault: name it rather than answer 500.
+  // A missing or silent engine is named on screen rather than answered with a 500.
   const setupComplete = await isSetupComplete().catch((error: unknown) => {
     if (error instanceof MissingApiUrlError) {
-      return null;
+      return <MissingApiUrlScene />;
+    }
+    // The proxy meets this first, so here the engine stopped answering after its check.
+    if (error instanceof EngineUnreachableError) {
+      return <EngineUnavailableScene />;
     }
     throw error;
   });
-  if (setupComplete === null) {
-    return <MissingApiUrlScene />;
+  if (typeof setupComplete !== 'boolean') {
+    return setupComplete;
   }
 
   if (isAppShellSession(session) && isPasswordChangeRequired(session)) {

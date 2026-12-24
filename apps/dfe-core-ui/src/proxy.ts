@@ -69,9 +69,9 @@ type SetupProbe = 'complete' | 'incomplete' | 'unreachable' | 'unknown';
 // Only an engine that did not answer is answered here, with the unavailable page. A
 // missing URL passes through for the login page or the authenticated layout to
 // name, and any other failure is left to the page.
-async function probeSetup(): Promise<SetupProbe> {
+async function probeSetup({ fresh = false } = {}): Promise<SetupProbe> {
   try {
-    return (await isSetupComplete()) ? 'complete' : 'incomplete';
+    return (await isSetupComplete({ fresh })) ? 'complete' : 'incomplete';
   } catch (error) {
     return error instanceof EngineUnreachableError ? 'unreachable' : 'unknown';
   }
@@ -166,9 +166,10 @@ export default async function proxy(
   const { pathname } = req.nextUrl;
 
   if (isSelfGuardedPage(pathname)) {
+    // Sign-in and the wizard follow a sign-out or a reset, so neither takes a remembered answer.
     if (
       readsSetupStatusOnRender(pathname) &&
-      (await probeSetup()) === 'unreachable'
+      (await probeSetup({ fresh: true })) === 'unreachable'
     ) {
       return engineUnavailable(req);
     }

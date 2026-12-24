@@ -1,3 +1,4 @@
+import { EngineUnavailableScene } from '@/core/scenes/EngineUnavailableScene';
 import { LoginScene } from '@/core/scenes/LoginScene';
 import { render, screen } from '@testing-library/react';
 import { isValidElement } from 'react';
@@ -97,15 +98,19 @@ describe('Login page', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ['an unreachable engine', new EngineUnreachableError()],
-    ['any other failure', new Error('Failed to fetch setup status (500)')],
-  ])(
-    'still throws for %s, which is not a configuration fault',
-    async (_name, failure) => {
-      getSetupStatusMock.mockRejectedValue(failure);
+  test('shows the unavailable page for an engine that stopped answering', async () => {
+    getSetupStatusMock.mockRejectedValue(new EngineUnreachableError());
 
-      await expect(page()).rejects.toBe(failure);
-    },
-  );
+    const element = await page();
+
+    expect(element).toHaveProperty('type', EngineUnavailableScene);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  test('still throws for any other failure', async () => {
+    const failure = new Error('Failed to fetch setup status (500)');
+    getSetupStatusMock.mockRejectedValue(failure);
+
+    await expect(page()).rejects.toBe(failure);
+  });
 });

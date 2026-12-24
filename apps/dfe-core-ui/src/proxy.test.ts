@@ -362,6 +362,19 @@ describe('how often the setup status is asked for', () => {
     expect(getSetupStatus).toHaveBeenCalledTimes(4);
   });
 
+  test.each(['/login', '/setup', '/setup/welcome'])(
+    '%s asks again, and an unfinished answer is forgotten',
+    async (path) => {
+      await visit();
+      getSetupStatus.mockResolvedValue(setupStatus(false));
+
+      await proxy(request(path), undefined as never);
+
+      expect(await locationsOf(1)).toEqual([TO_SETUP]);
+      expect(getSetupStatus).toHaveBeenCalledTimes(3);
+    },
+  );
+
   test('an engine reset to empty is met once the answer has aged', async () => {
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
