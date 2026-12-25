@@ -105,9 +105,8 @@ describe('a promotion wizard write held for review', () => {
         />
       ),
       presses: ['Save schema'],
-      title: 'meta/network/dns is waiting for review',
-      detail:
-        'Saved for review. The schema does not exist until a reviewer accepts it.',
+      title: 'meta/network/dns was sent for review',
+      detail: 'The schema exists once a reviewer accepts it.',
     },
     {
       write: 'field promotion',

@@ -2,7 +2,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { Form } from '@/core/components/Form';
@@ -51,7 +51,7 @@ export const CreatePolicyDrawer = ({ trigger }: CreatePolicyDrawerProps) => {
       setOpen(false);
       form.resetFields();
       if (awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(name), {
+        announceAwaitingReview(notification, sentForReviewTitle(name), {
           detail: REVIEW_DETAIL.governanceCreate,
           review: response,
         });

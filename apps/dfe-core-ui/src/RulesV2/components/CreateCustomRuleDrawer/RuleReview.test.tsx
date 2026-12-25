@@ -48,8 +48,8 @@ vi.mock('@/core/components/CreateUpdateRuleFormV2', () => ({
 
 const PR = 'https://github.com/acme/deploy/pull/7';
 const HELD = { 'X-DFE-Review-Required': 'true', 'X-DFE-PR-Url': PR };
-const NEW_RULE =
-  'It is saved but not in Rules yet. It appears there once a reviewer accepts it.';
+const NEW_RULE = 'It appears in Rules once a reviewer accepts it.';
+const SENT = 'Brute force was sent for review';
 const IN_USE = 'The rule in use stays as it was until a reviewer accepts it.';
 
 const rule: TRuleDetail = {
@@ -97,6 +97,7 @@ describe('a rule write held for review', () => {
       handler: http.post(collection, saved),
       presses: ['Add Custom Rule', 'Save rule'],
       detail: NEW_RULE,
+      title: SENT,
     },
     {
       write: 'a create from the create page',
@@ -104,6 +105,7 @@ describe('a rule write held for review', () => {
       handler: http.post(collection, saved),
       presses: ['Save rule'],
       detail: NEW_RULE,
+      title: SENT,
     },
     {
       write: 'a clone',
@@ -116,7 +118,7 @@ describe('a rule write held for review', () => {
       ),
       presses: ['Clone Brute force', 'Clone'],
       detail: NEW_RULE,
-      title: 'brute_force_copy is waiting for review',
+      title: 'brute_force_copy was sent for review',
     },
     {
       write: 'an edit',

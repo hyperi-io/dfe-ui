@@ -112,8 +112,8 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const CREATED =
-  'Saved for review. The schema does not exist until a reviewer accepts it.';
+const CREATED = 'The schema exists once a reviewer accepts it.';
+const SENT = 'meta/network/dns was sent for review';
 const CHANGED =
   'The change is saved for review. The schema stays as it was until a reviewer accepts it.';
 const TITLE = 'meta/network/dns is waiting for review';
@@ -145,14 +145,14 @@ const writes: {
     write: 'create',
     element: <CreateSchemaDrawer onSuccess={nav.done} />,
     press: buttons(/Add Schema/, 'Save schema'),
-    title: TITLE,
+    title: SENT,
     detail: CREATED,
   },
   {
     write: 'derived create',
     element: <CreateDerivedSchemaDrawer onSuccess={nav.done} />,
     press: buttons(/Add Derived Schema/, 'Save schema'),
-    title: TITLE,
+    title: SENT,
     detail: CREATED,
   },
   {
@@ -165,14 +165,14 @@ const writes: {
       />
     ),
     press: buttons('Clone dns', 'Clone'),
-    title: TITLE,
+    title: SENT,
     detail: CREATED,
   },
   {
     write: 'new version',
     element: <CreateSchemaVersionDrawer />,
     press: buttons(/Add Schema Version/, 'Save schema'),
-    title: TITLE,
+    title: SENT,
     detail:
       'Saved for review. The schema keeps the versions it had until a reviewer accepts it.',
   },
@@ -232,7 +232,7 @@ const writes: {
 
 describe('a schema write held for review', () => {
   it.each(writes)(
-    'says a $write is waiting and treats nothing as done',
+    'says a $write is held and treats nothing as done',
     async ({ element, press, title, detail }) => {
       const answer = () => HttpResponse.json(SCHEMA, { headers: HELD });
       const gone = () => new HttpResponse(null, { status: 204, headers: HELD });

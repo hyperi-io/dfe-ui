@@ -2,7 +2,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Form } from '@/core/components/Form';
 
@@ -75,7 +75,7 @@ export const CloneSchemaModal = ({
       if (awaitsReview(response)) {
         setOpen(false);
         const made = response.path ?? schema.name;
-        announceAwaitingReview(notification, reviewTitle(made), {
+        announceAwaitingReview(notification, sentForReviewTitle(made), {
           detail: REVIEW_DETAIL.schemaCreate,
           review: response,
         });

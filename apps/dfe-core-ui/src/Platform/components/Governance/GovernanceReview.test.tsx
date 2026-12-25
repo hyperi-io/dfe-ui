@@ -43,8 +43,7 @@ const press = async (user: User, name: string | RegExp) =>
 const fill = async (user: User, label: RegExp, value: string) =>
   user.type(await screen.findByLabelText(label), value);
 
-const CREATED =
-  'Saved for review. Not in the list until a reviewer accepts it.';
+const CREATED = 'It appears in the list once a reviewer accepts it.';
 const DELETED =
   'The delete is saved for review. It stays listed until a reviewer accepts it.';
 
@@ -52,6 +51,7 @@ const writes: {
   write: string;
   element: ReactNode;
   submit: (user: User) => Promise<void>;
+  title?: string;
   detail: string;
 }[] = [
   {
@@ -64,6 +64,7 @@ const writes: {
       await fill(user, /^Required Action/, 'deploy_write');
       await press(user, 'Create Action');
     },
+    title: 'protect.prod was sent for review',
     detail: CREATED,
   },
   {
@@ -81,6 +82,7 @@ const writes: {
       );
       await press(user, 'Create Policy');
     },
+    title: 'protect.prod was sent for review',
     detail: CREATED,
   },
   {
@@ -105,8 +107,13 @@ const writes: {
 
 describe('a governance write held for review', () => {
   it.each(writes)(
-    'says an $write is waiting and treats nothing as done',
-    async ({ element, submit, detail }) => {
+    'says an $write is held and treats nothing as done',
+    async ({
+      element,
+      submit,
+      title = 'protect.prod is waiting for review',
+      detail,
+    }) => {
       const made = () =>
         HttpResponse.json(
           { name: 'protect.prod' },
@@ -122,11 +129,7 @@ describe('a governance write held for review', () => {
       await submit(userEvent.setup());
 
       expect(
-        await screen.findByText(
-          'protect.prod is waiting for review',
-          {},
-          { timeout: 5000 },
-        ),
+        await screen.findByText(title, {}, { timeout: 5000 }),
       ).toBeInTheDocument();
       expect(screen.getByText(detail)).toBeInTheDocument();
       expect(

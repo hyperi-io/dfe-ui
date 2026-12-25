@@ -2,7 +2,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -48,10 +48,14 @@ export const CreateDerivedSchemaDrawer = ({
     onSuccess: (response) => {
       handleClose();
       if (awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(response.path), {
-          detail: REVIEW_DETAIL.schemaCreate,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          sentForReviewTitle(response.path),
+          {
+            detail: REVIEW_DETAIL.schemaCreate,
+            review: response,
+          },
+        );
         return;
       }
       notification.success({

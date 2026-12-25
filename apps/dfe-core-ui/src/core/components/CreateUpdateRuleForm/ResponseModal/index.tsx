@@ -46,7 +46,7 @@ export const ResponseModal = ({ response, onClose }: ResponseModalProps) => {
       onClose={handleClose}
       title={
         <span className="flex items-center gap-x-2">
-          {held && rule ? ruleReviewTitle(rule) : landedTitle}
+          {held && rule ? ruleReviewTitle('create', rule) : landedTitle}
         </span>
       }
     >

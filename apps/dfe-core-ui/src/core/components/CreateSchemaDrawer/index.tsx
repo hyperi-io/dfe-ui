@@ -2,7 +2,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 
@@ -62,7 +62,7 @@ const CreateSchemaDrawerBase = ({
         // A held schema is not on main, so there is nothing to select.
         if (awaitsReview(response)) {
           const made = response.path ?? 'The new schema';
-          announceAwaitingReview(notification, reviewTitle(made), {
+          announceAwaitingReview(notification, sentForReviewTitle(made), {
             detail: REVIEW_DETAIL.schemaCreate,
             review: response,
           });

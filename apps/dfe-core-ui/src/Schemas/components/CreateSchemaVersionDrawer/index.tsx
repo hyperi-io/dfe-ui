@@ -2,7 +2,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 
@@ -70,10 +70,14 @@ export const CreateSchemaVersionDrawerBase = ({
         handleClose();
         // A held version is not on main, so the selection stays where it was.
         if (awaitsReview(response)) {
-          announceAwaitingReview(notification, reviewTitle(response.path), {
-            detail: REVIEW_DETAIL.schemaVersionCreate,
-            review: response,
-          });
+          announceAwaitingReview(
+            notification,
+            sentForReviewTitle(response.path),
+            {
+              detail: REVIEW_DETAIL.schemaVersionCreate,
+              review: response,
+            },
+          );
           return;
         }
         setSelectedSchema({

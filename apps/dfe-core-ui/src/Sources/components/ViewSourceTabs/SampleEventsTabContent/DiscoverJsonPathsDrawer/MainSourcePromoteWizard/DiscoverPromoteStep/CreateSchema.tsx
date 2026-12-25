@@ -2,7 +2,7 @@ import {
   AwaitingReviewNote,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { CreateSchemaForm } from '@/core/components/CreateSchemaForm';
@@ -91,7 +91,7 @@ export const CreateSchemaBase = ({
       <NotificationCard
         className={className}
         type="warning"
-        title={reviewTitle(held.path ?? 'The new schema')}
+        title={sentForReviewTitle(held.path ?? 'The new schema')}
         description={
           <AwaitingReviewNote
             detail={REVIEW_DETAIL.schemaCreate}
