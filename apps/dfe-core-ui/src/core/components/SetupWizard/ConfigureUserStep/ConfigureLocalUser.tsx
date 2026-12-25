@@ -57,6 +57,10 @@ export const ConfigureLocalUser = ({ goNext }: { goNext: () => void }) => {
   return (
     <div className="flex flex-col gap-2">
       {reauth.modal}
+      <NotificationCard
+        title="Create your own account"
+        description="Setup needs one before you can continue. You can add more users later."
+      />
       <CreateAccountForm
         onFinish={handleFinish}
         error={createAccountError}
