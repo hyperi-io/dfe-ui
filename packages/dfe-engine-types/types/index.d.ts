@@ -175,7 +175,8 @@ export interface paths {
          *     admin-role account of its own -- ``retire_admin_available`` on the setup status
          *     is the same predicate. Returns the setup status, which now
          *     reports ``admin_retired``. Reversal is not an API: remove ``admin_retired``
-         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart.
+         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart. Then enable
+         *     the account as another admin, and merge the review if that opens one.
          */
         post: operations["auth.setup.retire-admin"];
         delete?: never;
@@ -1067,6 +1068,11 @@ export interface paths {
          *     written, which also repairs a hunt holding stale ones. A production+team posture
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says
          *     so. An org's name is its identity, so it cannot be changed here.
+         *
+         *     A disable first closes the listeners its ingest credentials list, and answers 503,
+         *     changing nothing, when the closed list cannot record them. A listener another write
+         *     adds after that check is confirmed last, so a 503 or 409 there says the org's hunts
+         *     were already changed.
          */
         put: operations["orgs.apply"];
         post?: never;
@@ -1080,7 +1086,10 @@ export interface paths {
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.
          *
          *     Your org cannot be deleted, nor can an org another org's ingest credential binds
-         *     or a fetched source names: each answers 409.
+         *     or a fetched source names: each answers 409. The listeners its ingest credentials
+         *     list are closed first, and the delete answers 503, changing nothing, when the closed
+         *     list cannot record them. A listener another write adds after that check is confirmed
+         *     last, so a 503 there says what was already changed.
          */
         delete: operations["orgs.delete"];
         options?: never;
@@ -1126,7 +1135,9 @@ export interface paths {
          *
          *     ``If-None-Match: *`` creates it and answers 201 with the token, once.
          *     ``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its
-         *     token. A credential id is unique across every org, so creating one another org
+         *     token, and answers 503, changing nothing, when it drops a listener the closed
+         *     list cannot record. Once the edit is stored it answers 200, and ``apps_sync_error``
+         *     says so where the bearer secrets were not rewritten. A credential id is unique across every org, so creating one another org
          *     holds answers 409 ``credential_id_taken``, as does the engine's own
          *     ``dfe-engine-synthetic-data``. A binding the receiver could not
          *     hold answers 422 ``invalid_binding`` with a field error for each problem. A write
@@ -1139,8 +1150,13 @@ export interface paths {
          * Delete Ingest Credential
          * @description Delete an ingest credential. Its token stops working once the receiver rereads its secret.
          *
-         *     One another write got to first answers 412 where its ``If-Match`` no longer holds,
-         *     else 409 ``conflict``, and changes nothing.
+         *     Its listeners stay closed. ``closed_listeners`` names those no credential lists now,
+         *     and ``dry_run`` answers it without deleting. When the closed list cannot record them
+         *     the delete answers 503 and the token stays live. The token is revoked before the
+         *     credential goes, so any other 503 leaves the credential there to delete again. One
+         *     another write got to first answers 412 where its ``If-Match`` no longer holds, else
+         *     409 ``conflict``, and changes nothing. One changed after its token is off is kept and
+         *     answers 409, and a rotate gives it a new token. One removed by then answers 404.
          */
         delete: operations["orgs.ingest-credentials.delete"];
         options?: never;
@@ -1162,9 +1178,11 @@ export interface paths {
          * @description Mint a new token for an ingest credential. The old one stops working and the binding stays.
          *
          *     The new token comes back in this response and never again. ``If-Match`` is
-         *     honoured when sent. A rotate the secrets backend refuses answers 503 and leaves the
-         *     old token working. One another write got to first answers 412 where its
-         *     ``If-Match`` no longer holds, else 409 ``conflict``, and changes nothing.
+         *     honoured when sent. A rotate the secrets backend refuses before the record holds the
+         *     new token answers 503 and leaves the old token working. One another write got to
+         *     first answers 412 where its ``If-Match`` no longer holds, else 409 ``conflict``, and
+         *     changes nothing. Once the record holds the new token the rotate answers 200 with it,
+         *     and ``apps_sync_error`` says so where the bearer secrets were not rewritten.
          */
         post: operations["orgs.ingest-credentials.rotate"];
         delete?: never;
@@ -1511,7 +1529,8 @@ export interface paths {
          * @description Delete a source by name. Its fetcher instance, receiver rule and topics go with it.
          *
          *     Events still on those topics, sent but not loaded yet, are lost. The ClickHouse
-         *     table and its rows stay, but the all-sources dashboards stop counting them.
+         *     table and its rows stay. The all-sources dashboards stop counting them when the
+         *     source had its own table, and still count its rows in a shared one.
          *
          *     An engine-owned source -- the landing table's own -- is refused with 409
          *     ``conflict``, the same answer PUT and PATCH give.
@@ -1523,6 +1542,11 @@ export interface paths {
          *     A delete production+team sends to review answers ``review_required`` and
          *     touches nothing else: main still carries the source, so its topics, records and
          *     Search source stay until the branch is merged.
+         *
+         *     A stored source with a definition that no longer validates is deleted too. Its
+         *     topics stay, because only the definition says which are its own, and ``message``
+         *     says so. A file that is not a YAML mapping answers 409, because it could be an
+         *     engine-owned source.
          */
         delete: operations["sources.delete"];
         options?: never;
@@ -1852,6 +1876,49 @@ export interface paths {
         get: operations["ingest.compat-profiles.get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/listeners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ingest Listeners
+         * @description List the receiver's token listeners and which need one. Takes no filter or order_by.
+         */
+        get: operations["ingest.listeners.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/listeners/{listener}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Ingest Listener
+         * @description Let a listener take requests without a token again.
+         *
+         *     Only a listener no accepted ingest credential lists can be opened. A record it then
+         *     takes lands under the default tenant id. Opening an open listener changes nothing.
+         */
+        post: operations["ingest.listeners.open"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2251,6 +2318,12 @@ export interface paths {
          *     event, is refused with 422. RBAC: ``rule:write`` (data_analyst) --
          *     ``org_viewer`` has neither this grant nor the UI button.
          *     ``POST /rules/from-hyperdx/validate`` runs the same checks and writes nothing.
+         *
+         *     A create is safe to send again. Where a rule the caller may read already has this
+         *     saved-search name, table, condition, severity, hunt and source, that rule comes back
+         *     as it stands, with 201 and nothing written, and a warning that its alert volume was not
+         *     measured again. A difference in any of them makes a new rule. In production+team a rule
+         *     waiting on a review branch counts too, and ``X-DFE-Review-Required`` is set for it.
          */
         post: operations["rules.from-hyperdx"];
         delete?: never;
@@ -2430,6 +2503,9 @@ export interface paths {
          *     stored rule names no source and no hunt. A view that does not compile, or
          *     that matches every event, is refused with 422. RBAC: ``rule:write``
          *     (data_analyst) -- ``org_viewer`` has neither this grant nor the UI button.
+         *
+         *     A create sent again returns the rule the first one made, on main or in review,
+         *     with a warning that says so. No second rule is written.
          */
         post: operations["rules-v2.from-hyperdx"];
         delete?: never;
@@ -2539,7 +2615,7 @@ export interface paths {
          *     estimate over its cost window. A fire runs every rule in its hunt together, so
          *     those figures are the fire's, and the rows themselves are not returned. A
          *     run-now that is still queued is not a fire yet. A rule no hunt names has an
-         *     empty list.
+         *     empty list, and so has a caller who may not list a hunt's own executions.
          *
          *     503 is reserved for ClickHouse actually being unreachable.
          */
@@ -3045,7 +3121,8 @@ export interface paths {
          *
          *     A production+team write is routed to a review branch instead of the branch the
          *     runner git-syncs, and the ``X-DFE-Review-Required`` header says so. 422
-         *     ``unknown_org`` when a customer names no registered org.
+         *     ``unknown_org`` when a customer names no registered org, and 403
+         *     ``org_not_granted`` when it names one the caller may not read.
          */
         post: operations["hunts.create"];
         delete?: never;
@@ -3110,16 +3187,20 @@ export interface paths {
          *     A production+team write is routed to a review branch instead of the branch the
          *     runner git-syncs, and the ``X-DFE-Review-Required`` header says so. 422
          *     ``unknown_org`` when a customer names no registered org, 422 ``unknown_rule`` when a
-         *     rule newly named has no stored rule file.
+         *     rule newly named has no stored rule file. 403 ``org_not_granted`` when the edit
+         *     changes the customers and names one the caller may not read.
          */
         put: operations["hunts.apply"];
         post?: never;
         /**
          * Delete Hunt
-         * @description Delete a hunt configuration.
+         * @description Delete a hunt configuration, and the alert destinations only it uses.
          *
          *     A production+team delete is routed to a review branch, so the runner keeps
          *     executing the hunt until that branch is merged. ``X-DFE-Review-Required`` says so.
+         *     Its destinations stay, because the hunt still alerts to them. Once it is gone,
+         *     only the destinations no other hunt names are left to remove, through
+         *     ``DELETE /alerts/destinations/{name}``.
          */
         delete: operations["hunts.delete"];
         options?: never;
@@ -4096,8 +4177,8 @@ export interface paths {
          * Create User
          * @description Provision a user. IdP-owned. Local password is randomised when omitted.
          *
-         *     A password the IdP does send is held to the same length floor as every other
-         *     password the API sets, and one under it is refused rather than replaced.
+         *     A password under the length floor every other route holds is treated as omitted,
+         *     because Okta sends a short placeholder even with password sync off.
          */
         post: operations["scim.v2.users.create"];
         delete?: never;
@@ -4120,7 +4201,7 @@ export interface paths {
         get: operations["scim.v2.users.get"];
         /**
          * Replace User
-         * @description Replace a user's writable attributes (SCIM PUT).
+         * @description Replace a user's writable attributes (SCIM PUT). One the body leaves out is cleared.
          */
         put: operations["scim.v2.users.apply"];
         post?: never;
@@ -4133,7 +4214,7 @@ export interface paths {
         head?: never;
         /**
          * Patch User
-         * @description Apply a PatchOp - primarily the ``active`` toggle IdPs use to deprovision.
+         * @description Apply a PatchOp to ``active``, ``userName``, ``externalId`` and ``emails``. Other attributes are ignored.
          */
         patch: operations["scim.v2.users.update"];
         trace?: never;
@@ -4650,7 +4731,8 @@ export interface paths {
          *     A production+team run commits each generated rule and hunt to its own review
          *     branch rather than the branch the hunt runner syncs. The report carries every
          *     branch and PR, and ``X-DFE-Review-Required`` says so on a run that completed
-         *     inline. 422 ``unknown_org`` when ``hunt_customers`` names no registered org.
+         *     inline. 422 ``unknown_org`` when ``hunt_customers`` names no registered org, and
+         *     403 ``org_not_granted`` when it names one the caller may not read.
          */
         post: operations["sigma.propagate"];
         delete?: never;
@@ -5800,6 +5882,8 @@ export interface paths {
          *     409 ``managed_by_provider`` for a read-only value of a service DFE does not run,
          *     then 400 ``scale_down_refused`` where it lowers or un-declares a node or broker
          *     count.
+         *     ``diff`` holds the changes to what the caller may read, and ``not_shown`` names the
+         *     rest. A refusal there gives no reason.
          *     Direct commit in dev/solo. A production+team invoke is routed to a review PR (or
          *     409 ``review_required`` when no forge is configured).
          */
@@ -5825,9 +5909,10 @@ export interface paths {
          *
          *     Nothing is committed - this is the authoring hand-hold, run before the
          *     define endpoint so a wizard can show the full diff and every problem in
-         *     one round trip. That includes each change invoke would refuse under the
+         *     one round trip. That includes each class the caller lacks write on, and each change invoke would refuse under the
          *     infra overlay guards (``managed_by_provider``, ``scale_down_refused``), on
-         *     every enum map branch, reported by its message.
+         *     every enum map branch, reported by its message. ``diff`` holds the changes to what
+         *     the caller may read, and ``not_shown`` names the rest.
          */
         post: operations["governance.admin.actions.validate"];
         delete?: never;
@@ -5851,6 +5936,8 @@ export interface paths {
          *
          *     400 ``credential_in_action`` where a change targets a credential: the definition
          *     is committed to the deploy repo, so a credential in it is plaintext in history.
+         *     403 where the caller lacks write on a class the action changes, and 403
+         *     ``action_forbidden`` where it changes the orgs a hunt reads.
          */
         post: operations["governance.admin.actions"];
         delete?: never;
@@ -5999,6 +6086,9 @@ export interface paths {
         /**
          * List Class Resources
          * @description Resource names in a class - what VarChange.name may legally name.
+         *
+         *     Holds only the names the class's own list route shows the caller, and refuses a
+         *     caller that route refuses.
          */
         get: operations["gitops.classes.resources.list"];
         put?: never;
@@ -6021,7 +6111,8 @@ export interface paths {
          * @description Flattened dot-path vars of one resource - what VarChange.path may name.
          *
          *     Values ride along so a select can show the current value beside each path, with
-         *     credentials masked as every other read of the deploy repo masks them.
+         *     credentials masked as every other read of the deploy repo masks them. A resource
+         *     the class's own route keeps from the caller answers as it does there.
          */
         get: operations["gitops.classes.resources.vars.list"];
         put?: never;
@@ -6043,6 +6134,7 @@ export interface paths {
          * Get Log
          * @description Gitcrud audit log: every governed-ops git change, newest-first.
          *
+         *     A commit names the objects of every org, so it opens only to a role that reads across orgs.
          *     Flat + cursor-paginated by default; ?group_by= buckets the page for
          *     summaries. applied_revision (the Argo-synced SHA) turns state into
          *     applied/pending. Without it every entry is 'committed'.
@@ -7509,7 +7601,7 @@ export interface components {
             succeeded?: string[];
             /**
              * Awaiting Review
-             * @description Sources whose write went to a review branch: main still carries them as they were, so nothing else was done for them
+             * @description Sources whose write went to a review branch: main still carries them as they were, so nothing else was done for them. For a deploy, the sources whose task sends its record to review, and the task's result names the branch
              */
             awaiting_review?: string[];
             /**
@@ -10457,7 +10549,7 @@ export interface components {
             rows_returned: number;
             /**
              * Error
-             * @description Why the fire failed. Absent when it completed
+             * @description Why the fire failed, or which rules a completed fire ran without. Absent otherwise
              */
             error?: string | null;
             /**
@@ -10787,6 +10879,37 @@ export interface components {
             sources?: components["schemas"]["HyperDXTeamSource"][];
         };
         /**
+         * IngestCredentialDeleteResponse
+         * @description What deleting a credential leaves behind.
+         */
+        IngestCredentialDeleteResponse: {
+            /**
+             * Closed Listeners
+             * @description The deleted credential's listeners that no accepted credential lists now. Each stays closed to operator tokens until an operator opens it
+             */
+            closed_listeners: ("http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw")[];
+            /**
+             * Dry Run
+             * @description Nothing was written: this is what the delete would do
+             */
+            dry_run: boolean;
+            /**
+             * Apps Synced
+             * @description The app overlays the delete rewrote
+             */
+            apps_synced?: string[];
+            /**
+             * Apps Sync Error
+             * @description Why the app overlays were not brought into step, if not
+             */
+            apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
+        };
+        /**
          * IngestCredentialResponse
          * @description An ingest credential, never its token.
          */
@@ -10905,9 +11028,88 @@ export interface components {
             apps_synced?: string[];
             /**
              * Apps Sync Error
+             * @description Why the app overlays were not brought into step, or after an edit or a rotate the receiver's bearer secrets, if not
+             */
+            apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
+        };
+        /**
+         * IngestListenerResponse
+         * @description A receiver listener that authenticates a bearer token.
+         */
+        IngestListenerResponse: {
+            /**
+             * Name
+             * @description The listener, by its transport label
+             * @enum {string}
+             */
+            name: "http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw";
+            /**
+             * Token Required
+             * @description A request without a valid token is refused with 401. True with a credential_count of 0 is a closed listener: no operator's token gets in, while the engine's own synthetic-data token still does on http
+             */
+            token_required: boolean;
+            /**
+             * Credential Count
+             * @description Accepted ingest credentials that list it, the engine's own not counted
+             */
+            credential_count: number;
+            /**
+             * Closed Reason
+             * @description Why every listener reads as closed, when the closed list cannot be read
+             */
+            closed_reason?: string | null;
+        };
+        /**
+         * IngestListenerWriteResponse
+         * @description The listener as opening it leaves it.
+         */
+        IngestListenerWriteResponse: {
+            /**
+             * Name
+             * @description The listener, by its transport label
+             * @enum {string}
+             */
+            name: "http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw";
+            /**
+             * Token Required
+             * @description A request without a valid token is refused with 401. True with a credential_count of 0 is a closed listener: no operator's token gets in, while the engine's own synthetic-data token still does on http
+             */
+            token_required: boolean;
+            /**
+             * Credential Count
+             * @description Accepted ingest credentials that list it, the engine's own not counted
+             */
+            credential_count: number;
+            /**
+             * Closed Reason
+             * @description Why every listener reads as closed, when the closed list cannot be read
+             */
+            closed_reason?: string | null;
+            /**
+             * Dry Run
+             * @description Nothing was written: this is what the write would do
+             */
+            dry_run: boolean;
+            /**
+             * Apps Synced
+             * @description The app overlays the change rewrote
+             */
+            apps_synced?: string[];
+            /**
+             * Apps Sync Error
              * @description Why the app overlays were not brought into step, if not
              */
             apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
         };
         /**
          * InitialSetupState
@@ -11010,6 +11212,12 @@ export interface components {
             diff: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Not Shown
+             * @description Each class/name the action changes that the caller may not read, left out of diff
+             * @default []
+             */
+            not_shown: string[];
         };
         /**
          * JsonPathInfo
@@ -12176,6 +12384,34 @@ export interface components {
             updated_at: string;
         };
         /**
+         * OrgUpdateResponse
+         * @description An org after an update, and what the apps still need.
+         */
+        OrgUpdateResponse: {
+            /** Name */
+            name: string;
+            /** Display Name */
+            display_name: string;
+            /** Org Ids */
+            org_ids: string[];
+            /** Enabled */
+            enabled: boolean;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Apps Sync Error
+             * @description Why the app overlays were not brought into step, if not
+             */
+            apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
+        };
+        /**
          * OrgsListOrderBy
          * @description One orgs.list order_by item, ascending unless it ends in desc
          * @enum {string}
@@ -12427,6 +12663,15 @@ export interface components {
         Page_IngestCredentialResponse_: {
             /** Items */
             items: components["schemas"]["IngestCredentialResponse"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+            /** Total Size */
+            total_size?: number | null;
+        };
+        /** Page[IngestListenerResponse] */
+        Page_IngestListenerResponse_: {
+            /** Items */
+            items: components["schemas"]["IngestListenerResponse"][];
             /** Next Page Token */
             next_page_token?: string | null;
             /** Total Size */
@@ -13933,7 +14178,7 @@ export interface components {
             rows_returned: number;
             /**
              * Error
-             * @description Why the fire failed. Absent when it completed
+             * @description Why the fire failed, or which rules a completed fire ran without. Absent otherwise
              */
             error?: string | null;
             /**
@@ -18330,6 +18575,12 @@ export interface components {
             diff: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Not Shown
+             * @description Each class/name the definition changes that the caller may not read, left out of diff. An error on one gives no reason
+             * @default []
+             */
+            not_shown: string[];
         };
         /**
          * ValidationModel
@@ -22961,7 +23212,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrgResponse"];
+                    "application/json": components["schemas"]["OrgUpdateResponse"];
                 };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
@@ -23283,11 +23534,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["IngestCredentialDeleteResponse"];
+                };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
             401: {
@@ -25317,6 +25570,142 @@ export interface operations {
             };
             /** @description No such profile is stored */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "ingest.listeners.list": {
+        parameters: {
+            query?: {
+                /** @description Items per page: 0 means 50, above 1000 is cut to it */
+                page_size?: number;
+                /** @description The next_page_token of the previous page */
+                page_token?: string | null;
+                /** @description Items to skip, after page_token */
+                skip?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_IngestListenerResponse_"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "ingest.listeners.open": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description The grant POST /auth/reauth returned for this change */
+                "X-DFE-Reauth"?: string;
+            };
+            path: {
+                listener: "http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestListenerWriteResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description listener_in_use: an ingest credential still lists it */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
