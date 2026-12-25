@@ -21,8 +21,14 @@ export const IssueRecoveryTokens = ({
   children,
 }: {
   hasSet: boolean;
-  /** The button, so the caller dresses and gates it. */
-  children: (issue: () => void, pending: boolean) => ReactNode;
+  /** The caller dresses and gates the button, and places the outcome. */
+  children: (state: {
+    issue: () => void;
+    pending: boolean;
+    /** A set is held for review. */
+    waiting: boolean;
+    outcome: ReactNode;
+  }) => ReactNode;
 }) => {
   const queryClient = useQueryClient();
   const reauth = useReauthGrant(
@@ -39,7 +45,7 @@ export const IssueRecoveryTokens = ({
   // The button that was used, to hand focus back to.
   const [button, setButton] = useState<HTMLElement | null>(null);
   // The status names the set in use, so a held one is accepted once it matches.
-  const waiting = held && held.issued_at !== status?.issued_at;
+  const waiting = !!held && held.issued_at !== status?.issued_at;
 
   const issue = () => {
     setButton(document.activeElement as HTMLElement | null);
@@ -73,11 +79,19 @@ export const IssueRecoveryTokens = ({
 
   return (
     <>
-      {children(issue, isPending)}
-      <ApiErrorNotification className="w-full" error={error} />
-      {waiting && !data && (
-        <HeldNotice git={held.git} replaces={held.replaces} />
-      )}
+      {children({
+        issue,
+        pending: isPending,
+        waiting,
+        outcome: (
+          <>
+            <ApiErrorNotification className="w-full" error={error} />
+            {held && waiting && !data && (
+              <HeldNotice git={held.git} replaces={held.replaces} />
+            )}
+          </>
+        ),
+      })}
       {/* The password typed here is nothing a drawer could lose, so it does not mark one changed. */}
       <DrawerChangeContext.Provider value={null}>
         <div className="contents" onInput={(event) => event.stopPropagation()}>

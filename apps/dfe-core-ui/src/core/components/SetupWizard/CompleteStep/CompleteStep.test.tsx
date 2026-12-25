@@ -130,6 +130,38 @@ describe('CompleteStep', () => {
     expect(screen.getByRole('button', { name: /Get started/ })).toBeEnabled();
   });
 
+  test('steps the offer down while an issued set waits for review', async () => {
+    window.sessionStorage.setItem(
+      'dfe-recovery-held',
+      JSON.stringify({
+        issued_at: '2026-12-25T00:00:00+00:00',
+        replaces: false,
+        git: {
+          pending: { pr_url: 'https://git.example/pr/1', branch: 'b' },
+        },
+      }),
+    );
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    const offer = await screen.findByRole(
+      'button',
+      { name: 'Issue recovery tokens' },
+      BACKSTOP,
+    );
+    expect(
+      screen.getByText('The new recovery tokens are waiting for review'),
+    ).toBeInTheDocument();
+    expect(offer).not.toHaveClass('ant-btn-primary');
+    window.sessionStorage.clear();
+  });
+
   test('offers no tokens where the deployment cannot keep them', async () => {
     server.use(
       API_CONFIG_MOCKS.auth.setupStatus.get.success({

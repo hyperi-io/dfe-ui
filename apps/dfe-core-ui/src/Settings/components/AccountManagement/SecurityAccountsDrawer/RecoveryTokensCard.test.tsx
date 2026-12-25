@@ -176,6 +176,28 @@ describe('RecoveryTokensCard', () => {
     expect(screen.queryByText('The old set no longer works.')).toBeNull();
   });
 
+  test.each([
+    [0, 'Issue recovery tokens', 'tabler-key'],
+    [10, 'Issue new set', 'tabler-refresh'],
+  ])(
+    'with %i issued the button sits beside the title, with its own icon',
+    async (issued, name, icon) => {
+      server.use(TOKENS.get.success({ issued }));
+
+      render(<RecoveryTokensCard />, { wrapper });
+
+      const button = await screen.findByRole('button', { name }, BACKSTOP);
+      // On the title row, beside the text column, as the account cards have it.
+      expect(button.previousElementSibling).toHaveClass('flex-col');
+      expect(button.previousElementSibling).toHaveTextContent(
+        'Recovery tokens',
+      );
+      expect(button.querySelector('svg')?.getAttribute('class')).toContain(
+        icon,
+      );
+    },
+  );
+
   test('without a deploy repo it says why, and offers nothing', async () => {
     server.use(TOKENS.get.error());
 

@@ -17,10 +17,17 @@ export const RecoveryTokensOffer = () => {
           : 'A way back in if no admin can sign in. Each token works once, and only to create or reset a local admin. You can skip this and issue them later from Security accounts in Settings.'}
       </p>
       <IssueRecoveryTokens hasSet={hasSet}>
-        {(issue, pending) => (
-          <Button type="primary" loading={pending} onClick={issue}>
-            {hasSet ? 'Issue a new set' : 'Issue recovery tokens'}
-          </Button>
+        {({ issue, pending, waiting, outcome }) => (
+          <>
+            <Button
+              type={waiting ? 'default' : 'primary'}
+              loading={pending}
+              onClick={issue}
+            >
+              {hasSet ? 'Issue a new set' : 'Issue recovery tokens'}
+            </Button>
+            {outcome}
+          </>
         )}
       </IssueRecoveryTokens>
     </section>

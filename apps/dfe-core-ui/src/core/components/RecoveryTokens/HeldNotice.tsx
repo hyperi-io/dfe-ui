@@ -14,7 +14,8 @@ export const HeldNotice = ({
   replaces: boolean;
 }) => (
   // Solid under the tint, so it reads on the setup wizard's gradient too.
-  <div className="w-full rounded-md bg-background dark:bg-dark-background">
+  // The link colour is picked to reach 4.5:1 on the tint.
+  <div className="w-full rounded-md bg-background dark:bg-dark-background [&_a]:text-secondary dark:[&_a]:text-tertiary">
     <NotificationCard
       className="w-full"
       type="warning"

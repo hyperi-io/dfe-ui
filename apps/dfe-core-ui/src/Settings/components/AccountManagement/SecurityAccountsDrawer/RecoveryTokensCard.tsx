@@ -5,8 +5,9 @@ import { SectionCard } from '@/core/components/SectionCard';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { formatDateToString } from '@/core/helpers/date.helpers';
 import { useFetchRecoveryTokens } from '@/core/hooks/useRecovery';
-import { IconRefresh, IconShield } from '@repo/dfe-icons';
+import { IconKey, IconRefresh, IconShield } from '@repo/dfe-icons';
 import { Button } from 'antd';
+import type { ReactNode } from 'react';
 
 export const RecoveryTokensCard = () => {
   const { data, error } = useFetchRecoveryTokens();
@@ -15,7 +16,7 @@ export const RecoveryTokensCard = () => {
   const hasSet = !!data && data.issued > 0;
   const label = hasSet ? 'Issue new set' : 'Issue recovery tokens';
 
-  return (
+  const card = (action?: ReactNode, outcome?: ReactNode) => (
     <SectionCard
       icon={<IconShield />}
       title="Recovery tokens"
@@ -46,37 +47,41 @@ export const RecoveryTokensCard = () => {
           )}
         </>
       }
+      rightTitleSlot={action}
     >
       {!unavailable && <ApiErrorNotification error={error} />}
-      {data && (
-        <IssueRecoveryTokens hasSet={hasSet}>
-          {(issue, pending) => (
-            <RbacProtected action={RbacProtected.rbacActions.account_write}>
-              <RbacProtected.Unrestricted>
-                <Button
-                  type="primary"
-                  className="self-start"
-                  icon={<IconRefresh />}
-                  loading={pending}
-                  onClick={issue}
-                >
-                  {label}
-                </Button>
-              </RbacProtected.Unrestricted>
-              <RbacProtected.Restricted>
-                <Button
-                  type="primary"
-                  className="self-start"
-                  icon={<IconRefresh />}
-                  disabled
-                >
-                  {label}
-                </Button>
-              </RbacProtected.Restricted>
-            </RbacProtected>
-          )}
-        </IssueRecoveryTokens>
-      )}
+      {outcome}
     </SectionCard>
+  );
+
+  if (!data) return card();
+
+  const icon = hasSet ? <IconRefresh /> : <IconKey />;
+
+  return (
+    <IssueRecoveryTokens hasSet={hasSet}>
+      {({ issue, pending, outcome }) =>
+        card(
+          <RbacProtected action={RbacProtected.rbacActions.account_write}>
+            <RbacProtected.Unrestricted>
+              <Button
+                type="primary"
+                icon={icon}
+                loading={pending}
+                onClick={issue}
+              >
+                {label}
+              </Button>
+            </RbacProtected.Unrestricted>
+            <RbacProtected.Restricted>
+              <Button type="primary" icon={icon} disabled>
+                {label}
+              </Button>
+            </RbacProtected.Restricted>
+          </RbacProtected>,
+          outcome,
+        )
+      }
+    </IssueRecoveryTokens>
   );
 };

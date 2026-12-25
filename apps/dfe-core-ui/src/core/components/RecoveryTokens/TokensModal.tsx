@@ -160,6 +160,7 @@ export const TokensModal = ({
         code={issued.tokens.join('\n')}
         className="max-h-72 overflow-y-auto text-xs"
         onCopy={() => setSaved('Copied to the clipboard.')}
+        copyFailedText="Couldn't copy. Use Download."
       />
     </Modal>
   );

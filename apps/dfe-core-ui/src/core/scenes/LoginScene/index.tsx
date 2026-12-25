@@ -77,7 +77,7 @@ const Login = ({
               <Button
                 type="link"
                 size="small"
-                className="self-start px-0"
+                className="self-start px-0 text-secondary dark:text-tertiary"
                 autoFocus={returned}
                 onClick={() => setByToken(true)}
               >

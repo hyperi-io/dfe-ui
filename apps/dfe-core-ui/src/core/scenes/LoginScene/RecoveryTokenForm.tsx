@@ -66,7 +66,11 @@ export const RecoveryTokenForm = ({ onBack }: { onBack: () => void }) => {
         </Form.Item>
         {error && <FormNotification text={error} type="error" />}
         <div className="flex items-center justify-between">
-          <Button type="link" className="px-0" onClick={onBack}>
+          <Button
+            type="link"
+            className="px-0 text-secondary dark:text-tertiary"
+            onClick={onBack}
+          >
             Back to sign in
           </Button>
           <Button loading={pending} type="primary" htmlType="submit">
