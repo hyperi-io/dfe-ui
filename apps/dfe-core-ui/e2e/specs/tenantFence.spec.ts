@@ -1,8 +1,13 @@
 import { expect, Page, test } from '@playwright/test';
 
 import { BASE_URL, e2eClient } from '@e2e/config/e2e.client';
-import { engine, forgetEngineToken } from '@e2e/config/engineApi.helpers';
-import { loginAs } from '@e2e/config/login.helpers';
+import {
+  dataDatabase,
+  engine,
+  forgetEngineToken,
+} from '@e2e/config/engineApi.helpers';
+import { confirmItsYou, loginAs } from '@e2e/config/login.helpers';
+import { adminApi } from '@e2e/specs/Journeys/Settings/settings.helpers';
 
 /**
  * The organisation, hunt and rule surfaces against the engine's tenant fence:
@@ -46,7 +51,8 @@ test.beforeEach(async ({ playwright, page }) => {
   await engine('POST', '/api/v1/rules', {
     name: RULE,
     severity: 'medium',
-    user_sql: "SELECT * FROM dfe.main WHERE _source = 'fence'",
+    // An edit is refused unless the SQL reads the database the source is in.
+    user_sql: `SELECT * FROM ${await dataDatabase()}.main WHERE _source = 'fence'`,
     estimate_cost: false,
   });
   await engine('POST', '/api/v1/hunts', {
@@ -78,8 +84,16 @@ const plantHeldId = async () => {
   await engine('POST', `/api/v1/governance/actions/${ACTION}/invoke`, {});
 };
 
+const deleteOrganisation = async () => {
+  const admin = await adminApi();
+  const reply = await admin('DELETE', `/api/v1/orgs/${ORG}`);
+  expect(reply.status, JSON.stringify(reply.json)).toBeLessThan(300);
+};
+
 const addOrganisationId = async (page: Page, value: string) => {
   const drawer = page.getByRole('dialog');
+  // A drawer opens with the IDs folded away.
+  await drawer.getByRole('button', { name: 'Advanced Settings' }).click();
   await drawer.getByRole('combobox', { name: 'Organisation IDs' }).click();
   await page.keyboard.insertText(value);
   await page.keyboard.press('Enter');
@@ -128,9 +142,7 @@ test.describe('Organisation drawers', () => {
     page,
   }) => {
     await plantHeldId();
-    await page
-      .getByRole('button', { name: 'organisation actions', exact: true })
-      .click();
+    // The signed-in account's own organisation, since an org may take an ID read for itself.
     await page
       .getByRole('button', { name: 'Edit organisation', exact: true })
       .click();
@@ -139,6 +151,7 @@ test.describe('Organisation drawers', () => {
       .getByRole('dialog')
       .getByRole('button', { name: 'Save', exact: true })
       .click();
+    await confirmItsYou(page);
 
     await expectHeldNotification(page);
   });
@@ -168,7 +181,7 @@ test.describe('Organisation drawers', () => {
 test('A hunt naming a deleted organisation is refused on its organisations', async ({
   page,
 }) => {
-  await engine('DELETE', `/api/v1/orgs/${ORG}`);
+  await deleteOrganisation();
   await page.goto(`${BASE_URL}/hunts?name=${HUNT}`);
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('button', { name: 'Edit Hunt', exact: true }).click();
@@ -193,7 +206,7 @@ test('A hunt naming a deleted organisation is refused on its organisations', asy
 test('A rule its hunt holds to no organisation is unmeasured', async ({
   page,
 }) => {
-  await engine('DELETE', `/api/v1/orgs/${ORG}`);
+  await deleteOrganisation();
   await page.goto(`${BASE_URL}/rules?name=${RULE}`);
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('button', { name: 'Edit Rule', exact: true }).click();
@@ -205,6 +218,11 @@ test('A rule its hunt holds to no organisation is unmeasured', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const preview =
     "The alert-volume preview could not finish: it may count no org's rows for this rule. This rule's alert volume is unknown until it runs.";
-  await expect(page.getByRole('main').getByText(preview)).toBeVisible();
-  await expect(page.getByText(preview)).toHaveCount(2);
+  const saved = page
+    .getByRole('alert')
+    .filter({ hasText: 'Rule Fence rule updated with warnings' });
+  await expect(saved.getByText(preview)).toBeVisible();
+  await expect(
+    saved.getByRole('region', { name: 'Alert volume preview' }),
+  ).toContainText('Not measured');
 });
