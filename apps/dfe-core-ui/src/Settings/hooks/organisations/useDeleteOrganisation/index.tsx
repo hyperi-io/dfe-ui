@@ -4,6 +4,7 @@ import {
   huntsReviewTitle,
   REVIEW_DETAIL,
 } from '@/core/components/AwaitingReview';
+import type { ReviewFields } from '@/core/config/api/client.types';
 import { App } from 'antd';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
@@ -15,7 +16,7 @@ export const useDeleteOrganisation = ({
   reauth,
   onError,
 }: {
-  onSuccess?: () => void;
+  onSuccess?: (response: ReviewFields | undefined) => void;
   /** The re-auth grant the delete carries. */
   reauth?: () => string | undefined;
   onError?: (error: Error) => void;
@@ -41,7 +42,7 @@ export const useDeleteOrganisation = ({
           review: response,
         });
       }
-      onSuccess?.();
+      onSuccess?.(response);
     },
     onError: (error) => {
       onError?.(error);

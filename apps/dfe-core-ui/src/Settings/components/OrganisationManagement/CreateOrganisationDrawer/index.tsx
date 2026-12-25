@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import {
   CreateUpdateOrganisationForm,
   CreateUpdateOrganisationFormData,
@@ -19,11 +20,14 @@ export const CreateOrganisationDrawer = () => {
     error,
     reset,
   } = useCreateOrganisation({
-    onSuccess: () => {
-      api.success({
-        title: 'Organisation created successfully',
-        placement: 'bottomLeft',
-      });
+    onSuccess: (created) => {
+      // The held notice says the organisation is created, and two would overlap.
+      if (!awaitsReview(created)) {
+        api.success({
+          title: 'Organisation created successfully',
+          placement: 'bottomLeft',
+        });
+      }
       close();
     },
   });
