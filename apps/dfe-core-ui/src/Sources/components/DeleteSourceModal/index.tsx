@@ -127,6 +127,11 @@ export const DeleteSourceModal = ({
         }
       >
         <p>Are you sure you want to delete this source?</p>
+        <p className="mt-2">
+          Any topics of its own go too, along with events on them not loaded
+          yet. The ClickHouse table and its rows stay. If the source had its own
+          table, DFE Throughput stops counting them.
+        </p>
         {error && <FormNotification text={error.message} type="error" />}
       </Modal>
     </>

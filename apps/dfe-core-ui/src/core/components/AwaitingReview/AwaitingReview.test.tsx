@@ -1,4 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { Drawer } from '@/core/components/Drawer';
+import { Form } from '@/core/components/Form';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App, ConfigProvider } from 'antd';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { announceAwaitingReview, AwaitingReviewNote, awaitsReview } from '.';
 
@@ -77,7 +82,7 @@ describe('AwaitingReviewNote', () => {
 
 describe('announceAwaitingReview', () => {
   it('opens one notification that stays until it is closed', () => {
-    const api = { info: vi.fn() };
+    const api = { info: vi.fn(), destroy: vi.fn() };
 
     announceAwaitingReview(api as never, 'Source awaiting review', {
       detail: 'd',
@@ -93,4 +98,76 @@ describe('announceAwaitingReview', () => {
       }),
     );
   });
+});
+
+const WriteThenOpen = ({ children }: { children: ReactNode }) => {
+  const { notification } = App.useApp();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          notification.success({ title: 'Saved', duration: 0 });
+          announceAwaitingReview(notification, 'A hunt waits', {
+            detail: 'd',
+            review: {},
+          });
+        }}
+      >
+        Write
+      </button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <Drawer title="Edit Hunt" open={open} onClose={() => setOpen(false)}>
+        {children}
+      </Drawer>
+    </>
+  );
+};
+
+describe('a held notice and a drawer', () => {
+  it.each([
+    {
+      holds: 'a form',
+      content: (
+        <Form>
+          <button type="submit">Save hunt</button>
+        </Form>
+      ),
+      inside: 'Save hunt',
+      notices: 0,
+    },
+    {
+      holds: 'no form',
+      content: <button type="button">Copy</button>,
+      inside: 'Copy',
+      notices: 1,
+    },
+  ])(
+    'leaves $notices once a drawer with $holds opens, and the other toasts',
+    async ({ content, inside, notices }) => {
+      const user = userEvent.setup();
+      // jsdom never ends an animation, so a closing notice would stay in the page.
+      render(
+        <ConfigProvider theme={{ token: { motion: false } }}>
+          <App>
+            <WriteThenOpen>{content}</WriteThenOpen>
+          </App>
+        </ConfigProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Write' }));
+      expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await screen.findByRole('button', { name: inside });
+
+      await waitFor(() =>
+        expect(screen.queryAllByText('A hunt waits')).toHaveLength(notices),
+      );
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+    },
+  );
 });

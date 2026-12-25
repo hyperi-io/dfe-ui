@@ -404,6 +404,7 @@ export const ViewSchemaDetails = ({
           ),
         }}
         scroll={{ y: componentHeight }}
+        columnMinWidth={110}
         onScroll={onScroll}
       />
     </div>

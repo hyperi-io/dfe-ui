@@ -149,9 +149,8 @@ test.describe('A hunt made through the API', () => {
     const enabled = drawer.getByRole('switch', { name: 'Enabled' });
     await expect(enabled).not.toBeChecked();
     await page.screenshot({ path: `${SHOTS}/edit-switch-off.png` });
-    // The drawer's submit carries the drawer's own title.
     await drawer
-      .getByRole('button', { name: 'Edit Hunt', exact: true })
+      .getByRole('button', { name: 'Save Hunt', exact: true })
       .click();
     await expect(drawer).toBeHidden();
 
@@ -218,10 +217,7 @@ test.describe('A hunt the runner stopped', () => {
         .getByRole('button', { name: 'Re-enable Hunt', exact: true }),
     ).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/auto-disabled-menu.png` });
-    // The open menu sits over the alert, so it is closed before the alert's button is used.
-    await page
-      .getByRole('button', { name: 'Close actions', exact: true })
-      .click();
+    // Clicked with the menu still open, which fails if the menu covers the button.
     await alertButton.click();
     await expect(page.getByText(`Hunt ${label} enabled`)).toBeVisible();
     await expect(rowState(page, label, 'enabled')).toBeVisible();

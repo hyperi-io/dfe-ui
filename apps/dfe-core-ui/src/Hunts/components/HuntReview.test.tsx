@@ -107,22 +107,22 @@ const press = async (...names: (string | RegExp)[]) => {
   }
 };
 
-const NEW_HUNT =
-  'It is saved but not in Hunts yet. It appears there once a reviewer accepts it.';
+// Nothing tells the console when a held hunt merges, so a new one is only said to have been sent.
+const NEW_HUNT = 'It appears in Hunts once a reviewer accepts it.';
 
 const writes = [
   {
     write: 'create',
     element: <CreateHuntDrawer />,
     presses: [/Add Hunt/, 'Save hunt'],
-    title: 'Windows audit is waiting for review',
+    title: 'Windows audit was sent for review',
     detail: NEW_HUNT,
   },
   {
     write: 'clone',
     element: <CloneHuntModal hunt={hunt} onSuccess={nav.done} />,
     presses: ['Clone Windows audit', 'Clone'],
-    title: 'Copy: Windows audit is waiting for review',
+    title: 'Copy: Windows audit was sent for review',
     detail: NEW_HUNT,
   },
   {

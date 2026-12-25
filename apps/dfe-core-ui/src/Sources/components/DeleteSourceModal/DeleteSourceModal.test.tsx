@@ -43,6 +43,9 @@ const confirmDelete = async (onSuccess: () => void) => {
       { timeout: 5000 },
     ),
   );
+  expect(
+    await screen.findByText(/If the source had its own table/),
+  ).toBeInTheDocument();
   await user.click(await screen.findByRole('button', { name: 'Delete' }));
 };
 

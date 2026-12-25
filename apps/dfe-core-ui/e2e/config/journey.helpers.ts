@@ -5,9 +5,10 @@ import { Page, test } from '@playwright/test';
 
 import { ENGINE_API_URL, e2eClient } from './e2e.client';
 import { engineToken, forgetEngineToken } from './engineApi.helpers';
+import { suiteUser } from './login.helpers';
 
-/** The seeded account the journeys sign in as, in the console and against the engine. */
-export const JOURNEY_USER = 'initial_user';
+/** The account the journeys sign in as, in the console and against the engine. */
+export const JOURNEY_USER = suiteUser();
 
 /** Screenshots are written only when JOURNEY_SHOTS_DIR names a directory. */
 export const shot = async (page: Page, name: string, fullPage = true) => {

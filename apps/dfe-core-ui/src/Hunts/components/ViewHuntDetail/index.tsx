@@ -49,8 +49,13 @@ const HuntStopAlert = ({ hunt }: { hunt: THuntDetailResponse }) => {
       type="warning"
       showIcon
       title={autoDisableNotice(autoDisabledAt, autoDisabledReason)}
-      description="It fires nothing until it is re-enabled."
-      action={<ReenableHuntButton hunt={hunt} />}
+      // Left of the text column, as the actions menu opens over the right edge.
+      description={
+        <div className="flex flex-col items-start gap-2">
+          <span>It fires nothing until it is re-enabled.</span>
+          <ReenableHuntButton hunt={hunt} />
+        </div>
+      }
     />
   );
 };

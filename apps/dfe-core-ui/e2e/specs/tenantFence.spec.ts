@@ -179,7 +179,7 @@ test('A hunt naming a deleted organisation is refused on its organisations', asy
       request.method() === 'PUT' &&
       request.url().endsWith(`/api/v1/hunts/${HUNT}`),
   );
-  await drawer.getByRole('button', { name: 'Edit Hunt', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Save Hunt', exact: true }).click();
 
   expect((await update).postDataJSON()).not.toHaveProperty('customer_filters');
   await expect(drawer.getByText(`Not a registered org: '${ORG}'`)).toHaveCount(
