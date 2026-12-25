@@ -1511,7 +1511,8 @@ export interface paths {
          * @description Delete a source by name. Its fetcher instance, receiver rule and topics go with it.
          *
          *     Events still on those topics, sent but not loaded yet, are lost. The ClickHouse
-         *     table and its rows stay, but the all-sources dashboards stop counting them.
+         *     table and its rows stay. The all-sources dashboards stop counting them when the
+         *     source had its own table, and still count its rows in a shared one.
          *
          *     An engine-owned source -- the landing table's own -- is refused with 409
          *     ``conflict``, the same answer PUT and PATCH give.
@@ -1523,6 +1524,11 @@ export interface paths {
          *     A delete production+team sends to review answers ``review_required`` and
          *     touches nothing else: main still carries the source, so its topics, records and
          *     Search source stay until the branch is merged.
+         *
+         *     A stored source with a definition that no longer validates is deleted too. Its
+         *     topics stay, because only the definition says which are its own, and ``message``
+         *     says so. A file that is not a YAML mapping answers 409, because it could be an
+         *     engine-owned source.
          */
         delete: operations["sources.delete"];
         options?: never;
@@ -2251,6 +2257,12 @@ export interface paths {
          *     event, is refused with 422. RBAC: ``rule:write`` (data_analyst) --
          *     ``org_viewer`` has neither this grant nor the UI button.
          *     ``POST /rules/from-hyperdx/validate`` runs the same checks and writes nothing.
+         *
+         *     A create is safe to send again. Where a rule the caller may read already has this
+         *     saved-search name, table, condition, severity, hunt and source, that rule comes back
+         *     as it stands, with 201 and nothing written, and a warning that its alert volume was not
+         *     measured again. A difference in any of them makes a new rule. In production+team a rule
+         *     waiting on a review branch counts too, and ``X-DFE-Review-Required`` is set for it.
          */
         post: operations["rules.from-hyperdx"];
         delete?: never;
@@ -2430,6 +2442,9 @@ export interface paths {
          *     stored rule names no source and no hunt. A view that does not compile, or
          *     that matches every event, is refused with 422. RBAC: ``rule:write``
          *     (data_analyst) -- ``org_viewer`` has neither this grant nor the UI button.
+         *
+         *     A create sent again returns the rule the first one made, on main or in review,
+         *     with a warning that says so. No second rule is written.
          */
         post: operations["rules-v2.from-hyperdx"];
         delete?: never;
