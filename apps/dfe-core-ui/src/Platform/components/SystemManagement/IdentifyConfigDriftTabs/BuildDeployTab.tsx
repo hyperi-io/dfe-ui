@@ -1,3 +1,4 @@
+import { announceAwaitingReview } from '@/core/components/AwaitingReview';
 import { Table } from '@/core/components/Table';
 import { useBulkActionSources } from '@/core/hooks/useBulkActionSources';
 import {
@@ -5,7 +6,50 @@ import {
   TBulkActionSourcesResponse,
 } from '@/core/hooks/useBulkActionSources/types';
 import { App, Button } from 'antd';
+import type { NotificationInstance } from 'antd/es/notification/interface';
 import { useState } from 'react';
+
+/** The engine answers 202, so a source it accepted is queued and not yet live. */
+const reportBulkDeploy = (
+  notification: NotificationInstance,
+  response: TBulkActionSourcesResponse,
+) => {
+  const { succeeded = [], awaiting_review: held = [], failed = [] } = response;
+  const title = [
+    [succeeded.length, 'queued to deploy'] as const,
+    [held.length, 'waiting for review'] as const,
+    [failed.length, 'failed'] as const,
+  ]
+    .filter(([count]) => count > 0)
+    .map(([count, outcome]) => `${count} ${outcome}`)
+    .join(', ');
+  const failures = failed.length > 0 && (
+    <ul className="m-0 list-none p-0">
+      {failed.map(({ source, error }) => (
+        <li key={source}>
+          {source} failed: {error}
+        </li>
+      ))}
+    </ul>
+  );
+
+  if (held.length > 0) {
+    announceAwaitingReview(notification, title, {
+      detail: `Nothing is applied yet for ${held.join(', ')}. The engine deploys each version once a reviewer accepts it.`,
+      review: response,
+      children: failures,
+    });
+  } else if (failures) {
+    notification.warning({
+      title,
+      description: failures,
+      placement: 'bottomLeft',
+      duration: 0,
+    });
+  } else {
+    notification.success({ title, placement: 'bottomLeft' });
+  }
+};
 
 export const BuildDeployTab = ({
   appliedSources,
@@ -17,10 +61,7 @@ export const BuildDeployTab = ({
   const { notification } = App.useApp();
   const { mutate: bulkActionDeploy, isPending } = useBulkActionSources({
     onSuccess: (response) => {
-      notification.success({
-        title: 'Deployments successfully queued',
-        placement: 'bottomLeft',
-      });
+      reportBulkDeploy(notification, response);
       onSuccess?.(response);
     },
     onError: (error) => {
