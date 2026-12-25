@@ -1,6 +1,6 @@
 import { Drawer } from '@/core/components/Drawer';
 import { Form } from '@/core/components/Form';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { type ReactNode, useState } from 'react';
@@ -100,6 +100,46 @@ describe('announceAwaitingReview', () => {
   });
 });
 
+// jsdom never ends an animation, so a closing notice would stay in the page.
+const renderStill = (children: ReactNode) =>
+  render(
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <App>
+        <WriteThenOpen>{children}</WriteThenOpen>
+      </App>
+    </ConfigProvider>,
+  );
+
+const writeThenOpen = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: 'Write' }));
+  expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Open' }));
+};
+
+const closeDrawer = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+  );
+
+const TwoForms = () => {
+  const [second, setSecond] = useState(true);
+
+  return (
+    <>
+      <Form>
+        <button type="button" onClick={() => setSecond(false)}>
+          Drop the second
+        </button>
+      </Form>
+      {second && (
+        <Form>
+          <button type="submit">Save second</button>
+        </Form>
+      )}
+    </>
+  );
+};
+
 const WriteThenOpen = ({ children }: { children: ReactNode }) => {
   const { notification } = App.useApp();
   const [open, setOpen] = useState(false);
@@ -112,7 +152,7 @@ const WriteThenOpen = ({ children }: { children: ReactNode }) => {
           notification.success({ title: 'Saved', duration: 0 });
           announceAwaitingReview(notification, 'A hunt waits', {
             detail: 'd',
-            review: {},
+            review: { pr_url: 'https://github.com/acme/deploy/pull/7' },
           });
         }}
       >
@@ -150,24 +190,38 @@ describe('a held notice and a drawer', () => {
     'leaves $notices once a drawer with $holds opens, and the other toasts',
     async ({ content, inside, notices }) => {
       const user = userEvent.setup();
-      // jsdom never ends an animation, so a closing notice would stay in the page.
-      render(
-        <ConfigProvider theme={{ token: { motion: false } }}>
-          <App>
-            <WriteThenOpen>{content}</WriteThenOpen>
-          </App>
-        </ConfigProvider>,
-      );
-      await user.click(screen.getByRole('button', { name: 'Write' }));
-      expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
-
-      await user.click(screen.getByRole('button', { name: 'Open' }));
+      renderStill(content);
+      await writeThenOpen(user);
       await screen.findByRole('button', { name: inside });
 
       await waitFor(() =>
         expect(screen.queryAllByText('A hunt waits')).toHaveLength(notices),
       );
       expect(screen.getByText('Saved')).toBeInTheDocument();
+
+      await closeDrawer(user);
+
+      expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
+      expect(screen.getAllByText('A hunt waits')).toHaveLength(1);
+      expect(
+        screen.getByRole('link', { name: 'Open the review request' }),
+      ).toHaveAttribute('href', 'https://github.com/acme/deploy/pull/7');
     },
   );
+
+  it('keeps a notice aside while any form in the drawer is open', async () => {
+    const user = userEvent.setup();
+    renderStill(<TwoForms />);
+    await writeThenOpen(user);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Drop the second' }),
+    );
+
+    expect(screen.queryByText('A hunt waits')).not.toBeInTheDocument();
+
+    await closeDrawer(user);
+
+    expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
+  });
 });

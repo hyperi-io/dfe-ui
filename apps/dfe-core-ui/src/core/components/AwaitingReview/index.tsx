@@ -56,27 +56,83 @@ export const REVIEW_DETAIL = {
     'The delete is saved for review. The app keeps the file until a reviewer accepts it.',
   appFileRelink:
     'The relink is saved for review. The app keeps its files as they were until a reviewer accepts it.',
+  schemaCreate: 'The schema exists once a reviewer accepts it.',
+  schemaVersionCreate:
+    'Saved for review. The schema keeps the versions it had until a reviewer accepts it.',
+  schemaVersionDelete:
+    'The delete is saved for review. The version stays until a reviewer accepts it.',
+  schemaUpdate:
+    'The change is saved for review. The schema stays as it was until a reviewer accepts it.',
+  schemaDelete:
+    'The delete is saved for review. The schema stays listed until a reviewer accepts it.',
+  fieldPromote:
+    'Saved for review. The source keeps the schema it had until a reviewer accepts it.',
+  orgCreate:
+    'The organisation is created. Hunts that name it keep their old tenant IDs until a reviewer accepts the change.',
+  orgUpdate:
+    'The organisation is saved. Hunts that name it keep their old tenant IDs until a reviewer accepts the change.',
+  orgDelete:
+    'The organisation is deleted. Hunts that name it still read its tenant IDs until a reviewer accepts the change.',
+  governanceCreate: 'It appears in the list once a reviewer accepts it.',
+  governanceDelete:
+    'The delete is saved for review. It stays listed until a reviewer accepts it.',
+  ingestWrite:
+    'The change is saved for review. The receiver keeps the rules it had until a reviewer accepts it.',
+  defaultsApply:
+    'Saved for review. Each source keeps the settings it had until a reviewer accepts it.',
 } as const;
 
-export const reviewTitle = (name: string) => `${name} is waiting for review`;
+export const reviewTitle = (...names: string[]) =>
+  `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} waiting for review`;
+
+/** An organisation is written at once, and only the hunts naming it are held. */
+export const huntsReviewTitle = (org: string) =>
+  `Hunts naming ${org} are waiting for review`;
 
 /** For a new object, which nothing here can tell has since been accepted. */
 export const sentForReviewTitle = (name: string) =>
   `${name} was sent for review`;
 
-// The held notices on screen, so they can be closed without the other toasts.
-const onScreen = new Map<string, NotificationInstance>();
+type Notice = Parameters<NotificationInstance['info']>[0];
+type Shown = { api: NotificationInstance; notice: Notice };
+
+// The held notices on screen, so a drawer's form can move them out of its way.
+const onScreen = new Map<string, Shown>();
+let setAside: Shown[] = [];
+let formsOpen = 0;
 let announced = 0;
 
-export const closeAwaitingReview = () => {
-  onScreen.forEach((api, key) => api.destroy(key));
-  onScreen.clear();
+const show = ({ api, notice }: Shown) => {
+  announced += 1;
+  const key = `awaiting-review-${announced}`;
+  onScreen.set(key, { api, notice });
+  api.info({ ...notice, key, onClose: () => onScreen.delete(key) });
 };
 
 /**
- * Stays on screen until closed, or until a form opens in a drawer: a held change
- * is still waiting after the toast would have gone. Bottom right, because bottom
- * left covers the sidebar's theme and settings buttons.
+ * Takes the held notices down until the returned release is called, and every
+ * other release with it. They come back then, review link and all.
+ */
+export const setAsideAwaitingReview = () => {
+  formsOpen += 1;
+  const shown = [...onScreen];
+  onScreen.clear();
+  shown.forEach(([key, { api }]) => api.destroy(key));
+  setAside.push(...shown.map(([, held]) => held));
+
+  return () => {
+    formsOpen -= 1;
+    if (formsOpen > 0) return;
+    const back = setAside;
+    setAside = [];
+    back.forEach(show);
+  };
+};
+
+/**
+ * Stays on screen until closed, because a held change is still waiting after a
+ * toast would have gone. A drawer form opened afterwards sets it aside. Bottom
+ * right, because bottom left covers the sidebar's theme and settings buttons.
  */
 export const announceAwaitingReview = (
   api: NotificationInstance,
@@ -90,20 +146,17 @@ export const announceAwaitingReview = (
     review: ReviewFields;
     children?: ReactNode;
   },
-) => {
-  announced += 1;
-  const key = `awaiting-review-${announced}`;
-  onScreen.set(key, api);
-  api.info({
-    key,
-    title,
-    description: (
-      <AwaitingReviewNote detail={detail} review={review}>
-        {children}
-      </AwaitingReviewNote>
-    ),
-    placement: 'bottomRight',
-    duration: 0,
-    onClose: () => onScreen.delete(key),
+) =>
+  show({
+    api,
+    notice: {
+      title,
+      description: (
+        <AwaitingReviewNote detail={detail} review={review}>
+          {children}
+        </AwaitingReviewNote>
+      ),
+      placement: 'bottomRight',
+      duration: 0,
+    },
   });
-};

@@ -1,6 +1,7 @@
 import {
   DfeClientOperationFor,
   DfeClientRequestBody,
+  DfeClientReviewableBody,
   DfeClientSuccessResponseBody,
 } from '@/core/config/api/client.types';
 import { createSchemaPath } from './api';
@@ -13,6 +14,8 @@ export type TCreateSchemaRequest = DfeClientRequestBody<
 export type TCreateSchemaRequestColumn =
   TCreateSchemaRequest['versions'][number]['columns'][number];
 
-export type TCreateSchemaResponse = DfeClientSuccessResponseBody<
-  DfeClientOperationFor<typeof createSchemaPath, 'post'>
+export type TCreateSchemaResponse = DfeClientReviewableBody<
+  DfeClientSuccessResponseBody<
+    DfeClientOperationFor<typeof createSchemaPath, 'post'>
+  >
 >;

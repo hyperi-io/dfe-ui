@@ -50,8 +50,8 @@ vi.mock('@/core/components/CreateUpdateRuleForm', async () => {
 
 const PR = 'https://github.com/acme/deploy/pull/7';
 const HELD = { 'X-DFE-Review-Required': 'true', 'X-DFE-PR-Url': PR };
-const NEW_RULE =
-  'It is saved but not in Rules yet. It appears there once a reviewer accepts it.';
+const NEW_RULE = 'It appears in Rules once a reviewer accepts it.';
+const SENT = 'Brute force was sent for review';
 const IN_USE = 'The rule in use stays as it was until a reviewer accepts it.';
 
 const rule: TRuleDetail = {
@@ -102,6 +102,7 @@ describe('a rule write held for review, on the first Rules pages', () => {
       handler: http.post(collection, saved),
       presses: ['Add Custom Rule', 'Save rule'],
       detail: NEW_RULE,
+      title: SENT,
     },
     {
       write: 'a create from the create page',
@@ -109,6 +110,7 @@ describe('a rule write held for review, on the first Rules pages', () => {
       handler: http.post(collection, saved),
       presses: ['Save rule'],
       detail: NEW_RULE,
+      title: SENT,
       dialog: true,
     },
     {
@@ -117,6 +119,7 @@ describe('a rule write held for review, on the first Rules pages', () => {
       handler: http.post(collection, saved),
       presses: ['Clone Brute force', 'Clone'],
       detail: NEW_RULE,
+      title: SENT,
     },
     {
       write: 'an edit',
@@ -137,8 +140,14 @@ describe('a rule write held for review, on the first Rules pages', () => {
     },
   ])(
     'says so after $write, and opens no rule',
-    async ({ ui, handler, presses, detail, dialog }) => {
-      const title = 'Brute force is waiting for review';
+    async ({
+      ui,
+      handler,
+      presses,
+      detail,
+      dialog,
+      title = 'Brute force is waiting for review',
+    }) => {
       server.use(handler);
       const { rerender } = render(ui, { wrapper });
 

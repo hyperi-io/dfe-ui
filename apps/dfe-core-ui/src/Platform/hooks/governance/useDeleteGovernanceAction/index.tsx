@@ -1,3 +1,4 @@
+import type { ReviewFields } from '@/core/config/api/client.types';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteGovernanceActionApi } from './api';
@@ -6,7 +7,7 @@ export const useDeleteGovernanceAction = ({
   onSuccess,
   onError,
 }: {
-  onSuccess?: () => void;
+  onSuccess?: (response: ReviewFields | undefined) => void;
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
@@ -14,11 +15,11 @@ export const useDeleteGovernanceAction = ({
   const { mutate, isPending, error } = useMutation({
     mutationFn: (name: string) =>
       deleteGovernanceActionApi({ pathParams: { name: name } }),
-    onSuccess: () => {
+    onSuccess: (response) => {
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.governance.actions(),
       });
-      onSuccess?.();
+      onSuccess?.(response);
     },
     onError: (error) => {
       onError?.(error);

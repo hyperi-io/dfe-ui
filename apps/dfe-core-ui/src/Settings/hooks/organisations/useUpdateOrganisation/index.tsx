@@ -1,3 +1,10 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  huntsReviewTitle,
+  REVIEW_DETAIL,
+} from '@/core/components/AwaitingReview';
+import { App } from 'antd';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +29,7 @@ export const useUpdateOrganisation = ({
   reauth,
 }: UseUpdateOrganisationProps) => {
   const queryClient = useQueryClient();
+  const { notification } = App.useApp();
   const { data, mutate, isPending, error, reset } = useMutation({
     mutationFn: (organisation: TOrganisationUpdateRequestBody) =>
       updateOrganisation({
@@ -40,6 +48,12 @@ export const useUpdateOrganisation = ({
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.ingest.listeners(),
       });
+      if (awaitsReview(data)) {
+        announceAwaitingReview(notification, huntsReviewTitle(org_name), {
+          detail: REVIEW_DETAIL.orgUpdate,
+          review: data,
+        });
+      }
       onSuccess?.(data);
     },
     onError: (error) => {

@@ -32,6 +32,8 @@ export const ViewHelmFileDrawer = ({ name }: { name: string }) => {
 
       <Drawer
         title="View Helm File"
+        // The default 40% leaves a phone 160px for the variables.
+        size="max(40%, min(100%, 22rem))"
         open={isOpen}
         onClose={() => setIsOpen(false)}
       >

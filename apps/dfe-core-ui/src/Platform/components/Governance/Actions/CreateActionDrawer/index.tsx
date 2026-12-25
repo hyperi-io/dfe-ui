@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  sentForReviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { Form } from '@/core/components/Form';
 import { FormNotification } from '@/core/components/FormNotification';
@@ -53,9 +59,17 @@ export const CreateActionDrawer = ({ trigger }: CreateActionDrawerProps) => {
     isPending,
     error,
   } = useCreateGovernanceAction({
-    onSuccess: ({ name }) => {
+    onSuccess: (response) => {
+      const { name } = response;
       setOpen(false);
       form.resetFields();
+      if (awaitsReview(response)) {
+        announceAwaitingReview(notification, sentForReviewTitle(name), {
+          detail: REVIEW_DETAIL.governanceCreate,
+          review: response,
+        });
+        return;
+      }
       notification.success({
         title: `Action ${name} created successfully`,
         placement: 'bottomLeft',

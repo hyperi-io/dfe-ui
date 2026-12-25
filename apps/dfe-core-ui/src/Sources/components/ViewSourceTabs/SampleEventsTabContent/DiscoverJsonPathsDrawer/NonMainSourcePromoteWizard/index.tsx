@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
 import { TJsonPathsResponse } from '@/Sources/hooks/useFetchJsonPaths/types';
 import { TPromoteFieldResponse } from '@/Sources/hooks/usePromoteFields/types';
@@ -26,18 +32,29 @@ export const NonMainSourcePromoteWizard = ({
     useState<TPromoteFieldResponse | null>(null);
   const [jsonPaths, setJsonPaths] = useState<TJsonPathsResponse | null>(null);
 
-  const handleSuccess = useCallback(() => {
-    setActiveTab('discover');
-    setCanPromote(false);
-    setPromoteTestResponse(null);
-    setJsonPaths(null);
-    notification.success({
-      title: 'Fields promoted successfully',
-      placement: 'bottomLeft',
-    });
+  const handleSuccess = useCallback(
+    (response: TPromoteFieldResponse) => {
+      setActiveTab('discover');
+      setCanPromote(false);
+      setPromoteTestResponse(null);
+      setJsonPaths(null);
+      if (awaitsReview(response)) {
+        announceAwaitingReview(
+          notification,
+          reviewTitle(String(selectedSourceName)),
+          { detail: REVIEW_DETAIL.fieldPromote, review: response },
+        );
+      } else {
+        notification.success({
+          title: 'Fields promoted successfully',
+          placement: 'bottomLeft',
+        });
+      }
 
-    onSuccess?.();
-  }, [onSuccess, notification]);
+      onSuccess?.();
+    },
+    [onSuccess, notification, selectedSourceName],
+  );
 
   useEffect(() => {
     onChange?.(!!promoteTestResponse);

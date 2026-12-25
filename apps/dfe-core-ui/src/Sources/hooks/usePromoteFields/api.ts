@@ -5,4 +5,4 @@ import { API_CONFIG } from '@/core/config/api/endpoints';
 export const promoteFieldsPath = API_CONFIG.schemas.promoteField;
 export const promoteFields = (
   options: DfeClientRequestOptions<typeof promoteFieldsPath, 'post'>,
-) => apiClient.post(promoteFieldsPath, options);
+) => apiClient.writeReviewable(promoteFieldsPath, 'post', options);

@@ -6,4 +6,4 @@ export const createSchemaVersionPath = API_CONFIG.schemas.schemaVersions;
 
 export const createSchemaVersion = (
   options: DfeClientRequestOptions<typeof createSchemaVersionPath, 'post'>,
-) => apiClient.post(createSchemaVersionPath, options);
+) => apiClient.writeReviewable(createSchemaVersionPath, 'post', options);

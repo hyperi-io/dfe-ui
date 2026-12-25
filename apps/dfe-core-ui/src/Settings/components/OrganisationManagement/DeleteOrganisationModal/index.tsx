@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { ConfirmTarget } from '@/core/components/ConfirmTarget';
 import { useDeleteOrganisation } from '@/Settings/hooks/organisations/useDeleteOrganisation';
 
@@ -26,10 +27,12 @@ export const DeleteOrganisationModal = ({
   const grant = useRef<string>(undefined);
   const { mutate, isPending, error, reset } = useDeleteOrganisation({
     reauth: () => grant.current,
-    onSuccess: () => {
+    onSuccess: (response) => {
       grant.current = undefined;
       onSuccess?.();
       setOpen(false);
+      // The held notice says the organisation is deleted, and two would overlap.
+      if (response && awaitsReview(response)) return;
       notification.success({
         title: (
           <>

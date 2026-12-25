@@ -202,7 +202,7 @@ export const FileSetPanel = ({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-foreground/60 dark:text-dark-foreground/60 text-sm">
           {`Read from ${fileSet.directory_setting || 'the app defaults'}. Accepts ${fileSet.suffixes.join(', ')}.`}
@@ -232,8 +232,9 @@ export const FileSetPanel = ({
         </div>
       </div>
 
-      <div className="flex gap-4">
-        <ul className="flex w-56 shrink-0 flex-col gap-1">
+      {/* Side by side needs room for both, or the editor has no width. */}
+      <div className="flex flex-col gap-4 @lg:flex-row">
+        <ul className="flex w-full flex-col gap-1 @lg:w-56 @lg:shrink-0">
           {(files ?? []).map((entry) => {
             const link = linkFor(entry.name);
             return (

@@ -6,4 +6,4 @@ export const updateSchemaPath = API_CONFIG.schemas.schema;
 
 export const updateSchema = (
   options: DfeClientRequestOptions<typeof updateSchemaPath, 'patch'>,
-) => apiClient.patch(updateSchemaPath, options);
+) => apiClient.writeReviewable(updateSchemaPath, 'patch', options);

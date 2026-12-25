@@ -46,10 +46,17 @@ const GATED = [
 // Routes under accounts that change the caller's own account, which needs no grant.
 const OWN_ACCOUNT = ['me', 'reset-password'];
 
+// An organisation needs a grant to change or delete it, not to create one or write beneath it.
+const ORGANISATION = /^\/api\/v1\/orgs\/([^/]+)$/;
+
 /** The kind and target a write to *path* needs a re-auth grant for, or undefined when it needs none. */
 const grantFor = (method: string, path: string, body: unknown) => {
   if (method === 'GET') return undefined;
   const bare = path.split('?')[0] ?? '';
+  const organisation = ORGANISATION.exec(bare)?.[1];
+  if (organisation) {
+    return { kind: 'org', target: decodeURIComponent(organisation) };
+  }
   const gated = GATED.find(
     ({ prefix }) => bare === prefix || bare.startsWith(`${prefix}/`),
   );

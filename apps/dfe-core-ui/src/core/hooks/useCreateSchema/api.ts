@@ -6,4 +6,4 @@ export const createSchemaPath = API_CONFIG.schemas.schema;
 
 export const createSchema = (
   options: DfeClientRequestOptions<typeof createSchemaPath, 'post'>,
-) => apiClient.post(createSchemaPath, options);
+) => apiClient.writeReviewable(createSchemaPath, 'post', options);

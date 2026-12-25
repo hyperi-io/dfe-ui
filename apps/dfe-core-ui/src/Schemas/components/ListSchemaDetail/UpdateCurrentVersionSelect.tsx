@@ -1,3 +1,10 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
+import { App } from 'antd';
 import { InlineEditSelect } from '@/core/components/Table/InlineEditSelect';
 import { useUpdateSchema } from '@/Schemas/hooks/useUpdateSchema';
 import { TMetaSchemaUpdateResponse } from '@/Schemas/hooks/useUpdateSchema/types';
@@ -16,6 +23,7 @@ export const UpdateCurrentVersionSelect = ({
   onSuccess,
   editable = true,
 }: UpdateCurrentVersionSelectProps) => {
+  const { notification } = App.useApp();
   const {
     mutate: updateSchema,
     error,
@@ -23,6 +31,14 @@ export const UpdateCurrentVersionSelect = ({
     reset,
   } = useUpdateSchema({
     onSuccess: (values) => {
+      // The control shows the stored value, which a held change leaves as it was.
+      if (awaitsReview(values)) {
+        announceAwaitingReview(notification, reviewTitle(path), {
+          detail: REVIEW_DETAIL.schemaUpdate,
+          review: values,
+        });
+        return;
+      }
       onSuccess?.(values);
     },
   });
