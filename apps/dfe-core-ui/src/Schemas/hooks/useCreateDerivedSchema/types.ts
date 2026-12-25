@@ -1,3 +1,4 @@
+import type { ReviewFields } from '@/core/config/api/client.types';
 import { DerivedSelectEntry } from '@/Schemas/components/DerivedSchemaFieldPicker/DerivedSchemaFieldPicker.helpers';
 
 /** One version of a derived schema: the metadata plus the ordered column selection. */
@@ -25,7 +26,7 @@ export type TCreateDerivedSchemaRequest = {
   versions: Record<string, TDerivedSchemaVersion>;
 };
 
-export type TCreateDerivedSchemaResponse = {
+export type TCreateDerivedSchemaResponse = ReviewFields & {
   path: string;
   current: string;
   base: string;

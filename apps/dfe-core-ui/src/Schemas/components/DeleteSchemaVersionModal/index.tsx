@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -30,8 +36,16 @@ export const DeleteSchemaVersionModal = ({
     isPending: isDeletingSchema,
     error,
   } = useDeleteSchemaVersion({
-    onSuccess: () => {
+    onSuccess: (response) => {
       setOpen(false);
+      if (response && awaitsReview(response)) {
+        announceAwaitingReview(
+          notification,
+          reviewTitle(`${schemaPath} ${version}`),
+          { detail: REVIEW_DETAIL.schemaVersionDelete, review: response },
+        );
+        return;
+      }
       notification.success({
         title: 'Schema version deleted successfully',
         description: `${schemaPath} - ${version} has been deleted successfully`,

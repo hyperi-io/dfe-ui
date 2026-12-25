@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Form } from '@/core/components/Form';
 
 import { FormNotification } from '@/core/components/FormNotification';
@@ -15,7 +21,7 @@ import {
 } from '@/core/validationSchemas/CreateSchemaForm/utils';
 import { useCloneSchema } from '@/Schemas/hooks/useCloneSchema';
 import { IconCopy } from '@repo/dfe-icons';
-import { Button, Input, Select } from 'antd';
+import { App, Button, Input, Select } from 'antd';
 import { useState } from 'react';
 import z from 'zod';
 
@@ -47,6 +53,7 @@ export const CloneSchemaModal = ({
   const [open, setOpen] = useState(false);
 
   const { setSelectedSchema } = useListSchemasContext();
+  const { notification } = App.useApp();
 
   const version = Form.useWatch('version', form);
 
@@ -65,6 +72,15 @@ export const CloneSchemaModal = ({
     schema_path: schemaFullName,
     version,
     onSuccess: (response) => {
+      if (awaitsReview(response)) {
+        setOpen(false);
+        const made = response.path ?? schema.name;
+        announceAwaitingReview(notification, reviewTitle(made), {
+          detail: REVIEW_DETAIL.schemaCreate,
+          review: response,
+        });
+        return;
+      }
       setSelectedSchema({
         schema_path: response.path ?? '',
         schema_version: response.current,

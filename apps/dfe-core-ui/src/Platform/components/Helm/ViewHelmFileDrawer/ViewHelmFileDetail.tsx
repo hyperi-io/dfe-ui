@@ -4,7 +4,7 @@ import { useFetchHelmFileVariables } from '@/Platform/hooks/helm/useFetchHelmFil
 import { Spin } from 'antd';
 import { Fragment } from 'react/jsx-runtime';
 
-const dataListTermStyle = 'text-foreground/50 dark:text-foreground/50';
+const dataListTermStyle = 'text-foreground/50 dark:text-dark-foreground/50';
 
 export const ViewHelmFileDetail = ({ name }: { name: string }) => {
   const { data, isLoading, error } = useFetchHelmFileVariables({ name });
@@ -33,7 +33,7 @@ export const ViewHelmFileDetail = ({ name }: { name: string }) => {
           <ul className="flex flex-col gap-2">
             {data.map((object: Record<string, unknown>, index: number) => (
               <li
-                className="relative border rounded-md p-2 border-foreground/10 dark:border-foreground/10"
+                className="relative border rounded-md p-2 pr-10 border-foreground/10 dark:border-foreground/10"
                 key={`object-${index}`}
               >
                 <DeleteVariableModal
@@ -46,7 +46,7 @@ export const ViewHelmFileDetail = ({ name }: { name: string }) => {
                   {Object.entries(object).map(([key, value]) => (
                     <Fragment key={key}>
                       <dt className={dataListTermStyle}>{key}</dt>
-                      <dd>
+                      <dd className="min-w-0 break-words">
                         {typeof value === 'string' ? (
                           value
                         ) : (

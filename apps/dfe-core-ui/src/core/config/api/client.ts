@@ -323,7 +323,7 @@ export function createApiClient(config: ApiClientConfig) {
      */
     async writeReviewable<
       Path extends keyof paths,
-      Method extends 'post' | 'put' | 'delete',
+      Method extends 'post' | 'put' | 'patch' | 'delete',
     >(
       path: Path,
       method: Method,

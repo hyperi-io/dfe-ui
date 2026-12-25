@@ -1,3 +1,10 @@
+import {
+  AwaitingReviewNote,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
+import { NotificationCard } from '@/core/components/NotificationCard';
 import { CreateSchemaForm } from '@/core/components/CreateSchemaForm';
 import { useCreateSchema } from '@/core/hooks/useCreateSchema';
 import { transformFormDataToRequestBody } from '@/core/hooks/useCreateSchema/useCreateSchema.helpers';
@@ -15,7 +22,7 @@ import { ListSchemasProvider } from '@/core/contexts/ListSchemasContext';
 import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { TJsonPathsResponse } from '@/Sources/hooks/useFetchJsonPaths/types';
 import { App } from 'antd';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 interface CreateSchemaProps {
   jsonPaths: {
@@ -32,6 +39,7 @@ export const CreateSchemaBase = ({
   className,
 }: CreateSchemaProps) => {
   const { notification } = App.useApp();
+  const [held, setHeld] = useState<TCreateSchemaResponse>();
   const {
     isReviewing,
     buttonLabel,
@@ -56,6 +64,11 @@ export const CreateSchemaBase = ({
   const { mutate: createSchema, isPending: isCreatingSchema } = useCreateSchema(
     {
       onSuccess: (response) => {
+        // The wizard can't build a source on a schema that is not on main.
+        if (awaitsReview(response)) {
+          setHeld(response);
+          return;
+        }
         notification.success({
           title: `${response.path} created successfully`,
           placement: 'bottomLeft',
@@ -72,6 +85,22 @@ export const CreateSchemaBase = ({
     const { requestBody } = transformFormDataToRequestBody(values);
     createSchema(requestBody);
   };
+
+  if (held) {
+    return (
+      <NotificationCard
+        className={className}
+        type="warning"
+        title={reviewTitle(held.path ?? 'The new schema')}
+        description={
+          <AwaitingReviewNote
+            detail={REVIEW_DETAIL.schemaCreate}
+            review={held}
+          />
+        }
+      />
+    );
+  }
 
   return (
     <div className={className}>

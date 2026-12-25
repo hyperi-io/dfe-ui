@@ -1,10 +1,15 @@
+import {
+  announceAwaitingReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { Table } from '@/core/components/Table';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useApplyDefaults } from '@/Platform/hooks/system/useApplyDefaults';
 import { TApplyDefaultsResponse } from '@/Platform/hooks/system/useApplyDefaults/types';
 import { TDefaultsDriftSourceItem } from '@/Platform/hooks/system/useFetchInifniteDefaultDriftSources/types';
-import { Button, Spin, Tag } from 'antd';
+import { App, Button, Spin, Tag } from 'antd';
 import { type RefObject, useState } from 'react';
 import { ValueMove } from '@/core/components/ValueMove';
 
@@ -52,6 +57,7 @@ export const ConfigDriftTab = ({
   isFetchingNextPage?: boolean;
 }) => {
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const { notification } = App.useApp();
 
   const {
     mutate: applyDefaults,
@@ -60,6 +66,13 @@ export const ConfigDriftTab = ({
   } = useApplyDefaults({
     onSuccess: (response) => {
       setSelectedSources([]);
+      const held = response.awaiting_review ?? [];
+      if (held.length > 0) {
+        announceAwaitingReview(notification, reviewTitle(...held), {
+          detail: REVIEW_DETAIL.defaultsApply,
+          review: response,
+        });
+      }
       onSuccess?.(response);
     },
   });

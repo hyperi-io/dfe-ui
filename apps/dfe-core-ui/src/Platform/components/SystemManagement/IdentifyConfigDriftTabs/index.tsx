@@ -89,7 +89,11 @@ export const IdentifyConfigDriftTabs = ({
       nextAppliedSources,
       nextUnchangedSources,
     );
-    setAppliedSuccessMessage(message);
+    // With every source held nothing was applied, so no count is claimed.
+    const applied = nextAppliedSources.length + nextUnchangedSources.length;
+    setAppliedSuccessMessage(
+      applied === 0 && sources.awaiting_review?.length ? '' : message,
+    );
     if (nextAppliedSources.length >= 1) {
       setCurrentStep('build-deploy');
     }

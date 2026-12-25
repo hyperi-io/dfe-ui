@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 
 import { CreateSchemaForm } from '@/core/components/CreateSchemaForm';
@@ -15,7 +21,7 @@ import { useCreateSchemaVersion } from '@/Schemas/hooks/useCreateSchemaVersion';
 import { useFetchInfiniteFilteredSchemaDetailColumns } from '@/Schemas/hooks/useFetchInfiniteSchemaDetailColumns';
 import { TMetaSchemaDetailResponse } from '@/Schemas/hooks/useFetchInfiniteSchemaDetailColumns/types';
 import { IconLock, IconPlus } from '@repo/dfe-icons';
-import { Alert, Button, notification, Spin } from 'antd';
+import { Alert, App, Button, Spin } from 'antd';
 import { useMemo, useState } from 'react';
 import {
   metaSchemaDetailToCreateVersionFormInitialValues,
@@ -48,7 +54,7 @@ export const CreateSchemaVersionDrawerBase = ({
     setFormErrorMessage,
   } = useCreateSchemaReviewContext();
 
-  const [api, notificationContextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -60,16 +66,24 @@ export const CreateSchemaVersionDrawerBase = ({
 
   const { mutate: createSchemaVersion, isPending: isCreatingSchemaVersion } =
     useCreateSchemaVersion({
-      onSuccess: ({ current }) => {
+      onSuccess: (response) => {
+        handleClose();
+        // A held version is not on main, so the selection stays where it was.
+        if (awaitsReview(response)) {
+          announceAwaitingReview(notification, reviewTitle(response.path), {
+            detail: REVIEW_DETAIL.schemaVersionCreate,
+            review: response,
+          });
+          return;
+        }
         setSelectedSchema({
           schema_path: selectedSchemaPath ?? '',
-          schema_version: current,
+          schema_version: response.current,
         });
-        api.success({
+        notification.success({
           title: 'Schema created successfully',
           placement: 'bottomLeft',
         });
-        handleClose();
       },
       onError: (error) => {
         setFormErrorMessage(getApiErrorSummary(error));
@@ -130,7 +144,6 @@ export const CreateSchemaVersionDrawerBase = ({
 
   return (
     <>
-      {notificationContextHolder}
       <RbacProtected action={RbacProtected.rbacActions.schema_write}>
         <RbacProtected.Unrestricted>
           <Button

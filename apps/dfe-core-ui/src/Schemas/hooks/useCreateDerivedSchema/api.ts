@@ -21,8 +21,9 @@ type CreateDerivedSchemaOptions = {
  * and comes out when the generated types carry `base` and `select`.
  */
 export const createDerivedSchema = (options: CreateDerivedSchemaOptions) =>
-  apiClient.post(
+  apiClient.writeReviewable(
     createDerivedSchemaPath,
+    'post',
     options as unknown as DfeClientRequestOptions<
       typeof createDerivedSchemaPath,
       'post'

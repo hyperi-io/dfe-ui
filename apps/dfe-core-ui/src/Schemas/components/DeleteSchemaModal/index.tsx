@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -5,7 +11,7 @@ import { Tooltip } from '@/core/components/Tooltip';
 import { useListSchemasContext } from '@/core/contexts/ListSchemasContext';
 import { useDeleteSchema } from '@/Schemas/hooks/useDeleteSchema';
 import { IconTrash } from '@repo/dfe-icons';
-import { Button } from 'antd';
+import { App, Button } from 'antd';
 import { useState } from 'react';
 
 interface DeleteSchemaModalProps {
@@ -20,14 +26,23 @@ export const DeleteSchemaModal = ({
   const [open, setOpen] = useState(false);
 
   const { setSelectedSchema, selectedSchemaPath } = useListSchemasContext();
+  const { notification } = App.useApp();
 
   const {
     mutate: deleteSchemaMutation,
     isPending: isDeletingSchema,
     error,
   } = useDeleteSchema({
-    onSuccess: () => {
+    onSuccess: (response) => {
       setOpen(false);
+      // Main still carries the schema, so it stays listed and selected.
+      if (response && awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(schemaPath), {
+          detail: REVIEW_DETAIL.schemaDelete,
+          review: response,
+        });
+        return;
+      }
       onSuccess?.(schemaPath);
       if (selectedSchemaPath === schemaPath) {
         setSelectedSchema({

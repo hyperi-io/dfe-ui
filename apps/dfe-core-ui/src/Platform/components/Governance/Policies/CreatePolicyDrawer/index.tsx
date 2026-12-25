@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { Form } from '@/core/components/Form';
 import { FormNotification } from '@/core/components/FormNotification';
@@ -40,9 +46,17 @@ export const CreatePolicyDrawer = ({ trigger }: CreatePolicyDrawerProps) => {
     isPending,
     error,
   } = useCreateGovernancePolicy({
-    onSuccess: ({ name }) => {
+    onSuccess: (response) => {
+      const { name } = response;
       setOpen(false);
       form.resetFields();
+      if (awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(name), {
+          detail: REVIEW_DETAIL.governanceCreate,
+          review: response,
+        });
+        return;
+      }
       notification.success({
         title: `Policy ${name} created successfully`,
         placement: 'bottomLeft',

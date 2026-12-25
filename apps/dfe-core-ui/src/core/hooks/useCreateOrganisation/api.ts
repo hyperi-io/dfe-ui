@@ -6,4 +6,4 @@ export const createOrganisationPath = API_CONFIG.orgs.default;
 
 export const createOrganisation = (
   options: DfeClientRequestOptions<typeof createOrganisationPath, 'post'>,
-) => apiClient.post(createOrganisationPath, options);
+) => apiClient.writeReviewable(createOrganisationPath, 'post', options);
