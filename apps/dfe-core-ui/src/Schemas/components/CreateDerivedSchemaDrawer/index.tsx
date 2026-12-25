@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  sentForReviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { getApiErrorSummary } from '@/core/config/api/client';
@@ -6,7 +12,7 @@ import { TCreateDerivedSchemaResponse } from '@/Schemas/hooks/useCreateDerivedSc
 import { transformFormDataToRequestBody } from '@/Schemas/hooks/useCreateDerivedSchema/useCreateDerivedSchema.helpers';
 import { CreateDerivedSchemaFormData } from '@/Schemas/validationSchemas/CreateDerivedSchemaForm.schema';
 import { IconPlus } from '@repo/dfe-icons';
-import { Button, notification } from 'antd';
+import { App, Button } from 'antd';
 import { useState } from 'react';
 import { CreateDerivedSchemaForm } from './CreateDerivedSchemaForm';
 
@@ -30,7 +36,7 @@ export const CreateDerivedSchemaDrawer = ({
     typeof getApiErrorSummary
   > | null>(null);
 
-  const [api, notificationContextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -40,11 +46,22 @@ export const CreateDerivedSchemaDrawer = ({
 
   const { mutate: createDerivedSchema, isPending } = useCreateDerivedSchema({
     onSuccess: (response) => {
-      api.success({
+      handleClose();
+      if (awaitsReview(response)) {
+        announceAwaitingReview(
+          notification,
+          sentForReviewTitle(response.path),
+          {
+            detail: REVIEW_DETAIL.schemaCreate,
+            review: response,
+          },
+        );
+        return;
+      }
+      notification.success({
         title: 'Derived schema created successfully',
         placement: 'bottomLeft',
       });
-      handleClose();
       onSuccess?.(response);
     },
     onError: (error) => {
@@ -58,7 +75,6 @@ export const CreateDerivedSchemaDrawer = ({
 
   return (
     <>
-      {notificationContextHolder}
       <RbacProtected action={RbacProtected.rbacActions.schema_write}>
         <RbacProtected.Unrestricted>
           <Button

@@ -6,4 +6,4 @@ export const governancePolicyPath = API_CONFIG.governance.adminPolicies;
 
 export const createGovernancePolicyApi = (
   options: DfeClientRequestOptions<typeof governancePolicyPath, 'post'>,
-) => apiClient.post(governancePolicyPath, options);
+) => apiClient.writeReviewable(governancePolicyPath, 'post', options);

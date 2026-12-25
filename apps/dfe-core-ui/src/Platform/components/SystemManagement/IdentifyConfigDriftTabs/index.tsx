@@ -34,7 +34,7 @@ const formatNotificationCardTitleAndDescription = (step: CurrentStep) => {
       return {
         title: 'Config Drift Identified',
         description:
-          'Apply pins the defaults on each selected source, so later default changes stop moving it. TTL and missing header columns reach the deployed table straight away, and an engine change needs a table rebuild.',
+          'Apply pins the defaults on each selected source, so later default changes stop moving it. TTL and missing header columns reach the deployed table straight away unless the change waits for review, and an engine change needs a table rebuild.',
       };
   }
 };
@@ -89,7 +89,11 @@ export const IdentifyConfigDriftTabs = ({
       nextAppliedSources,
       nextUnchangedSources,
     );
-    setAppliedSuccessMessage(message);
+    // With every source held nothing was applied, so no count is claimed.
+    const applied = nextAppliedSources.length + nextUnchangedSources.length;
+    setAppliedSuccessMessage(
+      applied === 0 && sources.awaiting_review?.length ? '' : message,
+    );
     if (nextAppliedSources.length >= 1) {
       setCurrentStep('build-deploy');
     }

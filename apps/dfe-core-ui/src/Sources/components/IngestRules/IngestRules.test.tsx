@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { IngestProcedures } from '@/Sources/components/IngestProcedures';
 import { DeploymentCompatibility } from './DeploymentCompatibility';
 import { server } from './IngestRules.mocks';
 import { RuleOrder } from './RuleOrder';
@@ -224,4 +225,62 @@ describe('DeploymentCompatibility', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
   });
+});
+
+describe('an ingest write held for review', () => {
+  const PR = 'https://github.com/acme/deploy/pull/7';
+  const held = {
+    dry_run: false,
+    apps_synced: [],
+    restart_required: [],
+    review_required: true,
+    pr_url: PR,
+  };
+
+  it.each([
+    {
+      write: 'rule order',
+      element: <IngestProcedures />,
+      presses: [
+        ['button', 'Move okta up'],
+        ['button', 'Save order'],
+      ],
+      title: 'The order change is waiting for review',
+      saved: 'Order saved',
+    },
+    {
+      write: 'compatibility binding',
+      element: <DeploymentCompatibility />,
+      presses: [
+        ['switch', 'Bind Elastic Agent and Beats'],
+        ['button', 'Save profiles'],
+      ],
+      title: 'The profiles change is waiting for review',
+      saved: 'Profiles saved',
+    },
+  ])(
+    'says a $write is waiting and not saved',
+    async ({ element, presses, title, saved }) => {
+      const user = userEvent.setup();
+      server.use(
+        http.post('/api/v1/ingest/rules/order', () =>
+          HttpResponse.json({ ...held, target: '_source', blocks: [] }),
+        ),
+        http.put('/api/v1/ingest/compat', () =>
+          HttpResponse.json({ ...held, profiles: [] }),
+        ),
+      );
+      render(element, { wrapper });
+
+      for (const [role, name] of presses) {
+        await user.click(await screen.findByRole(role, { name }));
+      }
+
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Open the review request' }),
+      ).toHaveAttribute('href', PR);
+      expect(screen.queryByText(saved)).toBeNull();
+    },
+  );
 });

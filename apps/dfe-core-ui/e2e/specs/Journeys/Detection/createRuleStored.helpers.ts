@@ -16,6 +16,7 @@ export type StoredRule = {
   source_table: string;
   where_clause: string;
   original_sql: string;
+  warnings?: string[] | null;
 };
 
 export const storedRule = (name: string) =>

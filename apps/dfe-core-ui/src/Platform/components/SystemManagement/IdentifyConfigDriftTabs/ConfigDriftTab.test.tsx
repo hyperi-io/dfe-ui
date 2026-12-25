@@ -17,6 +17,7 @@ import {
   vi,
 } from 'vitest';
 import { createRef } from 'react';
+import { IdentifyConfigDriftTabs } from '.';
 import { asShown, ConfigDriftTab } from './ConfigDriftTab';
 
 class MockIntersectionObserver {
@@ -186,5 +187,60 @@ describe('ApplyDefaultsContent', () => {
 
     await screen.findByRole('row', { name: /custom_source/ });
     expect(loadMoreRef.current).toBeInstanceOf(HTMLDivElement);
+  });
+});
+
+describe('applying defaults held for review', () => {
+  const PR = 'https://github.com/acme/deploy/pull/7';
+
+  test.each([
+    {
+      outcome: 'every source held',
+      updated: [] as string[],
+      held: ['custom_source'],
+      title: 'custom_source is waiting for review',
+      count: null,
+    },
+    {
+      outcome: 'some sources held',
+      updated: ['custom_source'],
+      held: ['second_source', 'third_source'],
+      title: 'second_source, third_source are waiting for review',
+      count: 'Applied 1 defaults and 0 unchanged',
+    },
+  ])('names them with $outcome', async ({ updated, held, title, count }) => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(API_CONFIG_MOCKS.system.applyDefaults.mockedUrl, () =>
+        HttpResponse.json({
+          updated: updated.map((source) => ({ source, version: '1.0.0' })),
+          unchanged: [],
+          awaiting_review: held,
+          live: [],
+          review_required: true,
+          pr_url: PR,
+        }),
+      ),
+    );
+    render(<IdentifyConfigDriftTabs />, { wrapper });
+    expect(
+      await screen.findByText(
+        /straight away unless the change waits for review/,
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(
+      (await screen.findAllByRole('checkbox')).at(-1) as HTMLElement,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Update Configurations' }),
+    );
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open the review request' }),
+    ).toHaveAttribute('href', PR);
+    if (count) expect(screen.getByText(count)).toBeInTheDocument();
+    else expect(screen.queryByText(/^Applied/)).toBeNull();
   });
 });

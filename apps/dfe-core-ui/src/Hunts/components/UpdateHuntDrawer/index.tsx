@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import {
@@ -12,7 +18,7 @@ import {
   transformHuntFormDataToUpdateRequest,
 } from '@/Hunts/utils/transformHuntData/transformHuntDetailToFormData';
 import { IconEdit } from '@repo/dfe-icons';
-import { Button, ButtonProps, notification } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useMemo, useState } from 'react';
 
 interface UpdateHuntDrawerProps {
@@ -31,7 +37,7 @@ export const UpdateHuntDrawer = ({
   onSuccess,
 }: UpdateHuntDrawerProps) => {
   const title = 'Edit Hunt';
-  const [api, contextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const initialValues = useMemo(
@@ -58,8 +64,16 @@ export const UpdateHuntDrawer = ({
     onSuccess: (response) => {
       setIsDrawerVisible(false);
       onClose?.();
+      if (awaitsReview(response)) {
+        announceAwaitingReview(
+          notification,
+          reviewTitle(response.display_name || response.name),
+          { detail: REVIEW_DETAIL.huntUpdate, review: response },
+        );
+        return;
+      }
       onSuccess?.(response);
-      api.success({
+      notification.success({
         title: `Hunt ${response.display_name || response.name} updated successfully`,
         placement: 'bottomLeft',
       });
@@ -72,7 +86,6 @@ export const UpdateHuntDrawer = ({
 
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.hunt_write}>
         <RbacProtected.Unrestricted>
           {trigger ? (

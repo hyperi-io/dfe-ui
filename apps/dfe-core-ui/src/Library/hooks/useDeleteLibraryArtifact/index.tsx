@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteLibraryArtifactApi } from './api';
@@ -20,6 +21,11 @@ export const useDeleteLibraryArtifact = ({
   const { data, mutate, isPending, error } = useMutation({
     mutationFn: () => deleteLibraryArtifactApi({ pathParams: { artifact } }),
     onSuccess: (values) => {
+      // A held delete leaves the artefact and everything it answers in place.
+      if (awaitsReview(values)) {
+        onSuccess?.(values);
+        return;
+      }
       // The deleted artefact's own detail, versions and usage calls would
       // 404, so drop them and refetch only the list.
       [

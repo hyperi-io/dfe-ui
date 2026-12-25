@@ -19,6 +19,9 @@ export const adminPassword = (): string => {
   return password;
 };
 
+/** The account the journeys and fixtures act as. A stack with no e2e seed names its own in E2E_USER. */
+export const suiteUser = (): string => process.env.E2E_USER || 'initial_user';
+
 // A fresh deployment's admin must replace its issued password at first login,
 // and every spec that signs the admin in after that uses this one.
 export const newAdminPassword = (): string => {

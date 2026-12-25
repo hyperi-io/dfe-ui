@@ -39,6 +39,7 @@ export const RuleDetailActionMenu = ({
 
   return (
     <ActionsMenu
+      closeOnSelect
       placement="left"
       classNames={{
         menu: 'w-48 p-0',

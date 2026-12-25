@@ -6,4 +6,4 @@ export const deleteSchemaVersionPath = API_CONFIG.schemas.schemaVersionsVersion;
 
 export const deleteSchemaVersion = (
   options: DfeClientRequestOptions<typeof deleteSchemaVersionPath, 'delete'>,
-) => apiClient.delete(deleteSchemaVersionPath, options);
+) => apiClient.writeReviewable(deleteSchemaVersionPath, 'delete', options);

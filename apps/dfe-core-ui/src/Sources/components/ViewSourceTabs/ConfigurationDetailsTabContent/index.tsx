@@ -18,6 +18,7 @@ import { describeMatch, TSourceMatch } from '@/Sources/utils/sourceMatch';
 import { stringifyFetcherConfig } from '@/Sources/utils/transformSourceData/helpers';
 import { IconCircleCheck, IconCircleX, IconLink } from '@repo/dfe-icons';
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { ViewDetailsModal } from './ViewDetailsModal';
 
 const dataListTermStyle =
@@ -32,6 +33,15 @@ const pairedListStyle = cn(
 const EmptyData = () => (
   <span className="text-foreground/40 dark:text-dark-foreground/40">None</span>
 );
+
+/** A path that wraps after a separator before it wraps inside a word. */
+const BreakablePath = ({ path }: { path: string }) =>
+  path.split(/(?<=[/_-])/).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
 
 /** How a group joins its parts, worded as the source editor's header reads. */
 const groupHeading = (match: TSourceMatch) => {
@@ -319,9 +329,16 @@ export const ConfigurationDetailsTabContent = ({
           <dl className={pairedListStyle}>
             <dt className={dataListTermStyle}>Engine:</dt>
             <dd>{transform?.engine ? transform?.engine : <EmptyData />}</dd>
-            <dt className={dataListTermStyle}>Config File:</dt>
-            <dd>
-              {transform?.config_file ? transform?.config_file : <EmptyData />}
+            {/* A path gets a line to itself, half a pane is too narrow for one. */}
+            <dt className={cn(dataListTermStyle, '@2xl:col-start-1')}>
+              Config File:
+            </dt>
+            <dd className="@2xl:col-span-3">
+              {transform?.config_file ? (
+                <BreakablePath path={transform.config_file} />
+              ) : (
+                <EmptyData />
+              )}
             </dd>
             <dt className={dataListTermStyle}>Env:</dt>
             <dd>

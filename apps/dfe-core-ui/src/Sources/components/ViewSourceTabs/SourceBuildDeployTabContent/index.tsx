@@ -1,3 +1,9 @@
+import {
+  AwaitingReviewNote,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { FormNotification } from '@/core/components/FormNotification';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { cn } from '@/core/utils/style';
@@ -39,6 +45,9 @@ export const SourceBuildDeployTabContent = ({
     resetBuildSource();
   }, [source_name, source_version, resetBuildSource]);
 
+  const held =
+    deployResult && awaitsReview(deployResult) ? deployResult : undefined;
+
   return (
     <div className={cn('pr-4 flex flex-col gap-4', className)}>
       {!buildResult && (
@@ -73,22 +82,35 @@ export const SourceBuildDeployTabContent = ({
 
       {buildResult && (
         <NotificationCard
-          title={deployResult ? 'View Deployed Source' : 'Deploy Source'}
+          title={
+            held
+              ? reviewTitle(source_name)
+              : deployResult
+                ? 'View Deployed Source'
+                : 'Deploy Source'
+          }
           type="action"
           description={
-            <p>
-              {deployResult ? (
-                'View generated DDL and views of deployed source'
-              ) : (
-                <span>
-                  Deploy{' '}
-                  <span className="font-semibold">
-                    {source_name}@{source_version}
-                  </span>{' '}
-                  to Clickhouse table
-                </span>
-              )}
-            </p>
+            held ? (
+              <AwaitingReviewNote
+                detail={REVIEW_DETAIL.sourceDeploy}
+                review={held}
+              />
+            ) : (
+              <p>
+                {deployResult ? (
+                  'View generated DDL and views of deployed source'
+                ) : (
+                  <span>
+                    Deploy{' '}
+                    <span className="font-semibold">
+                      {source_name}@{source_version}
+                    </span>{' '}
+                    to Clickhouse table
+                  </span>
+                )}
+              </p>
+            )
           }
           action={
             <>

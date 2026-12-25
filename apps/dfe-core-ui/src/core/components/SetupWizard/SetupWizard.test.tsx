@@ -122,6 +122,16 @@ describe('SetupWizard', () => {
     expect(mockReplace).toHaveBeenCalledWith('/setup/configureSource');
   });
 
+  test('the user step says why Next is not ready yet', () => {
+    stepParamRef.current = 'configureUser';
+    renderWelcome('configureOrganisation');
+
+    expect(screen.getByRole('button', { name: /Next/ })).toBeDisabled();
+    expect(
+      screen.getByText(/Setup needs one before you can continue/),
+    ).toBeInTheDocument();
+  });
+
   describe('Create Account', () => {
     beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
     afterEach(() => server.resetHandlers());

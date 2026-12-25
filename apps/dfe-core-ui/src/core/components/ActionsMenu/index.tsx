@@ -1,7 +1,12 @@
 import { cn } from '@/core/utils/style';
 import { IconMenu2, IconX } from '@repo/dfe-icons';
 import { Button } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import {
+  type MouseEvent as ReactMouseEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 interface ActionsMenuProps {
   children: React.ReactNode;
@@ -12,6 +17,8 @@ interface ActionsMenuProps {
   };
   placement?: 'bottom-right' | 'left';
   destroyOnHidden?: boolean;
+  /** For a menu of actions: pressing one closes it. */
+  closeOnSelect?: boolean;
 }
 
 const getPlacementStyles = (placement: ActionsMenuProps['placement']) => {
@@ -28,7 +35,8 @@ const getPlacementStyles = (placement: ActionsMenuProps['placement']) => {
  * @param children - The children to render in the menu.
  * @param classNames - The class names to apply to the menu.
  * @param placement - The placement of the menu.
- * @param destroyOnHidden - Whether to destroy the menu when it is hidden. Caveat: If you are using a modal or drawer to open the menu, you should set this to true.
+ * @param destroyOnHidden - Whether to destroy the menu when it is hidden. Leave it off where the menu holds a dialog, which would be destroyed with it.
+ * @param closeOnSelect - Whether pressing a button in the menu closes it.
  * @returns A button that opens the menu when clicked.
  */
 
@@ -37,9 +45,11 @@ export const ActionsMenu = ({
   classNames,
   placement = 'bottom-right',
   destroyOnHidden = false,
+  closeOnSelect = false,
 }: ActionsMenuProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isMenuOpen) {
@@ -54,9 +64,39 @@ export const ActionsMenu = ({
       setIsMenuOpen(false);
     };
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (menuRef.current?.contains(document.activeElement)) {
+        triggerRef.current?.focus();
+      }
+      setIsMenuOpen(false);
+    };
+
     document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isMenuOpen]);
+
+  const handleSelect = ({
+    target,
+    currentTarget,
+  }: ReactMouseEvent<HTMLDivElement>) => {
+    // A dialog's clicks bubble here through its portal, from outside this panel's DOM.
+    if (!(target instanceof Element) || !currentTarget.contains(target)) {
+      return;
+    }
+    if (!target.closest('button')) {
+      return;
+    }
+    // Focused first, so the dialog hands focus back to the trigger and not to a hidden button.
+    triggerRef.current?.focus();
+    setIsMenuOpen(false);
+  };
 
   return (
     <div
@@ -64,6 +104,7 @@ export const ActionsMenu = ({
       ref={menuRef}
     >
       <Button
+        ref={triggerRef}
         type="default"
         // Icon-only, so the name has to be given: without it the menu holding
         // Edit, Clone and Delete announces as "button" and has no locator.
@@ -86,6 +127,7 @@ export const ActionsMenu = ({
             !isMenuOpen && !destroyOnHidden && 'hidden',
             classNames?.menu,
           )}
+          onClick={closeOnSelect ? handleSelect : undefined}
         >
           {children}
         </div>

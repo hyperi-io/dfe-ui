@@ -1,4 +1,9 @@
 import { AceEditor } from '@/core/components/AceEditor';
+import {
+  AwaitingReviewNote,
+  awaitsReview,
+  REVIEW_DETAIL,
+} from '@/core/components/AwaitingReview';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { SimpleCollapse } from '@/core/components/SimpleCollapse';
 import { TSourceDeployResponse } from '@/Sources/hooks/useDeploySource/types';
@@ -19,6 +24,7 @@ export const DeployedSourceDetails = ({
   error: Error | null;
 }) => {
   const noData = !data && !isPending && !error;
+  const held = data && awaitsReview(data) ? data : undefined;
 
   const {
     source_name,
@@ -40,7 +46,19 @@ export const DeployedSourceDetails = ({
           <Spin /> <span className="sr-only">Deploying source</span>
         </>
       )}
-      {data && (
+      {held && (
+        <NotificationCard
+          title="Waiting for review"
+          type="warning"
+          description={
+            <AwaitingReviewNote
+              detail={REVIEW_DETAIL.sourceDeploy}
+              review={held}
+            />
+          }
+        />
+      )}
+      {data && !held && (
         <NotificationCard
           title={
             applied ? (

@@ -1,4 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { Drawer } from '@/core/components/Drawer';
+import { Form } from '@/core/components/Form';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App, ConfigProvider } from 'antd';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { announceAwaitingReview, AwaitingReviewNote, awaitsReview } from '.';
 
@@ -77,7 +82,7 @@ describe('AwaitingReviewNote', () => {
 
 describe('announceAwaitingReview', () => {
   it('opens one notification that stays until it is closed', () => {
-    const api = { info: vi.fn() };
+    const api = { info: vi.fn(), destroy: vi.fn() };
 
     announceAwaitingReview(api as never, 'Source awaiting review', {
       detail: 'd',
@@ -92,5 +97,131 @@ describe('announceAwaitingReview', () => {
         duration: 0,
       }),
     );
+  });
+});
+
+// jsdom never ends an animation, so a closing notice would stay in the page.
+const renderStill = (children: ReactNode) =>
+  render(
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <App>
+        <WriteThenOpen>{children}</WriteThenOpen>
+      </App>
+    </ConfigProvider>,
+  );
+
+const writeThenOpen = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: 'Write' }));
+  expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Open' }));
+};
+
+const closeDrawer = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+  );
+
+const TwoForms = () => {
+  const [second, setSecond] = useState(true);
+
+  return (
+    <>
+      <Form>
+        <button type="button" onClick={() => setSecond(false)}>
+          Drop the second
+        </button>
+      </Form>
+      {second && (
+        <Form>
+          <button type="submit">Save second</button>
+        </Form>
+      )}
+    </>
+  );
+};
+
+const WriteThenOpen = ({ children }: { children: ReactNode }) => {
+  const { notification } = App.useApp();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          notification.success({ title: 'Saved', duration: 0 });
+          announceAwaitingReview(notification, 'A hunt waits', {
+            detail: 'd',
+            review: { pr_url: 'https://github.com/acme/deploy/pull/7' },
+          });
+        }}
+      >
+        Write
+      </button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <Drawer title="Edit Hunt" open={open} onClose={() => setOpen(false)}>
+        {children}
+      </Drawer>
+    </>
+  );
+};
+
+describe('a held notice and a drawer', () => {
+  it.each([
+    {
+      holds: 'a form',
+      content: (
+        <Form>
+          <button type="submit">Save hunt</button>
+        </Form>
+      ),
+      inside: 'Save hunt',
+      notices: 0,
+    },
+    {
+      holds: 'no form',
+      content: <button type="button">Copy</button>,
+      inside: 'Copy',
+      notices: 1,
+    },
+  ])(
+    'leaves $notices once a drawer with $holds opens, and the other toasts',
+    async ({ content, inside, notices }) => {
+      const user = userEvent.setup();
+      renderStill(content);
+      await writeThenOpen(user);
+      await screen.findByRole('button', { name: inside });
+
+      await waitFor(() =>
+        expect(screen.queryAllByText('A hunt waits')).toHaveLength(notices),
+      );
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+
+      await closeDrawer(user);
+
+      expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
+      expect(screen.getAllByText('A hunt waits')).toHaveLength(1);
+      expect(
+        screen.getByRole('link', { name: 'Open the review request' }),
+      ).toHaveAttribute('href', 'https://github.com/acme/deploy/pull/7');
+    },
+  );
+
+  it('keeps a notice aside while any form in the drawer is open', async () => {
+    const user = userEvent.setup();
+    renderStill(<TwoForms />);
+    await writeThenOpen(user);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Drop the second' }),
+    );
+
+    expect(screen.queryByText('A hunt waits')).not.toBeInTheDocument();
+
+    await closeDrawer(user);
+
+    expect(await screen.findByText('A hunt waits')).toBeInTheDocument();
   });
 });

@@ -17,7 +17,7 @@ export const useDeleteAppFile = ({
   instance: string;
   setName: string;
   etag?: string | null;
-  onSuccess?: (values: TDeleteAppFileResponse) => void;
+  onSuccess?: (values: TDeleteAppFileResponse, filename: string) => void;
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
@@ -27,11 +27,11 @@ export const useDeleteAppFile = ({
         pathParams: { service, instance, set_name: setName, filename },
         headerParams: { 'If-Match': etag },
       }),
-    onSuccess: (values) => {
+    onSuccess: (values, filename) => {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.apps.file({ service, instance, setName }),
       });
-      onSuccess?.(values);
+      onSuccess?.(values, filename);
     },
     onError: (error) => {
       onError?.(error);

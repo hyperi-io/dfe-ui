@@ -6,4 +6,4 @@ export const createHuntPath = API_CONFIG.hunts.default;
 
 export const createHunt = (
   options?: DfeClientRequestOptions<typeof createHuntPath, 'post'>,
-) => apiClient.post(createHuntPath, options);
+) => apiClient.writeReviewable(createHuntPath, 'post', options);

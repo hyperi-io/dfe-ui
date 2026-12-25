@@ -13,10 +13,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   createContext,
-  startTransition,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -129,6 +127,12 @@ const DEFAULT_SOURCE_LIST_RESPONSE: TSourceListResponse = {
 /** The version every source is created at. Used only when the list does not carry the selected source. */
 const INITIAL_SOURCE_VERSION = '1.0.0';
 
+const sourceNameIn = (params: URLSearchParams) =>
+  params.get('source_name') || 'main';
+
+const sourceVersionIn = (params: URLSearchParams) =>
+  params.get('source_version') || null;
+
 const ListSourcesContext = createContext<ListSourcesContextValue | null>(null);
 
 export interface ListSourcesProviderProps {
@@ -141,9 +145,21 @@ export const ListSourcesProvider = ({
   defaultFilters = {},
 }: ListSourcesProviderProps) => {
   const queryClient = useQueryClient();
-  const [selectedSourceName, setSelectedSourceName] = useState<string>('main');
-  const [urlSourceVersion, setUrlSourceVersion] = useState<string | null>(null);
   const searchParams = useSearchParams();
+  // The URL is read while rendering: one render on `main` and the detail tabs drop a linked `tab`.
+  const urlQuery = searchParams.toString();
+  const [appliedQuery, setAppliedQuery] = useState(urlQuery);
+  const [selectedSourceName, setSelectedSourceName] = useState(() =>
+    sourceNameIn(searchParams),
+  );
+  const [urlSourceVersion, setUrlSourceVersion] = useState(() =>
+    sourceVersionIn(searchParams),
+  );
+  if (appliedQuery !== urlQuery) {
+    setAppliedQuery(urlQuery);
+    setSelectedSourceName(sourceNameIn(searchParams));
+    setUrlSourceVersion(sourceVersionIn(searchParams));
+  }
   const router = useRouter();
   const pathname = usePathname();
 
@@ -153,19 +169,6 @@ export const ListSourcesProvider = ({
       ? urlFilters
       : { ...defaultFilters, ...urlFilters };
   }, [searchParams, defaultFilters]);
-
-  useEffect(() => {
-    const source_name = searchParams.get('source_name');
-    const source_version = searchParams.get('source_version');
-    startTransition(() => {
-      setSelectedSourceName(
-        source_name && source_name !== '' ? source_name : 'main',
-      );
-      setUrlSourceVersion(
-        source_version && source_version !== '' ? source_version : null,
-      );
-    });
-  }, [searchParams]);
 
   const isDefaultSelection = !searchParams.get('source_name');
 

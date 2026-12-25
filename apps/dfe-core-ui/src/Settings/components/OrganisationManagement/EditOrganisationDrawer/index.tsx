@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import {
   CreateUpdateOrganisationForm,
@@ -34,12 +35,15 @@ export const EditOrganisationDrawer = ({
   } = useUpdateOrganisation({
     org_name: organisation.name,
     reauth: reauth.grant,
-    onSuccess: () => {
+    onSuccess: (updated) => {
       reauth.drop();
-      api.success({
-        title: 'Organisation updated successfully',
-        placement: 'bottomLeft',
-      });
+      // The held notice says the organisation is saved, and two would overlap.
+      if (!awaitsReview(updated)) {
+        api.success({
+          title: 'Organisation updated successfully',
+          placement: 'bottomLeft',
+        });
+      }
       close();
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.org({ name: organisation.name }),
