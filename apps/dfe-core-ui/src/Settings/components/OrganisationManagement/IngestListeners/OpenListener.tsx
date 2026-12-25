@@ -5,9 +5,12 @@ import { ReauthPanel } from '@/core/components/ReauthPanel';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import { useOpenIngestListener } from '@/Settings/hooks/ingestListeners';
-import { TIngestListenerName } from '@/Settings/hooks/ingestListeners/types';
+import {
+  TIngestListenerName,
+  TOpenedListener,
+} from '@/Settings/hooks/ingestListeners/types';
 import { App, Button } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const REAUTH_TARGET = 'ingest_listeners';
 
@@ -16,14 +19,20 @@ export const OpenListener = ({
   listener,
   label,
   canOpen,
+  onOpened,
+  onDone,
 }: {
   listener: TIngestListenerName;
   label: string;
   /** Offers the button. A dialog already open stays, so a refusal outlives the row changing under it. */
   canOpen: boolean;
+  onOpened: (opened: TOpenedListener) => void;
+  /** The dialog has gone after an opening, and with it the button that would take focus back. */
+  onDone: () => void;
 }) => {
   const [open, setOpen] = useState(false);
   const { notification } = App.useApp();
+  const opened = useRef(false);
   const reauth = useReauthGrant(REAUTH_TARGET, 'setting');
   const check = useOpenIngestListener({
     listener,
@@ -34,15 +43,12 @@ export const OpenListener = ({
     listener,
     dryRun: false,
     reauth: reauth.grant,
-    onSuccess: (appsSyncError) => {
+    onSuccess: (result) => {
+      opened.current = true;
+      onOpened(result);
       close();
-      if (appsSyncError) {
-        notification.warning({
-          title: `${label} listener opened, but the apps were not updated`,
-          description: appsSyncError,
-          placement: 'bottomLeft',
-        });
-      } else {
+      // Anything short of applied stays on the row, not in a toast.
+      if (!result.apps_sync_error && !result.restart_required?.length) {
         notification.success({
           title: `${label} listener opened`,
           placement: 'bottomLeft',
@@ -64,10 +70,13 @@ export const OpenListener = ({
   const confirming = check.isSuccess && !expired;
 
   const consequence = (
-    <p>
-      Once open, the {label} listener accepts senders that send no token, and
-      their records go to the default organisation.
-    </p>
+    <>
+      <p>
+        Anyone your network rules let reach this listener can send data without
+        a token. It goes to the default organisation.
+      </p>
+      <p>To close it again, add an ingest credential for this listener.</p>
+    </>
   );
 
   const trigger = (disabled: boolean) => (
@@ -91,6 +100,11 @@ export const OpenListener = ({
           open={open}
           destroyOnHidden
           onCancel={close}
+          afterClose={() => {
+            if (!opened.current) return;
+            opened.current = false;
+            onDone();
+          }}
           footer={null}
         >
           {confirming ? (
@@ -100,7 +114,10 @@ export const OpenListener = ({
                 <FormNotification type="error" text={apply.error.message} />
               )}
               <div className="flex justify-end gap-2">
-                <Button onClick={close}>Cancel</Button>
+                {/* The password button has gone, and a second Enter must not open. */}
+                <Button autoFocus onClick={close}>
+                  Cancel
+                </Button>
                 <Button
                   danger
                   type="primary"

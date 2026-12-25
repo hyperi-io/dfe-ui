@@ -4,7 +4,7 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { TIngestListener } from '@/Settings/hooks/ingestListeners/types';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { App } from 'antd';
+import { App, ConfigProvider } from 'antd';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -68,9 +68,12 @@ const draw = () => {
   const { wrapper: Wrapper } = buildTestWrapper().withReactQuery().withTheme();
   return render(
     <Wrapper>
-      <App>
-        <IngestListeners />
-      </App>
+      {/* A closing dialog only finishes, and hands focus on, with motion off. */}
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <IngestListeners />
+        </App>
+      </ConfigProvider>
     </Wrapper>,
   );
 };
@@ -99,8 +102,8 @@ const givePassword = async (user: UserEvent) => {
 describe('IngestListeners', () => {
   test.each([
     ['HTTP', 'Closed', '0 ingest credentials', 'rejected until it is opened'],
-    ['gRPC', 'Closed', '2 ingest credentials', 'needs a token'],
-    ['OTLP', 'Open', '0 ingest credentials', 'send no token'],
+    ['gRPC', 'Token required', '2 ingest credentials', 'needs a token'],
+    ['OTLP', 'Open', '0 ingest credentials', 'send no token.*add an ingest'],
   ])('says %s is %s', async (label, state, count, why) => {
     draw();
 
@@ -177,6 +180,16 @@ describe('IngestListeners', () => {
       name: 'Open listener',
     });
     expect(sent).toEqual([{ dryRun: 'true', reauth: 'reauth-grant' }]);
+    expect(
+      screen.getByText(/Anyone your network rules let reach this listener/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/add an ingest credential for this listener/, {
+        selector: '.ant-modal p',
+      }),
+    ).toBeInTheDocument();
+    // Focus stays in the dialog, on the answer that writes nothing.
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
 
     await user.click(confirm);
     expect(await screen.findByText('HTTP listener opened')).toBeInTheDocument();
@@ -186,6 +199,11 @@ describe('IngestListeners', () => {
       expect(
         requests.filter((path) => path.endsWith('/listeners')),
       ).toHaveLength(2),
+    );
+    await waitFor(async () =>
+      expect(
+        await screen.findByRole('listitem', { name: 'HTTP listener' }),
+      ).toHaveFocus(),
     );
   });
 
@@ -240,24 +258,47 @@ describe('IngestListeners', () => {
     ).toBeInTheDocument();
   });
 
-  test('says when the listener opened but the apps were not updated', async () => {
-    server.use(
-      listenerOpen.post.success({ appsSyncError: 'The deploy repo is busy' }),
-    );
-    const user = userEvent.setup();
-    draw();
-    await givePassword(user);
-    await user.click(
-      await screen.findByRole('button', { name: 'Open listener' }),
-    );
+  test.each([
+    [
+      'the apps were not updated',
+      { appsSyncError: 'The deploy repo is busy' },
+      'Open, apps not updated',
+      ['The deploy repo is busy', /save retries it/],
+    ],
+    [
+      'an app needs a restart',
+      { restartRequired: ['docker compose restart dfe-receiver'] },
+      'Open, restart needed',
+      ['docker compose restart dfe-receiver', /need a restart to read it/],
+    ],
+  ])(
+    'does not call it plain open where %s',
+    async (_case, answer, tag, shown) => {
+      const user = userEvent.setup();
+      draw();
+      await givePassword(user);
+      // The list is read again after the write, and reports the listener open.
+      server.use(
+        listenerOpen.post.success(answer),
+        listeners.get.success({
+          listeners: [listener({ token_required: false })],
+        }),
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Open listener' }),
+      );
 
-    expect(
-      await screen.findByText(
-        'HTTP listener opened, but the apps were not updated',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText('The deploy repo is busy')).toBeInTheDocument();
-  });
+      const listed = await row('HTTP');
+      expect(await listed.findByText(tag)).toBeInTheDocument();
+      expect(listed.queryByText('Open')).not.toBeInTheDocument();
+      for (const text of shown) {
+        expect(listed.getByText(text)).toBeInTheDocument();
+      }
+      expect(
+        screen.queryByText('HTTP listener opened'),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   test('keeps the password prompt for a wrong password', async () => {
     server.use(API_CONFIG_MOCKS.auth.reauth.post.error());

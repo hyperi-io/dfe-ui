@@ -136,7 +136,11 @@ export const ingest = {
     post: {
       success: ({
         appsSyncError = null,
-      }: { appsSyncError?: string | null } = {}) =>
+        restartRequired = [],
+      }: {
+        appsSyncError?: string | null;
+        restartRequired?: string[];
+      } = {}) =>
         http.post(LISTENER_OPEN_PATH, ({ request, params }) => {
           const dryRun =
             new URL(request.url).searchParams.get('dry_run') === 'true';
@@ -145,6 +149,7 @@ export const ingest = {
             dry_run: dryRun,
             apps_synced: [],
             apps_sync_error: dryRun ? null : appsSyncError,
+            restart_required: dryRun ? [] : restartRequired,
           });
         }),
       error: ({

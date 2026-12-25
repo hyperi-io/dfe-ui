@@ -3,7 +3,7 @@ import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { TIngestListenerName } from './types';
+import { TIngestListenerName, TOpenedListener } from './types';
 
 /** The receiver listeners that take a bearer token, and which of them require one. */
 export const useFetchIngestListeners = ({
@@ -28,7 +28,7 @@ export const useOpenIngestListener = ({
   listener: TIngestListenerName;
   dryRun: boolean;
   reauth: () => string | undefined;
-  onSuccess?: (appsSyncError: string | null | undefined) => void;
+  onSuccess?: (opened: TOpenedListener) => void;
 }) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -39,7 +39,7 @@ export const useOpenIngestListener = ({
         queryParams: { dry_run: dryRun },
         headerParams: { [REAUTH_HEADER]: reauth() },
       }),
-    onSuccess: (opened) => onSuccess?.(opened.apps_sync_error),
+    onSuccess: (opened) => onSuccess?.(opened),
     // A refusal means the list on screen is out of date, so it is read again.
     onSettled: (_data, error) => {
       if (error || !dryRun) {

@@ -1135,7 +1135,8 @@ export interface paths {
          *     ``If-None-Match: *`` creates it and answers 201 with the token, once.
          *     ``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its
          *     token, and answers 503, changing nothing, when it drops a listener the closed
-         *     list cannot record. A credential id is unique across every org, so creating one another org
+         *     list cannot record. Once the edit is stored it answers 200, and ``apps_sync_error``
+         *     says so where the bearer secrets were not rewritten. A credential id is unique across every org, so creating one another org
          *     holds answers 409 ``credential_id_taken``, as does the engine's own
          *     ``dfe-engine-synthetic-data``. A binding the receiver could not
          *     hold answers 422 ``invalid_binding`` with a field error for each problem. A write
@@ -1150,8 +1151,11 @@ export interface paths {
          *
          *     Its listeners stay closed. ``closed_listeners`` names those no credential lists now,
          *     and ``dry_run`` answers it without deleting. When the closed list cannot record them
-         *     the delete answers 503 and the token stays live. One another write got to first answers 412 where its ``If-Match`` no longer holds,
-         *     else 409 ``conflict``, and changes nothing.
+         *     the delete answers 503 and the token stays live. The token is revoked before the
+         *     credential goes, so any other 503 leaves the credential there to delete again. One
+         *     another write got to first answers 412 where its ``If-Match`` no longer holds, else
+         *     409 ``conflict``, and changes nothing. One changed after its token is off is kept and
+         *     answers 409, and one removed by then answers 404.
          */
         delete: operations["orgs.ingest-credentials.delete"];
         options?: never;
@@ -1173,9 +1177,11 @@ export interface paths {
          * @description Mint a new token for an ingest credential. The old one stops working and the binding stays.
          *
          *     The new token comes back in this response and never again. ``If-Match`` is
-         *     honoured when sent. A rotate the secrets backend refuses answers 503 and leaves the
-         *     old token working. One another write got to first answers 412 where its
-         *     ``If-Match`` no longer holds, else 409 ``conflict``, and changes nothing.
+         *     honoured when sent. A rotate the secrets backend refuses before the record holds the
+         *     new token answers 503 and leaves the old token working. One another write got to
+         *     first answers 412 where its ``If-Match`` no longer holds, else 409 ``conflict``, and
+         *     changes nothing. Once the record holds the new token the rotate answers 200 with it,
+         *     and ``apps_sync_error`` says so where the bearer secrets were not rewritten.
          */
         post: operations["orgs.ingest-credentials.rotate"];
         delete?: never;
@@ -7581,7 +7587,7 @@ export interface components {
             succeeded?: string[];
             /**
              * Awaiting Review
-             * @description Sources whose write went to a review branch: main still carries them as they were, so nothing else was done for them
+             * @description Sources whose write went to a review branch: main still carries them as they were, so nothing else was done for them. For a deploy, the sources whose task sends its record to review, and the task's result names the branch
              */
             awaiting_review?: string[];
             /**
@@ -10883,6 +10889,11 @@ export interface components {
              * @description Why the app overlays were not brought into step, if not
              */
             apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
         };
         /**
          * IngestCredentialResponse
@@ -11003,9 +11014,14 @@ export interface components {
             apps_synced?: string[];
             /**
              * Apps Sync Error
-             * @description Why the app overlays were not brought into step, if not
+             * @description Why the app overlays were not brought into step, or after an edit or a rotate the receiver's bearer secrets, if not
              */
             apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
         };
         /**
          * IngestListenerResponse
@@ -11075,6 +11091,11 @@ export interface components {
              * @description Why the app overlays were not brought into step, if not
              */
             apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
         };
         /**
          * InitialSetupState
