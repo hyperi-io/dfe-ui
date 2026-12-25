@@ -27,6 +27,10 @@ export const useDeleteOrganisation = ({
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.org(),
       });
+      // An organisation's credentials count against the listeners they list.
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.ingest.listeners(),
+      });
       onSuccess?.();
     },
     onError: (error) => {

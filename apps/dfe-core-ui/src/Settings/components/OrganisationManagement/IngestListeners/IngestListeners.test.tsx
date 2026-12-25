@@ -1,0 +1,282 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { TIngestListener } from '@/Settings/hooks/ingestListeners/types';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { App } from 'antd';
+import { setupServer } from 'msw/node';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
+import { IngestListeners } from '.';
+
+const rbac = vi.hoisted(() => ({ denied: [] as string[] }));
+vi.mock('@/core/components/RbacProtected/hooks/useRbac', () => ({
+  useRbac: ({ action }: { action: string }) => ({
+    isAuthorized: !rbac.denied.includes(action),
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
+const { listeners, listenerOpen } = API_CONFIG_MOCKS.ingest;
+/** Every read of the list and every open the console sent. */
+const requests: string[] = [];
+const sent: { dryRun: string | null; reauth: string | null }[] = [];
+
+const server = setupServer(
+  API_CONFIG_MOCKS.auth.me.get.success({
+    mockedResponse: ADMIN_MOCKED_RESPONSE,
+  }),
+  API_CONFIG_MOCKS.auth.reauth.post.success(),
+  listeners.get.success(),
+  listenerOpen.post.success(),
+);
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' });
+  server.events.on('request:start', ({ request }) => {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/v1/ingest/')) {
+      requests.push(url.pathname);
+    }
+    if (url.pathname.endsWith('/open')) {
+      sent.push({
+        dryRun: url.searchParams.get('dry_run'),
+        reauth: request.headers.get('X-DFE-Reauth'),
+      });
+    }
+  });
+});
+beforeEach(() => {
+  rbac.denied = [];
+  requests.length = 0;
+  sent.length = 0;
+});
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+const draw = () => {
+  const { wrapper: Wrapper } = buildTestWrapper().withReactQuery().withTheme();
+  return render(
+    <Wrapper>
+      <App>
+        <IngestListeners />
+      </App>
+    </Wrapper>,
+  );
+};
+
+const row = async (label: string) =>
+  within(await screen.findByRole('listitem', { name: `${label} listener` }));
+
+const listener = (
+  overrides: Partial<TIngestListener> = {},
+): TIngestListener => ({
+  name: 'http',
+  token_required: true,
+  credential_count: 0,
+  closed_reason: null,
+  ...overrides,
+});
+
+const givePassword = async (user: UserEvent) => {
+  await user.click(
+    await screen.findByRole('button', { name: 'Open the HTTP listener' }),
+  );
+  await user.type(await screen.findByLabelText('Your password'), 'pw');
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+};
+
+describe('IngestListeners', () => {
+  test.each([
+    ['HTTP', 'Closed', '0 ingest credentials', 'rejected until it is opened'],
+    ['gRPC', 'Closed', '2 ingest credentials', 'needs a token'],
+    ['OTLP', 'Open', '0 ingest credentials', 'send no token'],
+  ])('says %s is %s', async (label, state, count, why) => {
+    draw();
+
+    const listed = await row(label);
+    expect(listed.getByText(state)).toBeInTheDocument();
+    expect(listed.getByText(count)).toBeInTheDocument();
+    expect(listed.getByText(new RegExp(why))).toBeInTheDocument();
+    expect(listed.queryAllByRole('button')).toHaveLength(
+      label === 'HTTP' ? 1 : 0,
+    );
+  });
+
+  test('says an unreadable list cannot be read, and offers no Open', async () => {
+    server.use(
+      listeners.get.success({
+        listeners: [
+          listener({ closed_reason: 'The list cannot be read, fix the file' }),
+        ],
+      }),
+    );
+    draw();
+
+    expect(
+      await screen.findByText('The list cannot be read, fix the file'),
+    ).toBeInTheDocument();
+    const listed = await row('HTTP');
+    expect(listed.getByText('Closed')).toBeInTheDocument();
+    expect(listed.queryByText('Open')).not.toBeInTheDocument();
+    expect(listed.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  test('draws nothing for a session the engine refuses the list', async () => {
+    server.use(listeners.get.error({ status: 403 }));
+    draw();
+
+    await waitFor(() => expect(requests).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('Ingest listeners')).not.toBeInTheDocument();
+  });
+
+  test('says when the list could not be fetched', async () => {
+    server.use(listeners.get.error({ status: 500 }));
+    draw();
+
+    expect(
+      await screen.findByText('Error fetching listeners'),
+    ).toBeInTheDocument();
+  });
+
+  test('asks for nothing without organisation read', async () => {
+    rbac.denied = ['org:read'];
+    draw();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requests).toEqual([]);
+    expect(screen.queryByText('Ingest listeners')).not.toBeInTheDocument();
+  });
+
+  test('disables Open without the permission to write credentials', async () => {
+    rbac.denied = ['org:ingest_credentials:write'];
+    draw();
+
+    expect(
+      await screen.findByRole('button', { name: 'Open the HTTP listener' }),
+    ).toBeDisabled();
+  });
+
+  test('opens after the password, the dry run and a confirmation', async () => {
+    const user = userEvent.setup();
+    draw();
+    await givePassword(user);
+
+    const confirm = await screen.findByRole('button', {
+      name: 'Open listener',
+    });
+    expect(sent).toEqual([{ dryRun: 'true', reauth: 'reauth-grant' }]);
+
+    await user.click(confirm);
+    expect(await screen.findByText('HTTP listener opened')).toBeInTheDocument();
+    expect(sent[1]).toEqual({ dryRun: 'false', reauth: 'reauth-grant' });
+    // The list is read again once it is written.
+    await waitFor(() =>
+      expect(
+        requests.filter((path) => path.endsWith('/listeners')),
+      ).toHaveLength(2),
+    );
+  });
+
+  test('keeps the refusal up when the row changes under it, and writes nothing', async () => {
+    const user = userEvent.setup();
+    draw();
+    await user.click(
+      await screen.findByRole('button', { name: 'Open the HTTP listener' }),
+    );
+    // A credential lands after the list was read, so the re-read row has no Open.
+    server.use(
+      listenerOpen.post.error(),
+      listeners.get.success({
+        listeners: [listener({ credential_count: 1 })],
+      }),
+    );
+    await user.type(await screen.findByLabelText('Your password'), 'pw');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('1 ingest credential')).toBeInTheDocument();
+    expect(
+      screen.getByText(/listed by ingest credential 'edge'/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Open listener' }),
+    ).not.toBeInTheDocument();
+    expect(sent.map((call) => call.dryRun)).toEqual(['true']);
+  });
+
+  test('asks for the password again when the grant has expired', async () => {
+    const user = userEvent.setup();
+    draw();
+    await givePassword(user);
+    const confirm = await screen.findByRole('button', {
+      name: 'Open listener',
+    });
+    server.use(
+      listenerOpen.post.error({
+        status: 403,
+        body: {
+          title: 'Forbidden',
+          code: 'reauth_required',
+          detail: 'Re-enter your password to make this change',
+        },
+      }),
+    );
+    await user.click(confirm);
+
+    expect(await screen.findByLabelText('Your password')).toBeInTheDocument();
+    expect(
+      screen.getByText('Re-enter your password to make this change'),
+    ).toBeInTheDocument();
+  });
+
+  test('says when the listener opened but the apps were not updated', async () => {
+    server.use(
+      listenerOpen.post.success({ appsSyncError: 'The deploy repo is busy' }),
+    );
+    const user = userEvent.setup();
+    draw();
+    await givePassword(user);
+    await user.click(
+      await screen.findByRole('button', { name: 'Open listener' }),
+    );
+
+    expect(
+      await screen.findByText(
+        'HTTP listener opened, but the apps were not updated',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('The deploy repo is busy')).toBeInTheDocument();
+  });
+
+  test('keeps the password prompt for a wrong password', async () => {
+    server.use(API_CONFIG_MOCKS.auth.reauth.post.error());
+    const user = userEvent.setup();
+    draw();
+    await givePassword(user);
+
+    expect(await screen.findByText('Invalid password')).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  test('cancelling writes nothing', async () => {
+    const user = userEvent.setup();
+    draw();
+    await givePassword(user);
+    await screen.findByRole('button', { name: 'Open listener' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(sent.map((call) => call.dryRun)).toEqual(['true']);
+    expect(screen.queryByText('HTTP listener opened')).not.toBeInTheDocument();
+  });
+});

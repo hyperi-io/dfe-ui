@@ -10,6 +10,7 @@ import { useFetchInfiniteFilteredOrganisations } from '@/core/hooks/useFetchInfi
 import { useFetchYourOrganisation } from '@/core/hooks/useFetchYourOrganisation';
 import { useShowMore } from '@/Settings/hooks/useShowMore';
 import { CreateOrganisationDrawer } from '@/Settings/components/OrganisationManagement/CreateOrganisationDrawer';
+import { IngestListeners } from '@/Settings/components/OrganisationManagement/IngestListeners';
 import { IconInfoCircle } from '@repo/dfe-icons';
 import { Input, Spin } from 'antd';
 import { useState } from 'react';
@@ -126,6 +127,7 @@ export const OrganisationManagement = () => {
             </RbacProtected.Restricted>
           </RbacProtected>
         </SectionCard>
+        <IngestListeners />
         {/* <SectionCard
         className="mb-0"
         title={

@@ -1,3 +1,4 @@
+import { TIngestListener } from '@/Settings/hooks/ingestListeners/types';
 import { TCompatBinding } from '@/Sources/hooks/useFetchCompat/types';
 import { TCompatProfileSummary } from '@/Sources/hooks/useFetchCompatProfiles/types';
 import { TRuleBlock } from '@/Sources/hooks/useFetchRuleBlocks/types';
@@ -82,7 +83,83 @@ const orderResponse = (blocks: TRuleBlock[]): TRuleOrderResponse => ({
   blocks,
 });
 
+const listener = (
+  name: TIngestListener['name'],
+  overrides: Partial<TIngestListener> = {},
+): TIngestListener => ({
+  name,
+  token_required: false,
+  credential_count: 0,
+  closed_reason: null,
+  ...overrides,
+});
+
+const MOCK_LISTENERS: TIngestListener[] = [
+  listener('http', { token_required: true }),
+  listener('grpc', { token_required: true, credential_count: 2 }),
+  listener('otlp'),
+  listener('splunk_hec'),
+  listener('prometheus_rw'),
+];
+
+const LISTENER_OPEN_PATH = '/api/v1/ingest/listeners/:listener/open';
+
 export const ingest = {
+  listeners: {
+    mockedUrl: '/api/v1/ingest/listeners',
+    get: {
+      success: ({
+        listeners = MOCK_LISTENERS,
+      }: { listeners?: TIngestListener[] } = {}) =>
+        http.get(ingest.listeners.mockedUrl, () =>
+          HttpResponse.json({
+            items: listeners,
+            next_page_token: null,
+            total_size: listeners.length,
+          }),
+        ),
+      error: ({ status = 500 }: { status?: number } = {}) =>
+        http.get(ingest.listeners.mockedUrl, () =>
+          HttpResponse.json(
+            {
+              title: 'Error',
+              code: status === 403 ? 'forbidden' : 'internal_error',
+              detail: 'The listeners could not be read',
+            },
+            { status },
+          ),
+        ),
+    },
+  },
+  listenerOpen: {
+    mockedUrl: '/api/v1/ingest/listeners/{listener}/open',
+    post: {
+      success: ({
+        appsSyncError = null,
+      }: { appsSyncError?: string | null } = {}) =>
+        http.post(LISTENER_OPEN_PATH, ({ request, params }) => {
+          const dryRun =
+            new URL(request.url).searchParams.get('dry_run') === 'true';
+          return HttpResponse.json({
+            ...listener(params.listener as TIngestListener['name']),
+            dry_run: dryRun,
+            apps_synced: [],
+            apps_sync_error: dryRun ? null : appsSyncError,
+          });
+        }),
+      error: ({
+        status = 409,
+        body = {
+          title: 'Error',
+          code: 'listener_in_use',
+          detail: "Listener 'http' is listed by ingest credential 'edge'",
+        },
+      }: { status?: number; body?: Record<string, unknown> } = {}) =>
+        http.post(LISTENER_OPEN_PATH, () =>
+          HttpResponse.json(body, { status }),
+        ),
+    },
+  },
   rules: {
     mockedUrl: '/api/v1/ingest/rules',
     get: {

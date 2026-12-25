@@ -1067,6 +1067,11 @@ export interface paths {
          *     written, which also repairs a hunt holding stale ones. A production+team posture
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says
          *     so. An org's name is its identity, so it cannot be changed here.
+         *
+         *     A disable first closes the listeners its ingest credentials list, and answers 503,
+         *     changing nothing, when the closed list cannot record them. A listener another write
+         *     adds after that check is confirmed last, so a 503 or 409 there says the org's hunts
+         *     were already changed.
          */
         put: operations["orgs.apply"];
         post?: never;
@@ -1080,7 +1085,10 @@ export interface paths {
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.
          *
          *     Your org cannot be deleted, nor can an org another org's ingest credential binds
-         *     or a fetched source names: each answers 409.
+         *     or a fetched source names: each answers 409. The listeners its ingest credentials
+         *     list are closed first, and the delete answers 503, changing nothing, when the closed
+         *     list cannot record them. A listener another write adds after that check is confirmed
+         *     last, so a 503 there says what was already changed.
          */
         delete: operations["orgs.delete"];
         options?: never;
@@ -1126,7 +1134,8 @@ export interface paths {
          *
          *     ``If-None-Match: *`` creates it and answers 201 with the token, once.
          *     ``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its
-         *     token. A credential id is unique across every org, so creating one another org
+         *     token, and answers 503, changing nothing, when it drops a listener the closed
+         *     list cannot record. A credential id is unique across every org, so creating one another org
          *     holds answers 409 ``credential_id_taken``, as does the engine's own
          *     ``dfe-engine-synthetic-data``. A binding the receiver could not
          *     hold answers 422 ``invalid_binding`` with a field error for each problem. A write
@@ -1139,7 +1148,9 @@ export interface paths {
          * Delete Ingest Credential
          * @description Delete an ingest credential. Its token stops working once the receiver rereads its secret.
          *
-         *     One another write got to first answers 412 where its ``If-Match`` no longer holds,
+         *     Its listeners stay closed. ``closed_listeners`` names those no credential lists now,
+         *     and ``dry_run`` answers it without deleting. When the closed list cannot record them
+         *     the delete answers 503 and the token stays live. One another write got to first answers 412 where its ``If-Match`` no longer holds,
          *     else 409 ``conflict``, and changes nothing.
          */
         delete: operations["orgs.ingest-credentials.delete"];
@@ -1511,7 +1522,8 @@ export interface paths {
          * @description Delete a source by name. Its fetcher instance, receiver rule and topics go with it.
          *
          *     Events still on those topics, sent but not loaded yet, are lost. The ClickHouse
-         *     table and its rows stay, but the all-sources dashboards stop counting them.
+         *     table and its rows stay. The all-sources dashboards stop counting them when the
+         *     source had its own table, and still count its rows in a shared one.
          *
          *     An engine-owned source -- the landing table's own -- is refused with 409
          *     ``conflict``, the same answer PUT and PATCH give.
@@ -1523,6 +1535,11 @@ export interface paths {
          *     A delete production+team sends to review answers ``review_required`` and
          *     touches nothing else: main still carries the source, so its topics, records and
          *     Search source stay until the branch is merged.
+         *
+         *     A stored source with a definition that no longer validates is deleted too. Its
+         *     topics stay, because only the definition says which are its own, and ``message``
+         *     says so. A file that is not a YAML mapping answers 409, because it could be an
+         *     engine-owned source.
          */
         delete: operations["sources.delete"];
         options?: never;
@@ -1852,6 +1869,49 @@ export interface paths {
         get: operations["ingest.compat-profiles.get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/listeners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ingest Listeners
+         * @description List the receiver's token listeners and which need one. Takes no filter or order_by.
+         */
+        get: operations["ingest.listeners.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/listeners/{listener}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Ingest Listener
+         * @description Let a listener take requests without a token again.
+         *
+         *     Only a listener no accepted ingest credential lists can be opened. A record it then
+         *     takes lands under the default tenant id. Opening an open listener changes nothing.
+         */
+        post: operations["ingest.listeners.open"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2251,6 +2311,12 @@ export interface paths {
          *     event, is refused with 422. RBAC: ``rule:write`` (data_analyst) --
          *     ``org_viewer`` has neither this grant nor the UI button.
          *     ``POST /rules/from-hyperdx/validate`` runs the same checks and writes nothing.
+         *
+         *     A create is safe to send again. Where a rule the caller may read already has this
+         *     saved-search name, table, condition, severity, hunt and source, that rule comes back
+         *     as it stands, with 201 and nothing written, and a warning that its alert volume was not
+         *     measured again. A difference in any of them makes a new rule. In production+team a rule
+         *     waiting on a review branch counts too, and ``X-DFE-Review-Required`` is set for it.
          */
         post: operations["rules.from-hyperdx"];
         delete?: never;
@@ -2430,6 +2496,9 @@ export interface paths {
          *     stored rule names no source and no hunt. A view that does not compile, or
          *     that matches every event, is refused with 422. RBAC: ``rule:write``
          *     (data_analyst) -- ``org_viewer`` has neither this grant nor the UI button.
+         *
+         *     A create sent again returns the rule the first one made, on main or in review,
+         *     with a warning that says so. No second rule is written.
          */
         post: operations["rules-v2.from-hyperdx"];
         delete?: never;
@@ -3116,10 +3185,13 @@ export interface paths {
         post?: never;
         /**
          * Delete Hunt
-         * @description Delete a hunt configuration.
+         * @description Delete a hunt configuration, and the alert destinations only it uses.
          *
          *     A production+team delete is routed to a review branch, so the runner keeps
          *     executing the hunt until that branch is merged. ``X-DFE-Review-Required`` says so.
+         *     Its destinations stay, because the hunt still alerts to them. Once it is gone,
+         *     only the destinations no other hunt names are left to remove, through
+         *     ``DELETE /alerts/destinations/{name}``.
          */
         delete: operations["hunts.delete"];
         options?: never;
@@ -4096,8 +4168,8 @@ export interface paths {
          * Create User
          * @description Provision a user. IdP-owned. Local password is randomised when omitted.
          *
-         *     A password the IdP does send is held to the same length floor as every other
-         *     password the API sets, and one under it is refused rather than replaced.
+         *     A password under the length floor every other route holds is treated as omitted,
+         *     because Okta sends a short placeholder even with password sync off.
          */
         post: operations["scim.v2.users.create"];
         delete?: never;
@@ -4120,7 +4192,7 @@ export interface paths {
         get: operations["scim.v2.users.get"];
         /**
          * Replace User
-         * @description Replace a user's writable attributes (SCIM PUT).
+         * @description Replace a user's writable attributes (SCIM PUT). One the body leaves out is cleared.
          */
         put: operations["scim.v2.users.apply"];
         post?: never;
@@ -4133,7 +4205,7 @@ export interface paths {
         head?: never;
         /**
          * Patch User
-         * @description Apply a PatchOp - primarily the ``active`` toggle IdPs use to deprovision.
+         * @description Apply a PatchOp to ``active``, ``userName``, ``externalId`` and ``emails``. Other attributes are ignored.
          */
         patch: operations["scim.v2.users.update"];
         trace?: never;
@@ -10787,6 +10859,32 @@ export interface components {
             sources?: components["schemas"]["HyperDXTeamSource"][];
         };
         /**
+         * IngestCredentialDeleteResponse
+         * @description What deleting a credential leaves behind.
+         */
+        IngestCredentialDeleteResponse: {
+            /**
+             * Closed Listeners
+             * @description The deleted credential's listeners that no accepted credential lists now. Each stays closed to operator tokens until an operator opens it
+             */
+            closed_listeners: ("http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw")[];
+            /**
+             * Dry Run
+             * @description Nothing was written: this is what the delete would do
+             */
+            dry_run: boolean;
+            /**
+             * Apps Synced
+             * @description The app overlays the delete rewrote
+             */
+            apps_synced?: string[];
+            /**
+             * Apps Sync Error
+             * @description Why the app overlays were not brought into step, if not
+             */
+            apps_sync_error?: string | null;
+        };
+        /**
          * IngestCredentialResponse
          * @description An ingest credential, never its token.
          */
@@ -10901,6 +10999,75 @@ export interface components {
             /**
              * Apps Synced
              * @description The app overlays the binding change rewrote
+             */
+            apps_synced?: string[];
+            /**
+             * Apps Sync Error
+             * @description Why the app overlays were not brought into step, if not
+             */
+            apps_sync_error?: string | null;
+        };
+        /**
+         * IngestListenerResponse
+         * @description A receiver listener that authenticates a bearer token.
+         */
+        IngestListenerResponse: {
+            /**
+             * Name
+             * @description The listener, by its transport label
+             * @enum {string}
+             */
+            name: "http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw";
+            /**
+             * Token Required
+             * @description A request without a valid token is refused with 401. True with a credential_count of 0 is a closed listener: no operator's token gets in, while the engine's own synthetic-data token still does on http
+             */
+            token_required: boolean;
+            /**
+             * Credential Count
+             * @description Accepted ingest credentials that list it, the engine's own not counted
+             */
+            credential_count: number;
+            /**
+             * Closed Reason
+             * @description Why every listener reads as closed, when the closed list cannot be read
+             */
+            closed_reason?: string | null;
+        };
+        /**
+         * IngestListenerWriteResponse
+         * @description The listener as opening it leaves it.
+         */
+        IngestListenerWriteResponse: {
+            /**
+             * Name
+             * @description The listener, by its transport label
+             * @enum {string}
+             */
+            name: "http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw";
+            /**
+             * Token Required
+             * @description A request without a valid token is refused with 401. True with a credential_count of 0 is a closed listener: no operator's token gets in, while the engine's own synthetic-data token still does on http
+             */
+            token_required: boolean;
+            /**
+             * Credential Count
+             * @description Accepted ingest credentials that list it, the engine's own not counted
+             */
+            credential_count: number;
+            /**
+             * Closed Reason
+             * @description Why every listener reads as closed, when the closed list cannot be read
+             */
+            closed_reason?: string | null;
+            /**
+             * Dry Run
+             * @description Nothing was written: this is what the write would do
+             */
+            dry_run: boolean;
+            /**
+             * Apps Synced
+             * @description The app overlays the change rewrote
              */
             apps_synced?: string[];
             /**
@@ -12427,6 +12594,15 @@ export interface components {
         Page_IngestCredentialResponse_: {
             /** Items */
             items: components["schemas"]["IngestCredentialResponse"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+            /** Total Size */
+            total_size?: number | null;
+        };
+        /** Page[IngestListenerResponse] */
+        Page_IngestListenerResponse_: {
+            /** Items */
+            items: components["schemas"]["IngestListenerResponse"][];
             /** Next Page Token */
             next_page_token?: string | null;
             /** Total Size */
@@ -23283,11 +23459,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["IngestCredentialDeleteResponse"];
+                };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
             401: {
@@ -25317,6 +25495,142 @@ export interface operations {
             };
             /** @description No such profile is stored */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "ingest.listeners.list": {
+        parameters: {
+            query?: {
+                /** @description Items per page: 0 means 50, above 1000 is cut to it */
+                page_size?: number;
+                /** @description The next_page_token of the previous page */
+                page_token?: string | null;
+                /** @description Items to skip, after page_token */
+                skip?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_IngestListenerResponse_"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "ingest.listeners.open": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description The grant POST /auth/reauth returned for this change */
+                "X-DFE-Reauth"?: string;
+            };
+            path: {
+                listener: "http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestListenerWriteResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description listener_in_use: an ingest credential still lists it */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
