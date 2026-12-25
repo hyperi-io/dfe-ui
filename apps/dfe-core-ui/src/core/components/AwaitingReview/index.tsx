@@ -93,8 +93,14 @@ export const huntsReviewTitle = (org: string) =>
 export const sentForReviewTitle = (name: string) =>
   `${name} was sent for review`;
 
-type Notice = Parameters<NotificationInstance['info']>[0];
-type Shown = { api: NotificationInstance; notice: Notice };
+type Notice = Parameters<NotificationInstance['open']>[0];
+type Shown = {
+  api: NotificationInstance;
+  notice: Notice;
+  /** Set on a notice kept under its own key, which the next one replaces. */
+  key?: string;
+  onClose?: () => void;
+};
 
 // The held notices on screen, so a drawer's form can move them out of its way.
 const onScreen = new Map<string, Shown>();
@@ -102,11 +108,41 @@ let setAside: Shown[] = [];
 let formsOpen = 0;
 let announced = 0;
 
-const show = ({ api, notice }: Shown) => {
+const show = (shown: Shown) => {
+  const { api, notice, onClose } = shown;
   announced += 1;
-  const key = `awaiting-review-${announced}`;
-  onScreen.set(key, { api, notice });
-  api.info({ ...notice, key, onClose: () => onScreen.delete(key) });
+  const key = shown.key ?? `awaiting-review-${announced}`;
+  const config = {
+    ...notice,
+    key,
+    // One taken down here has left the map first, so only a person's close counts.
+    onClose: () => {
+      if (onScreen.get(key) !== shown) return;
+      onScreen.delete(key);
+      onClose?.();
+    },
+  };
+  onScreen.set(key, shown);
+  if (shown.key) api.open(config);
+  else api.info(config);
+};
+
+/** Takes down the notice kept under `key`, set aside or on screen. */
+export const dropNotice = (key: string) => {
+  setAside = setAside.filter((held) => held.key !== key);
+  const up = onScreen.get(key);
+  onScreen.delete(key);
+  up?.api.destroy(key);
+};
+
+/** Puts up the one notice kept under its key. An open drawer form holds it back. */
+export const keepNotice = (shown: Shown & { key: string }) => {
+  if (formsOpen === 0) {
+    show(shown);
+    return;
+  }
+  dropNotice(shown.key);
+  setAside.push(shown);
 };
 
 /**

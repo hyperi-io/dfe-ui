@@ -7,12 +7,9 @@ import {
 import { App } from 'antd';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
-import {
-  isNotApplied,
-  NotApplied,
-} from '@/Settings/components/OrganisationManagement/NotApplied';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateOrganisation } from './api';
+import { reportNotApplied } from './reportNotApplied';
 import {
   TOrganisationUpdateRequestBody,
   TOrganisationUpdateResponse,
@@ -41,7 +38,7 @@ export const useUpdateOrganisation = ({
         pathParams: { name: org_name },
         headerParams: { [REAUTH_HEADER]: reauth?.() },
       }),
-    onSuccess: (data) => {
+    onSuccess: (data, sent) => {
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.default(),
       });
@@ -58,16 +55,16 @@ export const useUpdateOrganisation = ({
           review: data,
         });
       }
+      // Enable and disable send the switch without the organisation's IDs.
+      const switched = sent.enabled ? 'enabled' : 'disabled';
+      const onlySwitched =
+        sent.org_ids === undefined && sent.enabled !== undefined;
       // Held by the app: the drawer or menu that saved may be gone.
-      if (isNotApplied(data)) {
-        notification.open({
-          description: (
-            <NotApplied done={`Organisation ${org_name} saved`} write={data} />
-          ),
-          placement: 'bottomRight',
-          duration: 0,
-        });
-      }
+      reportNotApplied(notification, {
+        org: org_name,
+        done: onlySwitched ? switched : 'saved',
+        write: data,
+      });
       onSuccess?.(data);
     },
     onError: (error) => {

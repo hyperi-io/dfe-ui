@@ -9,9 +9,9 @@ import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManage
 import { EnableDisableOrganisation } from '@/Settings/components/OrganisationManagement/EnableDisableOrganisation';
 import { useDeleteOrganisation } from '@/Settings/hooks/organisations/useDeleteOrganisation';
 import { useUpdateOrganisation } from '@/Settings/hooks/organisations/useUpdateOrganisation';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
+import { App, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import {
@@ -68,7 +68,12 @@ const Remove = () => {
 const { wrapper } = buildTestWrapper()
   .withTheme()
   .withReactQuery()
-  .withWrapper(({ children }) => <App>{children}</App>);
+  // jsdom never ends an animation, so a closing drawer would keep its form.
+  .withWrapper(({ children }) => (
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <App>{children}</App>
+    </ConfigProvider>
+  ));
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
@@ -266,18 +271,26 @@ describe('an organisation save the apps did not get', () => {
   };
   const SUCCESS = /successfully|^Acme (enabled|disabled)$/;
 
+  const DONE: Record<string, string> = {
+    update: 'saved',
+    disable: 'disabled',
+    enable: 'enabled',
+  };
+
   describe.each(saves)('after a $write', (screenCase) => {
+    const did = `Organisation acme ${DONE[screenCase.write]}`;
+
     it.each([
       [
         'apps_sync_error',
         { apps_sync_error: 'The deploy repo is busy' },
-        'Organisation acme saved, but the apps did not follow',
+        `${did}, but the apps did not follow`,
         'The deploy repo is busy',
       ],
       [
         'restart_required',
         { restart_required: ['docker compose restart dfe-receiver'] },
-        'Organisation acme saved. These apps need a restart to read it',
+        `${did}. These apps need a restart to read it`,
         'docker compose restart dfe-receiver',
       ],
     ])('shows %s, and no success', async (_field, apps, title, detail) => {
@@ -298,5 +311,217 @@ describe('an organisation save the apps did not get', () => {
       ).toBeInTheDocument();
       expect(screen.queryByText(/did not follow|need a restart/)).toBeNull();
     });
+  });
+});
+
+const BUSY = { apps_sync_error: 'The deploy repo is busy' };
+const CLEAN = { apps_sync_error: null, restart_required: [] };
+const RECEIVER = 'docker compose restart dfe-receiver';
+const LOADER = 'docker compose restart dfe-loader';
+
+const Saves = () => {
+  const acme = useUpdateOrganisation({ org_name: 'acme', onSuccess: done });
+  const globex = useUpdateOrganisation({ org_name: 'globex', onSuccess: done });
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => acme.mutate({ org_ids: ['acme'], enabled: true })}
+      >
+        Save acme
+      </button>
+      <button type="button" onClick={() => globex.mutate({ enabled: false })}>
+        Disable globex
+      </button>
+      <EditOrganisationDrawer organisation={ACME} />
+    </>
+  );
+};
+
+describe('the notice for what organisation saves left undone', () => {
+  const answers: Record<string, unknown>[] = [];
+  const notices = () =>
+    [
+      ...document.querySelectorAll<HTMLElement>('.ant-notification-notice'),
+    ].filter((notice) =>
+      /did not follow|need a restart/.test(notice.textContent ?? ''),
+    );
+  const start = () => {
+    answers.length = 0;
+    server.use(
+      http.put('/api/v1/orgs/:name', () =>
+        HttpResponse.json({ ...ACME, ...answers.shift() }),
+      ),
+    );
+    render(<Saves />, { wrapper });
+    return userEvent.setup();
+  };
+  const save = async (
+    user: User,
+    button: string,
+    apps: Record<string, unknown>,
+  ) => {
+    const before = done.mock.calls.length;
+    answers.push(apps);
+    await click(user, button);
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(before + 1));
+  };
+  const reads = async (count: number, shows: string[], hides: string[]) => {
+    await waitFor(() => {
+      expect(notices()).toHaveLength(count);
+      const text = notices()
+        .map((notice) => notice.textContent)
+        .join(' ');
+      shows.forEach((part) => expect(text.split(part)).toHaveLength(2));
+      hides.forEach((part) => expect(text).not.toContain(part));
+    });
+  };
+
+  it.each([
+    {
+      after: 'a failed save and then a clean one',
+      steps: [
+        ['Save acme', BUSY],
+        ['Save acme', CLEAN],
+      ],
+      count: 0,
+      shows: [],
+      hides: [],
+    },
+    {
+      after: 'two failed saves',
+      steps: [
+        ['Save acme', { apps_sync_error: 'first reason' }],
+        ['Save acme', { apps_sync_error: 'second reason' }],
+      ],
+      count: 1,
+      shows: ['second reason'],
+      hides: ['first reason'],
+    },
+    {
+      after: 'two saves that name commands',
+      steps: [
+        ['Save acme', { restart_required: [RECEIVER] }],
+        ['Save acme', { restart_required: [RECEIVER, LOADER] }],
+      ],
+      count: 1,
+      shows: [
+        'Organisation acme saved. These apps need a restart to read it',
+        RECEIVER,
+        LOADER,
+      ],
+      hides: [],
+    },
+    {
+      after: 'a failed save with a command and then a clean one',
+      steps: [
+        ['Save acme', { ...BUSY, restart_required: [RECEIVER] }],
+        ['Save acme', CLEAN],
+      ],
+      count: 1,
+      shows: [
+        'Organisation acme saved. These apps need a restart to read it',
+        RECEIVER,
+      ],
+      hides: ['did not follow', 'busy'],
+    },
+    {
+      after: 'commands from two organisations',
+      steps: [
+        ['Save acme', { restart_required: [RECEIVER] }],
+        ['Disable globex', { restart_required: [LOADER] }],
+      ],
+      count: 1,
+      shows: [
+        'These apps need a restart to read the organisation changes',
+        RECEIVER,
+        LOADER,
+      ],
+      hides: ['Organisation acme', 'Organisation globex'],
+    },
+  ] as const)('reads right after $after', async (row) => {
+    const user = start();
+
+    for (const [button, apps] of row.steps) {
+      await save(user, button, apps);
+    }
+
+    await reads(row.count, [...row.shows], [...row.hides]);
+  });
+
+  it('keeps the notice on screen until it is closed', async () => {
+    const user = start();
+    await save(user, 'Save acme', BUSY);
+    await reads(1, ['did not follow'], []);
+
+    // antd closes a notice after 4.5 seconds unless told not to.
+    await new Promise((resolve) => setTimeout(resolve, 5500));
+
+    expect(notices()).toHaveLength(1);
+  }, 15_000);
+
+  it('does not bring back the commands a person closed', async () => {
+    const user = start();
+    await save(user, 'Save acme', { restart_required: [RECEIVER] });
+    await reads(1, [RECEIVER], []);
+    await user.click(
+      within(notices()[0] as HTMLElement).getByRole('button', {
+        name: 'Close',
+      }),
+    );
+    await reads(0, [], []);
+
+    await save(user, 'Save acme', { restart_required: [LOADER] });
+
+    await reads(1, [LOADER], [RECEIVER]);
+  });
+
+  const openDrawer = async (user: User) => {
+    await click(user, 'Edit Acme');
+    await screen.findByRole('dialog');
+  };
+  const closeDrawer = (user: User) =>
+    user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Close',
+      }),
+    );
+
+  it.each([
+    { form: 'a sync error', apps: BUSY, part: 'The deploy repo is busy' },
+    {
+      form: 'restart commands',
+      apps: { restart_required: [RECEIVER] },
+      part: RECEIVER,
+    },
+  ])(
+    'steps aside for a drawer form and comes back with $form',
+    async ({ apps, part }) => {
+      const user = start();
+      await save(user, 'Save acme', apps);
+      await reads(1, [part], []);
+
+      await openDrawer(user);
+      await reads(0, [], []);
+      await closeDrawer(user);
+
+      await reads(1, [part], []);
+    },
+  );
+
+  it('stays away after a clean save in the drawer it stepped aside for', async () => {
+    const user = start();
+    await save(user, 'Save acme', BUSY);
+    await openDrawer(user);
+    await reads(0, [], []);
+
+    answers.push(CLEAN);
+    await click(user, 'Save');
+
+    expect(
+      await screen.findByText('Organisation updated successfully'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(notices()).toHaveLength(0);
   });
 });

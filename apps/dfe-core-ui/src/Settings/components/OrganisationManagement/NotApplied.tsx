@@ -15,10 +15,13 @@ export const isNotApplied = (write: TAppsWrite) =>
 export const NotApplied = ({
   done,
   write,
+  restartTitle = `${done}. These apps need a restart to read it`,
 }: {
   /** What did happen, as the title opens. */
   done: string;
   write: TAppsWrite;
+  /** For commands from several writes, which no one `done` covers. */
+  restartTitle?: string;
 }) => {
   if (!isNotApplied(write)) return null;
   const restarts = write.restart_required ?? [];
@@ -44,7 +47,7 @@ export const NotApplied = ({
         <NotificationCard
           type="warning"
           icon={<IconAlertTriangle />}
-          title={`${done}. These apps need a restart to read it`}
+          title={restartTitle}
           description={
             <ul className="m-0 list-none p-0">
               {restarts.map((command) => (
