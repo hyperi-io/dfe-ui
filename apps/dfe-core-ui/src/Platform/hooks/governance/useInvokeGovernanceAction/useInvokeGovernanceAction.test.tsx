@@ -49,6 +49,7 @@ describe('.useInvokeGovernanceAction', () => {
         auto_merged: true,
         review_required: true,
         diff: [],
+        not_shown: [],
       };
 
       await waitFor(() => {

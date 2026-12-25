@@ -2614,7 +2614,7 @@ export interface paths {
          *     estimate over its cost window. A fire runs every rule in its hunt together, so
          *     those figures are the fire's, and the rows themselves are not returned. A
          *     run-now that is still queued is not a fire yet. A rule no hunt names has an
-         *     empty list.
+         *     empty list, and so has a caller who may not list a hunt's own executions.
          *
          *     503 is reserved for ClickHouse actually being unreachable.
          */
@@ -3120,7 +3120,8 @@ export interface paths {
          *
          *     A production+team write is routed to a review branch instead of the branch the
          *     runner git-syncs, and the ``X-DFE-Review-Required`` header says so. 422
-         *     ``unknown_org`` when a customer names no registered org.
+         *     ``unknown_org`` when a customer names no registered org, and 403
+         *     ``org_not_granted`` when it names one the caller may not read.
          */
         post: operations["hunts.create"];
         delete?: never;
@@ -3185,7 +3186,8 @@ export interface paths {
          *     A production+team write is routed to a review branch instead of the branch the
          *     runner git-syncs, and the ``X-DFE-Review-Required`` header says so. 422
          *     ``unknown_org`` when a customer names no registered org, 422 ``unknown_rule`` when a
-         *     rule newly named has no stored rule file.
+         *     rule newly named has no stored rule file. 403 ``org_not_granted`` when the edit
+         *     changes the customers and names one the caller may not read.
          */
         put: operations["hunts.apply"];
         post?: never;
@@ -4728,7 +4730,8 @@ export interface paths {
          *     A production+team run commits each generated rule and hunt to its own review
          *     branch rather than the branch the hunt runner syncs. The report carries every
          *     branch and PR, and ``X-DFE-Review-Required`` says so on a run that completed
-         *     inline. 422 ``unknown_org`` when ``hunt_customers`` names no registered org.
+         *     inline. 422 ``unknown_org`` when ``hunt_customers`` names no registered org, and
+         *     403 ``org_not_granted`` when it names one the caller may not read.
          */
         post: operations["sigma.propagate"];
         delete?: never;
@@ -5878,6 +5881,8 @@ export interface paths {
          *     409 ``managed_by_provider`` for a read-only value of a service DFE does not run,
          *     then 400 ``scale_down_refused`` where it lowers or un-declares a node or broker
          *     count.
+         *     ``diff`` holds the changes to what the caller may read, and ``not_shown`` names the
+         *     rest. A refusal there gives no reason.
          *     Direct commit in dev/solo. A production+team invoke is routed to a review PR (or
          *     409 ``review_required`` when no forge is configured).
          */
@@ -5903,9 +5908,10 @@ export interface paths {
          *
          *     Nothing is committed - this is the authoring hand-hold, run before the
          *     define endpoint so a wizard can show the full diff and every problem in
-         *     one round trip. That includes each change invoke would refuse under the
+         *     one round trip. That includes each class the caller lacks write on, and each change invoke would refuse under the
          *     infra overlay guards (``managed_by_provider``, ``scale_down_refused``), on
-         *     every enum map branch, reported by its message.
+         *     every enum map branch, reported by its message. ``diff`` holds the changes to what
+         *     the caller may read, and ``not_shown`` names the rest.
          */
         post: operations["governance.admin.actions.validate"];
         delete?: never;
@@ -5929,6 +5935,8 @@ export interface paths {
          *
          *     400 ``credential_in_action`` where a change targets a credential: the definition
          *     is committed to the deploy repo, so a credential in it is plaintext in history.
+         *     403 where the caller lacks write on a class the action changes, and 403
+         *     ``action_forbidden`` where it changes the orgs a hunt reads.
          */
         post: operations["governance.admin.actions"];
         delete?: never;
@@ -6077,6 +6085,9 @@ export interface paths {
         /**
          * List Class Resources
          * @description Resource names in a class - what VarChange.name may legally name.
+         *
+         *     Holds only the names the class's own list route shows the caller, and refuses a
+         *     caller that route refuses.
          */
         get: operations["gitops.classes.resources.list"];
         put?: never;
@@ -6099,7 +6110,8 @@ export interface paths {
          * @description Flattened dot-path vars of one resource - what VarChange.path may name.
          *
          *     Values ride along so a select can show the current value beside each path, with
-         *     credentials masked as every other read of the deploy repo masks them.
+         *     credentials masked as every other read of the deploy repo masks them. A resource
+         *     the class's own route keeps from the caller answers as it does there.
          */
         get: operations["gitops.classes.resources.vars.list"];
         put?: never;
@@ -6121,6 +6133,7 @@ export interface paths {
          * Get Log
          * @description Gitcrud audit log: every governed-ops git change, newest-first.
          *
+         *     A commit names the objects of every org, so it opens only to a role that reads across orgs.
          *     Flat + cursor-paginated by default; ?group_by= buckets the page for
          *     summaries. applied_revision (the Argo-synced SHA) turns state into
          *     applied/pending. Without it every entry is 'committed'.
@@ -10535,7 +10548,7 @@ export interface components {
             rows_returned: number;
             /**
              * Error
-             * @description Why the fire failed. Absent when it completed
+             * @description Why the fire failed, or which rules a completed fire ran without. Absent otherwise
              */
             error?: string | null;
             /**
@@ -11198,6 +11211,12 @@ export interface components {
             diff: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Not Shown
+             * @description Each class/name the action changes that the caller may not read, left out of diff
+             * @default []
+             */
+            not_shown: string[];
         };
         /**
          * JsonPathInfo
@@ -14158,7 +14177,7 @@ export interface components {
             rows_returned: number;
             /**
              * Error
-             * @description Why the fire failed. Absent when it completed
+             * @description Why the fire failed, or which rules a completed fire ran without. Absent otherwise
              */
             error?: string | null;
             /**
@@ -18555,6 +18574,12 @@ export interface components {
             diff: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Not Shown
+             * @description Each class/name the definition changes that the caller may not read, left out of diff. An error on one gives no reason
+             * @default []
+             */
+            not_shown: string[];
         };
         /**
          * ValidationModel
