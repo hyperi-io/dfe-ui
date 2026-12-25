@@ -37,6 +37,7 @@ const ORGS = [
 ].sort((a, b) => a.display_name.localeCompare(b.display_name));
 
 const server = setupServer(
+  API_CONFIG_MOCKS.ingest.listeners.get.success({ listeners: [] }),
   API_CONFIG_MOCKS.system.organisation.get.success({
     mockedResponse: { name: 'acme', display_name: 'Acme' },
   }),
@@ -91,5 +92,14 @@ describe('OrganisationManagement', () => {
       screen.queryByRole('button', { name: 'Show more' }),
     ).not.toBeInTheDocument();
     expect(new Set(orderedBy)).toEqual(new Set(['display_name']));
+  });
+
+  test('lists the ingest listeners and their state', async () => {
+    server.use(API_CONFIG_MOCKS.ingest.listeners.get.success());
+    render(<OrganisationManagement />, { wrapper });
+
+    expect(
+      await screen.findByRole('listitem', { name: 'HTTP listener' }),
+    ).toHaveTextContent('Closed');
   });
 });

@@ -103,6 +103,7 @@ export const governance = {
           auto_merged: true,
           review_required: true,
           diff: [],
+          not_shown: [],
         },
       }: { mockedResponse?: TGovernanceActionInvokeResponse } = {}) => {
         return http.post(governance.invokeAction.mockedUrl, () => {

@@ -33,6 +33,8 @@ export const API_CONFIG = Object.freeze({
     rulesOrder: '/api/v1/ingest/rules/order',
     compat: '/api/v1/ingest/compat',
     compatProfiles: '/api/v1/ingest/compat-profiles',
+    listeners: '/api/v1/ingest/listeners',
+    listenerOpen: '/api/v1/ingest/listeners/{listener}/open',
   },
   usage: {
     overview: '/api/v1/usage/overview',

@@ -13,6 +13,7 @@ import { IconEdit } from '@repo/dfe-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonProps, notification } from 'antd';
 import { useState } from 'react';
+import { isNotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
 
 export const EditOrganisationDrawer = ({
   organisation,
@@ -37,8 +38,8 @@ export const EditOrganisationDrawer = ({
     reauth: reauth.grant,
     onSuccess: (updated) => {
       reauth.drop();
-      // The held notice says the organisation is saved, and two would overlap.
-      if (!awaitsReview(updated)) {
+      // The held and not-applied notices say it is saved, and two would overlap.
+      if (!awaitsReview(updated) && !isNotApplied(updated)) {
         api.success({
           title: 'Organisation updated successfully',
           placement: 'bottomLeft',
