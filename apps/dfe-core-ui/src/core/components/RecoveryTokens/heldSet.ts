@@ -2,7 +2,7 @@ import type { TIssuedRecoveryTokens } from '@/core/hooks/useRecovery';
 
 const STORAGE_KEY = 'dfe-recovery-held';
 
-/** A set waiting for review, without its tokens: the engine's status does not report one. */
+/** A set waiting for review, without its tokens, so this tab says so on a later visit. */
 export type THeldSet = {
   issued_at: string;
   replaces: boolean;
