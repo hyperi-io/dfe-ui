@@ -60,6 +60,8 @@ A spec or case tagged `@docker-only` (`TAGS.docker` in `apps/dfe-core-ui/e2e/con
 
 `apps/dfe-core-ui/e2e/specs/library.spec.ts` and `apps/dfe-core-ui/e2e/specs/Sources/sourcesProcessing.spec.ts` need a fetcher source, which a docker-slim engine refuses because that tier does not offer `dfe-fetcher`.
 
+`apps/dfe-core-ui/e2e/specs/tenantFence.spec.ts` invokes a governance action, which needs gitops on. Set `DFE_ENGINE_GITOPS_ENABLED=true` in the engine's `.env.e2e`. With no repository URL the engine makes a local deploy repository.
+
 Leave `fullyParallel: false` and `workers: 1`. The specs share one engine, and workers race on `seed-static`.
 
 Green lies here in two ways. `yarn test` never runs the Playwright specs: vitest collects `*.test.ts(x)` under `src/` and `eslint/`, the specs live in `e2e/`, and `apps/dfe-core-ui` is the only workspace with a `test` script. And `test:e2e` with nothing running fails on the connection, not on your change.
