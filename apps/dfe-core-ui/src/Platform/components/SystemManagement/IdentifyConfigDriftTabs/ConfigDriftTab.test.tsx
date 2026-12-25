@@ -223,6 +223,11 @@ describe('applying defaults held for review', () => {
       ),
     );
     render(<IdentifyConfigDriftTabs />, { wrapper });
+    expect(
+      await screen.findByText(
+        /straight away unless the change waits for review/,
+      ),
+    ).toBeInTheDocument();
 
     await user.click(
       (await screen.findAllByRole('checkbox')).at(-1) as HTMLElement,

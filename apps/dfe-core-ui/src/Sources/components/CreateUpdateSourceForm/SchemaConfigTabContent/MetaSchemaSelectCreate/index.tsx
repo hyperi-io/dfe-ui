@@ -1,4 +1,10 @@
+import {
+  AwaitingReviewNote,
+  REVIEW_DETAIL,
+  sentForReviewTitle,
+} from '@/core/components/AwaitingReview';
 import { CreateSchemaDrawer } from '@/core/components/CreateSchemaDrawer';
+import { NotificationCard } from '@/core/components/NotificationCard';
 import { ListSchemasProvider } from '@/core/contexts/ListSchemasContext';
 import {
   getSchemaLeafName,
@@ -7,6 +13,7 @@ import {
   schemasToGroupedSelectOptions,
   versionsFromMetaSchemaOutput,
 } from '@/core/helpers/schemaSelectOptions';
+import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { useFetchInfiniteFilteredSchemas } from '@/core/hooks/useFetchInfiniteFilteredSchemas';
 import { Select, SelectProps, Spin } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -48,6 +55,7 @@ export const MetaSchemaSelectCreate = ({
   const [schemaValue, setSchemaValue] = useState<string | null>(value ?? null);
   const [searchValue, setSearchValue] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [held, setHeld] = useState<TCreateSchemaResponse>();
 
   const {
     data: { items: schemas },
@@ -171,37 +179,54 @@ export const MetaSchemaSelectCreate = ({
   }, [schemaValue, showSelectedLabel]);
 
   return (
-    <div className="flex min-w-0 flex-1 gap-2">
-      <Select
-        {...props}
-        className="min-w-0 flex-1"
-        loading={isLoading}
-        options={schemaSelectOptions}
-        placeholder="Select meta schema"
-        showSearch={{
-          onSearch: setSearchValue,
-          searchValue,
-          autoClearSearchValue: false,
-        }}
-        virtual={false}
-        value={schemaValue ?? undefined}
-        labelRender={() => selectedLabel}
-        onOpenChange={handleOpenChange}
-        onSelect={handleSelectFromDropdown}
-        onPopupScroll={handlePopupScroll}
-        allowClear={searchValue !== ''}
-        onClear={handleSearchClear}
-      />
-      <ListSchemasProvider schemaTypes={['meta']}>
-        <CreateSchemaDrawer
-          onSuccess={(response) => {
-            applySchemaSelection(
-              response.path ?? '',
-              versionsFromMetaSchemaOutput(response),
-            );
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex gap-2">
+        <Select
+          {...props}
+          className="min-w-0 flex-1"
+          loading={isLoading}
+          options={schemaSelectOptions}
+          placeholder="Select meta schema"
+          showSearch={{
+            onSearch: setSearchValue,
+            searchValue,
+            autoClearSearchValue: false,
           }}
+          virtual={false}
+          value={schemaValue ?? undefined}
+          labelRender={() => selectedLabel}
+          onOpenChange={handleOpenChange}
+          onSelect={handleSelectFromDropdown}
+          onPopupScroll={handlePopupScroll}
+          allowClear={searchValue !== ''}
+          onClear={handleSearchClear}
         />
-      </ListSchemasProvider>
+        <ListSchemasProvider schemaTypes={['meta']}>
+          <CreateSchemaDrawer
+            onSuccess={(response) => {
+              setHeld(undefined);
+              applySchemaSelection(
+                response.path ?? '',
+                versionsFromMetaSchemaOutput(response),
+              );
+            }}
+            onHeld={setHeld}
+          />
+        </ListSchemasProvider>
+      </div>
+      {/* A notice would sit over the form's submit button. */}
+      {held && (
+        <NotificationCard
+          type="warning"
+          title={sentForReviewTitle(held.path ?? 'The new schema')}
+          description={
+            <AwaitingReviewNote
+              detail={REVIEW_DETAIL.schemaCreate}
+              review={held}
+            />
+          }
+        />
+      )}
     </div>
   );
 };

@@ -6,6 +6,7 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { CreateOrganisationDrawer } from '@/Settings/components/OrganisationManagement/CreateOrganisationDrawer';
 import { DeleteOrganisationModal } from '@/Settings/components/OrganisationManagement/DeleteOrganisationModal';
 import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManagement/EditOrganisationDrawer';
+import { EnableDisableOrganisation } from '@/Settings/components/OrganisationManagement/EnableDisableOrganisation';
 import { useDeleteOrganisation } from '@/Settings/hooks/organisations/useDeleteOrganisation';
 import { useUpdateOrganisation } from '@/Settings/hooks/organisations/useUpdateOrganisation';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -125,6 +126,32 @@ const screens: {
       await click(user, 'Delete');
     },
   },
+  {
+    write: 'disable',
+    element: (
+      <EnableDisableOrganisation org_name="acme" display_name="Acme" enabled />
+    ),
+    submit: async (user) => {
+      await click(user, 'Disable Acme');
+      await user.type(await screen.findByLabelText('Your password'), 'pw');
+      await click(user, 'Disable');
+    },
+  },
+  {
+    write: 'enable',
+    element: (
+      <EnableDisableOrganisation
+        org_name="acme"
+        display_name="Acme"
+        enabled={false}
+      />
+    ),
+    submit: async (user) => {
+      await click(user, 'Enable Acme');
+      await user.type(await screen.findByLabelText('Your password'), 'pw');
+      await click(user, 'Confirm');
+    },
+  },
 ];
 
 const writes = [
@@ -210,7 +237,9 @@ describe('an organisation write whose hunt changes are held', () => {
           { timeout: 5000 },
         ),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/successfully/)).toBeNull();
+      expect(
+        screen.queryByText(/successfully|^Acme (enabled|disabled)$/),
+      ).toBeNull();
     },
   );
 });

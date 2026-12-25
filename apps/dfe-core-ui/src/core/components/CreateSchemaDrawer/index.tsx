@@ -26,12 +26,15 @@ interface CreateSchemaDrawerProps {
   open?: boolean;
   onClose?: () => void;
   onSuccess?: (response: TCreateSchemaResponse) => void;
+  /** Takes the held state instead of a notice, for a caller sitting in a form. */
+  onHeld?: (response: TCreateSchemaResponse) => void;
 }
 
 const CreateSchemaDrawerBase = ({
   open,
   onClose,
   onSuccess,
+  onHeld,
 }: CreateSchemaDrawerProps) => {
   const [isDrawerVisible, setIsDrawerVisible] = useState<boolean>(
     open ?? false,
@@ -61,6 +64,10 @@ const CreateSchemaDrawerBase = ({
         handleClose();
         // A held schema is not on main, so there is nothing to select.
         if (awaitsReview(response)) {
+          if (onHeld) {
+            onHeld(response);
+            return;
+          }
           const made = response.path ?? 'The new schema';
           announceAwaitingReview(notification, sentForReviewTitle(made), {
             detail: REVIEW_DETAIL.schemaCreate,
