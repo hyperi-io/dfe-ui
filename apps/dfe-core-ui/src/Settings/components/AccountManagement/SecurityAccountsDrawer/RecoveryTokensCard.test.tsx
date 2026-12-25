@@ -228,7 +228,10 @@ describe('RecoveryTokensCard', () => {
 
     expect(text).toContain('/login and choose "Use a recovery token"');
     expect(text.includes('NOT USABLE YET')).toBe(held);
-    expect(text.includes('https://git.example/pr/1')).toBe(held);
+    // The whole line, so only the review request's own address passes.
+    expect(text.match(/^Review request: (.*)$/m)?.[1]).toBe(
+      held ? 'https://git.example/pr/1' : undefined,
+    );
     expect(text).toContain('dfe_rt_fake_two');
   });
 
