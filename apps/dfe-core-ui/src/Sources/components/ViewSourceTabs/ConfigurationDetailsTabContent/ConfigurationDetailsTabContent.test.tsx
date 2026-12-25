@@ -185,6 +185,19 @@ describe('ConfigurationDetailsTabContent', () => {
     expect(screen.queryByText(/\/\.yml/)).not.toBeInTheDocument();
   });
 
+  it('lets a config path wrap after each folder and word', () => {
+    renderDetails({
+      transform: {
+        engine: 'vrl',
+        config_file: 'transforms/failed_logon/vrl.yaml',
+      },
+    });
+
+    const value = screen.getByText('Config File:').nextElementSibling;
+    expect(value).toHaveTextContent(/^transforms\/failed_logon\/vrl\.yaml$/);
+    expect(value?.querySelectorAll('wbr')).toHaveLength(3);
+  });
+
   it.each(['timeseries', 'common-header/timeseries'])(
     'links a %s header to its common-header schema',
     (type) => {

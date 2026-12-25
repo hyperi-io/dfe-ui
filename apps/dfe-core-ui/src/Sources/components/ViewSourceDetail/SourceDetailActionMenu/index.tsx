@@ -127,6 +127,7 @@ export const SourceDetailActionMenu = ({
   return (
     actions?.length > 0 && (
       <ActionsMenu
+        closeOnSelect
         placement="left"
         classNames={{
           menu: 'w-48 p-0',

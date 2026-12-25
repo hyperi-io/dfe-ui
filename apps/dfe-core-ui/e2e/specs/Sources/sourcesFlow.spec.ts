@@ -122,12 +122,17 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
         .getByRole('img', { name: /^Carried on / }),
     ).toHaveCount(2);
 
-    // A card pushed off the canvas shows up as a sideways scrollbar under the
-    // diagram, so the pane is asserted rather than the card.
-    const overflow = await page.getByTestId('source-flow').evaluate((row) => {
-      const pane = row.closest('.ant-tabs-content');
-      return pane ? pane.scrollWidth - pane.clientWidth : 0;
+    // The pane clips what leaves it sideways and never scrolls, so each card is held to the pane's edge.
+    const clipped = await page.getByTestId('source-flow').evaluate((row) => {
+      const right = row
+        .closest('.ant-tabs-content')
+        ?.getBoundingClientRect().right;
+      const cards = [...row.querySelectorAll('[data-testid^="flow-stage-"]')];
+      return right === undefined || cards.length === 0
+        ? null
+        : cards.filter((card) => card.getBoundingClientRect().right > right + 1)
+            .length;
     });
-    expect(overflow).toBeLessThanOrEqual(1);
+    expect(clipped).toBe(0);
   });
 });
