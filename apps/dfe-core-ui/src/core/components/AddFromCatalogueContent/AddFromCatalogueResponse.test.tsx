@@ -1,10 +1,52 @@
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { App } from 'antd';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { AddFromCatalogueContent } from '.';
 import { AddFromCatalogueResponse } from './AddFromCatalogueResponse';
 
-const { wrapper } = buildTestWrapper().withTheme();
+const create = vi.hoisted(() => ({
+  answer: undefined as ((response: object) => void) | undefined,
+}));
+vi.mock('@/core/hooks/useCreateBulkSourceFromCatalogue', () => ({
+  useCreateBulkSourceFromCatalogue: ({
+    onSuccess,
+  }: {
+    onSuccess?: (response: object) => void;
+  }) => {
+    const [data, setData] = useState<object>();
+    create.answer = (response) => {
+      setData(response);
+      onSuccess?.(response);
+    };
+    return {
+      data,
+      mutate: vi.fn(),
+      reset: vi.fn(),
+      isPending: false,
+      error: null,
+    };
+  },
+}));
+// The picker needs the catalogue, and only the answer matters here.
+vi.mock('./AddFromCatalogueTable', () => ({
+  AddFromCatalogueTable: () => null,
+}));
+
+const { wrapper } = buildTestWrapper()
+  .withTheme()
+  .withWrapper(({ children }) => <App>{children}</App>);
+
+const PR = 'https://github.com/acme/deploy/pull/7';
+const held = {
+  created: [],
+  failed: [],
+  awaiting_review: ['okta', 'zeek'],
+  review_required: true,
+  pr_url: PR,
+};
 
 describe('AddFromCatalogueResponse', () => {
   it('shows the created and failed rows', async () => {
@@ -49,5 +91,30 @@ describe('AddFromCatalogueResponse', () => {
     expect(screen.getByText('View Source')).toBeInTheDocument();
     // The shared table's vertical scroll of max-content collapses this body to nothing.
     expect(container.querySelector('.ant-table-body')).toBeNull();
+  });
+});
+
+describe('catalogue sources held for review', () => {
+  it.each([
+    { where: 'the response view', responseController: undefined },
+    {
+      where: 'a notice where there is no response view',
+      responseController: { displayEnabled: false, setResponse: () => {} },
+    },
+  ])('names each one once, in $where', async ({ responseController }) => {
+    render(
+      <AddFromCatalogueContent responseController={responseController} />,
+      { wrapper },
+    );
+    act(() => create.answer?.(held));
+
+    expect(
+      await screen.findByText('okta is waiting for review'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('zeek is waiting for review')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: 'Open the review request' }),
+    ).toHaveLength(2);
+    expect(screen.queryByText(/created$/)).toBeNull();
   });
 });

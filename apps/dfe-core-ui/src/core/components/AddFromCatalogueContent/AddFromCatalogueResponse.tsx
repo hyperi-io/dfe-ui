@@ -1,3 +1,8 @@
+import {
+  AwaitingReviewNote,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { Table } from '@/core/components/Table';
@@ -27,6 +32,7 @@ export const AddFromCatalogueResponse = ({
 }) => {
   const failedCount = data?.failed.length ?? 0;
   const createdCount = data?.created.length ?? 0;
+  const held = data?.awaiting_review ?? [];
 
   const [showSuccessful, setShowSuccessful] = useState(failedCount === 0);
   const [showFailed, setShowFailed] = useState(false);
@@ -126,6 +132,21 @@ export const AddFromCatalogueResponse = ({
           />
         </NotificationCard>
       )}
+
+      {data &&
+        held.map((name) => (
+          <NotificationCard
+            key={name}
+            type="warning"
+            title={reviewTitle(name)}
+            description={
+              <AwaitingReviewNote
+                detail={REVIEW_DETAIL.catalogueCreate}
+                review={data}
+              />
+            }
+          />
+        ))}
 
       {createdCount > 0 && (
         <NotificationCard

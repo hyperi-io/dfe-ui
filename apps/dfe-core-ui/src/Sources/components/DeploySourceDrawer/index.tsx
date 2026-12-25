@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { cn } from '@/core/utils/style';
@@ -44,8 +45,10 @@ export const DeploySourceDrawer = ({
   };
 
   const { mutate: deployMutation, ...deploySourceData } = useDeploySource({
-    onSuccess: () => {
+    onSuccess: (response) => {
       handleClose();
+      // A held deploy applied nothing, and the tab's card says it is waiting.
+      if (awaitsReview(response)) return;
       onSuccess?.onDeploySuccess?.();
     },
   });

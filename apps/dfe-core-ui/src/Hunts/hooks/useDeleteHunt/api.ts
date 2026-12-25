@@ -6,4 +6,4 @@ export const deleteHuntPath = API_CONFIG.hunts.hunt;
 
 export const deleteHunt = (
   options?: DfeClientRequestOptions<typeof deleteHuntPath, 'delete'>,
-) => apiClient.delete(deleteHuntPath, options);
+) => apiClient.writeReviewable(deleteHuntPath, 'delete', options);

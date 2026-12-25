@@ -3,6 +3,7 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { problem } from '@/core/utils/test-utils/problem';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import {
   afterAll,
@@ -37,7 +38,10 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = buildTestWrapper()
+  .withTheme()
+  .withReactQuery()
+  .withWrapper(({ children }) => <App component={false}>{children}</App>);
 
 const transforms: TAppFileSet = {
   name: 'transforms',
@@ -158,4 +162,53 @@ describe('AppFileSets', () => {
       );
     },
   );
+});
+
+describe('an app file write held for review', () => {
+  const FILES = '/api/v1/apps/dfe-transform-vrl/syslog/files/transforms';
+  const held = {
+    changed: true,
+    restart_required: [],
+    review_required: true,
+    pr_url: 'https://github.com/acme/deploy/pull/7',
+  };
+
+  it.each([
+    {
+      write: 'delete',
+      presses: [/000_parse/, 'Delete'],
+      title: '000_parse.vrl is waiting for review',
+      detail:
+        'The delete is saved for review. The app keeps the file until a reviewer accepts it.',
+    },
+    {
+      write: 'relink',
+      presses: ['Relink all'],
+      title: 'transforms is waiting for review',
+      detail:
+        'The relink is saved for review. The app keeps its files as they were until a reviewer accepts it.',
+    },
+  ])('says a $write is waiting', async ({ presses, title, detail }) => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(`${FILES}/000_parse.vrl`, () =>
+        HttpResponse.json({
+          name: '000_parse.vrl',
+          language: 'vrl',
+          size_bytes: 42,
+          content: '. = parse_json!(.message)',
+        }),
+      ),
+      http.delete(`${FILES}/000_parse.vrl`, () => HttpResponse.json(held)),
+      http.post(`${FILES}/relink`, () => HttpResponse.json(held)),
+    );
+    renderSets([transforms]);
+
+    for (const name of presses) {
+      await user.click(await screen.findByRole('button', { name }));
+    }
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(detail)).toBeInTheDocument();
+  });
 });

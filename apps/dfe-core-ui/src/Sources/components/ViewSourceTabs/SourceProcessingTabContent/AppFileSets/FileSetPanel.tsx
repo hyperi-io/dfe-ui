@@ -4,6 +4,12 @@ import {
   ValidationFeedback,
   WriteResultFeedback,
 } from '@/core/components/WriteResultFeedback';
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { useDeleteAppFile } from '@/core/hooks/apps/files/useDeleteAppFile';
 import { useDryRunAppFile } from '@/core/hooks/apps/files/useDryRunAppFile';
 import { useFetchAppFile } from '@/core/hooks/apps/files/useFetchAppFile';
@@ -27,7 +33,7 @@ import {
   IconRefresh,
   IconTrash,
 } from '@repo/dfe-icons';
-import { Button, Input, Spin, Tag } from 'antd';
+import { App, Button, Input, Spin, Tag } from 'antd';
 import { useState } from 'react';
 import { aceModeForFile } from './aceMode';
 import { DryRunResult } from './DryRunResult';
@@ -53,6 +59,7 @@ export const FileSetPanel = ({
   fileSet: TAppFileSet;
 }) => {
   const setName = fileSet.name;
+  const { notification } = App.useApp();
   const [selected, setSelected] = useState<string | typeof NEW_FILE | null>(
     null,
   );
@@ -105,8 +112,9 @@ export const FileSetPanel = ({
     setName,
     filename: selectedName,
     etag,
-    onSuccess: () => {
-      if (isNewFile) setSelected(draftName);
+    onSuccess: (response) => {
+      // A held new file is not there to select.
+      if (isNewFile && !awaitsReview(response)) setSelected(draftName);
       setDraft(null);
     },
   });
@@ -120,7 +128,16 @@ export const FileSetPanel = ({
     instance,
     setName,
     etag,
-    onSuccess: () => setSelected(null),
+    onSuccess: (response, filename) => {
+      if (awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(filename), {
+          detail: REVIEW_DETAIL.appFileDelete,
+          review: response,
+        });
+        return;
+      }
+      setSelected(null);
+    },
   });
   const {
     data: dryRunResult,
@@ -134,6 +151,14 @@ export const FileSetPanel = ({
     instance,
     setName,
     etag,
+    onSuccess: (response) => {
+      if (awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(setName), {
+          detail: REVIEW_DETAIL.appFileRelink,
+          review: response,
+        });
+      }
+    },
   });
 
   const content = draft ?? file?.content ?? '';
