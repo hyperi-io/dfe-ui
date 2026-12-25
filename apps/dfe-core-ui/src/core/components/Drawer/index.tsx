@@ -44,8 +44,7 @@ const isConfirmModal = (target: EventTarget | null) =>
   target instanceof Element && Boolean(target.closest('[data-clickaway-card]'));
 
 const isDrawerCloseControl = (target: EventTarget | null) =>
-  target instanceof Element &&
-  Boolean(target.closest('[data-drawer-close], .ant-drawer-close'));
+  target instanceof Element && Boolean(target.closest('[data-drawer-close]'));
 
 export const Drawer = ({
   children,

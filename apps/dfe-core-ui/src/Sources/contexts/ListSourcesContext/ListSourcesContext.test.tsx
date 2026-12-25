@@ -106,6 +106,38 @@ describe('ListSourcesContext', () => {
       expect(result.current.loadMoreRef).toBeDefined();
     });
 
+    it('never renders another source than the one the URL names', async () => {
+      searchParamsRef.current = new URLSearchParams(
+        'source_name=source_two&source_version=2.0.0&tab=processing',
+      );
+      const rendered: string[] = [];
+
+      const { result, rerender } = renderHook(
+        () => {
+          const context = useListSourcesContext();
+          rendered.push(
+            `${context.selectedSourceName}@${context.selectedSourceVersion}`,
+          );
+          return context;
+        },
+        { wrapper },
+      );
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect([...new Set(rendered)]).toEqual(['source_two@2.0.0']);
+
+      rendered.length = 0;
+      searchParamsRef.current = new URLSearchParams(
+        'source_name=source_three&source_version=3.0.0',
+      );
+      rerender();
+      await waitFor(() => {
+        expect(result.current.selectedSourceName).toBe('source_three');
+      });
+      expect([...new Set(rendered)]).toEqual(['source_three@3.0.0']);
+    });
+
     it('parses filters from URL search params', async () => {
       searchParamsRef.current = new URLSearchParams(
         'search=foo&status=enabled&sort_by=source&sort_order=asc',

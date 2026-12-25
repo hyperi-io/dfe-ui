@@ -7,7 +7,7 @@ const OWNS_ENTER = 'input, textarea, select, button, a, [role="combobox"]';
 const SURFACE = '.ant-modal-wrap, .ant-drawer-content-wrapper';
 
 // A modal focuses its own close button when it opens, so Enter there submits too. Escape closes.
-const CLOSE_BUTTON = '.ant-modal-close, .ant-drawer-close, [data-drawer-close]';
+const CLOSE_BUTTON = '.ant-modal-close, [data-drawer-close]';
 
 // Another dialog, such as the discard warning, keeps its own Enter.
 const OTHER_DIALOG = '[role="dialog"], [data-clickaway-card]';
