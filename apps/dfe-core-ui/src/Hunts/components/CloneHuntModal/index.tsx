@@ -2,7 +2,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Form } from '@/core/components/Form';
 
@@ -54,7 +54,7 @@ export const CloneHuntModal = ({
     if (awaitsReview(data)) {
       announceAwaitingReview(
         notification,
-        reviewTitle(data.display_name || data.name),
+        sentForReviewTitle(data.display_name || data.name),
         { detail: REVIEW_DETAIL.huntCreate, review: data },
       );
       return;

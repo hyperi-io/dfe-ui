@@ -2,7 +2,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
   REVIEW_DETAIL,
-  reviewTitle,
+  sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -46,7 +46,7 @@ export const CreateHuntDrawer = ({
       if (awaitsReview(response)) {
         announceAwaitingReview(
           notification,
-          reviewTitle(response.display_name || response.name),
+          sentForReviewTitle(response.display_name || response.name),
           { detail: REVIEW_DETAIL.huntCreate, review: response },
         );
         return;

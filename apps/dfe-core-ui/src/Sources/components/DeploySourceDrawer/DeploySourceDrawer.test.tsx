@@ -103,25 +103,29 @@ describe('DeploySourceDrawer', () => {
 });
 
 describe('a deploy held for review', () => {
+  // The build and deploy tab's card says it is waiting, so the drawer adds no notice.
+  it('closes the drawer without saying it applied', async () => {
+    const onDeploySuccess = vi.fn();
+    render(
+      <DeploySourceDrawer
+        source_name="okta"
+        version="1.0.0"
+        onSuccess={{ onDeploySuccess }}
+      />,
+      { wrapper },
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Deploy/ }));
+
+    act(() => deployCallbacks.onSuccess?.(held));
+
+    expect(onDeploySuccess).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.queryByText('Deploy Source')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText(WAITING)).toBeNull();
+  });
+
   it.each([
-    {
-      where: 'the drawer',
-      title: 'okta is waiting for review',
-      show: async () => {
-        const onDeploySuccess = vi.fn();
-        render(
-          <DeploySourceDrawer
-            source_name="okta"
-            version="1.0.0"
-            onSuccess={{ onDeploySuccess }}
-          />,
-          { wrapper },
-        );
-        await userEvent.click(screen.getByRole('button', { name: /Deploy/ }));
-        act(() => deployCallbacks.onSuccess?.(held));
-        expect(onDeploySuccess).not.toHaveBeenCalled();
-      },
-    },
     {
       where: 'the stored deployment',
       title: 'Waiting for review',

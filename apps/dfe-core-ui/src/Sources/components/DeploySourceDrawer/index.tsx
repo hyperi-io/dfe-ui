@@ -1,9 +1,4 @@
-import {
-  announceAwaitingReview,
-  awaitsReview,
-  REVIEW_DETAIL,
-  reviewTitle,
-} from '@/core/components/AwaitingReview';
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { cn } from '@/core/utils/style';
@@ -11,7 +6,7 @@ import { DeployedSourceDetails } from '@/Sources/components/DeployedSourceDetail
 import { useDeploySource } from '@/Sources/hooks/useDeploySource';
 import { usePlanSource } from '@/Sources/hooks/usePlanSource';
 import { IconRocket } from '@repo/dfe-icons';
-import { App, Button } from 'antd';
+import { Button } from 'antd';
 import { useState } from 'react';
 import { PlanSourceDetails } from './PlanSourceDetails';
 
@@ -49,17 +44,11 @@ export const DeploySourceDrawer = ({
     planSourceMutation({ name: source_name, version });
   };
 
-  const { notification } = App.useApp();
   const { mutate: deployMutation, ...deploySourceData } = useDeploySource({
     onSuccess: (response) => {
       handleClose();
-      if (awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(source_name), {
-          detail: REVIEW_DETAIL.sourceDeploy,
-          review: response,
-        });
-        return;
-      }
+      // A held deploy applied nothing, and the tab's card says it is waiting.
+      if (awaitsReview(response)) return;
       onSuccess?.onDeploySuccess?.();
     },
   });
