@@ -13,28 +13,31 @@ export const HeldNotice = ({
   /** A set was already in use, and stays so until the review is accepted. */
   replaces: boolean;
 }) => (
-  <NotificationCard
-    className="w-full"
-    type="warning"
-    icon={<IconGitPullRequest />}
-    title="The new recovery tokens are waiting for review"
-    description={
-      <AwaitingReviewNote
-        detail={
-          replaces
-            ? 'Saved for review. The old set keeps working until a reviewer accepts it.'
-            : 'Saved for review. These tokens do not work until a reviewer accepts them.'
-        }
-        review={{
-          review_required: true,
-          pr_url: git.pending?.pr_url,
-          review_branch: git.pending?.branch,
-        }}
-      >
-        {!git.pending?.pr_url && git.pending?.command && (
-          <CopyCodeBlock code={git.pending.command} />
-        )}
-      </AwaitingReviewNote>
-    }
-  />
+  // Solid under the tint, so it reads on the setup wizard's gradient too.
+  <div className="w-full rounded-md bg-background dark:bg-dark-background">
+    <NotificationCard
+      className="w-full"
+      type="warning"
+      icon={<IconGitPullRequest />}
+      title="The new recovery tokens are waiting for review"
+      description={
+        <AwaitingReviewNote
+          detail={
+            replaces
+              ? 'Saved for review. The old set keeps working until a reviewer accepts it.'
+              : 'Saved for review. These tokens do not work until a reviewer accepts them.'
+          }
+          review={{
+            review_required: true,
+            pr_url: git.pending?.pr_url,
+            review_branch: git.pending?.branch,
+          }}
+        >
+          {!git.pending?.pr_url && git.pending?.command && (
+            <CopyCodeBlock code={git.pending.command} />
+          )}
+        </AwaitingReviewNote>
+      }
+    />
+  </div>
 );

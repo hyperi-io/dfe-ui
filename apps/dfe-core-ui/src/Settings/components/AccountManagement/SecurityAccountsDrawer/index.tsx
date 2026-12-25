@@ -37,6 +37,8 @@ export const SecurityAccountsDrawer = () => {
       <Drawer
         title="Manage Security Accounts"
         open={open}
+        // Forty percent of a narrow window leaves no room for the account cards.
+        size="max(40%, min(100%, 30rem))"
         onClose={() => setOpen(false)}
       >
         <SecurityAccountsDetails />

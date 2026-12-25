@@ -19,6 +19,7 @@ export const ReauthModal = ({
   onCancel,
   onGranted,
   open,
+  subject,
   target,
   verb = 'change',
 }: {
@@ -29,6 +30,8 @@ export const ReauthModal = ({
   target: string;
   /** What the change does to *target*, such as create or delete. */
   verb?: string;
+  /** Said in place of the kind and *target*, where those are no words for a reader. */
+  subject?: string;
 }) => (
   <Modal
     title="Confirm it's you"
@@ -44,7 +47,13 @@ export const ReauthModal = ({
       onGranted={onGranted}
     >
       <p>
-        You are about to {verb} {KIND_NOUNS[kind]} <strong>{target}</strong>.
+        You are about to {verb}{' '}
+        {subject ?? (
+          <>
+            {KIND_NOUNS[kind]} <strong>{target}</strong>
+          </>
+        )}
+        .
       </p>
     </ReauthPanel>
   </Modal>

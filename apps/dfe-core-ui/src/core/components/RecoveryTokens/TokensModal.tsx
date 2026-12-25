@@ -2,19 +2,31 @@ import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
 import { Modal } from '@/core/components/Modal';
 import type { TIssuedRecoveryTokens } from '@/core/hooks/useRecovery';
 import { App, Button } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { HeldNotice } from './HeldNotice';
 
 const WHAT_FOR =
   'Each token signs in once, to create or reset a local admin and nothing else. Use one when no admin can sign in.';
 
-const download = ({ tokens, issued_at }: TIssuedRecoveryTokens) => {
+/** What a saved file says about a set that does not work yet. */
+const heldLines = ({ git }: TIssuedRecoveryTokens, replaces: boolean) => [
+  'NOT USABLE YET: this set is waiting for review.',
+  ...(git.pending?.pr_url ? [`Review request: ${git.pending.pr_url}`] : []),
+  ...(!git.pending?.pr_url && git.pending?.command
+    ? [`A reviewer accepts it with: ${git.pending.command}`]
+    : []),
+  ...(replaces ? ['Until then the old set keeps working.'] : []),
+];
+
+const download = (issued: TIssuedRecoveryTokens, replaces: boolean) => {
   const text = [
     `DFE recovery tokens for ${window.location.host}`,
-    `Issued ${issued_at}`,
+    `Issued ${issued.issued_at}`,
     WHAT_FOR,
+    `To use one, open ${window.location.origin}/login and choose "Use a recovery token".`,
+    ...(issued.live ? [] : ['', ...heldLines(issued, replaces)]),
     '',
-    ...tokens,
+    ...issued.tokens,
     '',
   ].join('\n');
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -26,8 +38,8 @@ const download = ({ tokens, issued_at }: TIssuedRecoveryTokens) => {
 };
 
 /**
- * The one time a set can be read. Until it is copied or downloaded, closing it
- * or leaving the page asks first. Mount it with a new set only.
+ * The one time a set can be read. Until it is copied or downloaded, closing it,
+ * going back or leaving the page asks first. Mount it with a new set only.
  */
 export const TokensModal = ({
   issued,
@@ -40,28 +52,73 @@ export const TokensModal = ({
 }) => {
   const { modal } = App.useApp();
   const [saved, setSaved] = useState('');
+  // A spare history entry, so Back stays on this page while the question is asked.
+  const spare = useRef(false);
+  const asking = useRef(false);
 
-  useEffect(() => {
-    if (saved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [saved]);
+  const dropSpare = () => {
+    if (!spare.current) return;
+    spare.current = false;
+    window.history.back();
+  };
 
-  const requestClose = () => {
-    if (saved) {
-      onClose();
-      return;
-    }
+  const ask = (leave: () => void) => {
+    if (asking.current) return;
+    asking.current = true;
     modal.confirm({
       title: 'Close without saving the tokens?',
       content: 'They cannot be shown again.',
       okText: 'Close anyway',
       okButtonProps: { danger: true },
       cancelText: 'Keep them open',
-      onOk: onClose,
+      // A second Enter keeps the set.
+      autoFocusButton: 'cancel',
+      onOk: leave,
+      afterClose: () => {
+        asking.current = false;
+      },
     });
   };
+
+  const requestClose = () => {
+    if (saved) {
+      onClose();
+      return;
+    }
+    ask(() => {
+      dropSpare();
+      onClose();
+    });
+  };
+
+  const wentBack = useEffectEvent(() => {
+    window.history.pushState(window.history.state, '');
+    ask(() => {
+      spare.current = false;
+      onClose();
+      // Past the spare entry and the page the set was shown on.
+      window.history.go(-2);
+    });
+  });
+
+  useEffect(() => {
+    if (saved) {
+      dropSpare();
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const back = () => wentBack();
+    if (!spare.current) {
+      window.history.pushState(window.history.state, '');
+      spare.current = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('popstate', back);
+    };
+  }, [saved]);
 
   return (
     <Modal
@@ -80,7 +137,7 @@ export const TokensModal = ({
           </span>
           <Button
             onClick={() => {
-              download(issued);
+              download(issued, replaces);
               setSaved('Downloaded.');
             }}
           >

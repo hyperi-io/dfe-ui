@@ -41,24 +41,39 @@ const submit = async (username: string) => {
 };
 
 describe('RecoveryScene', () => {
-  test('makes the admin, then signs out to a login that says to use it', async () => {
-    const bodies: unknown[] = [];
-    server.use(
-      http.post(ADMIN.mockedUrl, async ({ request }) => {
-        bodies.push(await request.json());
-        return HttpResponse.json({ username: 'ops', action: 'created' });
-      }),
-    );
+  test.each(['created', 'reset'])(
+    'signs out to a login that says the admin was %s',
+    async (action) => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post(ADMIN.mockedUrl, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({ username: 'ops', action });
+        }),
+      );
+      render(<RecoveryScene />, { wrapper });
+
+      await submit('ops');
+
+      await waitFor(() =>
+        expect(signOut).toHaveBeenCalledWith({
+          callbackUrl: `/login?notice=admin-${action}`,
+        }),
+      );
+      expect(bodies).toEqual([{ username: 'ops', password: PASSWORD }]);
+    },
+  );
+
+  test('starts in the first field and says which accounts it cannot change', () => {
     render(<RecoveryScene />, { wrapper });
 
-    await submit('ops');
-
-    await waitFor(() =>
-      expect(signOut).toHaveBeenCalledWith({
-        callbackUrl: '/login?notice=admin-recovered',
-      }),
-    );
-    expect(bodies).toEqual([{ username: 'ops', password: PASSWORD }]);
+    expect(screen.getByLabelText('Username')).toHaveFocus();
+    expect(
+      screen.getByText(/admin and breakglass accounts can't be used here/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/after signing out you need another/),
+    ).toBeInTheDocument();
   });
 
   test('shows why the engine refused the account and stays signed in', async () => {

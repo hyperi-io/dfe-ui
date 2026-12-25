@@ -1,13 +1,22 @@
+import { Drawer } from '@/core/components/Drawer';
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { confirmReauth } from '@/core/utils/test-utils/confirmReauth';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { App } from 'antd';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { RecoveryTokensCard } from './RecoveryTokensCard';
 
 const TOKENS = API_CONFIG_MOCKS.recovery.tokens;
@@ -38,6 +47,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   server.resetHandlers();
   useAuthStore.getState().reset();
+  window.sessionStorage.clear();
   grants.length = 0;
 });
 afterAll(() => server.close());
@@ -58,6 +68,36 @@ const issue = async () => {
 };
 
 const tokensShown = () => screen.queryByText(/dfe_rt_fake_one/);
+
+/** A set the deploy repo holds for review. */
+const HELD = {
+  live: false,
+  git: {
+    enabled: true,
+    auto_merge: false,
+    committed: true,
+    merged: false,
+    pending: { pr_url: 'https://git.example/pr/1', branch: 'b' },
+  },
+};
+
+const WARNING = 'Closing now may discard unsaved data.';
+
+/** The text of the file the Download button saves. */
+const downloaded = async (user: UserEvent) => {
+  const saved: Blob[] = [];
+  const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    saved.push(blob as Blob);
+    return 'blob:tokens';
+  });
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => undefined);
+  await user.click(screen.getByRole('button', { name: 'Download' }));
+  create.mockRestore();
+  click.mockRestore();
+  return saved[0].text();
+};
 
 /** Whether the browser would ask before leaving the page. */
 const leavingAsks = () =>
@@ -146,5 +186,112 @@ describe('RecoveryTokensCard', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('a second Enter on the close question keeps the unsaved set', async () => {
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = await issue();
+
+    screen.getByRole('button', { name: 'Done' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Keep them open' }),
+      ).toHaveFocus(),
+    );
+    await user.keyboard('{Enter}');
+
+    expect(tokensShown()).toBeInTheDocument();
+  });
+
+  test('asks before Back drops an unsaved set', async () => {
+    render(<RecoveryTokensCard />, { wrapper });
+    await issue();
+
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    expect(
+      await screen.findByRole('button', { name: 'Keep them open' }),
+    ).toBeInTheDocument();
+    expect(tokensShown()).toBeInTheDocument();
+  });
+
+  test.each([
+    ['a live set', {}, false],
+    ['a held set', HELD, true],
+  ])('the saved file of %s says how to use it', async (_, posted, held) => {
+    server.use(TOKENS.post.success(posted));
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = await issue();
+
+    const text = await downloaded(user);
+
+    expect(text).toContain('/login and choose "Use a recovery token"');
+    expect(text.includes('NOT USABLE YET')).toBe(held);
+    expect(text.includes('https://git.example/pr/1')).toBe(held);
+    expect(text).toContain('dfe_rt_fake_two');
+  });
+
+  test('still says a set waits for review on a later visit, without its tokens', async () => {
+    server.use(TOKENS.post.success(HELD));
+    const first = render(<RecoveryTokensCard />, { wrapper });
+    await issue();
+    first.unmount();
+
+    render(<RecoveryTokensCard />, { wrapper });
+
+    expect(
+      await screen.findByText(
+        'The new recovery tokens are waiting for review',
+        {},
+        BACKSTOP,
+      ),
+    ).toBeInTheDocument();
+    expect(window.sessionStorage.getItem('dfe-recovery-held')).not.toContain(
+      'dfe_rt_',
+    );
+  });
+
+  test('says what re-entering the password does in plain words', async () => {
+    const user = userEvent.setup();
+    render(<RecoveryTokensCard />, { wrapper });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Issue new set' }, BACKSTOP),
+    );
+
+    expect(
+      await screen.findByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            'You are about to replace the recovery tokens.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  test('a drawer closes without a warning once the set is saved, and focus returns', async () => {
+    const onClose = vi.fn();
+    render(
+      <Drawer title="Security accounts" open onClose={onClose}>
+        <RecoveryTokensCard />
+      </Drawer>,
+      { wrapper },
+    );
+    const user = await issue();
+    await user.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+    await screen.findByText('Copied to the clipboard.');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(tokensShown()).toBeNull());
+
+    // A click outside is what warns where the drawer counts itself changed.
+    fireEvent.click(document.querySelector('.ant-drawer-mask') as Element);
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Issue new set' }),
+      ).toHaveFocus(),
+    );
   });
 });

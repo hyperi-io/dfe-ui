@@ -7,10 +7,14 @@ const LOGIN_NOTICES = {
     title: 'Password changed',
     description: 'Sign in with your new password.',
   },
-  'admin-recovered': {
-    title: 'Your admin is ready',
+  'admin-created': {
+    title: 'New admin created',
     description:
-      'Sign in as the admin you just created or reset, with the password you chose.',
+      'Sign in as it with the password you chose. If you meant to reset an existing admin, check the name you typed.',
+  },
+  'admin-reset': {
+    title: 'Admin password reset',
+    description: 'Sign in as that admin with the password you chose.',
   },
 } as const;
 

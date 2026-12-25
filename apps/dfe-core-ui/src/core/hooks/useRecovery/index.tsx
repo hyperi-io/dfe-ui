@@ -29,7 +29,11 @@ export const useIssueRecoveryTokens = () =>
   });
 
 /** Create or reset a local admin from a recovery session, which the engine then ends. */
-export const useRecoverAdmin = ({ onSuccess }: { onSuccess: () => void }) =>
+export const useRecoverAdmin = ({
+  onSuccess,
+}: {
+  onSuccess: (recovered: components['schemas']['RecoverAdminResponse']) => void;
+}) =>
   useMutation({
     mutationFn: (body: components['schemas']['RecoverAdminRequest']) =>
       apiClient.post(API_CONFIG.recovery.admin, { body }),

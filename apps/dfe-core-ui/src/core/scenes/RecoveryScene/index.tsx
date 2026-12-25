@@ -23,8 +23,8 @@ export const RecoveryScene = () => {
     error,
   } = useRecoverAdmin({
     // Making the admin ends the recovery session on the engine.
-    onSuccess: () =>
-      void signOut({ callbackUrl: loginWithNotice('admin-recovered') }),
+    onSuccess: ({ action }) =>
+      void signOut({ callbackUrl: loginWithNotice(`admin-${action}`) }),
   });
 
   const onFinish = ({
@@ -56,6 +56,11 @@ export const RecoveryScene = () => {
             This session can do one thing. Name a new account to create a local
             admin, or an existing local admin to give it a new password. Then
             sign in as that admin.
+          </p>
+          <p className="text-sm text-foreground-muted dark:text-dark-foreground-muted">
+            The built-in admin and breakglass accounts can&apos;t be used here.
+            A recovery token is used up once it signs you in, so after signing
+            out you need another.
           </p>
         </div>
         <ResetPasswordForm

@@ -103,7 +103,7 @@ export const ResetPasswordForm = ({
     >
       {askUsername && (
         <Form.Item name="username" label="Username" rules={[formValidation]}>
-          <Input autoComplete="username" />
+          <Input autoComplete="username" autoFocus />
         </Form.Item>
       )}
       {askCurrentPassword && (

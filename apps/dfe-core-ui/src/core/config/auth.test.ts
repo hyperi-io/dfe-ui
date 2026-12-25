@@ -260,7 +260,7 @@ describe('a password login the engine does not grant says why', () => {
         HttpResponse.json(
           {
             code: 'too_many_attempts',
-            message: 'Too many failed attempts; try again in 42 seconds',
+            detail: 'Too many failed attempts; try again in 42 seconds',
           },
           { status: 429, headers: { 'Retry-After': '42' } },
         ),

@@ -13,8 +13,17 @@ import { signIn } from 'next-auth/react';
 import { useState } from 'react';
 import z from 'zod';
 
+/** Every recovery token starts with this. */
+const TOKEN_PREFIX = 'dfe_rt_';
+
 const formSchema = z.object({
-  token: z.string().trim().min(1, { message: 'Enter a recovery token' }),
+  token: z
+    .string()
+    .trim()
+    .min(1, { message: 'Enter a recovery token' })
+    .refine((value) => value.split(TOKEN_PREFIX).length <= 2, {
+      message: 'Paste one token only',
+    }),
 });
 type FormData = z.infer<typeof formSchema>;
 

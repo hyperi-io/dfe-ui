@@ -72,4 +72,27 @@ describe('the recovery token on the login page', () => {
     ).toBeInTheDocument();
     expect(navigateWithReload).not.toHaveBeenCalled();
   });
+
+  test('asks for one token when several are pasted', async () => {
+    const user = await openTokenForm();
+
+    await user.type(
+      screen.getByLabelText('Recovery token'),
+      'dfe_rt_firstdfe_rt_second',
+    );
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('Paste one token only')).toBeInTheDocument();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  test('puts focus back on the link that opened it', async () => {
+    const user = await openTokenForm();
+
+    await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Use a recovery token' }),
+    ).toHaveFocus();
+  });
 });

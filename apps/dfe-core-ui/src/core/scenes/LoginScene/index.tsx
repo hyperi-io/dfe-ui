@@ -24,6 +24,8 @@ const Login = ({
 }) => {
   const shown = loginNotice(notice);
   const [byToken, setByToken] = useState(false);
+  // Back from the token form, focus returns to the link that opened it.
+  const [returned, setReturned] = useState(false);
   return (
     <main
       className={cn(
@@ -34,7 +36,7 @@ const Login = ({
         animation: 'gradient 20s ease infinite',
       }}
     >
-      <div className="bg-background dark:bg-dark-background rounded-lg p-4 shadow-lg text-foreground dark:text-dark-foreground min-w-96 max-w-md flex flex-col items-center gap-4">
+      <div className="bg-background dark:bg-dark-background rounded-lg p-4 shadow-lg text-foreground dark:text-dark-foreground min-w-[min(24rem,calc(100vw-1rem))] max-w-md flex flex-col items-center gap-4">
         <IconPrimaryLogoFull
           className={cn('m-auto', 'text-brand-primary dark:text-white')}
           height={30}
@@ -60,7 +62,12 @@ const Login = ({
         )}
         {children ??
           (byToken ? (
-            <RecoveryTokenForm onBack={() => setByToken(false)} />
+            <RecoveryTokenForm
+              onBack={() => {
+                setByToken(false);
+                setReturned(true);
+              }}
+            />
           ) : (
             <>
               <LoginLocalOidcSwitch
@@ -71,6 +78,7 @@ const Login = ({
                 type="link"
                 size="small"
                 className="self-start px-0"
+                autoFocus={returned}
                 onClick={() => setByToken(true)}
               >
                 Use a recovery token

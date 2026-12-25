@@ -65,11 +65,11 @@ const credentialsProvider = CredentialsProvider({
       });
       if (loginRes.status === 429) {
         const refusal = (await loginRes.json().catch(() => null)) as {
-          message?: unknown;
+          detail?: unknown;
         } | null;
         throw new Error(
-          typeof refusal?.message === 'string'
-            ? refusal.message
+          typeof refusal?.detail === 'string'
+            ? refusal.detail
             : 'Too many failed attempts; try again later',
         );
       }
