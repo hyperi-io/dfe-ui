@@ -10,6 +10,11 @@ export const API_CONFIG = Object.freeze({
     permissions: '/api/v1/auth/permissions',
     reauth: '/api/v1/auth/reauth',
   },
+  recovery: {
+    admin: '/api/v1/auth/recovery/admin',
+    login: '/api/v1/auth/recovery/login',
+    tokens: '/api/v1/auth/recovery/tokens',
+  },
   sources: {
     default: '/api/v1/sources',
     source: '/api/v1/sources/{name}',

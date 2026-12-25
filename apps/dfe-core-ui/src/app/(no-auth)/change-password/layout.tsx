@@ -2,6 +2,8 @@ import { authOptions } from '@/core/config/auth';
 import {
   CHANGE_PASSWORD_PATH,
   isAppShellSession,
+  isRecoverySession,
+  RECOVERY_PATH,
 } from '@/core/config/authSession';
 import { loginRedirectPath } from '@/core/config/loginCallback';
 import { getServerSession } from 'next-auth';
@@ -20,6 +22,9 @@ export default async function ChangePasswordLayout({
   const session = await getServerSession(authOptions);
   if (!isAppShellSession(session)) {
     redirect(loginRedirectPath(CHANGE_PASSWORD_PATH));
+  }
+  if (isRecoverySession(session)) {
+    redirect(RECOVERY_PATH);
   }
 
   return children;

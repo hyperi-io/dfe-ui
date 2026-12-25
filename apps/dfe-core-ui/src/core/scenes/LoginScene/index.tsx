@@ -4,10 +4,11 @@ import { LoginLocalOidcSwitch } from '@/core/components/LoginLocalOidcSwitch';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { loginNotice } from '@/core/config/loginNotice';
 import { type TLoginRefusal } from '@/core/config/loginRefusal';
+import { RecoveryTokenForm } from '@/core/scenes/LoginScene/RecoveryTokenForm';
 import { cn } from '@/core/utils/style';
 import { IconCircleCheckFilled, IconPrimaryLogoFull } from '@repo/dfe-icons';
-import { Alert } from 'antd';
-import type { ReactNode } from 'react';
+import { Alert, Button } from 'antd';
+import { useState, type ReactNode } from 'react';
 import './Login.css';
 
 const Login = ({
@@ -22,6 +23,7 @@ const Login = ({
   failure?: TLoginRefusal;
 }) => {
   const shown = loginNotice(notice);
+  const [byToken, setByToken] = useState(false);
   return (
     <main
       className={cn(
@@ -56,12 +58,25 @@ const Login = ({
             description={shown.description}
           />
         )}
-        {children ?? (
-          <LoginLocalOidcSwitch
-            callbackUrl={callbackUrl}
-            className="min-h-45"
-          />
-        )}
+        {children ??
+          (byToken ? (
+            <RecoveryTokenForm onBack={() => setByToken(false)} />
+          ) : (
+            <>
+              <LoginLocalOidcSwitch
+                callbackUrl={callbackUrl}
+                className="min-h-45"
+              />
+              <Button
+                type="link"
+                size="small"
+                className="self-start px-0"
+                onClick={() => setByToken(true)}
+              >
+                Use a recovery token
+              </Button>
+            </>
+          ))}
       </div>
     </main>
   );

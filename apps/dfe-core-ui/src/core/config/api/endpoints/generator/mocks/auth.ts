@@ -22,6 +22,7 @@ export const auth = {
           roles: ['string'],
           default_credentials: false,
           password_change_required: false,
+          recovery_session: false,
         },
       }: {
         mockedResponse?: TLoginResponse;
@@ -43,6 +44,7 @@ export const auth = {
           roles: ['string'],
           default_credentials: false,
           password_change_required: false,
+          recovery_session: false,
         },
       }: {
         mockedResponse?: TRefreshTokenResponse;

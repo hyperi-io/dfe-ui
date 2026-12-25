@@ -4,6 +4,7 @@ import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { cn } from '@/core/utils/style';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { newPasswordSchema } from '@/core/validationSchemas/password.schema';
+import { STORE_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { Button, FormProps, Input } from 'antd';
 import type { ReactNode } from 'react';
 import z from 'zod';
@@ -35,9 +36,20 @@ const withCurrentSchema = newPasswords
       .min(1, { message: 'Enter your current password' }),
   })
   .refine(passwordsMatch.check, passwordsMatch.params);
+const withUsernameSchema = newPasswords
+  .extend({
+    username: z
+      .string()
+      .min(1, { message: 'Username is required' })
+      .refine((v) => STORE_NAME_VALIDATOR.regex.test(v), {
+        message: STORE_NAME_VALIDATOR.message('Username'),
+      }),
+  })
+  .refine(passwordsMatch.check, passwordsMatch.params);
 
 export type TResetPasswordFormValues = z.infer<typeof formSchema> & {
   current_password?: string;
+  username?: string;
 };
 
 interface ResetPasswordFormProps extends FormProps<TResetPasswordFormValues> {
@@ -48,6 +60,8 @@ interface ResetPasswordFormProps extends FormProps<TResetPasswordFormValues> {
   secondaryAction?: ReactNode;
   /** An account changing its own password proves the current one as well. */
   askCurrentPassword?: boolean;
+  /** For a form that names the account as well. */
+  askUsername?: boolean;
   onCancel?: () => void;
 }
 export const ResetPasswordForm = ({
@@ -58,12 +72,14 @@ export const ResetPasswordForm = ({
   submitText = 'Reset Password',
   secondaryAction,
   askCurrentPassword = false,
+  askUsername = false,
   onCancel,
   ...formProps
 }: ResetPasswordFormProps) => {
   const [form] = Form.useForm<TResetPasswordFormValues>();
+  const ownSchema = askCurrentPassword ? withCurrentSchema : formSchema;
   const formValidation = useAntdZodResolver<TResetPasswordFormValues>(
-    askCurrentPassword ? withCurrentSchema : formSchema,
+    askUsername ? withUsernameSchema : ownSchema,
   );
   const currentRefused =
     askCurrentPassword &&
@@ -79,11 +95,17 @@ export const ResetPasswordForm = ({
       onFinish={handleFinish}
       initialValues={{
         ...(askCurrentPassword ? { current_password: '' } : {}),
+        ...(askUsername ? { username: '' } : {}),
         new_password: '',
         confirm_password: '',
       }}
       {...formProps}
     >
+      {askUsername && (
+        <Form.Item name="username" label="Username" rules={[formValidation]}>
+          <Input autoComplete="username" />
+        </Form.Item>
+      )}
       {askCurrentPassword && (
         <Form.Item
           name="current_password"

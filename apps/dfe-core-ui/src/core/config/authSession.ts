@@ -54,6 +54,16 @@ export const SESSION_AUTH_REFRESH_INTERVAL_MS =
 /** Where a session on an issued password is sent before anything else. */
 export const CHANGE_PASSWORD_PATH = '/change-password';
 
+/** The one screen a break-glass or recovery-token session may see. */
+export const RECOVERY_PATH = '/recovery';
+
+export const RECOVERY_TOKEN_PROVIDER_ID = 'recovery-token';
+
+/** A session that holds no roles and may only create or reset a local admin, or sign out. */
+export function isRecoverySession(session: Session | null): boolean {
+  return session?.recoverySession === true;
+}
+
 /** The engine said this account must replace an issued password first. */
 export function isPasswordChangeRequired(session: Session | null): boolean {
   return session?.passwordChangeRequired === true;

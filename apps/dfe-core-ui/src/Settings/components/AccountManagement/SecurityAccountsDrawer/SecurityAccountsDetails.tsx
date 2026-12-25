@@ -5,6 +5,7 @@ import { useFetchSecurityAccount } from '@/Settings/hooks/accounts/useFetchSecur
 import { IconInfoCircle } from '@repo/dfe-icons';
 import { Spin } from 'antd';
 import { AccountDetailCard } from './AccountDetailCard';
+import { RecoveryTokensCard } from './RecoveryTokensCard';
 import { ResetPasswordModal } from './ResetPasswordModal';
 
 // The recovery account a gitops deployment seeds from its deploy repo; the name is fixed.
@@ -52,6 +53,8 @@ export const SecurityAccountsDetails = () => {
           action={<ResetPasswordModal username={breakGlass.data.username} />}
         />
       )}
+
+      <RecoveryTokensCard />
 
       {failure && <ApiErrorNotification error={failure} />}
 

@@ -1,5 +1,6 @@
 import { oidcLinkProvider } from '@/core/auth/oidcLinkProvider';
 import { oidcTokenProvider } from '@/core/auth/oidcTokenProvider';
+import { recoveryTokenProvider } from '@/core/auth/recoveryTokenProvider';
 import { ApiTimeoutError } from '@/core/config/api/client';
 import {
   ENGINE_READ_DEADLINE_MS,
@@ -45,6 +46,7 @@ const credentialsProvider = CredentialsProvider({
       access_token: string;
       expires_in?: number;
       password_change_required?: boolean;
+      recovery_session?: boolean;
     };
     let roles: string[];
     let deadlineMs = ENGINE_WRITE_DEADLINE_MS;
@@ -73,6 +75,17 @@ const credentialsProvider = CredentialsProvider({
       }
       if (!loginRes.ok) return null;
       tokenData = (await loginRes.json()) as typeof tokenData;
+      // A recovery session holds no roles, and /me answers it 403.
+      if (tokenData.recovery_session === true) {
+        return {
+          id: credentials.username,
+          name: credentials.username,
+          accessToken: tokenData.access_token,
+          expiresIn: tokenData.expires_in ?? 86400,
+          roles: [],
+          recoverySession: true,
+        };
+      }
 
       deadlineMs = ENGINE_READ_DEADLINE_MS;
       const meRes = await fetch(`${baseUrl}${authMePath}`, {
@@ -117,6 +130,7 @@ export const authOptions: NextAuthOptions = {
     credentialsProvider,
     oidcTokenProvider(baseUrl),
     oidcLinkProvider(baseUrl, forwardedForHeader),
+    recoveryTokenProvider(baseUrl, forwardedForHeader),
   ],
   callbacks: {
     async jwt({ token, user, trigger }) {
@@ -126,6 +140,11 @@ export const authOptions: NextAuthOptions = {
         token.accessTokenExpiresAt = Date.now() + expiresIn * 1000;
         token.roles = (user as { roles?: string[] }).roles ?? [];
         token.passwordChangeRequired = user.passwordChangeRequired === true;
+        if (user.recoverySession === true) {
+          token.recoverySession = true;
+        } else {
+          delete token.recoverySession;
+        }
         delete token.error;
         return token;
       }
@@ -161,6 +180,9 @@ export const authOptions: NextAuthOptions = {
       }
       session.accessTokenExpiresAt = token.accessTokenExpiresAt;
       session.passwordChangeRequired = token.passwordChangeRequired === true;
+      if (token.recoverySession === true) {
+        session.recoverySession = true;
+      }
       return session;
     },
     async redirect({ url, baseUrl: origin }) {

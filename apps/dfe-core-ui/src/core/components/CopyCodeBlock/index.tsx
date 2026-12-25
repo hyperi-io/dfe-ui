@@ -8,9 +8,12 @@ const tokensOf = (code: string) => code.split(/(\s+)/).filter(Boolean);
 export const CopyCodeBlock = ({
   code,
   className,
+  onCopy,
 }: {
   code: string;
   className?: string;
+  /** Called once the clipboard holds the code. */
+  onCopy?: () => void;
 }) => {
   return (
     <pre
@@ -35,7 +38,10 @@ export const CopyCodeBlock = ({
           type="default"
           aria-label="Copy to clipboard"
           icon={<IconCopy />}
-          onClick={() => navigator.clipboard.writeText(code)}
+          onClick={async () => {
+            await navigator.clipboard.writeText(code);
+            onCopy?.();
+          }}
           shape="circle"
           size="small"
         />

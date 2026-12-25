@@ -107,6 +107,43 @@ describe('CompleteStep', () => {
     expect(screen.queryByText(/stays as your local way in/)).toBeNull();
   });
 
+  test.each([
+    [
+      'offers the first set, and says it can be skipped',
+      0,
+      'Issue recovery tokens',
+    ],
+    ['offers to replace a set already issued', 10, 'Issue a new set'],
+  ])('%s', async (_case, issued, button) => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued }),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    expect(
+      await screen.findByRole('button', { name: button }, BACKSTOP),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Get started/ })).toBeEnabled();
+  });
+
+  test('offers no tokens where the deployment cannot keep them', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.error(),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    await screen.findByText(/stays as your local way in/, {}, BACKSTOP);
+    expect(screen.queryByText('Recovery tokens')).toBeNull();
+  });
+
   test('offers Back while there is a step to go back to', async () => {
     server.use(
       API_CONFIG_MOCKS.auth.setupStatus.get.success({
