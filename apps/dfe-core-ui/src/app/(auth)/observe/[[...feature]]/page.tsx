@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { useTheme } from '@/core/contexts/ClientContext/ThemeContext';
@@ -52,7 +52,7 @@ const OBSERVE_ALIASES: Record<
 export default function ObservePage() {
   const params = useParams<{ feature?: string[] }>();
   const searchParams = useSearchParams();
-  const { colorMode } = useTheme();
+  const { colorMode, restored } = useTheme();
   const hyperdxUrl = useHyperdxUrl();
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -72,12 +72,18 @@ export default function ObservePage() {
     );
   }, [colorMode, hyperdxUrl]);
 
+  // A loaded frame keeps the theme in its address, since a new one reloads the app.
+  const view = `${path}?${searchParams?.toString() ?? ''}`;
+  const [loaded, setLoaded] = useState<{ view: string; theme: string }>();
+  const urlTheme = loaded?.view === view ? loaded.theme : colorMode;
+
   const handleLoad = useCallback(() => {
     hasNavigated.current = true;
+    setLoaded({ view, theme: urlTheme });
     sendTheme();
-  }, [sendTheme]);
+  }, [sendTheme, view, urlTheme]);
 
-  // Re-sync on every dfe-ui theme toggle (no iframe reload).
+  // Re-sync on every dfe-ui theme toggle.
   useEffect(() => {
     sendTheme();
   }, [sendTheme]);
@@ -99,6 +105,10 @@ export default function ObservePage() {
     );
   }
 
+  // A frame opened before the saved theme is read can load in the wrong one and
+  // miss the message that corrects it.
+  if (!restored) return null;
+
   // Initial theme in the URL so the first paint already matches (avoids a flash);
   // subsequent toggles go via postMessage above.
   const query = new URLSearchParams(searchParams?.toString() ?? '');
@@ -106,7 +116,7 @@ export default function ObservePage() {
     query.set(key, value);
   }
   query.set('embed', '1');
-  query.set('theme', colorMode);
+  query.set('theme', urlTheme);
   const src = `${hyperdxUrl}/${feature}?${query.toString()}`;
 
   const iframe = (

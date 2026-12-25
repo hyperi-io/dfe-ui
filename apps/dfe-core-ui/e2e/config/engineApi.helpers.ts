@@ -3,7 +3,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { ENGINE_API_URL } from './e2e.client';
-import { adminPassword } from './login.helpers';
+import { adminPassword, suiteUser } from './login.helpers';
 
 /**
  * The engine's own API, as the console's user.
@@ -13,7 +13,7 @@ import { adminPassword } from './login.helpers';
  */
 let held: string | undefined;
 
-export const engineToken = async (user = 'initial_user') => {
+export const engineToken = async (user = suiteUser()) => {
   if (held) {
     return held;
   }

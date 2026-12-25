@@ -148,15 +148,19 @@ export const captureDialog = async (page: Page, name: string) => {
   );
 };
 
-/** Click Create Rule, and report what the engine answered and what the user saw. */
-export const clickCreateRule = async (page: Page, context: BrowserContext) => {
+/** Press Create Rule, or *button*, and report what the engine answered and what the user saw. */
+export const clickCreateRule = async (
+  page: Page,
+  context: BrowserContext,
+  button: Locator = page.getByTestId('create-rule-from-search-button'),
+) => {
   const answered = page.waitForResponse((r) =>
     r.url().includes('/api/dfe/create-rule'),
   );
   const opened = context
     .waitForEvent('page', { timeout: 20_000 })
     .catch(() => undefined);
-  await page.getByTestId('create-rule-from-search-button').click();
+  await button.click();
   const reply = await answered;
   const status = reply.status();
   const body: unknown = await reply.json();
