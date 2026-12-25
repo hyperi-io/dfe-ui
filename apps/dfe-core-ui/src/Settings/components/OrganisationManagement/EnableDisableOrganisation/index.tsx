@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { ConfirmTarget } from '@/core/components/ConfirmTarget';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import { Modal } from '@/core/components/Modal';
@@ -32,13 +33,16 @@ export const EnableDisableOrganisation = ({
   const { mutate, isPending, error, reset } = useUpdateOrganisation({
     org_name,
     reauth: reauth.grant,
-    onSuccess: () => {
+    onSuccess: (updated) => {
       reauth.drop();
       setConfirming(false);
-      notify.success({
-        title: `${display_name} ${enabled ? 'disabled' : 'enabled'}`,
-        placement: 'bottomLeft',
-      });
+      // The held notice says the organisation is saved, and two would overlap.
+      if (!awaitsReview(updated)) {
+        notify.success({
+          title: `${display_name} ${enabled ? 'disabled' : 'enabled'}`,
+          placement: 'bottomLeft',
+        });
+      }
     },
     // Enabling has no panel to show a refusal in.
     onError: (refusal) => {

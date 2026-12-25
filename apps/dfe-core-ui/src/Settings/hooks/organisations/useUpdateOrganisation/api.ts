@@ -6,4 +6,4 @@ export const updateOrganisationPath = API_CONFIG.orgs.org;
 
 export const updateOrganisation = (
   options: DfeClientRequestOptions<typeof updateOrganisationPath, 'put'>,
-) => apiClient.put(updateOrganisationPath, options);
+) => apiClient.writeReviewable(updateOrganisationPath, 'put', options);

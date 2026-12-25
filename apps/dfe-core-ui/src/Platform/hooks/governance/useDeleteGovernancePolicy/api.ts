@@ -6,4 +6,4 @@ export const governancePolicyPath = API_CONFIG.governance.adminPolicy;
 
 export const deleteGovernancePolicyApi = (
   options: DfeClientRequestOptions<typeof governancePolicyPath, 'delete'>,
-) => apiClient.delete(governancePolicyPath, options);
+) => apiClient.writeReviewable(governancePolicyPath, 'delete', options);

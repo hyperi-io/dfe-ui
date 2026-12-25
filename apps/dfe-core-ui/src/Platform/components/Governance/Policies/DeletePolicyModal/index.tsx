@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -21,9 +27,17 @@ export const DeletePolicyModal = ({
   const { notification } = App.useApp();
 
   const { mutate, isPending, error } = useDeleteGovernancePolicy({
-    onSuccess: () => {
-      onSuccess?.();
+    onSuccess: (response) => {
       setOpen(false);
+      // Main still carries it, so the caller has nothing to move off.
+      if (response && awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(policy_name), {
+          detail: REVIEW_DETAIL.governanceDelete,
+          review: response,
+        });
+        return;
+      }
+      onSuccess?.();
       notification.success({
         title: (
           <>

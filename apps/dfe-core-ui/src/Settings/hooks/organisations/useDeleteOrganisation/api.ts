@@ -6,4 +6,4 @@ export const deleteOrganisationPath = API_CONFIG.orgs.org;
 
 export const deleteOrganisation = (
   options: DfeClientRequestOptions<typeof deleteOrganisationPath, 'delete'>,
-) => apiClient.delete(deleteOrganisationPath, options);
+) => apiClient.writeReviewable(deleteOrganisationPath, 'delete', options);

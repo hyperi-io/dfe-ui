@@ -6,4 +6,4 @@ export const deleteSchemaPath = API_CONFIG.schemas.schema;
 
 export const deleteSchema = (
   options: DfeClientRequestOptions<typeof deleteSchemaPath, 'delete'>,
-) => apiClient.delete(deleteSchemaPath, options);
+) => apiClient.writeReviewable(deleteSchemaPath, 'delete', options);

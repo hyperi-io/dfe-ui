@@ -1,3 +1,9 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  sentForReviewTitle,
+} from '@/core/components/AwaitingReview';
 import { Drawer } from '@/core/components/Drawer';
 
 import { CreateSchemaForm } from '@/core/components/CreateSchemaForm';
@@ -13,19 +19,22 @@ import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { transformFormDataToRequestBody } from '@/core/hooks/useCreateSchema/useCreateSchema.helpers';
 import { CreateSchemaFormData } from '@/core/validationSchemas/CreateSchemaForm/CreateSchemaForm.schema';
 import { IconPlus } from '@repo/dfe-icons';
-import { Button, notification } from 'antd';
+import { App, Button } from 'antd';
 import { useState } from 'react';
 
 interface CreateSchemaDrawerProps {
   open?: boolean;
   onClose?: () => void;
   onSuccess?: (response: TCreateSchemaResponse) => void;
+  /** Takes the held state instead of a notice, for a caller sitting in a form. */
+  onHeld?: (response: TCreateSchemaResponse) => void;
 }
 
 const CreateSchemaDrawerBase = ({
   open,
   onClose,
   onSuccess,
+  onHeld,
 }: CreateSchemaDrawerProps) => {
   const [isDrawerVisible, setIsDrawerVisible] = useState<boolean>(
     open ?? false,
@@ -41,7 +50,7 @@ const CreateSchemaDrawerBase = ({
     setFormErrorMessage,
   } = useCreateSchemaReviewContext();
 
-  const [api, notificationContextHolder] = notification.useNotification();
+  const { notification } = App.useApp();
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -52,11 +61,24 @@ const CreateSchemaDrawerBase = ({
   const { mutate: createSchema, isPending: isCreatingSchema } = useCreateSchema(
     {
       onSuccess: (response) => {
-        api.success({
+        handleClose();
+        // A held schema is not on main, so there is nothing to select.
+        if (awaitsReview(response)) {
+          if (onHeld) {
+            onHeld(response);
+            return;
+          }
+          const made = response.path ?? 'The new schema';
+          announceAwaitingReview(notification, sentForReviewTitle(made), {
+            detail: REVIEW_DETAIL.schemaCreate,
+            review: response,
+          });
+          return;
+        }
+        notification.success({
           title: 'Schema created successfully',
           placement: 'bottomLeft',
         });
-        handleClose();
         onSuccess?.(response);
       },
       onError: (error) => {
@@ -72,7 +94,6 @@ const CreateSchemaDrawerBase = ({
 
   return (
     <>
-      {notificationContextHolder}
       <RbacProtected action={RbacProtected.rbacActions.schema_write}>
         <RbacProtected.Unrestricted>
           <Button

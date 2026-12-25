@@ -1,10 +1,21 @@
+import {
+  AwaitingReviewNote,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { TCompatWriteResponse } from '@/Sources/hooks/useFetchCompat/types';
 import { IconAlertTriangle, IconCheck } from '@repo/dfe-icons';
 
 type TIngestWrite = Pick<
   TCompatWriteResponse,
-  'reload' | 'restart_required' | 'apps_sync_error'
+  | 'reload'
+  | 'restart_required'
+  | 'apps_sync_error'
+  | 'review_required'
+  | 'pr_url'
+  | 'review_branch'
 >;
 
 /**
@@ -22,6 +33,22 @@ export const IngestWriteResult = ({
   savedWhat: string;
 }) => {
   const restarts = result.restart_required ?? [];
+
+  if (awaitsReview(result)) {
+    return (
+      <NotificationCard
+        type="warning"
+        icon={<IconAlertTriangle />}
+        title={reviewTitle(`The ${savedWhat.toLowerCase()} change`)}
+        description={
+          <AwaitingReviewNote
+            detail={REVIEW_DETAIL.ingestWrite}
+            review={result}
+          />
+        }
+      />
+    );
+  }
 
   if (result.apps_sync_error) {
     return (

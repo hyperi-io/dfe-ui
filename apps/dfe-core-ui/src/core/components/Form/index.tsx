@@ -9,7 +9,7 @@ import {
   type FormItemProps,
   type FormProps,
 } from 'antd';
-import { closeAwaitingReview } from '@/core/components/AwaitingReview';
+import { setAsideAwaitingReview } from '@/core/components/AwaitingReview';
 import { DrawerChangeContext } from '@/core/components/Drawer/DrawerChangeContext';
 import { type ReactNode, useContext, useEffect, useRef } from 'react';
 
@@ -85,10 +85,11 @@ const FormWrapper = ({
     return root ? markErrorsAsAlerts(root) : undefined;
   }, []);
 
-  // A held notice sits over a drawer's submit button, so a form opening in one closes them.
-  useEffect(() => {
-    if (markDrawerChanged) closeAwaitingReview();
-  }, [markDrawerChanged]);
+  // A held notice sits over a drawer's submit button, so it steps aside while the form is open.
+  useEffect(
+    () => (markDrawerChanged ? setAsideAwaitingReview() : undefined),
+    [markDrawerChanged],
+  );
 
   return (
     <AntdForm

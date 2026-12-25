@@ -1,3 +1,10 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
+import { App } from 'antd';
 import { InlineEditInput } from '@/core/components/Table/InlineEditInput';
 import { useUpdateSchema } from '@/Schemas/hooks/useUpdateSchema';
 
@@ -15,13 +22,22 @@ export const UpdateVersionSummaryInput = ({
   onSuccess,
   editable = true,
 }: UpdateVersionSummaryInputProps) => {
+  const { notification } = App.useApp();
   const {
     mutate: updateSchema,
     error,
     isPending: isUpdatingSchema,
     reset,
   } = useUpdateSchema({
-    onSuccess: () => {
+    onSuccess: (values) => {
+      // The control shows the stored value, which a held change leaves as it was.
+      if (awaitsReview(values)) {
+        announceAwaitingReview(notification, reviewTitle(path), {
+          detail: REVIEW_DETAIL.schemaUpdate,
+          review: values,
+        });
+        return;
+      }
       onSuccess?.();
     },
   });
