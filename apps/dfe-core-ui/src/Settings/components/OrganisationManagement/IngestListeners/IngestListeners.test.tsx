@@ -101,16 +101,16 @@ const givePassword = async (user: UserEvent) => {
 
 describe('IngestListeners', () => {
   test.each([
-    ['HTTP', 'Closed', '0 ingest credentials', 'rejected until it is opened'],
-    ['gRPC', 'Token required', '2 ingest credentials', 'needs a token'],
-    ['OTLP', 'Open', '0 ingest credentials', 'send no token.*add an ingest'],
+    ['HTTP', 'Closed', '0 ingest credentials', /rejected until it is opened/],
+    ['gRPC', 'Token required', '2 ingest credentials', /needs a token/],
+    ['OTLP', 'Open', '0 ingest credentials', /send no token.*add an ingest/],
   ])('says %s is %s', async (label, state, count, why) => {
     draw();
 
     const listed = await row(label);
     expect(listed.getByText(state)).toBeInTheDocument();
     expect(listed.getByText(count)).toBeInTheDocument();
-    expect(listed.getByText(new RegExp(why))).toBeInTheDocument();
+    expect(listed.getByText(why)).toBeInTheDocument();
     expect(listed.queryAllByRole('button')).toHaveLength(
       label === 'HTTP' ? 1 : 0,
     );
