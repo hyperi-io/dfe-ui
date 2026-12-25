@@ -243,3 +243,60 @@ describe('an organisation write whose hunt changes are held', () => {
     },
   );
 });
+
+describe('an organisation save the apps did not get', () => {
+  const saves = screens.filter(({ write }) =>
+    ['update', 'disable', 'enable'].includes(write),
+  );
+  const answer = async (
+    { element, submit }: (typeof screens)[number],
+    apps: Record<string, unknown>,
+  ) => {
+    server.use(
+      API_CONFIG_MOCKS.auth.reauth.post.success(),
+      http.get('/api/v1/auth/accounts', () =>
+        HttpResponse.json({ items: [], total_size: 0, next_page_token: null }),
+      ),
+      http.put('/api/v1/orgs/acme', () =>
+        HttpResponse.json({ ...ACME, ...apps }),
+      ),
+    );
+    render(element, { wrapper });
+    await submit(userEvent.setup());
+  };
+  const SUCCESS = /successfully|^Acme (enabled|disabled)$/;
+
+  describe.each(saves)('after a $write', (screenCase) => {
+    it.each([
+      [
+        'apps_sync_error',
+        { apps_sync_error: 'The deploy repo is busy' },
+        'Organisation acme saved, but the apps did not follow',
+        'The deploy repo is busy',
+      ],
+      [
+        'restart_required',
+        { restart_required: ['docker compose restart dfe-receiver'] },
+        'Organisation acme saved. These apps need a restart to read it',
+        'docker compose restart dfe-receiver',
+      ],
+    ])('shows %s, and no success', async (_field, apps, title, detail) => {
+      await answer(screenCase, apps);
+
+      expect(
+        await screen.findByText(title, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(detail)).toBeInTheDocument();
+      expect(screen.queryByText(SUCCESS)).toBeNull();
+    });
+
+    it('shows neither on a clean save', async () => {
+      await answer(screenCase, { apps_sync_error: null, restart_required: [] });
+
+      expect(
+        await screen.findByText(SUCCESS, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/did not follow|need a restart/)).toBeNull();
+    });
+  });
+});

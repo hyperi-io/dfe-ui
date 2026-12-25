@@ -1,5 +1,4 @@
 import { GenericErrorCard } from '@/core/components/GenericError';
-import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { SectionCard } from '@/core/components/SectionCard';
@@ -10,9 +9,9 @@ import {
   TIngestListenerName,
   TOpenedListener,
 } from '@/Settings/hooks/ingestListeners/types';
-import { IconAlertTriangle } from '@repo/dfe-icons';
 import { Tag } from 'antd';
 import { useRef, useState } from 'react';
+import { NotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
 import { OpenListener } from './OpenListener';
 
 const LABELS: Record<TIngestListenerName, string> = {
@@ -28,47 +27,6 @@ const credentials = (count: number) =>
 
 const CLOSE_AGAIN =
   'To close it again, add an ingest credential for this listener.';
-
-/** What an opening left undone, which the list does not report. */
-const NotApplied = ({ opened }: { opened: TOpenedListener }) => {
-  const restarts = opened.restart_required ?? [];
-  return (
-    <>
-      {opened.apps_sync_error && (
-        <NotificationCard
-          type="warning"
-          icon={<IconAlertTriangle />}
-          title="Opened, but the apps did not follow"
-          description={
-            <>
-              <p className="m-0">{opened.apps_sync_error}</p>
-              <p className="m-0">
-                The next organisation, source or ingest credential save retries
-                it.
-              </p>
-            </>
-          }
-        />
-      )}
-      {restarts.length > 0 && (
-        <NotificationCard
-          type="warning"
-          icon={<IconAlertTriangle />}
-          title="Opened. These apps need a restart to read it"
-          description={
-            <ul className="m-0 list-none p-0">
-              {restarts.map((command) => (
-                <li key={command} className="font-mono text-xs wrap-anywhere">
-                  {command}
-                </li>
-              ))}
-            </ul>
-          }
-        />
-      )}
-    </>
-  );
-};
 
 const ListenerRow = ({
   listener,
@@ -136,7 +94,7 @@ const ListenerRow = ({
           />
         </div>
       </div>
-      {behind && <NotApplied opened={behind} />}
+      {behind && <NotApplied done="Opened" write={behind} />}
     </li>
   );
 };

@@ -11,6 +11,7 @@ import {
 } from '@/Settings/hooks/ingestListeners/types';
 import { App, Button } from 'antd';
 import { useRef, useState } from 'react';
+import { isNotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
 
 const REAUTH_TARGET = 'ingest_listeners';
 
@@ -48,7 +49,7 @@ export const OpenListener = ({
       onOpened(result);
       close();
       // Anything short of applied stays on the row, not in a toast.
-      if (!result.apps_sync_error && !result.restart_required?.length) {
+      if (!isNotApplied(result)) {
         notification.success({
           title: `${label} listener opened`,
           placement: 'bottomLeft',

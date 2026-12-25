@@ -1155,7 +1155,7 @@ export interface paths {
          *     credential goes, so any other 503 leaves the credential there to delete again. One
          *     another write got to first answers 412 where its ``If-Match`` no longer holds, else
          *     409 ``conflict``, and changes nothing. One changed after its token is off is kept and
-         *     answers 409, and one removed by then answers 404.
+         *     answers 409, and a rotate gives it a new token. One removed by then answers 404.
          */
         delete: operations["orgs.ingest-credentials.delete"];
         options?: never;
@@ -12364,6 +12364,34 @@ export interface components {
             updated_at: string;
         };
         /**
+         * OrgUpdateResponse
+         * @description An org after an update, and what the apps still need.
+         */
+        OrgUpdateResponse: {
+            /** Name */
+            name: string;
+            /** Display Name */
+            display_name: string;
+            /** Org Ids */
+            org_ids: string[];
+            /** Enabled */
+            enabled: boolean;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Apps Sync Error
+             * @description Why the app overlays were not brought into step, if not
+             */
+            apps_sync_error?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
+        };
+        /**
          * OrgsListOrderBy
          * @description One orgs.list order_by item, ascending unless it ends in desc
          * @enum {string}
@@ -23158,7 +23186,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrgResponse"];
+                    "application/json": components["schemas"]["OrgUpdateResponse"];
                 };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */

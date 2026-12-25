@@ -7,6 +7,10 @@ import {
 import { App } from 'antd';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import {
+  isNotApplied,
+  NotApplied,
+} from '@/Settings/components/OrganisationManagement/NotApplied';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateOrganisation } from './api';
 import {
@@ -52,6 +56,16 @@ export const useUpdateOrganisation = ({
         announceAwaitingReview(notification, huntsReviewTitle(org_name), {
           detail: REVIEW_DETAIL.orgUpdate,
           review: data,
+        });
+      }
+      // Held by the app: the drawer or menu that saved may be gone.
+      if (isNotApplied(data)) {
+        notification.open({
+          description: (
+            <NotApplied done={`Organisation ${org_name} saved`} write={data} />
+          ),
+          placement: 'bottomRight',
+          duration: 0,
         });
       }
       onSuccess?.(data);
