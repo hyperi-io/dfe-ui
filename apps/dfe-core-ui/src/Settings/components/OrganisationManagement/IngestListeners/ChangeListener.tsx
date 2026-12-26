@@ -1,7 +1,7 @@
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { ReauthPanel } from '@/core/components/ReauthPanel';
-import { useFetchYourOrganisation } from '@/core/hooks/useFetchYourOrganisation';
+import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import {
   useChangeIngestListener,
@@ -11,96 +11,30 @@ import {
   TChangedListener,
   TIngestListener,
   TListenerChange,
-  TListenerCredential,
 } from '@/Settings/hooks/ingestListeners/types';
-import { useOrganisationLabels } from '@/Settings/hooks/organisations/useOrganisationLabels';
 import { App, Button, Spin } from 'antd';
 import { useRef, useState } from 'react';
 import { isNotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
+import { Blocked, CloseConsequence, OpenConsequence } from './words';
 
 const REAUTH_TARGET = 'ingest_listeners';
 
 export const CHANGES = {
-  open: { verb: 'Open', done: 'opened', doing: 'opening', before: 'closed' },
-  close: { verb: 'Close', done: 'closed', doing: 'closing', before: 'open' },
+  open: {
+    verb: 'Open',
+    done: 'opened',
+    doing: 'opening',
+    before: 'closed',
+    keep: 'open',
+  },
+  close: {
+    verb: 'Close',
+    done: 'closed',
+    doing: 'closing',
+    before: 'open',
+    keep: 'closed',
+  },
 } as const;
-
-const OpenConsequence = () => {
-  const { data: yours } = useFetchYourOrganisation();
-  return (
-    <>
-      <p>
-        Anyone your network rules let reach this listener can send data without
-        a token.
-      </p>
-      {yours && (
-        <p>
-          {yours.name
-            ? `It is stored under ${yours.display_name || yours.name}, your organisation.`
-            : 'No organisation is named as yours, so it is stored as unassigned.'}
-        </p>
-      )}
-      <p>You can close it again here.</p>
-    </>
-  );
-};
-
-const CloseConsequence = ({
-  label,
-  covered,
-}: {
-  label: string;
-  covered: boolean;
-}) => {
-  if (covered) {
-    return (
-      <p>{`Once the receiver restarts, every sender on ${label} without a token is rejected, from every organisation.`}</p>
-    );
-  }
-  return (
-    <>
-      <p>{`Once the receiver restarts, every sender on ${label} is rejected, from every organisation, because no token exists for this listener yet.`}</p>
-      <p>{`To let senders back in, add an ingest credential for ${label} and give its token to each sender. Credentials are added through the API, as the console has no screen for them.`}</p>
-      <p>You can open it again until a credential is added for it.</p>
-    </>
-  );
-};
-
-/** Why a listener stays closed, and the smallest change that would let it open. */
-const Blocked = ({
-  label,
-  holders,
-}: {
-  label: string;
-  holders: TListenerCredential[];
-}) => {
-  const { orgLabel } = useOrganisationLabels();
-  const one = holders.length === 1;
-  const sole = holders.filter((held) => held.listeners.length === 1).length;
-  let advice = `Removing ${label} from ${one ? 'that credential' : 'each of them'} is the smaller step. Deleting a credential stops its other listeners too.`;
-  if (sole === holders.length) {
-    advice = one
-      ? 'It covers nothing else, so delete it to open the listener.'
-      : 'They cover nothing else, so delete them to open the listener.';
-  } else if (sole) {
-    advice = `${advice} A credential that covers nothing else has to be deleted.`;
-  }
-  return (
-    <>
-      <p>{`${label} stays closed.`}</p>
-      {holders.map((held) => (
-        <p key={held.name}>
-          {`Ingest credential '${held.name}' of ${orgLabel(held.org)} covers it.`}
-        </p>
-      ))}
-      <p>{advice}</p>
-      <p>
-        Credentials are changed through the API, as the console has no screen
-        for them.
-      </p>
-    </>
-  );
-};
 
 /** Closes or opens a listener from one dialog, which says what follows and takes the password. */
 export const ChangeListener = ({
@@ -108,6 +42,7 @@ export const ChangeListener = ({
   listener,
   label,
   offered,
+  keep = false,
   retry = false,
   onChanged,
   onDone,
@@ -117,6 +52,8 @@ export const ChangeListener = ({
   label: string;
   /** Offers the button. A dialog already open stays, so a refusal outlives the row changing under it. */
   offered: boolean;
+  /** Calls off a change the receiver has not taken, so the button says what stays. */
+  keep?: boolean;
   /** Writes the state the list already holds, for a write that did not reach the receiver. */
   retry?: boolean;
   onChanged: (changed: TChangedListener) => void;
@@ -162,8 +99,15 @@ export const ChangeListener = ({
     setChecking(false);
   };
 
-  const { verb, done, doing, before } = CHANGES[change];
-  const covered = listener.credential_count > 0;
+  const { verb, done, doing, before, keep: kept } = CHANGES[change];
+  const name = keep
+    ? `Keep the ${label} listener ${kept}`
+    : `${verb} the ${label} listener`;
+  const confirm = keep ? `Keep ${kept}` : `${verb} listener`;
+  const blocked =
+    !checking && change === 'open' && listener.credential_count > 0;
+  // Another writer got there first, so the state on screen proves nothing.
+  const overtaken = getApiErrorResponseBody(apply.error)?.code === 'conflict';
 
   /** The listener's state first, then why, then what to press. */
   const failure = ({ message }: Error) => {
@@ -176,20 +120,31 @@ export const ChangeListener = ({
       state = `The list shows ${label} ${done}, and the change may not be saved.`;
     }
     const why = /[.!?]$/.test(message) ? message : `${message}.`;
-    return new Error(`${state} ${why} Press ${verb} listener to try again.`);
+    return new Error(`${state} ${why} Press ${confirm} to try again.`);
   };
 
   const body = () => {
     if (checking) {
       return <Spin className="block" />;
     }
-    if (change === 'open' && covered) {
+    if (blocked || overtaken) {
       return (
         <div className="flex flex-col gap-3">
-          <Blocked label={label} holders={listener.credentials ?? []} />
+          {blocked ? (
+            <Blocked label={label} holders={listener.credentials ?? []} />
+          ) : (
+            <p>Someone else changed this. Reload to see the current state.</p>
+          )}
           <div className="flex justify-end">
-            <Button autoFocus onClick={close}>
-              Close
+            <Button
+              autoFocus
+              type="primary"
+              onClick={() => {
+                close();
+                if (!blocked) void refresh();
+              }}
+            >
+              {blocked ? 'OK' : 'Reload'}
             </Button>
           </div>
         </div>
@@ -197,11 +152,12 @@ export const ChangeListener = ({
     }
     return (
       <ReauthPanel
-        confirmLabel={`${verb} listener`}
+        confirmLabel={confirm}
         danger
         error={apply.error && failure(apply.error)}
         isPending={apply.isPending}
         kind="setting"
+        passwordErrorNote="Nothing was changed. Enter your password again."
         target={REAUTH_TARGET}
         onCancel={close}
         onGranted={(grant) => {
@@ -211,9 +167,9 @@ export const ChangeListener = ({
         }}
       >
         {change === 'open' ? (
-          <OpenConsequence />
+          <OpenConsequence listener={listener} label={label} />
         ) : (
-          <CloseConsequence label={label} covered={covered} />
+          <CloseConsequence listener={listener} label={label} />
         )}
       </ReauthPanel>
     );
@@ -221,15 +177,11 @@ export const ChangeListener = ({
 
   const trigger = (disabled: boolean) => (
     <Button
-      aria-label={
-        retry
-          ? `Retry ${doing} the ${label} listener`
-          : `${verb} the ${label} listener`
-      }
+      aria-label={retry ? `Retry ${doing} the ${label} listener` : name}
       disabled={disabled}
       onClick={() => void show()}
     >
-      {retry ? 'Retry' : verb}
+      {retry ? 'Retry' : keep ? `Keep ${kept}` : verb}
     </Button>
   );
 
@@ -240,7 +192,7 @@ export const ChangeListener = ({
       <RbacProtected.Unrestricted>
         {offered && trigger(false)}
         <Modal
-          title={`${verb} the ${label} listener?`}
+          title={blocked ? `${label} can't be opened yet` : `${name}?`}
           open={open}
           destroyOnHidden
           onCancel={close}

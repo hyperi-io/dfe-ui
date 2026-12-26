@@ -11258,6 +11258,17 @@ export interface components {
              */
             closed_reason?: string | null;
             /**
+             * Receiver In Step
+             * @description False where the receiver's config in the deploy repo holds another auth mode than token_required calls for, or cannot be read. Sending the same change again writes it
+             * @default true
+             */
+            receiver_in_step: boolean;
+            /**
+             * Restart Command
+             * @description The command an operator runs to restart the receiver here. None where the platform restarts it itself
+             */
+            restart_command?: string | null;
+            /**
              * Restart Required
              * @description One command per app still to restart before this listener behaves as token_required says. Set until the app reports a start since the change. Empty where a chart restarts it
              */
@@ -11294,6 +11305,17 @@ export interface components {
              * @description Why every listener reads as closed, when the closed list cannot be read
              */
             closed_reason?: string | null;
+            /**
+             * Receiver In Step
+             * @description False where the receiver's config in the deploy repo holds another auth mode than token_required calls for, or cannot be read. Sending the same change again writes it
+             * @default true
+             */
+            receiver_in_step: boolean;
+            /**
+             * Restart Command
+             * @description The command an operator runs to restart the receiver here. None where the platform restarts it itself
+             */
+            restart_command?: string | null;
             /**
              * Restart Required
              * @description One command per app that cannot take the change in place

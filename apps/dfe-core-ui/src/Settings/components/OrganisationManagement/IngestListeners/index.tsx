@@ -1,11 +1,13 @@
-import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { SectionCard } from '@/core/components/SectionCard';
 import { ApiError } from '@/core/config/api/client';
-import { useFetchIngestListeners } from '@/Settings/hooks/ingestListeners';
+import {
+  useFetchIngestListeners,
+  useRefreshIngestListeners,
+} from '@/Settings/hooks/ingestListeners';
 import {
   TChangedListener,
   TIngestListener,
@@ -17,6 +19,7 @@ import { IconAlertTriangle } from '@repo/dfe-icons';
 import { Button, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import { ChangeListener, CHANGES } from './ChangeListener';
+import { RestartCommand } from './words';
 
 const LABELS: Record<TIngestListenerName, string> = {
   http: 'HTTP',
@@ -24,6 +27,12 @@ const LABELS: Record<TIngestListenerName, string> = {
   otlp: 'OTLP',
   splunk_hec: 'Splunk HEC',
   prometheus_rw: 'Prometheus remote write',
+};
+
+// A gRPC port started open has no auth to reload, so it stays open until the restart.
+const CLOSING: Partial<Record<TIngestListenerName, string>> = {
+  grpc: "Open. Closes at the receiver's next restart.",
+  otlp: "Open over gRPC. Closes at the receiver's next restart.",
 };
 
 const credentials = (count: number) =>
@@ -44,9 +53,6 @@ const howToOpen = (label: string, holders: TListenerCredential[]) => {
     : remove;
 };
 
-// A changed env file asks for a recreate, and the command follows the colon.
-const bare = (command: string) => command.replace(/^recreate required: /, '');
-
 const ListenerRow = ({
   listener,
   unreadable,
@@ -57,6 +63,7 @@ const ListenerRow = ({
   const { name, token_required, credential_count } = listener;
   const holders = listener.credentials ?? [];
   const row = useRef<HTMLLIElement>(null);
+  const refresh = useRefreshIngestListeners();
   const [written, setWritten] = useState<{
     change: TListenerChange;
     result: TChangedListener;
@@ -74,7 +81,9 @@ const ListenerRow = ({
       ...(behind?.restart_required ?? []),
     ]),
   ];
-  const failed = Boolean(behind?.apps_sync_error);
+  const stale = listener.receiver_in_step === false;
+  const unapplied = !unreadable && (stale || Boolean(behind?.apps_sync_error));
+  const pending = unapplied || restarts.length > 0;
   const label = LABELS[name];
   const { verb, done } = CHANGES[change];
   const opening = holders.length > 0 ? ` ${howToOpen(label, holders)}` : '';
@@ -91,18 +100,21 @@ const ListenerRow = ({
   } else if (open) {
     state = { text: 'Open', color: 'blue' };
     why =
-      'Anyone who can reach it can send. Adding an ingest credential for it rejects every sender without a token.';
+      'Anyone who can reach it can send. Close it, or add an ingest credential for it, and every sender without a token is rejected.';
   }
-  // What the receiver may still do while it runs the old setting.
-  if (failed || restarts.length > 0) {
-    state = {
-      text: failed ? `${verb} not applied` : `${verb}s at restart`,
-      color: 'orange',
-    };
-    const stale = open
-      ? 'The receiver may still ask for a token'
-      : 'The receiver may still accept senders without a token';
-    why = `${stale}${failed ? '.' : ' until it restarts.'}${opening}`;
+  // What the receiver does now, where it has not taken the change.
+  if (unapplied) {
+    state = { text: `${verb} not applied`, color: 'orange' };
+    const now = open ? 'closed' : 'open';
+    const sure = now === 'open' ? 'Open.' : 'Closed.';
+    why = `${stale ? sure : `May still be ${now}.`} The receiver doesn't have this yet.${opening}`;
+  } else if (restarts.length > 0) {
+    state = { text: `${verb}s at restart`, color: 'orange' };
+    const now = open
+      ? "May already be open. Opens by the receiver's next restart."
+      : (CLOSING[name] ??
+        "May still be open. Closes by the receiver's next restart.");
+    why = `${now}${opening}`;
   }
   const actions = {
     listener,
@@ -129,14 +141,37 @@ const ListenerRow = ({
           {why}
         </span>
       </div>
-      {(failed || restarts.length > 0) && (
+      <div className="flex gap-2 empty:hidden @md:col-start-2 @md:row-start-1 @md:justify-end">
+        <ChangeListener
+          {...actions}
+          change="open"
+          keep={pending}
+          offered={closed && !unreadable}
+          onChanged={(result) => setWritten({ change: 'open', result })}
+        />
+        <ChangeListener
+          {...actions}
+          change="close"
+          keep={pending}
+          offered={open}
+          onChanged={(result) => setWritten({ change: 'close', result })}
+        />
+        <ChangeListener
+          {...actions}
+          retry
+          change={change}
+          offered={unapplied}
+          onChanged={(result) => setWritten({ change, result })}
+        />
+      </div>
+      {pending && (
         <div className="flex min-w-0 flex-col gap-2 @md:col-span-2">
-          {failed && (
+          {unapplied && (
             <NotificationCard
               type="warning"
               icon={<IconAlertTriangle />}
               title={`Not ${done} yet. The receiver's settings weren't written.`}
-              description="The engine log says why. Press Retry to write them again."
+              description="Press Retry to write them. The engine doesn't retry by itself, but the next change to a source, organisation, ingest rule or credential writes them too. If Retry fails, the engine log says why."
             />
           )}
           {restarts.length > 0 && (
@@ -145,49 +180,17 @@ const ListenerRow = ({
               icon={<IconAlertTriangle />}
               title={`Restart the receiver to ${change} ${label}`}
               description={
-                <>
-                  <p className="m-0 text-sm">
-                    Run this where you manage the deployment:
-                  </p>
-                  {restarts.map((command) => (
-                    <CopyCodeBlock
-                      key={command}
-                      className="m-0 text-xs"
-                      code={bare(command)}
-                    />
-                  ))}
-                </>
+                <div className="flex flex-col items-start gap-2 text-sm">
+                  <RestartCommand commands={restarts} />
+                  <Button size="small" onClick={() => void refresh()}>
+                    Check again
+                  </Button>
+                </div>
               }
             />
           )}
         </div>
       )}
-      {/* After the notice in a narrow card, so the command is read before the button that undoes the change. */}
-      <div className="flex gap-2 empty:hidden @md:col-start-2 @md:row-start-1 @md:justify-end">
-        <ChangeListener
-          {...actions}
-          change="open"
-          offered={closed && !unreadable}
-          onChanged={(result) => setWritten({ change: 'open', result })}
-        />
-        <ChangeListener
-          {...actions}
-          change="close"
-          offered={open}
-          onChanged={(result) => setWritten({ change: 'close', result })}
-        />
-        {written && (
-          <ChangeListener
-            {...actions}
-            retry
-            change={written.change}
-            offered={failed}
-            onChanged={(result) =>
-              setWritten({ change: written.change, result })
-            }
-          />
-        )}
-      </div>
     </li>
   );
 };
@@ -208,6 +211,7 @@ export const IngestListeners = () => {
 
   const listeners = data?.items ?? [];
   const unreadable = listeners.find((l) => l.closed_reason)?.closed_reason;
+  const cause = error ? ` ${error.message.replace(/\.?$/, '.')}` : '';
   const readAgain = (
     <Button
       className="mt-3"
@@ -226,17 +230,18 @@ export const IngestListeners = () => {
       {lost && (
         <GenericErrorCard
           title="Couldn't load listener status"
-          description={`This doesn't change what the receiver accepts.${error ? ` ${error.message}` : ''}`}
+          description={`The receiver keeps running with its current settings, but the console can't show them.${cause} Press Retry, and if it keeps failing check the engine log.`}
         >
           {readAgain}
         </GenericErrorCard>
       )}
       {unreadable && (
         <GenericErrorCard
-          title="The list of closed listeners can't be read"
-          description="The receiver keeps its last setting until the engine next writes its settings, and that write requires a token on every listener."
+          title="Open listeners will start rejecting senders"
+          description="At the engine's next settings write, every listener requires a token and senders without one are rejected. Until then the receiver keeps what it has."
         >
           <p className="text-sm text-gray-500 wrap-anywhere">{unreadable}</p>
+          <p className="text-sm text-gray-500">Then press Retry.</p>
           {readAgain}
         </GenericErrorCard>
       )}

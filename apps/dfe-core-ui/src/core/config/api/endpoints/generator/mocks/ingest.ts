@@ -92,6 +92,8 @@ const listener = (
   credential_count: 0,
   credentials: [],
   closed_reason: null,
+  receiver_in_step: true,
+  restart_command: null,
   ...overrides,
 });
 
@@ -132,6 +134,7 @@ const listenerWrite = (path: string, closes: boolean) => ({
         dry_run: dryRun,
         apps_synced: [],
         apps_sync_error: dryRun ? null : appsSyncError,
+        receiver_in_step: dryRun || !appsSyncError,
         restart_required: dryRun ? [] : restartRequired,
       });
     }),

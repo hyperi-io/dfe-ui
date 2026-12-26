@@ -12,5 +12,5 @@ export type TListenerChange = 'open' | 'close';
 /** What changing a listener did to the running apps. */
 export type TChangedListener = Pick<
   components['schemas']['IngestListenerWriteResponse'],
-  'apps_sync_error' | 'restart_required'
+  'apps_sync_error' | 'restart_required' | 'receiver_in_step'
 >;

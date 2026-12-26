@@ -110,8 +110,15 @@ const listener = (
   credential_count: 0,
   credentials: [],
   closed_reason: null,
+  receiver_in_step: true,
+  restart_command: null,
   ...overrides,
 });
+
+const COMMAND = 'make apply SERVICES=dfe-receiver';
+/** A listener on a Docker deployment, where the operator restarts the receiver. */
+const docker = (overrides: Partial<TIngestListener> = {}) =>
+  listener({ restart_command: COMMAND, ...overrides });
 
 const covered = (...held: TListenerCredential[]): Partial<TIngestListener> => ({
   credential_count: held.length,
@@ -220,7 +227,7 @@ describe('IngestListeners', () => {
 
     expect(await screen.findByText('Fix the list file')).toBeInTheDocument();
     expect(
-      screen.getByText(/receiver keeps its last setting/),
+      screen.getByText('Open listeners will start rejecting senders'),
     ).toBeInTheDocument();
     const listed = await row('HTTP');
     expect(listed.getByText('Unknown')).toBeInTheDocument();
@@ -247,7 +254,7 @@ describe('IngestListeners', () => {
       await screen.findByText("Couldn't load listener status"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/doesn't change what the receiver accepts/),
+      screen.getByText(/keeps running with its current settings/),
     ).toBeInTheDocument();
 
     server.use(listeners.get.success());
@@ -291,12 +298,19 @@ describe('IngestListeners', () => {
     );
     expect(
       await screen.findByText(
-        /every sender on HTTP is rejected, from every organisation, because no token exists/,
+        /Every sender on HTTP is rejected, from every organisation, because no token exists/,
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/add an ingest credential for HTTP and give its token/),
+      screen.getByText(/create an ingest credential and give its token/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Kubernetes restarts the receiver by itself/),
+    ).toBeInTheDocument();
+    // The block draws each token apart, so the path is the code's text.
+    expect(
+      within(screen.getByRole('dialog')).getByRole('code').textContent,
+    ).toBe('/api/v1/orgs/{org}/ingest-credentials/{credential}');
 
     server.use(listeners.get.success({ listeners: [listener()] }));
     await user.type(screen.getByLabelText('Your password'), 'pw');
@@ -314,11 +328,11 @@ describe('IngestListeners', () => {
   test.each([
     [
       { name: 'acme', display_name: 'Acme Pty Ltd' },
-      'It is stored under Acme Pty Ltd, your organisation.',
+      'Data sent without a token is stored under Acme Pty Ltd, your organisation.',
     ],
     [
       { name: null, display_name: null },
-      'No organisation is named as yours, so it is stored as unassigned.',
+      'No organisation is named as yours, so data sent without a token is stored as unassigned.',
     ],
   ])(
     'opens from one dialog, naming where the data lands: %o',
@@ -356,7 +370,7 @@ describe('IngestListeners', () => {
       EDGE,
       /Removing HTTP from that credential is the smaller step/,
     ],
-    ['covers nothing else', AGENTS, /covers nothing else, so delete it/],
+    ['covers nothing else', AGENTS, /delete it, then open the listener here/],
   ])(
     'asks for no password where a credential that %s landed since the list was read',
     async (_case, held, advice) => {
@@ -371,82 +385,194 @@ describe('IngestListeners', () => {
       await user.click(button);
 
       const dialog = within(await screen.findByRole('dialog'));
-      expect(await dialog.findByText('HTTP stays closed.')).toBeInTheDocument();
+      expect(
+        await dialog.findByText(
+          'HTTP requires a token. Senders with a valid one can still send.',
+        ),
+      ).toBeInTheDocument();
+      expect(dialog.getByText("HTTP can't be opened yet")).toBeInTheDocument();
       expect(
         await dialog.findByText(
           `Ingest credential '${held.name}' of Acme Pty Ltd covers it.`,
         ),
       ).toBeInTheDocument();
       expect(dialog.getByText(advice)).toBeInTheDocument();
+      expect(dialog.getByRole('code').textContent).toBe(
+        `/api/v1/orgs/acme/ingest-credentials/${held.name}`,
+      );
       expect(dialog.queryByLabelText('Your password')).not.toBeInTheDocument();
+      expect(dialog.getByRole('button', { name: 'OK' })).toBeInTheDocument();
       expect(sent).toEqual([]);
     },
   );
 
   test.each([
     [
-      'Opens at restart',
-      { token_required: false },
-      'Restart the receiver to open HTTP',
-      'The receiver may still ask for a token until it restarts.',
+      'http',
+      'HTTP',
+      "May still be open. Closes by the receiver's next restart.",
     ],
-    [
-      'Closes at restart',
-      {},
-      'Restart the receiver to close HTTP',
-      'The receiver may still accept senders without a token until it restarts.',
-    ],
-  ])(
-    'says %s from the list alone, with the command to copy',
-    async (tag, overrides, title, meanwhile) => {
+    ['grpc', 'gRPC', "Open. Closes at the receiver's next restart."],
+    ['otlp', 'OTLP', "Open over gRPC. Closes at the receiver's next restart."],
+  ] as const)(
+    'says what %s does now while a close waits, and offers to keep it open',
+    async (name, label, why) => {
       server.use(
         listeners.get.success({
-          listeners: [
-            listener({
-              ...overrides,
-              restart_required: ['make apply SERVICES=dfe-receiver'],
-            }),
-          ],
+          listeners: [docker({ name, restart_required: [COMMAND] })],
         }),
       );
       draw();
 
-      const listed = await row('HTTP');
-      expect(await listed.findByText(tag)).toBeInTheDocument();
+      const listed = await row(label);
+      expect(await listed.findByText('Closes at restart')).toBeInTheDocument();
+      expect(listed.getByText(why)).toBeInTheDocument();
       expect(listed.queryByText('Closed')).not.toBeInTheDocument();
-      expect(listed.getByText(title)).toBeInTheDocument();
-      expect(listed.getByText(meanwhile)).toBeInTheDocument();
-      // The block draws each token apart, so the command is the code's text.
-      expect(listed.getByRole('code').textContent).toBe(
-        'make apply SERVICES=dfe-receiver',
-      );
       expect(
-        listed.getByRole('button', { name: 'Copy to clipboard' }),
+        listed.getByRole('button', {
+          name: `Keep the ${label} listener open`,
+        }),
+      ).toHaveTextContent('Keep open');
+      expect(listed.getByRole('code').textContent).toBe(COMMAND);
+      expect(
+        listed.getByText(/Every listener on it stops for a few seconds/),
       ).toBeInTheDocument();
     },
   );
 
-  test('gives a recreate as the command alone', async () => {
+  test('says an open may already be in force, and offers to keep it closed', async () => {
     server.use(
       listeners.get.success({
         listeners: [
-          listener({
-            restart_required: [
-              'recreate required: make apply SERVICES=dfe-receiver',
-            ],
-          }),
+          docker({ token_required: false, restart_required: [COMMAND] }),
         ],
       }),
     );
     draw();
 
     const listed = await row('HTTP');
-    expect(listed.getByRole('code').textContent).toBe(
-      'make apply SERVICES=dfe-receiver',
-    );
+    expect(await listed.findByText('Opens at restart')).toBeInTheDocument();
+    expect(
+      listed.getByText(
+        "May already be open. Opens by the receiver's next restart.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      listed.getByRole('button', { name: 'Keep the HTTP listener closed' }),
+    ).toHaveTextContent('Keep closed');
   });
 
-  test('writes the same state again on Retry, where the receiver was not written', async () => {
+  test('reads the list again on Check again', async () => {
+    const user = userEvent.setup();
+    server.use(
+      listeners.get.success({
+        listeners: [docker({ restart_required: [COMMAND] })],
+      }),
+    );
+    draw();
+    const listed = await row('HTTP');
+    server.use(listeners.get.success({ listeners: [docker()] }));
+
+    await user.click(listed.getByRole('button', { name: 'Check again' }));
+
+    expect(await listed.findByText('Closed')).toBeInTheDocument();
+  });
+
+  test('gives a recreate as the command alone', async () => {
+    server.use(
+      listeners.get.success({
+        listeners: [
+          docker({ restart_required: [`recreate required: ${COMMAND}`] }),
+        ],
+      }),
+    );
+    draw();
+
+    const listed = await row('HTTP');
+    expect(listed.getByRole('code').textContent).toBe(COMMAND);
+  });
+
+  test.each([
+    [
+      'http',
+      'Close the HTTP listener',
+      'HTTP closes as soon as the receiver reloads its settings.',
+    ],
+    [
+      'grpc',
+      'Close the gRPC listener',
+      'gRPC stays open until you restart the receiver.',
+    ],
+    [
+      'otlp',
+      'Close the OTLP listener',
+      'OTLP over HTTP closes as soon as the receiver reloads its settings. OTLP over gRPC stays open until you restart the receiver.',
+    ],
+  ] as const)(
+    'says when closing %s takes hold on Docker, with the command',
+    async (name, button, when) => {
+      const user = userEvent.setup();
+      server.use(
+        listeners.get.success({
+          listeners: [docker({ name, token_required: false })],
+        }),
+      );
+      draw();
+      await user.click(await screen.findByRole('button', { name: button }));
+
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(await dialog.findByText(when)).toBeInTheDocument();
+      expect(dialog.getAllByRole('code')[0]?.textContent).toBe(COMMAND);
+    },
+  );
+
+  test.each([
+    ['close', {}, 'Open.', 'Close not applied', 'Keep the HTTP listener open'],
+    [
+      'open',
+      { token_required: false },
+      'Closed.',
+      'Open not applied',
+      'Keep the HTTP listener closed',
+    ],
+  ])(
+    'writes a missed %s on Retry, which the list still reports after a reload',
+    async (change, overrides, now, tag, keep) => {
+      const user = userEvent.setup();
+      server.use(
+        listeners.get.success({
+          listeners: [listener({ ...overrides, receiver_in_step: false })],
+        }),
+      );
+      draw();
+
+      const listed = await row('HTTP');
+      expect(await listed.findByText(tag)).toBeInTheDocument();
+      expect(
+        listed.getByText(`${now} The receiver doesn't have this yet.`),
+      ).toBeInTheDocument();
+      expect(
+        listed.getByText(/The engine doesn't retry by itself/),
+      ).toBeInTheDocument();
+      expect(listed.getByRole('button', { name: keep })).toBeInTheDocument();
+
+      server.use(listeners.get.success({ listeners: [listener(overrides)] }));
+      await user.click(listed.getByRole('button', { name: /^Retry/ }));
+      await user.type(await screen.findByLabelText('Your password'), 'pw');
+      const write = change === 'close' ? 'Close listener' : 'Open listener';
+      await user.click(screen.getByRole('button', { name: write }));
+
+      await waitFor(() =>
+        expect(listed.queryByText(tag)).not.toBeInTheDocument(),
+      );
+      expect(sent.map((call) => call.path)).toEqual([`http/${change}`]);
+      expect(
+        listed.queryByRole('button', { name: /^Retry/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  test('keeps the failed state from its own write, then clears it on Retry', async () => {
     const user = userEvent.setup();
     server.use(listeners.get.success({ listeners: [open()] }));
     draw();
@@ -455,43 +581,31 @@ describe('IngestListeners', () => {
       listenerClose.post.success({
         appsSyncError: 'the deploy repo could not be brought into step',
       }),
-      listeners.get.success({ listeners: [listener()] }),
+      listeners.get.success({
+        listeners: [listener({ receiver_in_step: false })],
+      }),
     );
     await closeHttp(user);
 
     const listed = await row('HTTP');
     expect(await listed.findByText('Close not applied')).toBeInTheDocument();
     expect(
-      listed.getByText(
-        "Not closed yet. The receiver's settings weren't written.",
-      ),
+      listed.getByText("Open. The receiver doesn't have this yet."),
     ).toBeInTheDocument();
     expect(listed.queryByText(/deploy repo/)).not.toBeInTheDocument();
     expect(screen.queryByText('HTTP listener closed')).not.toBeInTheDocument();
 
-    server.use(listenerClose.post.success());
+    server.use(
+      listenerClose.post.success(),
+      listeners.get.success({ listeners: [listener()] }),
+    );
     await confirm(user, 'Retry closing the HTTP listener', 'Close listener');
 
     expect(await screen.findByText('HTTP listener closed')).toBeInTheDocument();
-    expect(sent.map((call) => call.path)).toEqual(['http/close', 'http/close']);
     expect(await listed.findByText('Closed')).toBeInTheDocument();
-    expect(
-      listed.queryByRole('button', { name: /Retry/ }),
-    ).not.toBeInTheDocument();
   });
 
-  test.each([
-    [
-      'the list still reads open',
-      false,
-      'Not closed. HTTP is still open. Someone else saved a change. Press Close listener to try again.',
-    ],
-    [
-      'the list reads closed',
-      true,
-      'The list shows HTTP closed, and the change may not be saved. Someone else saved a change. Press Close listener to try again.',
-    ],
-  ])('opens a refusal with the state where %s', async (_case, after, shown) => {
+  test('claims no state after a conflict, and reloads', async () => {
     const user = userEvent.setup();
     server.use(listeners.get.success({ listeners: [open()] }));
     draw();
@@ -499,10 +613,47 @@ describe('IngestListeners', () => {
     server.use(
       listenerClose.post.error({
         status: 409,
+        body: { title: 'Conflict', code: 'conflict', detail: 'Moved' },
+      }),
+    );
+    await closeHttp(user);
+
+    expect(
+      await screen.findByText(
+        'Someone else changed this. Reload to see the current state.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/still open/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Your password')).not.toBeInTheDocument();
+    server.use(listeners.get.success({ listeners: [listener()] }));
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+
+    expect(await (await row('HTTP')).findByText('Closed')).toBeInTheDocument();
+  });
+
+  test.each([
+    [
+      'the list still reads open',
+      false,
+      'Not closed. HTTP is still open. The engine could not save. Press Close listener to try again.',
+    ],
+    [
+      'the list reads closed',
+      true,
+      'The list shows HTTP closed, and the change may not be saved. The engine could not save. Press Close listener to try again.',
+    ],
+  ])('opens a failure with the state where %s', async (_case, after, shown) => {
+    const user = userEvent.setup();
+    server.use(listeners.get.success({ listeners: [open()] }));
+    draw();
+    await screen.findByRole('button', { name: 'Close the HTTP listener' });
+    server.use(
+      listenerClose.post.error({
+        status: 503,
         body: {
-          title: 'Conflict',
-          code: 'conflict',
-          detail: 'Someone else saved a change',
+          title: 'Unavailable',
+          code: 'service_unavailable',
+          detail: 'The engine could not save',
         },
       }),
       listeners.get.success({
@@ -521,6 +672,9 @@ describe('IngestListeners', () => {
     await openHttp(user);
 
     expect(await screen.findByText('Invalid password')).toBeInTheDocument();
+    expect(
+      screen.getByText('Nothing was changed. Enter your password again.'),
+    ).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
 

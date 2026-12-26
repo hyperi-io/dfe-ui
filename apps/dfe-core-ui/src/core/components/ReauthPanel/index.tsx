@@ -20,6 +20,7 @@ export const ReauthPanel = ({
   kind,
   onCancel,
   onGranted,
+  passwordErrorNote,
   target,
 }: {
   children: ReactNode;
@@ -30,6 +31,8 @@ export const ReauthPanel = ({
   kind: TReauthKind;
   onCancel: () => void;
   onGranted: (grant: string) => void;
+  /** Said above a refused password, where the change has its own state to report. */
+  passwordErrorNote?: string;
   target: string;
 }) => {
   const [form] = Form.useForm<TReauthFormValues>();
@@ -97,6 +100,7 @@ export const ReauthPanel = ({
         >
           <Input.Password autoComplete="current-password" autoFocus />
         </Form.Item>
+        {password.error && passwordErrorNote && <p>{passwordErrorNote}</p>}
         {password.error && <ApiErrorNotification error={password.error} />}
         {changeError}
         <Form.Item className="flex justify-end">
