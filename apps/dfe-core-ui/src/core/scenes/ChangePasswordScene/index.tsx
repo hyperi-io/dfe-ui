@@ -25,37 +25,33 @@ import {
   type TPendingReview,
 } from './pendingReviewStorage';
 
-type TReviewState = 'unmerged' | 'settled' | 'unknown';
-
 // setup-status reports the local admin only.
-const reviewStateFor = (
-  status: TFetchSetupStatusResponse | undefined,
+const needsMerge = (
+  status: TFetchSetupStatusResponse,
   username: string,
-): TReviewState => {
-  if (!status) {
-    return 'unknown';
-  }
+): boolean => {
   const git = status.break_glass;
-  const unmerged =
+  return (
     status.admin_username === username &&
     git?.enabled === true &&
     git.committed &&
-    !git.merged;
-  return unmerged ? 'unmerged' : 'settled';
+    !git.merged
+  );
 };
 
 /**
- * The engine's instruction, else this browser's. On a forge deployment setup-status
- * names the branch and never the review link, which the change itself answered.
+ * The engine's instruction, with this browser's review link where both name one
+ * branch: on a forge deployment setup-status never carries the link.
  */
-const instructionFor = (
+const engineInstruction = (
   held: TPendingReview | null | undefined,
   stored: TPendingReview | null,
 ): TPendingReview | null => {
-  if (!held) {
-    return stored;
+  if (!held?.pr_url && !held?.command && !held?.branch) {
+    return null;
   }
-  return !held.pr_url && stored?.pr_url && stored.branch === held.branch
+  const sameBranch = Boolean(held.branch) && stored?.branch === held.branch;
+  return !held.pr_url && sameBranch && stored?.pr_url
     ? { ...held, pr_url: stored.pr_url }
     : held;
 };
@@ -63,46 +59,68 @@ const instructionFor = (
 type TView =
   | { kind: 'loading' }
   | { kind: 'form' }
-  | { kind: 'review'; pending: TPendingReview | null }
+  | { kind: 'review'; pending: TPendingReview | null; fromBrowser?: boolean }
+  | { kind: 'unchecked' }
   | { kind: 'completed' };
+
+const HEADINGS = {
+  form: 'Set your own password',
+  review: 'Password set',
+  unchecked: 'Your password',
+};
+
+const reviewTitle = (
+  pending: TPendingReview | null,
+  fromBrowser: boolean,
+): string => {
+  if (fromBrowser) {
+    return 'A merge may still be needed to keep this password';
+  }
+  return pending
+    ? 'Merge the review to keep this password'
+    : 'A merge is still needed to keep this password';
+};
 
 const PendingReview = ({
   pending,
+  fromBrowser = false,
   onContinue,
   secondaryAction,
 }: {
   pending: TPendingReview | null;
+  /** setup-status couldn't be read, so this is what this browser kept. */
+  fromBrowser?: boolean;
   onContinue: () => void;
   secondaryAction: ReactNode;
 }) => (
   <div className="flex flex-col gap-3 w-full">
-    {pending ? (
-      <Alert
-        type="warning"
-        showIcon
-        title="Merge the review to keep this password"
-        description="This deployment reviews account changes. The new password works now, but a restart before the review merges brings back the issued one."
-      />
-    ) : (
-      <Alert
-        type="warning"
-        showIcon
-        title="A merge is still needed to keep this password"
-        description="The new password works now, but the deploy repo has not merged it, and a restart before it does brings back the issued one. Run the merge command shown when the password was set, or ask whoever runs the deploy repo to merge the account review."
-      />
+    <Alert
+      type="warning"
+      showIcon
+      title={reviewTitle(pending, fromBrowser)}
+      description={
+        pending
+          ? 'This deployment reviews account changes. The new password works now, but a restart before the review merges brings back the issued one.'
+          : 'The new password works now, but the deploy repo has not merged it, and a restart before it does brings back the issued one. Run the merge command shown when the password was set, or ask whoever runs the deploy repo to merge the account review.'
+      }
+    />
+    {fromBrowser && (
+      <p className="text-sm">
+        From this browser, not confirmed: the deployment couldn&apos;t be asked.
+      </p>
     )}
     {pending?.pr_url && (
       <a href={pending.pr_url} target="_blank" rel="noreferrer">
         Open the review
       </a>
     )}
-    {pending && !pending.pr_url && pending.command && (
+    {pending?.command && !pending.pr_url && (
       <CopyCodeBlock code={pending.command} />
     )}
-    {pending && !pending.pr_url && !pending.command && pending.branch && (
-      <p className="text-sm break-all">
-        Merge the pull request for the branch <code>{pending.branch}</code> in
-        the deploy repo.
+    {pending?.branch && !pending.pr_url && !pending.command && (
+      <p className="text-sm">
+        The review is on the branch{' '}
+        <code className="break-all">{pending.branch}</code>.
       </p>
     )}
     <div className="flex items-center justify-between">
@@ -114,15 +132,43 @@ const PendingReview = ({
   </div>
 );
 
+const Unchecked = ({
+  onRetry,
+  onContinue,
+  secondaryAction,
+}: {
+  onRetry: () => void;
+  onContinue: () => void;
+  secondaryAction: ReactNode;
+}) => (
+  <div className="flex flex-col gap-3 w-full">
+    <Alert
+      type="warning"
+      showIcon
+      title="Couldn't check whether a merge is needed"
+      description="The deployment didn't answer. Where it reviews account changes, a password that hasn't merged is lost at a restart."
+    />
+    <div className="flex items-center justify-between gap-2">
+      {secondaryAction}
+      <div className="flex gap-2">
+        <Button onClick={onContinue}>Continue</Button>
+        <Button type="primary" onClick={onRetry}>
+          Try again
+        </Button>
+      </div>
+    </div>
+  </div>
+);
+
 export const ChangePasswordScene = () => {
   // The plain login, never back here: the flag brings a flagged sign-in to this screen, and an unflagged one must not land on it.
   const { handleLogout } = useLogout({ callbackUrl: '/login' });
   const [pending, setPending] = useState<TPendingReview | null>(null);
-  const { data: me, isLoading: isLoadingMe } = useAuthMe();
+  const { data: me, isLoading: isLoadingMe, refetch: refetchMe } = useAuthMe();
   const {
     data: setupStatus,
     isLoading: isLoadingStatus,
-    error: statusError,
+    refetch: refetchStatus,
   } = useFetchSetupStatus();
   const username = me?.user_id ?? '';
   // Read once per account, so clearing it on the way out does not flash the form.
@@ -171,23 +217,23 @@ export const ChangePasswordScene = () => {
       return { kind: 'loading' };
     }
     // An account the engine still holds to an issued password has one thing to do here.
-    if (!username || me?.password_change_required) {
+    if (me?.password_change_required) {
       return { kind: 'form' };
     }
-    // A failed status call is not a merge, so a stored instruction stays on screen.
-    const review = statusError
-      ? 'unknown'
-      : reviewStateFor(setupStatus, username);
-    if (review === 'unmerged') {
-      const held = setupStatus?.break_glass?.pending;
-      return { kind: 'review', pending: instructionFor(held, stored) };
+    if (!username) {
+      return { kind: 'unchecked' };
     }
-    if (stored) {
-      return review === 'unknown'
-        ? { kind: 'review', pending: stored }
-        : { kind: 'completed' };
+    // An answer is the engine's word, even one a later failed read has not replaced.
+    if (setupStatus) {
+      if (!needsMerge(setupStatus, username)) {
+        return { kind: 'completed' };
+      }
+      const held = setupStatus.break_glass?.pending;
+      return { kind: 'review', pending: engineInstruction(held, stored) };
     }
-    return { kind: 'form' };
+    return stored
+      ? { kind: 'review', pending: stored, fromBrowser: true }
+      : { kind: 'unchecked' };
   };
   const view = resolveView();
 
@@ -238,11 +284,7 @@ export const ChangePasswordScene = () => {
         ) : (
           <>
             <div className="w-full flex flex-col gap-1">
-              <h1 className="text-lg font-medium">
-                {view.kind === 'review'
-                  ? 'Password set'
-                  : 'Set your own password'}
-              </h1>
+              <h1 className="text-lg font-medium">{HEADINGS[view.kind]}</h1>
               {view.kind === 'form' && (
                 <p className="text-sm text-foreground-muted dark:text-dark-foreground-muted">
                   You signed in with the password this deployment issued. Enter
@@ -253,14 +295,26 @@ export const ChangePasswordScene = () => {
               )}
             </div>
 
-            {view.kind === 'review' ? (
+            {view.kind === 'review' && (
               <PendingReview
                 pending={view.pending}
+                fromBrowser={view.fromBrowser}
                 // A review shown right after the change: that change ended this session.
                 onContinue={pending ? signInAgain : enterConsole}
                 secondaryAction={logout}
               />
-            ) : (
+            )}
+            {view.kind === 'unchecked' && (
+              <Unchecked
+                onRetry={() => {
+                  void refetchMe();
+                  void refetchStatus();
+                }}
+                onContinue={enterConsole}
+                secondaryAction={logout}
+              />
+            )}
+            {view.kind === 'form' && (
               <ResetPasswordForm
                 id="change-password-form"
                 askCurrentPassword
