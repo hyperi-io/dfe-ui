@@ -260,7 +260,7 @@ describe('a password login the engine does not grant says why', () => {
         HttpResponse.json(
           {
             code: 'too_many_attempts',
-            message: 'Too many failed attempts; try again in 42 seconds',
+            detail: 'Too many failed attempts; try again in 42 seconds',
           },
           { status: 429, headers: { 'Retry-After': '42' } },
         ),
@@ -279,4 +279,46 @@ describe('a password login the engine does not grant says why', () => {
       await expect(login()).rejects.toThrow(reason);
     },
   );
+});
+
+describe('a recovery session', () => {
+  const authorize = (
+    authOptions.providers[0] as unknown as { options: CredentialsConfig }
+  ).options.authorize;
+
+  test('break-glass signs in without /auth/me, which the engine would refuse it', async () => {
+    server.use(
+      http.post(`${ENGINE}/api/v1/auth/login`, () =>
+        HttpResponse.json({
+          access_token: 'recovery-jwt',
+          expires_in: 900,
+          roles: [],
+          recovery_session: true,
+        }),
+      ),
+    );
+
+    const user = await authorize(
+      { username: 'breakglass', password: 'pw' },
+      { headers: {} },
+    );
+
+    expect(user).toMatchObject({ recoverySession: true, roles: [] });
+  });
+
+  test('the session says so, and a later sign-in of anyone else does not', async () => {
+    const token = await signIn({ recoverySession: true } as Partial<User>);
+    const session = await sessionCallback!({
+      session: { user: {} } as Session,
+      token: token as JWT,
+    } as Parameters<NonNullable<typeof sessionCallback>>[0]);
+    expect(session).toMatchObject({ recoverySession: true });
+
+    const next = await jwt!({
+      token: token as JWT,
+      user: { id: 'admin' } as User,
+      account: null,
+    });
+    expect(next).not.toHaveProperty('recoverySession');
+  });
 });

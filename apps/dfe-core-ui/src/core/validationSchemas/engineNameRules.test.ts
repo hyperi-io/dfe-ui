@@ -42,6 +42,7 @@ const CONSOLE_RULES: Record<string, Validator> = {
   'CreateRoleRequest.name': STORE_NAME_VALIDATOR,
   'OidcReauthRequest.target': STORE_NAME_VALIDATOR,
   'ReauthRequest.target': STORE_NAME_VALIDATOR,
+  'RecoverAdminRequest.username': STORE_NAME_VALIDATOR,
   'HuntCreateRequest.name': RULE_HUNT_NAME_VALIDATOR,
   'RuleCreateRequest.name': RULE_HUNT_NAME_VALIDATOR,
   'RuleV2CreateRequest.name': RULE_HUNT_NAME_VALIDATOR,

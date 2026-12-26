@@ -128,6 +128,7 @@ const server = setupServer(
     mockedResponse: ADMIN_MOCKED_RESPONSE,
   }),
   API_CONFIG_MOCKS.auth.reauth.post.success(),
+  API_CONFIG_MOCKS.recovery.tokens.get.success(),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));

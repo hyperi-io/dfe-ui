@@ -175,7 +175,8 @@ export interface paths {
          *     admin-role account of its own -- ``retire_admin_available`` on the setup status
          *     is the same predicate. Returns the setup status, which now
          *     reports ``admin_retired``. Reversal is not an API: remove ``admin_retired``
-         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart.
+         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart. Then enable
+         *     the account as another admin, and merge the review if that opens one.
          */
         post: operations["auth.setup.retire-admin"];
         delete?: never;
@@ -983,6 +984,96 @@ export interface paths {
         get: operations["auth.oidc-providers.verify-login"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recovery/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recover Admin
+         * @description End a recovery session, and create or reset a local admin with it.
+         *
+         *     A new name is created in the admin group. An existing local account holding the
+         *     admin role takes the new password and is enabled and unblocked. Neither recovery
+         *     credential, the bootstrap admin, an identity provider's account nor any other
+         *     account can be named. Every session the recovery credential holds ends before the
+         *     admin is made, so a second change needs a second sign-in, and the audit trail
+         *     records each one (``auth.recovery.admin``). A session that can't be ended makes
+         *     no admin.
+         */
+        post: operations["auth.recovery.admin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recovery/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recovery Login
+         * @description Burn a recovery token and open a recovery session with it.
+         *
+         *     The session is the one break-glass opens: no roles, and only
+         *     ``POST /api/v1/auth/recovery/admin`` and sign-out answer it. The token is burnt by
+         *     a conditional commit to the deploy repo, so it works once across every replica,
+         *     and every attempt it reads is audited (``auth.recovery_token.login``). A malformed,
+         *     unknown, wrong, used or revoked token is refused alike and counted against the
+         *     address.
+         */
+        post: operations["auth.recovery.login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recovery/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recovery Tokens
+         * @description Report the current recovery token set: when it was issued, by whom, and how many are left.
+         *
+         *     ``pending`` names the review a new set is waiting on.
+         */
+        get: operations["auth.recovery.token-status"];
+        put?: never;
+        /**
+         * Issue Recovery Tokens
+         * @description Issue a new recovery token set, revoking the old set and every session it opened.
+         *
+         *     The setup wizard's last step calls this, and an admin calls it again to rotate.
+         *     A token makes an admin, so the caller must hold the admin role and a re-auth grant
+         *     for the setting ``recovery-tokens``, which an API key can't have. The tokens are in this response only: the
+         *     deploy repo keeps their SHA-384 hashes at ``governance/settings/auth.yaml``,
+         *     beside the break-glass hash. The set is routed as a break-glass hash change is:
+         *     live at once on a direct-commit deployment, live once the review merges in
+         *     production+team (``live`` false, ``git.pending`` naming the review). A recovery
+         *     session cannot call it, so a leaked token cannot replace the set.
+         */
+        post: operations["auth.recovery.issue-tokens"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11219,6 +11310,46 @@ export interface components {
             not_shown: string[];
         };
         /**
+         * IssueRecoveryTokensRequest
+         * @description How many tokens the new set holds.
+         */
+        IssueRecoveryTokensRequest: {
+            /**
+             * Count
+             * @description Tokens in the new set
+             * @default 10
+             */
+            count: number;
+        };
+        /**
+         * IssuedRecoveryTokens
+         * @description A new set, shown once.
+         */
+        IssuedRecoveryTokens: {
+            /**
+             * Tokens
+             * @description Each opens one recovery session. Only their hashes are kept, so this is the only time they can be read.
+             */
+            tokens: string[];
+            /**
+             * Issued At
+             * @description When the set was issued, ISO-8601 UTC
+             */
+            issued_at: string;
+            /**
+             * Remaining
+             * @description Unused tokens in the set
+             */
+            remaining: number;
+            /**
+             * Live
+             * @description True when the set is on the deploy repo's main and its tokens work now. False while it waits on the review git.pending names, and the old set stays live.
+             */
+            live: boolean;
+            /** @description Where the set's commit stands in the deploy repo */
+            git: components["schemas"]["AccountGitState"];
+        };
+        /**
          * JsonPathInfo
          * @description One JSON path discovered inside a source's ``_json`` column.
          */
@@ -13669,6 +13800,132 @@ export interface components {
              * @description Seconds the grant stays valid
              */
             expires_in: number;
+        };
+        /**
+         * RecoverAdminRequest
+         * @description The local admin to create, or to put back on a password you choose.
+         */
+        RecoverAdminRequest: {
+            /**
+             * Username
+             * @description A new account name, or an existing local account holding the admin role
+             */
+            username: string;
+            /**
+             * Password
+             * @description Its new password; at least 12 characters and at most 72 bytes
+             */
+            password: string;
+        };
+        /**
+         * RecoverAdminResponse
+         * @description The admin the recovery session made.
+         */
+        RecoverAdminResponse: {
+            /**
+             * Username
+             * @description The local admin
+             */
+            username: string;
+            /**
+             * Action
+             * @description created for a new account, reset for an existing admin's new password
+             * @enum {string}
+             */
+            action: "created" | "reset";
+        };
+        /**
+         * RecoveryLoginRequest
+         * @description A recovery token, as printed when the set was issued.
+         */
+        RecoveryLoginRequest: {
+            /**
+             * Token
+             * @description The recovery token, dfe_rt_...
+             */
+            token: string;
+        };
+        /**
+         * RecoveryLoginResponse
+         * @description A recovery session, and how many tokens of the set are left unused.
+         */
+        RecoveryLoginResponse: {
+            /**
+             * Access Token
+             * @description JWT Bearer token
+             */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             */
+            token_type: string;
+            /**
+             * Expires In
+             * @description Token lifetime in seconds
+             */
+            expires_in: number;
+            /**
+             * User Id
+             * @description Authenticated user ID
+             */
+            user_id: string;
+            /**
+             * Roles
+             * @description User roles
+             */
+            roles: string[];
+            /**
+             * Default Credentials
+             * @description True while the local admin still logs in on the shipped default password, read at this request, so the admin's own change clears it at once. Only reachable in a dev posture; the UI banners and forces a change.
+             * @default false
+             */
+            default_credentials: boolean;
+            /**
+             * Password Change Required
+             * @description True when the account is on an issued password -- the bootstrap admin the deployment minted. The token works, but every route answers 403 password_change_required until POST /api/v1/auth/accounts/reset-password.
+             * @default false
+             */
+            password_change_required: boolean;
+            /**
+             * Recovery Session
+             * @description True for a break-glass or recovery-token session. It holds no roles, and every route but POST /api/v1/auth/recovery/admin and POST /api/v1/auth/logout answers 403 recovery_session.
+             * @default false
+             */
+            recovery_session: boolean;
+            /**
+             * Remaining
+             * @description Unused tokens left in the set after this one
+             */
+            remaining: number;
+        };
+        /**
+         * RecoveryTokenSet
+         * @description The current set, without the tokens.
+         */
+        RecoveryTokenSet: {
+            /**
+             * Issued At
+             * @description When the set was issued. Empty when none has been.
+             */
+            issued_at: string;
+            /**
+             * Issued By
+             * @description The admin who issued it
+             */
+            issued_by: string;
+            /**
+             * Issued
+             * @description Tokens in the set
+             */
+            issued: number;
+            /**
+             * Remaining
+             * @description Unused tokens in the set
+             */
+            remaining: number;
+            /** @description A new set waiting on review: the set above stays live until it merges. Null when none waits, or when the review branches can't be read. A review closed without merging counts until its branch is deleted. */
+            pending?: components["schemas"]["AccountGitPending"] | null;
         };
         /**
          * RelinkResult
@@ -17951,6 +18208,12 @@ export interface components {
              * @default false
              */
             password_change_required: boolean;
+            /**
+             * Recovery Session
+             * @description True for a break-glass or recovery-token session. It holds no roles, and every route but POST /api/v1/auth/recovery/admin and POST /api/v1/auth/logout answers 403 recovery_session.
+             * @default false
+             */
+            recovery_session: boolean;
         };
         /**
          * TopicEnsureResponse
@@ -22916,6 +23179,272 @@ export interface operations {
             };
             /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "auth.recovery.admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoverAdminRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoverAdminResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller is not a recovery session (recovery_session_required) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The account is a recovery credential (protected_account), signs in through an identity provider (external_account), or is not a local admin (not_a_local_admin) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The session couldn't be ended, so no admin was made */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "auth.recovery.login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryLoginResponse"];
+                };
+            };
+            /** @description Not an unused token of the current set (invalid_recovery_token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many refused tokens from this address; Retry-After gives the seconds to wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The deploy repo kept changing, so try the token again. Or its auth settings can't be used until fixed, or it refused the engine's push */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "auth.recovery.token-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryTokenSet"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "auth.recovery.issue-tokens": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The grant POST /auth/reauth returned for this change */
+                "X-DFE-Reauth"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueRecoveryTokensRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedRecoveryTokens"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller could not grant the admin role itself, or sent no re-auth grant for recovery-tokens (reauth_required) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Gitops is off, so there is nowhere to keep the hashes */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

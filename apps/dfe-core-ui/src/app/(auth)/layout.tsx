@@ -3,6 +3,8 @@ import { authOptions } from '@/core/config/auth';
 import {
   CHANGE_PASSWORD_PATH,
   isPasswordChangeRequired,
+  isRecoverySession,
+  RECOVERY_PATH,
 } from '@/core/config/authSession';
 import {
   LOGIN_CALLBACK_PATH_HEADER,
@@ -54,6 +56,10 @@ export default async function RootLayout({
   // client refreshes before expiry.
   if (session?.error === 'AccessTokenExpired') {
     await redirectToLogin();
+  }
+
+  if (isRecoverySession(session)) {
+    redirect(RECOVERY_PATH);
   }
 
   // The engine refuses an account on an issued password everything but the

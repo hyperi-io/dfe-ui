@@ -3,6 +3,8 @@ import {
   CHANGE_PASSWORD_PATH,
   isAppShellSession,
   isPasswordChangeRequired,
+  isRecoverySession,
+  RECOVERY_PATH,
 } from '@/core/config/authSession';
 import { safeRedirectPath } from '@/core/config/loginCallback';
 import { LOGIN_NOTICE_PARAM } from '@/core/config/loginNotice';
@@ -51,6 +53,9 @@ export default async function Login({
     return setupComplete;
   }
 
+  if (isAppShellSession(session) && isRecoverySession(session)) {
+    redirect(RECOVERY_PATH);
+  }
   if (isAppShellSession(session) && isPasswordChangeRequired(session)) {
     redirect(CHANGE_PASSWORD_PATH);
   }

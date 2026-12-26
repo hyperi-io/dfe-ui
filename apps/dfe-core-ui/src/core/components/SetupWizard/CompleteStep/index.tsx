@@ -3,6 +3,7 @@ import { cn } from '@/core/utils/style';
 import { IconArrowLeft, IconArrowRight } from '@repo/dfe-icons';
 import { Alert, Button } from 'antd';
 import { useRouter } from 'next/navigation';
+import { RecoveryTokensOffer } from './RecoveryTokensOffer';
 
 // No goPrevious once setup is complete: every step behind this one is closed.
 export const CompleteStep = ({ goPrevious }: { goPrevious?: () => void }) => {
@@ -14,7 +15,7 @@ export const CompleteStep = ({ goPrevious }: { goPrevious?: () => void }) => {
   const adminName = status?.admin_username || 'admin';
 
   return (
-    <div className="text-white flex flex-col w-2/5">
+    <div className="text-white flex flex-col w-full px-6 py-6 max-h-full overflow-y-auto md:w-2/5 md:px-0">
       <h1 className="text-4xl font-light">Complete</h1>
       <p className={cn('text-lg font-extralight mr-auto')}>
         Congratulations! You have successfully configured the system.
@@ -37,6 +38,8 @@ export const CompleteStep = ({ goPrevious }: { goPrevious?: () => void }) => {
           description="It is disabled and is not recreated at the next start, so its minted password can be deleted from the secret store. Sign in as break-glass if you ever lose your own admin."
         />
       )}
+
+      <RecoveryTokensOffer />
 
       <div className="flex flex-row justify-between mt-10">
         {goPrevious && (

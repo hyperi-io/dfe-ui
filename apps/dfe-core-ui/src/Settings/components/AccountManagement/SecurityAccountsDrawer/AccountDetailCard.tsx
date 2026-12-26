@@ -23,7 +23,7 @@ export const AccountDetailCard = ({
         </>
       }
       description={
-        <dl className="grid grid-cols-[160px_1fr] gap-x-6 gap-y-1">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 break-all">
           {username && (
             <>
               <dt>Username:</dt>

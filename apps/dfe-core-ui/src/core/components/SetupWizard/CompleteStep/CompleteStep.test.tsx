@@ -107,6 +107,75 @@ describe('CompleteStep', () => {
     expect(screen.queryByText(/stays as your local way in/)).toBeNull();
   });
 
+  test.each([
+    [
+      'offers the first set, and says it can be skipped',
+      0,
+      'Issue recovery tokens',
+    ],
+    ['offers to replace a set already issued', 10, 'Issue a new set'],
+  ])('%s', async (_case, issued, button) => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued }),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    expect(
+      await screen.findByRole('button', { name: button }, BACKSTOP),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Get started/ })).toBeEnabled();
+  });
+
+  test('steps the offer down while an issued set waits for review', async () => {
+    window.sessionStorage.setItem(
+      'dfe-recovery-held',
+      JSON.stringify({
+        issued_at: '2026-12-25T00:00:00+00:00',
+        replaces: false,
+        git: {
+          pending: { pr_url: 'https://git.example/pr/1', branch: 'b' },
+        },
+      }),
+    );
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    const offer = await screen.findByRole(
+      'button',
+      { name: 'Issue recovery tokens' },
+      BACKSTOP,
+    );
+    expect(
+      screen.getByText('The new recovery tokens are waiting for review'),
+    ).toBeInTheDocument();
+    expect(offer).not.toHaveClass('ant-btn-primary');
+    window.sessionStorage.clear();
+  });
+
+  test('offers no tokens where the deployment cannot keep them', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.error(),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    await screen.findByText(/stays as your local way in/, {}, BACKSTOP);
+    expect(screen.queryByText('Recovery tokens')).toBeNull();
+  });
+
   test('offers Back while there is a step to go back to', async () => {
     server.use(
       API_CONFIG_MOCKS.auth.setupStatus.get.success({

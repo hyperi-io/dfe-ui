@@ -3,6 +3,8 @@ import {
   CHANGE_PASSWORD_PATH,
   isAppShellSession,
   isPasswordChangeRequired,
+  isRecoverySession,
+  RECOVERY_PATH,
 } from '@/core/config/authSession';
 import { loginRedirectPath } from '@/core/config/loginCallback';
 import { getServerSession } from 'next-auth';
@@ -28,6 +30,9 @@ export default async function SetupLayout({
   const session = await getServerSession(authOptions);
   if (!isAppShellSession(session)) {
     redirect(loginRedirectPath('/setup'));
+  }
+  if (isRecoverySession(session)) {
+    redirect(RECOVERY_PATH);
   }
   // The change comes before the wizard: every step posts as this account, and
   // the engine refuses an issued password everything but the change.
