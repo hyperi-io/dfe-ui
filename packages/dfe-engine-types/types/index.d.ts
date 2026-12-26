@@ -9880,8 +9880,9 @@ export interface components {
          *         inherits: Reference to base map (e.g. "_default"). Declarative
          *             -- the resolver does not auto-fetch, caller is responsible.
          *         mappings: Dict of standard_field -> column name, or a FieldTarget.
-         *         sigma: How a Sigma rule's fields are renamed to this standard's, by the rule's
-         *             product. Only the default map of a standard is read for it.
+         *         sigma: How a Sigma rule's fields are renamed to this standard's, and which events
+         *             each log source means, by the rule's product. Only the default map of a
+         *             standard is read for it.
          */
         FieldMap: {
             /**
@@ -9918,10 +9919,10 @@ export interface components {
             };
             /**
              * Sigma
-             * @description Sigma product ('*' for the rest) -> the steps that rename a rule's fields to this standard's, each a mapping an installed pySigma package holds or the renames
+             * @description Sigma product ('*' for the rest) -> the steps that rename a rule's fields to this standard's, each a mapping an installed pySigma package holds or the renames, the values its events hold and the events each of its log sources means
              */
             sigma?: {
-                [key: string]: (string | components["schemas"]["Renames"])[];
+                [key: string]: (string | components["schemas"]["Renames"] | components["schemas"]["Values"] | components["schemas"]["LogSources"])[];
             };
         };
         /**
@@ -11249,7 +11250,7 @@ export interface components {
             credential_count: number;
             /**
              * Credentials
-             * @description Those credentials, one for each counted
+             * @description Those in orgs the caller reads, so it can be shorter than credential_count
              */
             credentials?: components["schemas"]["ListenerCredential"][];
             /**
@@ -11259,10 +11260,9 @@ export interface components {
             closed_reason?: string | null;
             /**
              * Receiver In Step
-             * @description False where the receiver's config in the deploy repo holds another auth mode than token_required calls for, or cannot be read. Sending the same change again writes it
-             * @default true
+             * @description True only where the receiver's config holds the auth block, mode and secret source, that token_required calls for: in the deploy repo as this engine last had it, and on Compose in the rendered file too. False otherwise, and where that cannot be compared. Sending the same change again writes it. Null on a dry run
              */
-            receiver_in_step: boolean;
+            receiver_in_step?: boolean | null;
             /**
              * Restart Command
              * @description The command an operator runs to restart the receiver here. None where the platform restarts it itself
@@ -11297,7 +11297,7 @@ export interface components {
             credential_count: number;
             /**
              * Credentials
-             * @description Those credentials, one for each counted
+             * @description Those in orgs the caller reads, so it can be shorter than credential_count
              */
             credentials?: components["schemas"]["ListenerCredential"][];
             /**
@@ -11307,10 +11307,9 @@ export interface components {
             closed_reason?: string | null;
             /**
              * Receiver In Step
-             * @description False where the receiver's config in the deploy repo holds another auth mode than token_required calls for, or cannot be read. Sending the same change again writes it
-             * @default true
+             * @description True only where the receiver's config holds the auth block, mode and secret source, that token_required calls for: in the deploy repo as this engine last had it, and on Compose in the rendered file too. False otherwise, and where that cannot be compared. Sending the same change again writes it. Null on a dry run
              */
-            receiver_in_step: boolean;
+            receiver_in_step?: boolean | null;
             /**
              * Restart Command
              * @description The command an operator runs to restart the receiver here. None where the platform restarts it itself
@@ -11861,6 +11860,45 @@ export interface components {
             entries: components["schemas"]["LogEntryModel"][];
             /** Next Before */
             next_before?: string | null;
+        };
+        /**
+         * LogSource
+         * @description Which of a source's events one Sigma log source means.
+         *
+         *     ``where`` lists alternatives, each a map of field to one value or a list of them. An
+         *     event matches when every field of any one alternative does. No alternative at all
+         *     means every event.
+         */
+        LogSource: {
+            /**
+             * Category
+             * @description Sigma logsource category
+             */
+            category?: string | null;
+            /**
+             * Service
+             * @description Sigma logsource service
+             */
+            service?: string | null;
+            /**
+             * Where
+             * @description Alternatives, each field -> a value or a list of values, in the naming standard's field names. Empty means every event
+             */
+            where: {
+                [key: string]: string | number | boolean | (string | number | boolean)[];
+            }[];
+        } | {
+            category: string;
+        } | {
+            service: string;
+        };
+        /**
+         * LogSources
+         * @description Which of a source's events each Sigma log source means, in the standard's names.
+         */
+        LogSources: {
+            /** Log Sources */
+            log_sources: components["schemas"]["LogSource"][];
         };
         /**
          * LoginConfigCheck
@@ -13542,8 +13580,13 @@ export interface components {
             skipped_drifted?: {
                 [key: string]: unknown;
             }[];
-            /** Skipped No Source */
-            skipped_no_source?: string[];
+            /**
+             * Skipped No Source
+             * @description Selected rules no source takes, with their log source
+             */
+            skipped_no_source?: {
+                [key: string]: unknown;
+            }[];
             /** Failed */
             failed?: {
                 [key: string]: unknown;
@@ -13552,7 +13595,7 @@ export interface components {
             hunts_touched?: string[];
             /**
              * Stale Bindings
-             * @description Bindings left behind by a deselect (still firing until deleted)
+             * @description Bindings the run didn't bind, each with why (still firing until deleted)
              */
             stale_bindings?: {
                 [key: string]: unknown;
@@ -17747,14 +17790,19 @@ export interface components {
             taxonomy?: string | null;
             /**
              * Category
-             * @description Sigma logsource category this source serves (None = any)
+             * @description Sigma logsource category this source serves (None = any). A source declaring one holds that category's events alone
              */
             category?: string | null;
             /**
              * Service
-             * @description Sigma logsource service this source serves (None = any)
+             * @description Sigma logsource service this source serves (None = any). A source declaring one holds that service's events alone
              */
             service?: string | null;
+            /**
+             * Log Sources
+             * @description Which events each Sigma log source means here, added to the naming standard's entries or replacing them (sigma views only)
+             */
+            log_sources?: components["schemas"]["LogSource"][];
             /**
              * Rule Standard
              * @description Naming standard this source's fields follow, which a Sigma rule's fields are renamed to (sigma views only). Unset follows the deployment's fieldmap.default_standard
@@ -18951,6 +18999,42 @@ export interface components {
             valid: boolean;
             /** Errors */
             errors?: string[];
+        };
+        /**
+         * Values
+         * @description Where the standard's events hold other values than a Sigma rule writes.
+         *
+         *     A rule is rejected when it tests a field of ``values`` for a value not listed, or a
+         *     field of ``refused`` for a value holding one of its texts. Both ignore case, and
+         *     apply before any field is renamed.
+         */
+        Values: {
+            /**
+             * Category
+             * @description Only rules of this Sigma category
+             */
+            category?: string | null;
+            /**
+             * Service
+             * @description Only rules of this Sigma service
+             */
+            service?: string | null;
+            /**
+             * Values
+             * @description Sigma field -> the value a rule writes -> the events' value
+             */
+            values?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["_Name"];
+                };
+            };
+            /**
+             * Refused
+             * @description Sigma field -> texts its values never hold. An empty text is every value
+             */
+            refused?: {
+                [key: string]: string[];
+            };
         };
         /**
          * ValuesResponse

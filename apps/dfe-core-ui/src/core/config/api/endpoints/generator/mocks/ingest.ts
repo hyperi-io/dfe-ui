@@ -134,7 +134,7 @@ const listenerWrite = (path: string, closes: boolean) => ({
         dry_run: dryRun,
         apps_synced: [],
         apps_sync_error: dryRun ? null : appsSyncError,
-        receiver_in_step: dryRun || !appsSyncError,
+        receiver_in_step: dryRun ? null : !appsSyncError,
         restart_required: dryRun ? [] : restartRequired,
       });
     }),

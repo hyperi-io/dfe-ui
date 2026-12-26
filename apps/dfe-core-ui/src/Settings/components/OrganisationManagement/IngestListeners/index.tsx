@@ -39,7 +39,15 @@ const credentials = (count: number) =>
   `${count} ingest ${count === 1 ? 'credential' : 'credentials'}`;
 
 /** What stands between a listener its credentials cover and opening it. */
-const howToOpen = (label: string, holders: TListenerCredential[]) => {
+const howToOpen = (
+  label: string,
+  holders: TListenerCredential[],
+  count: number,
+) => {
+  // The engine names only the credentials of organisations the caller reads.
+  if (holders.length < count) {
+    return "To open it, every credential has to stop covering it, including those of organisations you can't see.";
+  }
   const one = holders.length === 1;
   const sole = holders.filter((held) => held.listeners.length === 1).length;
   if (sole === holders.length) {
@@ -81,12 +89,16 @@ const ListenerRow = ({
       ...(behind?.restart_required ?? []),
     ]),
   ];
-  const stale = listener.receiver_in_step === false;
-  const unapplied = !unreadable && (stale || Boolean(behind?.apps_sync_error));
+  const unapplied =
+    !unreadable &&
+    (listener.receiver_in_step === false || Boolean(behind?.apps_sync_error));
   const pending = unapplied || restarts.length > 0;
   const label = LABELS[name];
   const { verb, done } = CHANGES[change];
-  const opening = holders.length > 0 ? ` ${howToOpen(label, holders)}` : '';
+  const opening =
+    credential_count > 0
+      ? ` ${howToOpen(label, holders, credential_count)}`
+      : '';
 
   let state = { text: 'Token required', color: 'green' };
   let why = `A sender needs a token from a credential for this listener.${opening}`;
@@ -102,12 +114,11 @@ const ListenerRow = ({
     why =
       'Anyone who can reach it can send. Close it, or add an ingest credential for it, and every sender without a token is rejected.';
   }
-  // What the receiver does now, where it has not taken the change.
+  // The engine can't say what the receiver does where the change is not confirmed.
   if (unapplied) {
-    state = { text: `${verb} not applied`, color: 'orange' };
+    state = { text: `${verb} not confirmed`, color: 'orange' };
     const now = open ? 'closed' : 'open';
-    const sure = now === 'open' ? 'Open.' : 'Closed.';
-    why = `${stale ? sure : `May still be ${now}.`} The receiver doesn't have this yet.${opening}`;
+    why = `May still be ${now}. The engine can't confirm the receiver has this.${opening}`;
   } else if (restarts.length > 0) {
     state = { text: `${verb}s at restart`, color: 'orange' };
     const now = open
@@ -170,7 +181,7 @@ const ListenerRow = ({
             <NotificationCard
               type="warning"
               icon={<IconAlertTriangle />}
-              title={`Not ${done} yet. The receiver's settings weren't written.`}
+              title={`The receiver isn't confirmed ${done}.`}
               description="Press Retry to write them. The engine doesn't retry by itself, but the next change to a source, organisation, ingest rule or credential writes them too. If Retry fails, the engine log says why."
             />
           )}

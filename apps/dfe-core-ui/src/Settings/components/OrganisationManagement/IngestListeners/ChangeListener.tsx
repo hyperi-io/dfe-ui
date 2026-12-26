@@ -131,7 +131,13 @@ export const ChangeListener = ({
       return (
         <div className="flex flex-col gap-3">
           {blocked ? (
-            <Blocked label={label} holders={listener.credentials ?? []} />
+            <Blocked
+              label={label}
+              holders={listener.credentials ?? []}
+              hidden={
+                listener.credential_count - (listener.credentials ?? []).length
+              }
+            />
           ) : (
             <p>Someone else changed this. Reload to see the current state.</p>
           )}

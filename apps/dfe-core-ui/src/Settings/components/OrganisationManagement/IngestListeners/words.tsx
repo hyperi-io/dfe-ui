@@ -135,9 +135,12 @@ export const CloseConsequence = ({
 export const Blocked = ({
   label,
   holders,
+  hidden,
 }: {
   label: string;
   holders: TListenerCredential[];
+  /** Credentials covering it that belong to organisations the caller can't see. */
+  hidden: number;
 }) => {
   const { orgLabel } = useOrganisationLabels();
   const one = holders.length === 1;
@@ -158,17 +161,24 @@ export const Blocked = ({
           {`Ingest credential '${held.name}' of ${orgLabel(held.org)} covers it.`}
         </p>
       ))}
-      <p>{advice}</p>
-      <p>
-        The console has no screen for credentials yet. Send a PUT with the
-        listeners to keep, or a DELETE, to
-      </p>
-      {holders.map((held) => (
-        <CopyCodeBlock
-          key={held.name}
-          code={credentialPath(held.org, held.name)}
-        />
-      ))}
+      {hidden > 0 && (
+        <p>{`Ingest credentials of organisations you can't see cover it too (${hidden}). Their administrators have to change those.`}</p>
+      )}
+      {holders.length > 0 && (
+        <>
+          <p>{advice}</p>
+          <p>
+            The console has no screen for credentials yet. Send a PUT with the
+            listeners to keep, or a DELETE, to
+          </p>
+          {holders.map((held) => (
+            <CopyCodeBlock
+              key={held.name}
+              code={credentialPath(held.org, held.name)}
+            />
+          ))}
+        </>
+      )}
     </>
   );
 };

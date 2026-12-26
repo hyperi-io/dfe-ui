@@ -529,12 +529,12 @@ describe('IngestListeners', () => {
   );
 
   test.each([
-    ['close', {}, 'Open.', 'Close not applied', 'Keep the HTTP listener open'],
+    ['close', {}, 'open', 'Close not confirmed', 'Keep the HTTP listener open'],
     [
       'open',
       { token_required: false },
-      'Closed.',
-      'Open not applied',
+      'closed',
+      'Open not confirmed',
       'Keep the HTTP listener closed',
     ],
   ])(
@@ -551,7 +551,9 @@ describe('IngestListeners', () => {
       const listed = await row('HTTP');
       expect(await listed.findByText(tag)).toBeInTheDocument();
       expect(
-        listed.getByText(`${now} The receiver doesn't have this yet.`),
+        listed.getByText(
+          `May still be ${now}. The engine can't confirm the receiver has this.`,
+        ),
       ).toBeInTheDocument();
       expect(
         listed.getByText(/The engine doesn't retry by itself/),
@@ -590,9 +592,11 @@ describe('IngestListeners', () => {
     await closeHttp(user);
 
     const listed = await row('HTTP');
-    expect(await listed.findByText('Close not applied')).toBeInTheDocument();
+    expect(await listed.findByText('Close not confirmed')).toBeInTheDocument();
     expect(
-      listed.getByText("Open. The receiver doesn't have this yet."),
+      listed.getByText(
+        "May still be open. The engine can't confirm the receiver has this.",
+      ),
     ).toBeInTheDocument();
     expect(listed.queryByText(/deploy repo/)).not.toBeInTheDocument();
     expect(screen.queryByText('HTTP listener closed')).not.toBeInTheDocument();
@@ -665,6 +669,32 @@ describe('IngestListeners', () => {
     await closeHttp(user);
 
     expect(await screen.findByText(shown)).toBeInTheDocument();
+  });
+
+  test('counts the credentials it can not name, and offers no path for them', async () => {
+    const user = userEvent.setup();
+    draw();
+    const button = await screen.findByRole('button', {
+      name: 'Open the HTTP listener',
+    });
+    server.use(
+      listeners.get.success({
+        listeners: [listener({ credential_count: 2, credentials: [] })],
+      }),
+    );
+    await user.click(button);
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      await dialog.findByText(
+        "Ingest credentials of organisations you can't see cover it too (2). Their administrators have to change those.",
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.queryByRole('code')).not.toBeInTheDocument();
+    expect(dialog.queryByText(/delete them/)).not.toBeInTheDocument();
+    expect(
+      (await row('HTTP')).getByText(/including those of organisations/),
+    ).toBeInTheDocument();
   });
 
   test('keeps the password prompt for a wrong password', async () => {
