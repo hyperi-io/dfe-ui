@@ -175,7 +175,8 @@ export interface paths {
          *     admin-role account of its own -- ``retire_admin_available`` on the setup status
          *     is the same predicate. Returns the setup status, which now
          *     reports ``admin_retired``. Reversal is not an API: remove ``admin_retired``
-         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart.
+         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart. Then enable
+         *     the account as another admin, and merge the review if that opens one.
          */
         post: operations["auth.setup.retire-admin"];
         delete?: never;
@@ -19499,6 +19500,15 @@ export interface operations {
             };
             /** @description Too many failed sign-ins for this username or from this address; Retry-After gives the seconds to wait */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The local admin can't sign in until the deploy repo is cloned; Retry-After gives the seconds to wait */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
