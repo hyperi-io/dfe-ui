@@ -182,7 +182,7 @@ const ListenerRow = ({
               type="warning"
               icon={<IconAlertTriangle />}
               title={`The receiver isn't confirmed ${done}.`}
-              description="Press Retry to write them. The engine doesn't retry by itself, but the next change to a source, organisation, ingest rule or credential writes them too. If Retry fails, the engine log says why."
+              description="Press Retry to write the receiver's settings. The engine doesn't retry by itself, but the next change to a source, organisation, ingest rule or credential writes them too. If Retry fails, the engine log says why."
             />
           )}
           {restarts.length > 0 && (
