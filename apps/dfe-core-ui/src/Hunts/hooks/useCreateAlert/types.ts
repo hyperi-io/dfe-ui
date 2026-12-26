@@ -1,6 +1,7 @@
 import {
   DfeClientOperationFor,
   DfeClientRequestBody,
+  DfeClientReviewableBody,
   DfeClientSuccessResponseBody,
 } from '@/core/config/api/client.types';
 import { createAlertPath } from './api';
@@ -11,6 +12,9 @@ export type TAlertCreateRequest = Omit<
   'url_scheme'
 >;
 
-export type TAlertCreateResponse = DfeClientSuccessResponseBody<
-  DfeClientOperationFor<typeof createAlertPath, 'post'>
+/** Carries the review fields when the link to the hunt waits for review. */
+export type TAlertCreateResponse = DfeClientReviewableBody<
+  DfeClientSuccessResponseBody<
+    DfeClientOperationFor<typeof createAlertPath, 'post'>
+  >
 >;
