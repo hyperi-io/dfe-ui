@@ -175,7 +175,8 @@ export interface paths {
          *     admin-role account of its own -- ``retire_admin_available`` on the setup status
          *     is the same predicate. Returns the setup status, which now
          *     reports ``admin_retired``. Reversal is not an API: remove ``admin_retired``
-         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart.
+         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart. Then enable
+         *     the account as another admin, and merge the review if that opens one.
          */
         post: operations["auth.setup.retire-admin"];
         delete?: never;
@@ -755,7 +756,7 @@ export interface paths {
          * Create Api Key
          * @description Create a new API key. Returns the full key exactly once.
          *
-         *     422 ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.
+         *     422 ``unknown_group`` when a group is neither a stored group's name nor its provider id, ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.
          */
         post: operations["auth.api-keys.create"];
         delete?: never;
@@ -1015,6 +1016,11 @@ export interface paths {
          *     A hunt already naming the org, such as one whose org was deleted, has the new
          *     org's tenant ids stored first. A production+team posture routes that hunt
          *     change to review, and the ``X-DFE-Review-Required`` header says so.
+         *
+         *     The admin and viewer groups a deleted org of this name left are removed first, with
+         *     the API keys bound to the name or naming only those groups, and the groups come off
+         *     every other key. The create answers 503, creating nothing, when that cannot be done,
+         *     and 409 for a name differing only in case from a stored group's.
          */
         post: operations["orgs.create"];
         delete?: never;
@@ -1072,6 +1078,9 @@ export interface paths {
          *     changing nothing, when the closed list cannot record them. A listener another write
          *     adds after that check is confirmed last, so a 503 or 409 there says the org's hunts
          *     were already changed.
+         *
+         *     A disable takes the org's tokens off the receiver before it writes the org, and
+         *     answers 503 with the org still enabled when that fails.
          */
         put: operations["orgs.apply"];
         post?: never;
@@ -1084,11 +1093,23 @@ export interface paths {
          *     rather than reading the rows the org left behind. A production+team posture
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.
          *
+         *     A file of the org's admin or viewer group that does not load answers 503, changing
+         *     nothing.
+         *
          *     Your org cannot be deleted, nor can an org another org's ingest credential binds
          *     or a fetched source names: each answers 409. The listeners its ingest credentials
          *     list are closed first, and the delete answers 503, changing nothing, when the closed
          *     list cannot record them. A listener another write adds after that check is confirmed
          *     last, so a 503 there says what was already changed.
+         *
+         *     The org's tokens come off the receiver before anything is deleted, and a delete that
+         *     cannot do that answers 503 with the org kept. Send it again to finish.
+         *
+         *     Its API keys are revoked, and its admin and viewer groups come off every other key.
+         *     A key that named no other group is revoked too.
+         *
+         *     The org's admin and viewer groups go last. When they cannot be removed the delete
+         *     answers 500, saying the org is gone and the groups are left.
          */
         delete: operations["orgs.delete"];
         options?: never;
@@ -1135,8 +1156,9 @@ export interface paths {
          *     ``If-None-Match: *`` creates it and answers 201 with the token, once.
          *     ``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its
          *     token, and answers 503, changing nothing, when it drops a listener the closed
-         *     list cannot record. Once the edit is stored it answers 200, and ``apps_sync_error``
-         *     says so where the bearer secrets were not rewritten. A credential id is unique across every org, so creating one another org
+         *     list cannot record or the token cannot be taken off. Once the edit is stored it
+         *     answers 200, and ``apps_sync_error`` says so where the bearer secrets were not
+         *     rewritten. A credential id is unique across every org, so creating one another org
          *     holds answers 409 ``credential_id_taken``, as does the engine's own
          *     ``dfe-engine-synthetic-data``. A binding the receiver could not
          *     hold answers 422 ``invalid_binding`` with a field error for each problem. A write
@@ -2209,26 +2231,6 @@ export interface paths {
          * @description Delete a source-specific field map override.
          */
         delete: operations["field-maps.delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/field-maps/seed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Seed Field Maps
-         * @description Seed built-in default field maps. Non-destructive.
-         */
-        post: operations["field-maps.seed"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4351,73 +4353,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sigma/views": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Sigma View Definitions
-         * @description List the sources that have a stored Sigma view definition, paginated.
-         */
-        get: operations["sigma.views.list"];
-        put?: never;
-        /**
-         * Generate All Sigma Views
-         * @description Generate Sigma view DDL for all sources (stored definitions win over field maps).
-         *
-         *     Defaults to the data database, since that is where a propagated hunt reads
-         *     the view from (``{source}_sigma``). An explicit ``database`` still overrides it.
-         */
-        post: operations["sigma.views.create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sigma/views/{source_name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Sigma View Definition
-         * @description Get a source's stored Sigma view definition.
-         */
-        get: operations["sigma.views.get"];
-        /**
-         * Put Sigma View Definition
-         * @description Create or replace a source's Sigma view definition.
-         */
-        put: operations["sigma.views.apply"];
-        /**
-         * Generate Sigma View
-         * @description Generate (preview) Sigma view DDL for a source.
-         *
-         *     A stored view definition drives generation - including its JSON-derived
-         *     columns - when one exists. Otherwise falls back to the static field maps via
-         *     the source mapper, keeping only the mappings whose column the source's table
-         *     carries. Returns the DDL string. Does NOT execute it against ClickHouse.
-         *
-         *     Defaults to the data database, since that is where a propagated hunt reads
-         *     the view from (``{source}_sigma``). An explicit ``database`` still overrides it.
-         */
-        post: operations["sigma.views.post"];
-        /**
-         * Delete Sigma View Definition
-         * @description Delete a source's Sigma view definition.
-         */
-        delete: operations["sigma.views.delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9778,12 +9713,12 @@ export interface components {
          *         description: Human-readable description.
          *         inherits: Reference to base map (e.g. "_default"). Declarative
          *             -- the resolver does not auto-fetch, caller is responsible.
-         *         mappings: Dict of standard_field -> dfe_column_name.
+         *         mappings: Dict of standard_field -> column name, or a FieldTarget.
          */
         FieldMap: {
             /**
              * Standard
-             * @description Standard identifier (sigma, ecs, cim)
+             * @description Standard identifier (sigma, ecs, cim, ...)
              */
             standard: string;
             /**
@@ -9808,10 +9743,10 @@ export interface components {
             inherits?: string | null;
             /**
              * Mappings
-             * @description standard_field -> dfe_column_name
+             * @description standard_field -> column name, or {column, json_path, type}
              */
             mappings?: {
-                [key: string]: string;
+                [key: string]: string | components["schemas"]["FieldTarget"];
             };
         };
         /**
@@ -9840,13 +9775,15 @@ export interface components {
         };
         /**
          * FieldMapping
-         * @description A single Sigma field -> column mapping.
+         * @description Where one Sigma field is read from: a column, a path inside _json, or both.
          */
         FieldMapping: {
             /** Sigma Field */
             sigma_field: string;
             /** Column Name */
-            column_name: string;
+            column_name?: string | null;
+            /** Json Path */
+            json_path?: string | null;
         };
         /**
          * FieldMapsListOrderBy
@@ -9872,6 +9809,30 @@ export interface components {
             field: "ttl_days" | "common_header_type" | "common_header_version" | "engine";
             /** Reason */
             reason: string;
+        };
+        /**
+         * FieldTarget
+         * @description What a standard field reads, where a column name alone can't say it.
+         *
+         *     A view takes ``column`` when its table has it, else the ``json_path`` inside
+         *     ``_json``, else leaves the field out.
+         */
+        FieldTarget: {
+            /**
+             * Column
+             * @description A column on the source's table
+             */
+            column?: string | null;
+            /**
+             * Json Path
+             * @description A dotted path inside _json (e.g. 'EventID', 'process.command_line')
+             */
+            json_path?: string | null;
+            /**
+             * Type
+             * @description ClickHouse type the value is read as
+             */
+            type?: string | null;
         };
         /**
          * FileDetail
@@ -12838,15 +12799,6 @@ export interface components {
             /** Total Size */
             total_size?: number | null;
         };
-        /** Page[SigmaViewSummary] */
-        Page_SigmaViewSummary_: {
-            /** Items */
-            items: components["schemas"]["SigmaViewSummary"][];
-            /** Next Page Token */
-            next_page_token?: string | null;
-            /** Total Size */
-            total_size?: number | null;
-        };
         /** Page[SourceDefaultDrift] */
         Page_SourceDefaultDrift_: {
             /** Items */
@@ -15455,6 +15407,11 @@ export interface components {
             /** Validation Errors */
             validation_errors?: string[];
             /**
+             * Views Skipped
+             * @description Standards whose view was not created because a table holds its name
+             */
+            views_skipped?: string[];
+            /**
              * Statements Applied
              * @default 0
              */
@@ -16098,134 +16055,6 @@ export interface components {
              * @description True when this step is already satisfied.
              */
             complete: boolean;
-        };
-        /**
-         * SigmaViewColumn
-         * @description One column exposed by a Sigma source-view.
-         *
-         *     A column maps a standard ``sigma_field`` (the alias the view exposes) to EITHER
-         *     a real table column (``source_column``) OR a dotted path inside the source's
-         *     ``_json`` column (``json_path``) - exactly one of the two. ``type`` is an
-         *     optional ClickHouse type for the value, read as RemapColumn reads it. This is the
-         *     Sigma-named shape of :class:`~dfe_engine.fieldmap.remap_view.RemapColumn`.
-         */
-        SigmaViewColumn: {
-            /**
-             * Sigma Field
-             * @description Standard Sigma field name (the view alias)
-             */
-            sigma_field: string;
-            /**
-             * Source Column
-             * @description A real column on the source table
-             */
-            source_column?: string | null;
-            /**
-             * Json Path
-             * @description A dotted path inside _json (e.g. 'EventID', 'process.command_line')
-             */
-            json_path?: string | null;
-            /**
-             * Type
-             * @description Optional ClickHouse type for the value (e.g. 'String', 'UInt32')
-             */
-            type?: string | null;
-        };
-        /**
-         * SigmaViewDefinition
-         * @description A CRUD-managed Sigma view definition for one source.
-         *
-         *     Keyed (in the store) by ``source_name``. The generated view targets table
-         *     ``source_name`` and is named ``{source_name}_sigma``. ``include_source_columns``
-         *     appends ``SELECT *`` so the base table columns remain visible alongside the
-         *     Sigma-aligned aliases (the legacy view's behaviour).
-         */
-        SigmaViewDefinition: {
-            /**
-             * Source Name
-             * @description The _source label the view is for (the store key)
-             */
-            source_name: string;
-            /**
-             * Description
-             * @description Human-readable description
-             * @default
-             */
-            description: string;
-            /**
-             * Columns
-             * @description Sigma-aligned column mappings
-             */
-            columns?: components["schemas"]["SigmaViewColumn"][];
-            /**
-             * Include Source Columns
-             * @description Also SELECT * (keep the base table columns in the view)
-             * @default true
-             */
-            include_source_columns: boolean;
-        };
-        /**
-         * SigmaViewResult
-         * @description Generated Sigma view DDL for a source.
-         */
-        SigmaViewResult: {
-            /** Source Name */
-            source_name: string;
-            /**
-             * Ddl
-             * @description DDL for the view, or null if no mappings
-             */
-            ddl: string | null;
-        };
-        /**
-         * SigmaViewSummary
-         * @description A row in the stored-view-definition list.
-         */
-        SigmaViewSummary: {
-            /** Source Name */
-            source_name: string;
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /**
-             * Column Count
-             * @default 0
-             */
-            column_count: number;
-            /**
-             * Json Derived Count
-             * @default 0
-             */
-            json_derived_count: number;
-        };
-        /**
-         * SigmaViewWriteRequest
-         * @description Create/replace body for a source's Sigma view definition (source_name is the path).
-         *
-         *     Each column maps a Sigma field to a real source column OR a path inside the
-         *     source's ``_json`` payload (a JSON-derived column). The ``SigmaViewColumn``
-         *     validator enforces exactly one per column.
-         */
-        SigmaViewWriteRequest: {
-            /**
-             * Description
-             * @description Human-readable description
-             * @default
-             */
-            description: string;
-            /**
-             * Columns
-             * @description Sigma-aligned column mappings
-             */
-            columns?: components["schemas"]["SigmaViewColumn"][];
-            /**
-             * Include Source Columns
-             * @description Also SELECT * (keep the base table columns in the view)
-             * @default true
-             */
-            include_source_columns: boolean;
         };
         /**
          * SourceBundle
@@ -17398,9 +17227,9 @@ export interface components {
         SourceView: {
             /**
              * Standard
-             * @description Naming standard (sigma, ecs, cim, ocsf)
+             * @description Naming standard: one the field-map registry holds a map for. Unset follows the deployment's fieldmap.default_standard
              */
-            standard: string;
+            standard?: string | null;
             /**
              * Field Map
              * @description FieldMap registry path for this view (optional)
@@ -17408,11 +17237,17 @@ export interface components {
             field_map?: string | null;
             /**
              * Custom Mappings
-             * @description Inline per-source field overrides (standard_field: column_name); wins over the registry field_map
+             * @description Inline per-source field overrides, each a column name or a field target; wins over the registry field_map
              */
             custom_mappings?: {
-                [key: string]: string;
+                [key: string]: string | components["schemas"]["FieldTarget"];
             };
+            /**
+             * Include Source Columns
+             * @description Also SELECT * (keep the table's own columns in the view)
+             * @default true
+             */
+            include_source_columns: boolean;
             /**
              * Taxonomy
              * @description Sigma logsource product this source serves (sigma views only)
@@ -19136,14 +18971,6 @@ export interface components {
             restart_required?: string[];
         };
         /**
-         * SeedResponse
-         * @description How many default field maps were seeded.
-         */
-        dfe_engine__api__v1__fieldmaps__SeedResponse: {
-            /** Seeded */
-            seeded: number;
-        };
-        /**
          * WriteResult
          * @description The outcome of a helm var write: its commit, or the review PR it went to.
          */
@@ -19499,6 +19326,15 @@ export interface operations {
             };
             /** @description Too many failed sign-ins for this username or from this address; Retry-After gives the seconds to wait */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The local admin can't sign in until the deploy repo is cloned; Retry-After gives the seconds to wait */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26704,53 +26540,6 @@ export interface operations {
             };
         };
     };
-    "field-maps.seed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["dfe_engine__api__v1__fieldmaps__SeedResponse"];
-                };
-            };
-            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "rules.list": {
         parameters: {
             query?: {
@@ -33288,367 +33077,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SourceMappingSummary"];
                 };
-            };
-            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sigma.views.list": {
-        parameters: {
-            query?: {
-                /** @description Items per page: 0 means 50, above 1000 is cut to it */
-                page_size?: number;
-                /** @description The next_page_token of the previous page */
-                page_token?: string | null;
-                /** @description Items to skip, after page_token */
-                skip?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Page_SigmaViewSummary_"];
-                };
-            };
-            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sigma.views.create": {
-        parameters: {
-            query?: {
-                /** @description Target database; defaults to the data database */
-                database?: string | null;
-                /** @description Only generate for enabled sources */
-                enabled_only?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SigmaViewResult"][];
-                };
-            };
-            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sigma.views.get": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SigmaViewDefinition"];
-                };
-            };
-            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sigma.views.apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SigmaViewWriteRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SigmaViewDefinition"];
-                };
-            };
-            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sigma.views.post": {
-        parameters: {
-            query?: {
-                /** @description Target database; defaults to the data database */
-                database?: string | null;
-            };
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SigmaViewResult"];
-                };
-            };
-            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details (RFC 9457) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sigma.views.delete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                source_name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
             401: {
