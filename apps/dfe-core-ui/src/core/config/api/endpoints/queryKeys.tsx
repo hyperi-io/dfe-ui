@@ -169,7 +169,6 @@ export const QUERY_KEYS = Object.freeze({
       ...(standard ? [standard] : []),
       ...(source ? [source] : []),
     ],
-    seed: () => ['field-maps', 'seed'],
   },
   rules: {
     default: ({
