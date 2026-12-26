@@ -140,7 +140,7 @@ export const CreateUpdateHuntForm = ({
         label="Source Table"
         rules={[formValidation]}
       >
-        <SourceSelect placeholder="Select source" />
+        <SourceSelect placeholder="Select source" withDormant />
       </Form.Item>
       <Form.Item
         name="global_target_table_name"

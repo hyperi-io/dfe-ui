@@ -35,10 +35,7 @@ export const NotApplied = ({
           description={
             <>
               <p className="m-0">{write.apps_sync_error}</p>
-              <p className="m-0">
-                The next organisation, source or ingest credential save retries
-                it.
-              </p>
+              <p className="m-0">Save an organisation again to retry.</p>
             </>
           }
         />

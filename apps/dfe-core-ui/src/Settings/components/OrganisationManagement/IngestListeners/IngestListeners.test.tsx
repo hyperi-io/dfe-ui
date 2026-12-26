@@ -263,7 +263,7 @@ describe('IngestListeners', () => {
       'the apps were not updated',
       { appsSyncError: 'The deploy repo is busy' },
       'Open, apps not updated',
-      ['The deploy repo is busy', /save retries it/],
+      ['The deploy repo is busy', /Save an organisation again to retry/],
     ],
     [
       'an app needs a restart',

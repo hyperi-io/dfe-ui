@@ -278,7 +278,7 @@ describe('an organisation save the apps did not get', () => {
   };
 
   describe.each(saves)('after a $write', (screenCase) => {
-    const did = `Organisation acme ${DONE[screenCase.write]}`;
+    const did = `Organisation Acme ${DONE[screenCase.write]}`;
 
     it.each([
       [
@@ -349,8 +349,15 @@ describe('the notice for what organisation saves left undone', () => {
   const start = () => {
     answers.length = 0;
     server.use(
-      http.put('/api/v1/orgs/:name', () =>
-        HttpResponse.json({ ...ACME, ...answers.shift() }),
+      http.put('/api/v1/orgs/:name', ({ params }) =>
+        HttpResponse.json({
+          ...ACME,
+          ...(params.name === 'globex' && {
+            name: 'globex',
+            display_name: 'Globex',
+          }),
+          ...answers.shift(),
+        }),
       ),
     );
     render(<Saves />, { wrapper });
@@ -406,7 +413,7 @@ describe('the notice for what organisation saves left undone', () => {
       ],
       count: 1,
       shows: [
-        'Organisation acme saved. These apps need a restart to read it',
+        'Organisation Acme saved. These apps need a restart to read it',
         RECEIVER,
         LOADER,
       ],
@@ -420,7 +427,7 @@ describe('the notice for what organisation saves left undone', () => {
       ],
       count: 1,
       shows: [
-        'Organisation acme saved. These apps need a restart to read it',
+        'Organisation Acme saved. These apps need a restart to read it',
         RECEIVER,
       ],
       hides: ['did not follow', 'busy'],
@@ -437,7 +444,7 @@ describe('the notice for what organisation saves left undone', () => {
         RECEIVER,
         LOADER,
       ],
-      hides: ['Organisation acme', 'Organisation globex'],
+      hides: ['Organisation Acme', 'Organisation Globex'],
     },
   ] as const)('reads right after $after', async (row) => {
     const user = start();
@@ -488,15 +495,21 @@ describe('the notice for what organisation saves left undone', () => {
     );
 
   it.each([
-    { form: 'a sync error', apps: BUSY, part: 'The deploy repo is busy' },
+    {
+      form: 'a sync error',
+      apps: BUSY,
+      part: 'The deploy repo is busy',
+      then: [LOADER],
+    },
     {
       form: 'restart commands',
       apps: { restart_required: [RECEIVER] },
       part: RECEIVER,
+      then: [RECEIVER, LOADER],
     },
   ])(
     'steps aside for a drawer form and comes back with $form',
-    async ({ apps, part }) => {
+    async ({ apps, part, then }) => {
       const user = start();
       await save(user, 'Save acme', apps);
       await reads(1, [part], []);
@@ -504,10 +517,24 @@ describe('the notice for what organisation saves left undone', () => {
       await openDrawer(user);
       await reads(0, [], []);
       await closeDrawer(user);
-
       await reads(1, [part], []);
+
+      // Stepping aside is not a person closing it, so later saves add to it.
+      await save(user, 'Save acme', { restart_required: [LOADER] });
+      await reads(1, then, []);
     },
   );
+
+  it('holds a notice that arrives while a drawer form is open', async () => {
+    const user = start();
+    await openDrawer(user);
+
+    await save(user, 'Disable globex', BUSY);
+    await reads(0, [], []);
+    await closeDrawer(user);
+
+    await reads(1, ['Organisation Globex disabled, but the apps'], []);
+  });
 
   it('stays away after a clean save in the drawer it stepped aside for', async () => {
     const user = start();

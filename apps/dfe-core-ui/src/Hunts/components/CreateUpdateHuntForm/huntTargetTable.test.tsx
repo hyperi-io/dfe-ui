@@ -45,12 +45,15 @@ vi.mock('@/core/components/SourceSelect', () => ({
   SourceSelect: ({
     value,
     onChange,
+    withDormant,
   }: {
     value?: string;
     onChange?: (next: string) => void;
+    withDormant?: boolean;
   }) => (
     <input
-      aria-label="Source picker"
+      // A hunt form that drops the dormant sources finds no picker.
+      aria-label={withDormant ? 'Source picker' : 'Enabled-only source picker'}
       value={value ?? ''}
       onChange={(event) => onChange?.(event.target.value)}
     />

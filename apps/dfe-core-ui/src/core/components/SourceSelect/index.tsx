@@ -4,8 +4,16 @@ import { Select, SelectProps } from 'antd';
 import { useMemo, useState } from 'react';
 
 const SCROLL_LOAD_THRESHOLD = 50;
+// The engine's largest page: a page filtered down to nothing would never scroll to the next.
+const WHOLE_LIST = 1000;
 
-export const SourceSelect = (props: SelectProps) => {
+export const SourceSelect = ({
+  withDormant = false,
+  ...props
+}: SelectProps & {
+  /** Also offer dormant sources that have a table, which hunts can read. */
+  withDormant?: boolean;
+}) => {
   const [search, setSearch] = useState<string>('');
   const {
     data: { items: sources = [] } = {},
@@ -14,7 +22,8 @@ export const SourceSelect = (props: SelectProps) => {
     isFetchingNextPage,
   } = useFetchInfiniteFilteredSources({
     search,
-    status: 'enabled',
+    status: withDormant ? undefined : 'enabled',
+    page_size: withDormant ? WHOLE_LIST : undefined,
   });
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
@@ -29,11 +38,20 @@ export const SourceSelect = (props: SelectProps) => {
   };
 
   const sourcesOptions = useMemo(() => {
-    return sources.map((source) => ({
-      label: source.name,
+    // A dormant source has a table only once a version of it has been deployed.
+    const offered = withDormant
+      ? sources.filter(
+          (source) =>
+            source.enabled ||
+            (source.state === 'dormant' && !!source.deployed_version),
+        )
+      : sources;
+    return offered.map((source) => ({
+      label:
+        source.state === 'dormant' ? `${source.name} (dormant)` : source.name,
       value: source.name,
     }));
-  }, [sources]);
+  }, [sources, withDormant]);
 
   return (
     <RbacProtected action={RbacProtected.rbacActions.source_read}>
