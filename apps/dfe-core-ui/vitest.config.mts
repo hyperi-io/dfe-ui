@@ -49,6 +49,8 @@ export default defineConfig({
         external: ['antd', 'rc-trigger', 'rc-util'],
       },
     },
+    // Node 25+ has its own localStorage, which stops Vitest 4 adding jsdom's.
+    execArgv: ['--no-experimental-webstorage'],
     environment: 'jsdom',
     environmentOptions: {
       jsdom: { url: 'http://localhost' },
