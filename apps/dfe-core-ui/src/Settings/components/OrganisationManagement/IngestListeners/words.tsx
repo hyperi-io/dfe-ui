@@ -113,7 +113,15 @@ export const CloseConsequence = ({
     <>
       <p>{`Every sender on ${label} is rejected, from every organisation, because no token exists for this listener yet.`}</p>
       <Timing change="close" listener={listener} label={label} />
-      <p>{`To let senders back in, create an ingest credential and give its token to each sender. The console has no screen for that yet: send a PUT with the header If-None-Match: * and the body {"listeners":["${listener.name}"]} to`}</p>
+      <p>
+        {
+          'To let senders back in, create an ingest credential and give its token to each sender. The console has no screen for that yet: send a PUT with the header '
+        }
+        <span className="whitespace-nowrap">If-None-Match: *</span>
+        {' and the body '}
+        <span className="whitespace-nowrap">{`{"listeners":["${listener.name}"]}`}</span>
+        {' to'}
+      </p>
       <CopyCodeBlock code={credentialPath('{org}', '{credential}')} />
       <p>
         You can reopen it here, with your password, as long as no credential has

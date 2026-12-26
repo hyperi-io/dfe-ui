@@ -240,8 +240,9 @@ export const IngestListeners = () => {
           title="Open listeners will start rejecting senders"
           description="At the engine's next settings write, every listener requires a token and senders without one are rejected. Until then the receiver keeps what it has."
         >
-          <p className="text-sm text-gray-500 wrap-anywhere">{unreadable}</p>
-          <p className="text-sm text-gray-500">Then press Retry.</p>
+          <p className="text-sm text-gray-500 wrap-anywhere">
+            {`${unreadable} Then press Retry.`}
+          </p>
           {readAgain}
         </GenericErrorCard>
       )}

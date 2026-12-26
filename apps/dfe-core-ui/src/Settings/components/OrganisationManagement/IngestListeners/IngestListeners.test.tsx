@@ -214,10 +214,10 @@ describe('IngestListeners', () => {
     server.use(
       listeners.get.success({
         listeners: [
-          listener({ closed_reason: 'Fix the list file' }),
+          listener({ closed_reason: 'Fix the list file.' }),
           listener({
             name: 'grpc',
-            closed_reason: 'Fix the list file',
+            closed_reason: 'Fix the list file.',
             ...covered(EDGE),
           }),
         ],
@@ -225,7 +225,9 @@ describe('IngestListeners', () => {
     );
     draw();
 
-    expect(await screen.findByText('Fix the list file')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Fix the list file. Then press Retry.'),
+    ).toBeInTheDocument();
     expect(
       screen.getByText('Open listeners will start rejecting senders'),
     ).toBeInTheDocument();
