@@ -174,3 +174,24 @@ describe('renewEngineSession', () => {
     expect(token.error).toBe('AccessTokenExpired');
   });
 });
+
+describe('renewEngineSession on a recovery session', () => {
+  test.each([
+    ['keeps a live one', Date.now() + 60_000, undefined],
+    ['ends an expired one', 1, 'AccessTokenExpired'],
+  ])(
+    '%s without asking the engine, which refuses it the refresh',
+    async (_case, accessTokenExpiresAt, error) => {
+      const { calls, fetchImpl } = engine(new Error('no call expected'));
+
+      const token = await renewEngineSession(
+        { ...SESSION, accessTokenExpiresAt, recoverySession: true },
+        BASE,
+        fetchImpl,
+      );
+
+      expect(token.error).toBe(error);
+      expect(calls).toEqual([]);
+    },
+  );
+});

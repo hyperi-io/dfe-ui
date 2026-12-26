@@ -30,6 +30,11 @@ export const QUERY_KEYS = Object.freeze({
     permissions: () => ['auth', 'permissions'],
     reauth: () => ['auth', 'reauth'],
   },
+  recovery: {
+    admin: () => ['auth', 'recovery', 'admin'],
+    login: () => ['auth', 'recovery', 'login'],
+    tokens: () => ['auth', 'recovery', 'tokens'],
+  },
   sources: {
     default: ({
       search,

@@ -7,6 +7,15 @@ const LOGIN_NOTICES = {
     title: 'Password changed',
     description: 'Sign in with your new password.',
   },
+  'admin-created': {
+    title: 'New admin created',
+    description:
+      'Sign in as it with the password you chose. If you meant to reset an existing admin, check the name you typed.',
+  },
+  'admin-reset': {
+    title: 'Admin password reset',
+    description: 'Sign in as that admin with the password you chose.',
+  },
 } as const;
 
 type TLoginNotice = keyof typeof LOGIN_NOTICES;

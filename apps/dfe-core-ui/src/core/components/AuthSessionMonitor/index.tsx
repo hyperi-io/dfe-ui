@@ -1,12 +1,15 @@
 'use client';
 
 import {
+  isRecoverySession,
+  RECOVERY_PATH,
   SESSION_CHECK_INTERVAL_MS,
   shouldRefreshAccessToken,
 } from '@/core/config/authSession';
 import { isNoAuthRoute } from '@/core/config/isNoAuthRoute';
 import { loginRedirectPath, pathWithSearch } from '@/core/config/loginCallback';
 import { useRefreshToken } from '@/core/hooks/useRefreshToken';
+import { navigateWithReload } from '@/core/utils/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -37,6 +40,7 @@ const AuthSessionMonitorInner = () => {
   const accessToken = session?.user?.accessToken;
   const accessTokenExpiresAt = session?.accessTokenExpiresAt;
   const sessionError = session?.error;
+  const recovery = isRecoverySession(session);
   const [scheduledCheck, setScheduledCheck] = useState(0);
 
   useEffect(() => {
@@ -55,6 +59,14 @@ const AuthSessionMonitorInner = () => {
 
   useEffect(() => {
     if (status !== 'authenticated' || isNoAuthRoute(pathname)) {
+      return;
+    }
+
+    // Another tab signed in with a recovery credential: the engine refuses this page and the refresh.
+    if (recovery) {
+      if (pathname !== RECOVERY_PATH) {
+        navigateWithReload(RECOVERY_PATH);
+      }
       return;
     }
 
@@ -117,6 +129,7 @@ const AuthSessionMonitorInner = () => {
     isRefreshing,
     scheduledCheck,
     refreshToken,
+    recovery,
   ]);
 
   return null;

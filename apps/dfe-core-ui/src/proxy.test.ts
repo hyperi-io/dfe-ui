@@ -388,3 +388,35 @@ describe('how often the setup status is asked for', () => {
     expect(await locationsOf(1)).toEqual([TO_SETUP]);
   });
 });
+
+describe('a recovery session', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getSetupStatus.mockResolvedValue(setupStatus(true));
+    authMiddleware.mockResolvedValue(NextResponse.next());
+    getToken.mockResolvedValue({
+      accessToken: 'recovery-jwt',
+      recoverySession: true,
+    });
+  });
+
+  test.each([
+    '/',
+    '/sources',
+    '/settings/admin',
+    '/account',
+    '/observe/search',
+  ])('is held to its own screen from %s, with no dfe_token', async (path) => {
+    const response = await proxy(request(path), undefined as never);
+
+    expect(response.headers.get('location')).toBe('http://localhost/recovery');
+    expect(response.cookies.get('dfe_token')).toBeUndefined();
+  });
+
+  test('reaches /recovery itself, which guards itself in its layout', async () => {
+    const response = await proxy(request('/recovery'), undefined as never);
+
+    expect(response.headers.get('location')).toBeNull();
+    expect(authMiddleware).not.toHaveBeenCalled();
+  });
+});

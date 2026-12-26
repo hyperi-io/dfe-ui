@@ -1,0 +1,167 @@
+import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
+import { Modal } from '@/core/components/Modal';
+import type { TIssuedRecoveryTokens } from '@/core/hooks/useRecovery';
+import { App, Button } from 'antd';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { HeldNotice } from './HeldNotice';
+
+const WHAT_FOR =
+  'Each token signs in once, to create or reset a local admin and nothing else. Use one when no admin can sign in.';
+
+/** What a saved file says about a set that does not work yet. */
+const heldLines = ({ git }: TIssuedRecoveryTokens, replaces: boolean) => [
+  'NOT USABLE YET: this set is waiting for review.',
+  ...(git.pending?.pr_url ? [`Review request: ${git.pending.pr_url}`] : []),
+  ...(!git.pending?.pr_url && git.pending?.command
+    ? [`A reviewer accepts it with: ${git.pending.command}`]
+    : []),
+  ...(replaces ? ['Until then the old set keeps working.'] : []),
+];
+
+const download = (issued: TIssuedRecoveryTokens, replaces: boolean) => {
+  const text = [
+    `DFE recovery tokens for ${window.location.host}`,
+    `Issued ${issued.issued_at}`,
+    WHAT_FOR,
+    `To use one, open ${window.location.origin}/login and choose "Use a recovery token".`,
+    ...(issued.live ? [] : ['', ...heldLines(issued, replaces)]),
+    '',
+    ...issued.tokens,
+    '',
+  ].join('\n');
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'dfe-recovery-tokens.txt';
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+/**
+ * The one time a set can be read. Until it is copied or downloaded, closing it,
+ * going back or leaving the page asks first. Mount it with a new set only.
+ */
+export const TokensModal = ({
+  issued,
+  replaces,
+  onClose,
+}: {
+  issued: TIssuedRecoveryTokens;
+  replaces: boolean;
+  onClose: () => void;
+}) => {
+  const { modal } = App.useApp();
+  const [saved, setSaved] = useState('');
+  // A spare history entry, so Back stays on this page while the question is asked.
+  const spare = useRef(false);
+  const asking = useRef(false);
+
+  const dropSpare = () => {
+    if (!spare.current) return;
+    spare.current = false;
+    window.history.back();
+  };
+
+  const ask = (leave: () => void) => {
+    if (asking.current) return;
+    asking.current = true;
+    modal.confirm({
+      title: 'Close without saving the tokens?',
+      content: 'They cannot be shown again.',
+      okText: 'Close anyway',
+      okButtonProps: { danger: true },
+      cancelText: 'Keep them open',
+      // A second Enter keeps the set.
+      focusable: { autoFocusButton: 'cancel' },
+      onOk: leave,
+      afterClose: () => {
+        asking.current = false;
+      },
+    });
+  };
+
+  const requestClose = () => {
+    if (saved) {
+      onClose();
+      return;
+    }
+    ask(() => {
+      dropSpare();
+      onClose();
+    });
+  };
+
+  const wentBack = useEffectEvent(() => {
+    window.history.pushState(window.history.state, '');
+    ask(() => {
+      spare.current = false;
+      onClose();
+      // Past the spare entry and the page the set was shown on.
+      window.history.go(-2);
+    });
+  });
+
+  useEffect(() => {
+    if (saved) {
+      dropSpare();
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const back = () => wentBack();
+    if (!spare.current) {
+      window.history.pushState(window.history.state, '');
+      spare.current = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('popstate', back);
+    };
+  }, [saved]);
+
+  return (
+    <Modal
+      title="Your recovery tokens"
+      open
+      width={720}
+      onCancel={requestClose}
+      mask={{ closable: false }}
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span
+            role="status"
+            className="mr-auto text-sm text-foreground-muted dark:text-dark-foreground-muted"
+          >
+            {saved}
+          </span>
+          <Button
+            onClick={() => {
+              download(issued, replaces);
+              setSaved('Downloaded.');
+            }}
+          >
+            Download
+          </Button>
+          <Button type="primary" onClick={requestClose}>
+            Done
+          </Button>
+        </div>
+      }
+    >
+      <p>{WHAT_FOR}</p>
+      <p>
+        Keep them in a password manager or offline, away from this deployment.
+        This is the only time they are shown.
+      </p>
+      {!issued.live && <HeldNotice git={issued.git} replaces={replaces} />}
+      {issued.live && replaces && <p>The old set no longer works.</p>}
+      <CopyCodeBlock
+        code={issued.tokens.join('\n')}
+        className="max-h-72 overflow-y-auto text-xs"
+        onCopy={() => setSaved('Copied to the clipboard.')}
+        copyFailedText="Couldn't copy. Use Download."
+      />
+    </Modal>
+  );
+};

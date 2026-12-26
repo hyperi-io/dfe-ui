@@ -11,6 +11,7 @@ export const useReauthGrant = (
   target: string,
   kind: TReauthKind = 'account',
   verb = 'change',
+  subject?: string,
 ) => {
   const grantRef = useRef<string>(undefined);
   const [pending, setPending] = useState<{ run: (grant: string) => void }>();
@@ -21,6 +22,7 @@ export const useReauthGrant = (
       open={pending !== undefined}
       target={target}
       verb={verb}
+      subject={subject}
       onCancel={() => setPending(undefined)}
       onGranted={(granted) => {
         grantRef.current = granted;

@@ -19,6 +19,7 @@ import { lifecycle } from './mocks/lifecycle';
 import { oidc } from './mocks/oidc';
 import { oidcProviders } from './mocks/oidcProviders';
 import { orgs } from './mocks/orgs';
+import { recovery } from './mocks/recovery';
 import { repository } from './mocks/repository';
 import { roles } from './mocks/roles';
 import { rules } from './mocks/rules';
@@ -50,6 +51,7 @@ export const API_CONFIG_MOCKS = Object.freeze({
   oidc,
   oidcProviders,
   orgs,
+  recovery,
   repository,
   roles,
   rules,

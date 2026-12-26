@@ -47,6 +47,11 @@ export async function renewEngineSession(
     typeof token.accessTokenExpiresAt === 'number' &&
     Date.now() < token.accessTokenExpiresAt;
 
+  // The engine refuses a recovery session the refresh route, so it lasts as long as its token.
+  if (token.recoverySession === true) {
+    return stillValid ? token : { ...token, error: 'AccessTokenExpired' };
+  }
+
   let refreshed: TRefreshTokenResponse | null;
   try {
     const response = await fetchImpl(`${baseUrl}${API_CONFIG.auth.refresh}`, {

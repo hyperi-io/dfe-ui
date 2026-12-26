@@ -10,7 +10,7 @@ Authentication signs an operator in, renews the session and signs out, all again
 | Endpoints  | `/api/auth/*`, the NextAuth routes, outside the proxy |
 | Metrics    | the app's process metrics on `/metrics`, port 3000. Nothing specific to this part |
 
-Two ways to sign in, both wired through NextAuth. The console never runs an identity provider handshake itself: identity always comes from the engine.
+Three ways to sign in, all wired through NextAuth. The console never runs an identity provider handshake itself: identity always comes from the engine.
 
 ```mermaid
 sequenceDiagram
@@ -41,6 +41,12 @@ A local account signs in on the login form, which posts to the engine's local lo
 For OIDC the engine is the relying party, and the console signs in with the token the engine re-mints, never the provider's.
 
 The login page stores a nonce in `sessionStorage` before it leaves for the provider, and the return URL has the same nonce as `login_nonce`. The console rejects the token unless the two match, so a crafted link with someone else's token cannot sign a browser in. A login the engine rejects comes back the same way with the refusal's code instead (`#error=no_role_granted`), and the sign-in form says why. The code picks fixed words in `apps/dfe-core-ui/src/core/config/loginRefusal.ts`, so a link cannot put text on the page.
+
+## A recovery session has one screen
+
+A recovery token signs in behind "Use a recovery token" on the login page, through the engine's `POST /api/v1/auth/recovery/login`. The engine marks that sign-in, and a break-glass one, as a recovery session. The console holds such a session on `/recovery`, where it can create or reset a local admin, or sign out.
+
+The session has no roles, so the console doesn't read `/api/v1/auth/me` for it, renew it or set the `dfe_token` cookie. The setup wizard's last step and Account Management, Security accounts issue a set of tokens, which is shown once.
 
 ## Sessions renew and end at the engine
 

@@ -1,4 +1,4 @@
-import { CHANGE_PASSWORD_PATH } from '@/core/config/authSession';
+import { CHANGE_PASSWORD_PATH, RECOVERY_PATH } from '@/core/config/authSession';
 import {
   CSP_REQUEST_HEADER,
   contentSecurityPolicy,
@@ -77,20 +77,26 @@ async function probeSetup({ fresh = false } = {}): Promise<SetupProbe> {
   }
 }
 
-async function isPasswordChangeRequired(req: NextRequest): Promise<boolean> {
+// Where a session that may use no other page is held: a recovery session, or an issued password.
+async function onlyAllowedPath(req: NextRequest): Promise<string | null> {
   const token = await getToken({
     req,
     secret: process.env.NEXTAUTH_SECRET,
   });
-  return token?.passwordChangeRequired === true;
+  if (token?.recoverySession === true) return RECOVERY_PATH;
+  return token?.passwordChangeRequired === true ? CHANGE_PASSWORD_PATH : null;
 }
 
 // Pages that guard themselves in their own layout, so the proxy only adds the policy.
 // The unavailable page is here so a rewrite to it can never be sent to /login or rewritten again.
 function isSelfGuardedPage(pathname: string): boolean {
-  return ['/login', '/setup', '/change-password', ENGINE_UNAVAILABLE_PATH].some(
-    (prefix) => pathname.startsWith(prefix),
-  );
+  return [
+    '/login',
+    '/setup',
+    '/change-password',
+    RECOVERY_PATH,
+    ENGINE_UNAVAILABLE_PATH,
+  ].some((prefix) => pathname.startsWith(prefix));
 }
 
 // The self-guarded pages that read the setup status on render and so fail without the engine.
@@ -187,11 +193,12 @@ export default async function proxy(
     return result;
   }
 
-  // Before the wizard and every page: the engine refuses an account on an issued
-  // password everything but the change, so the change comes first.
-  if (await isPasswordChangeRequired(req)) {
+  // Before the wizard and every page: the engine refuses these sessions
+  // everything but their own screen.
+  const held = await onlyAllowedPath(req);
+  if (held) {
     const url = req.nextUrl.clone();
-    url.pathname = CHANGE_PASSWORD_PATH;
+    url.pathname = held;
     url.search = '';
     return NextResponse.redirect(url);
   }
