@@ -175,7 +175,8 @@ export interface paths {
          *     admin-role account of its own -- ``retire_admin_available`` on the setup status
          *     is the same predicate. Returns the setup status, which now
          *     reports ``admin_retired``. Reversal is not an API: remove ``admin_retired``
-         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart.
+         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart. Then enable
+         *     the account as another admin, and merge the review if that opens one.
          */
         post: operations["auth.setup.retire-admin"];
         delete?: never;
@@ -755,7 +756,7 @@ export interface paths {
          * Create Api Key
          * @description Create a new API key. Returns the full key exactly once.
          *
-         *     422 ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.
+         *     422 ``unknown_group`` when a group is neither a stored group's name nor its provider id, ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.
          */
         post: operations["auth.api-keys.create"];
         delete?: never;
@@ -1015,6 +1016,11 @@ export interface paths {
          *     A hunt already naming the org, such as one whose org was deleted, has the new
          *     org's tenant ids stored first. A production+team posture routes that hunt
          *     change to review, and the ``X-DFE-Review-Required`` header says so.
+         *
+         *     The admin and viewer groups a deleted org of this name left are removed first, with
+         *     the API keys bound to the name or naming only those groups, and the groups come off
+         *     every other key. The create answers 503, creating nothing, when that cannot be done,
+         *     and 409 for a name differing only in case from a stored group's.
          */
         post: operations["orgs.create"];
         delete?: never;
@@ -1072,6 +1078,9 @@ export interface paths {
          *     changing nothing, when the closed list cannot record them. A listener another write
          *     adds after that check is confirmed last, so a 503 or 409 there says the org's hunts
          *     were already changed.
+         *
+         *     A disable takes the org's tokens off the receiver before it writes the org, and
+         *     answers 503 with the org still enabled when that fails.
          */
         put: operations["orgs.apply"];
         post?: never;
@@ -1084,11 +1093,23 @@ export interface paths {
          *     rather than reading the rows the org left behind. A production+team posture
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.
          *
+         *     A file of the org's admin or viewer group that does not load answers 503, changing
+         *     nothing.
+         *
          *     Your org cannot be deleted, nor can an org another org's ingest credential binds
          *     or a fetched source names: each answers 409. The listeners its ingest credentials
          *     list are closed first, and the delete answers 503, changing nothing, when the closed
          *     list cannot record them. A listener another write adds after that check is confirmed
          *     last, so a 503 there says what was already changed.
+         *
+         *     The org's tokens come off the receiver before anything is deleted, and a delete that
+         *     cannot do that answers 503 with the org kept. Send it again to finish.
+         *
+         *     Its API keys are revoked, and its admin and viewer groups come off every other key.
+         *     A key that named no other group is revoked too.
+         *
+         *     The org's admin and viewer groups go last. When they cannot be removed the delete
+         *     answers 500, saying the org is gone and the groups are left.
          */
         delete: operations["orgs.delete"];
         options?: never;
@@ -1135,8 +1156,9 @@ export interface paths {
          *     ``If-None-Match: *`` creates it and answers 201 with the token, once.
          *     ``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its
          *     token, and answers 503, changing nothing, when it drops a listener the closed
-         *     list cannot record. Once the edit is stored it answers 200, and ``apps_sync_error``
-         *     says so where the bearer secrets were not rewritten. A credential id is unique across every org, so creating one another org
+         *     list cannot record or the token cannot be taken off. Once the edit is stored it
+         *     answers 200, and ``apps_sync_error`` says so where the bearer secrets were not
+         *     rewritten. A credential id is unique across every org, so creating one another org
          *     holds answers 409 ``credential_id_taken``, as does the engine's own
          *     ``dfe-engine-synthetic-data``. A binding the receiver could not
          *     hold answers 422 ``invalid_binding`` with a field error for each problem. A write
@@ -19499,6 +19521,15 @@ export interface operations {
             };
             /** @description Too many failed sign-ins for this username or from this address; Retry-After gives the seconds to wait */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The local admin can't sign in until the deploy repo is cloned; Retry-After gives the seconds to wait */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
