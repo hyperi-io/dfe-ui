@@ -30,6 +30,7 @@ export const OKTA_CATALOGUE_ENTRY: TSourceCataloguesResponse['items'][number] =
     package: 'okta',
     data_stream: 'system',
     dataset: 'okta.system',
+    datasets: ['okta.system'],
     intakes: ['beats', 'fetcher'],
     default_intake: 'fetcher',
     has_schema: true,

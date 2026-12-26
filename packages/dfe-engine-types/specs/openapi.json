@@ -8458,10 +8458,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Only entries that arrive this way (beats, receiver, fetcher, hyperi_agent, edge_integration_macos)",
+              "description": "Only entries that arrive this way (beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos)",
               "title": "Intake"
             },
-            "description": "Only entries that arrive this way (beats, receiver, fetcher, hyperi_agent, edge_integration_macos)"
+            "description": "Only entries that arrive this way (beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos)"
           },
           {
             "name": "search",
@@ -41468,7 +41468,15 @@
           "dataset": {
             "type": "string",
             "title": "Dataset",
-            "description": "package.data_stream, the dataset a Beats event carries in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent and edge-integration-macos in _tags.hyperi.dataset or the syslog msgid"
+            "description": "package.data_stream"
+          },
+          "datasets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Datasets",
+            "description": "Every dataset the source takes, dataset alone unless the entry lists some. A Beats event carries it in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent in _tags.hyperi.dataset or the syslog msgid"
           },
           "intakes": {
             "items": {
@@ -41485,10 +41493,11 @@
               "receiver",
               "fetcher",
               "hyperi_agent",
+              "edge_integration_linux",
               "edge_integration_macos"
             ],
             "title": "Default Intake",
-            "description": "The intake a create takes when it names none: the first of fetcher, beats, hyperi_agent, edge_integration_macos and receiver the entry lists"
+            "description": "The intake a create takes when it names none: the first of fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos and receiver the entry lists"
           },
           "has_schema": {
             "type": "boolean",
@@ -41567,6 +41576,7 @@
           "package",
           "data_stream",
           "dataset",
+          "datasets",
           "intakes",
           "default_intake",
           "has_schema",
@@ -41626,6 +41636,7 @@
                   "receiver",
                   "fetcher",
                   "hyperi_agent",
+                  "edge_integration_linux",
                   "edge_integration_macos"
                 ]
               },
@@ -45111,12 +45122,12 @@
               }
             ],
             "title": "Tags",
-            "description": "Extra tags merged into events (refused for a pack whose tags is a keyword list)"
+            "description": "Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)"
           },
           "mark_synthetic": {
             "type": "boolean",
             "title": "Mark Synthetic",
-            "description": "Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags. An event with a _tags object gets _tags.synthetic=true instead",
+            "description": "Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced",
             "default": true
           }
         },
@@ -48312,12 +48323,12 @@
               }
             ],
             "title": "Tags",
-            "description": "Extra tags merged into events (refused for a pack whose tags is a keyword list)"
+            "description": "Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)"
           },
           "mark_synthetic": {
             "type": "boolean",
             "title": "Mark Synthetic",
-            "description": "Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags. An event with a _tags object gets _tags.synthetic=true instead",
+            "description": "Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced",
             "default": true
           }
         },
@@ -58526,6 +58537,7 @@
                   "receiver",
                   "fetcher",
                   "hyperi_agent",
+                  "edge_integration_linux",
                   "edge_integration_macos"
                 ]
               },
@@ -58534,7 +58546,7 @@
               }
             ],
             "title": "From Catalogue Intake",
-            "description": "Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent or edge_integration_macos"
+            "description": "Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent, edge_integration_linux or edge_integration_macos"
           },
           "state": {
             "type": "string",
@@ -60513,6 +60525,7 @@
                   "receiver",
                   "fetcher",
                   "hyperi_agent",
+                  "edge_integration_linux",
                   "edge_integration_macos"
                 ]
               },
@@ -60521,7 +60534,7 @@
               }
             ],
             "title": "From Catalogue Intake",
-            "description": "Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent or edge_integration_macos"
+            "description": "Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent, edge_integration_linux or edge_integration_macos"
           },
           "views": {
             "anyOf": [
@@ -60924,12 +60937,12 @@
               }
             ],
             "title": "Tags",
-            "description": "Extra tags merged into events (refused for a pack whose tags is a keyword list)"
+            "description": "Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)"
           },
           "mark_synthetic": {
             "type": "boolean",
             "title": "Mark Synthetic",
-            "description": "Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags. An event with a _tags object gets _tags.synthetic=true instead",
+            "description": "Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced",
             "default": true
           },
           "wait": {

@@ -7994,9 +7994,14 @@ export interface components {
             data_stream: string;
             /**
              * Dataset
-             * @description package.data_stream, the dataset a Beats event carries in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent and edge-integration-macos in _tags.hyperi.dataset or the syslog msgid
+             * @description package.data_stream
              */
             dataset: string;
+            /**
+             * Datasets
+             * @description Every dataset the source takes, dataset alone unless the entry lists some. A Beats event carries it in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent in _tags.hyperi.dataset or the syslog msgid
+             */
+            datasets: string[];
             /**
              * Intakes
              * @description Ways this source's data can reach the platform
@@ -8004,10 +8009,10 @@ export interface components {
             intakes: string[];
             /**
              * Default Intake
-             * @description The intake a create takes when it names none: the first of fetcher, beats, hyperi_agent, edge_integration_macos and receiver the entry lists
+             * @description The intake a create takes when it names none: the first of fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos and receiver the entry lists
              * @enum {string}
              */
-            default_intake: "beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_macos";
+            default_intake: "beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos";
             /**
              * Has Schema
              * @description Whether the entry binds a table schema. A fetcher intake without one is refused on create (422), because a fetcher on its own topic needs one
@@ -8087,7 +8092,7 @@ export interface components {
              * Intake
              * @description How this source's data arrives, the entry's default intake when omitted
              */
-            intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_macos") | null;
+            intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos") | null;
             /**
              * Name
              * @description Source name, the entry's own name when omitted
@@ -10163,14 +10168,14 @@ export interface components {
             rate_eps?: number | null;
             /**
              * Tags
-             * @description Extra tags merged into events (refused for a pack whose tags is a keyword list)
+             * @description Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)
              */
             tags?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Mark Synthetic
-             * @description Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags. An event with a _tags object gets _tags.synthetic=true instead
+             * @description Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced
              * @default true
              */
             mark_synthetic: boolean;
@@ -11945,14 +11950,14 @@ export interface components {
             rate_eps?: number | null;
             /**
              * Tags
-             * @description Extra tags merged into events (refused for a pack whose tags is a keyword list)
+             * @description Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)
              */
             tags?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Mark Synthetic
-             * @description Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags. An event with a _tags object gets _tags.synthetic=true instead
+             * @description Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced
              * @default true
              */
             mark_synthetic: boolean;
@@ -16846,9 +16851,9 @@ export interface components {
             from_catalogue_item?: string | null;
             /**
              * From Catalogue Intake
-             * @description Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent or edge_integration_macos
+             * @description Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent, edge_integration_linux or edge_integration_macos
              */
-            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_macos") | null;
+            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos") | null;
             /**
              * State
              * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table retained)
@@ -17841,9 +17846,9 @@ export interface components {
             from_catalogue_item?: string | null;
             /**
              * From Catalogue Intake
-             * @description Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent or edge_integration_macos
+             * @description Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent, edge_integration_linux or edge_integration_macos
              */
-            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_macos") | null;
+            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos") | null;
             /**
              * Views
              * @description Naming-standard views for this revision (sigma, ecs, cim, ocsf)
@@ -18023,14 +18028,14 @@ export interface components {
             batch_max: number;
             /**
              * Tags
-             * @description Extra tags merged into events (refused for a pack whose tags is a keyword list)
+             * @description Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)
              */
             tags?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Mark Synthetic
-             * @description Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags. An event with a _tags object gets _tags.synthetic=true instead
+             * @description Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced
              * @default true
              */
             mark_synthetic: boolean;
@@ -24446,7 +24451,7 @@ export interface operations {
     "sources.catalogue": {
         parameters: {
             query?: {
-                /** @description Only entries that arrive this way (beats, receiver, fetcher, hyperi_agent, edge_integration_macos) */
+                /** @description Only entries that arrive this way (beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos) */
                 intake?: string | null;
                 /** @description Search the entry name, package and data stream */
                 search?: string | null;

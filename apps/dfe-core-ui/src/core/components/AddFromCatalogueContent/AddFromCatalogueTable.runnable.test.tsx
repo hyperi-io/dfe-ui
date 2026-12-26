@@ -20,6 +20,7 @@ const entry = (name: string, runnable: boolean): TSourceCatalogueItem => ({
   package: 'pkg',
   data_stream: 'stream',
   dataset: 'dataset',
+  datasets: ['dataset'],
   intakes: ['beats'],
   default_intake: 'beats',
   has_schema: true,
