@@ -6,4 +6,4 @@ export const bulkActionSourcesPath = API_CONFIG.sources.bulk;
 
 export const bulkActionSources = (
   options: DfeClientRequestOptions<typeof bulkActionSourcesPath, 'post'>,
-) => apiClient.post(bulkActionSourcesPath, options);
+) => apiClient.writeReviewable(bulkActionSourcesPath, 'post', options);
