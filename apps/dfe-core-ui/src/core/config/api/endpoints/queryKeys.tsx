@@ -570,6 +570,7 @@ export const QUERY_KEYS = Object.freeze({
     adminPolicies: () => ['governance', 'admin', 'policies'],
     adminPolicy: () => ['governance', 'admin', 'policies', '{name}'],
     reconcileChRbac: () => ['governance', 'ch-rbac', 'reconcile'],
+    huntSchedule: () => ['governance', 'hunt-schedule'],
   },
   helm: {
     listFiles: () => ['helm', 'files'],

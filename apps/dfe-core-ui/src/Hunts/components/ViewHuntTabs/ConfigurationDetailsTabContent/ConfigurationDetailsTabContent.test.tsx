@@ -206,3 +206,30 @@ describe('ConfigurationDetailsTabContent run state', () => {
     },
   );
 });
+
+describe('ConfigurationDetailsTabContent next run', () => {
+  it.each([
+    {
+      case: 'the coming run',
+      item: listItem({ next_due: RAN_AT }),
+      next: formatEpochSecondsLocal(RAN_AT),
+    },
+    {
+      case: 'a hunt with no rate schedule',
+      item: listItem({ next_due: null }),
+      next: 'Not scheduled',
+    },
+    {
+      case: 'a disabled hunt',
+      item: listItem({ next_due: RAN_AT, enabled: false }),
+      next: 'None while the hunt is off',
+    },
+  ])('shows $case', async ({ item, next }) => {
+    listing([item]);
+    render(<ConfigurationDetailsTabContent {...hunt('0 * * * *')} />, {
+      wrapper,
+    });
+
+    await waitFor(() => expect(valueOf('Next Run:').textContent).toBe(next));
+  });
+});
