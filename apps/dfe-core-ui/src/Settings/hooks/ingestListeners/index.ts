@@ -22,21 +22,26 @@ export const useFetchIngestListeners = ({
     retry: false,
   });
 
-/** Closes or opens a listener, or with `dryRun` asks the engine whether it would. */
+/** Reads the list again, and resolves once it has been read. */
+export const useRefreshIngestListeners = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ingest.listeners() });
+};
+
+/** Closes or opens a listener. */
 export const useChangeIngestListener = ({
   listener,
   change,
-  dryRun,
   reauth,
   onSuccess,
 }: {
   listener: TIngestListenerName;
   change: TListenerChange;
-  dryRun: boolean;
   reauth: () => string | undefined;
   onSuccess?: (changed: TChangedListener) => void;
 }) => {
-  const queryClient = useQueryClient();
+  const refresh = useRefreshIngestListeners();
   return useMutation({
     mutationKey:
       change === 'open'
@@ -49,18 +54,13 @@ export const useChangeIngestListener = ({
           : API_CONFIG.ingest.listenerClose,
         {
           pathParams: { listener },
-          queryParams: { dry_run: dryRun },
           headerParams: { [REAUTH_HEADER]: reauth() },
         },
       ),
     onSuccess: (changed) => onSuccess?.(changed),
-    // A refusal means the list on screen is out of date, so it is read again.
-    onSettled: (_data, error) => {
-      if (error || !dryRun) {
-        void queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.ingest.listeners(),
-        });
-      }
+    // A refusal means the list on screen may be out of date too.
+    onSettled: () => {
+      void refresh();
     },
   });
 };

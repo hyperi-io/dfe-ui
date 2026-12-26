@@ -90,13 +90,21 @@ const listener = (
   name,
   token_required: false,
   credential_count: 0,
+  credentials: [],
   closed_reason: null,
   ...overrides,
 });
 
 const MOCK_LISTENERS: TIngestListener[] = [
   listener('http', { token_required: true }),
-  listener('grpc', { token_required: true, credential_count: 2 }),
+  listener('grpc', {
+    token_required: true,
+    credential_count: 2,
+    credentials: [
+      { org: 'acme', name: 'edge', listeners: ['grpc', 'otlp'] },
+      { org: 'acme', name: 'agents', listeners: ['grpc', 'http'] },
+    ],
+  }),
   listener('otlp'),
   listener('splunk_hec'),
   listener('prometheus_rw'),
@@ -132,7 +140,7 @@ const listenerWrite = (path: string, closes: boolean) => ({
     body = {
       title: 'Error',
       code: 'listener_in_use',
-      detail: "Listener 'http' is listed by ingest credential 'edge'",
+      detail: "Listener 'http' is covered by ingest credential 'edge'",
     },
   }: { status?: number; body?: Record<string, unknown> } = {}) =>
     http.post(path, () => HttpResponse.json(body, { status })),
