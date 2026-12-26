@@ -8,7 +8,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { HuntSchedule } from '.';
+import { HuntSchedule, HuntScheduleWarning } from '.';
 
 const URL = API_CONFIG_MOCKS.governance.huntSchedule.mockedUrl;
 const server = setupServer();
@@ -51,8 +51,9 @@ const serve = (permissions: string[], read = state()) => {
         body: await request.json(),
         ifMatch: request.headers.get('If-Match'),
       });
-      held = state({ mode: 'auto_level' });
-      return HttpResponse.json(held);
+      // The write answers no flatness, so the figure comes from the next read.
+      held = state({ mode: 'auto_level', flatness: 1.2 });
+      return HttpResponse.json({ ...held, flatness: null });
     }),
   );
   return asked;
@@ -88,6 +89,7 @@ describe('.HuntSchedule', () => {
     expect(
       await screen.findByRole('button', { name: /Schedule: Auto leveller/ }),
     ).toBeInTheDocument();
+    expect(await screen.findByText('1.20')).toBeInTheDocument();
   });
 
   it('shows a held change as held and keeps the mode in use', async () => {
@@ -141,5 +143,80 @@ describe('.HuntSchedule', () => {
     await open();
 
     expect(await screen.findByText('Not measured yet')).toBeInTheDocument();
+  });
+
+  it('says the simple schedule is the default', async () => {
+    serve(['*']);
+    await open();
+
+    expect(
+      await screen.findByText(/Simple is the default/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('.HuntScheduleWarning', () => {
+  const broken = (extra: Record<string, unknown> = {}) =>
+    state({
+      mode_error: 'governance/settings/hunts.yaml: not a mapping',
+      ...extra,
+    });
+  const unreadable = /The schedule setting can't be read/;
+
+  it('lets a platform admin repair it with the mode in use', async () => {
+    const asked = serve(['*'], broken());
+    const user = userEvent.setup();
+    render(<HuntScheduleWarning />, { wrapper });
+
+    expect(await screen.findByText(unreadable)).toHaveTextContent(
+      'Save a choice to repair it.',
+    );
+    expect(screen.getByText(/not a mapping/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save Simple' }));
+
+    await waitFor(() =>
+      expect(asked).toEqual([{ body: { mode: 'simple' }, ifMatch: ETAG }]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(unreadable)).not.toBeInTheDocument(),
+    );
+  });
+
+  it('tells a reader who can repair it, and offers no button', async () => {
+    serve(['hunt:read'], broken());
+    render(<HuntScheduleWarning />, { wrapper });
+
+    expect(await screen.findByText(unreadable)).toHaveTextContent(
+      'A platform administrator can repair it by saving a choice.',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText(/not a mapping/)).not.toBeInTheDocument();
+  });
+
+  it('says a repair is waiting for review and offers no second one', async () => {
+    serve(['*'], broken({ pending_mode: 'simple' }));
+    render(<HuntScheduleWarning />, { wrapper });
+
+    expect(await screen.findByText(unreadable)).toHaveTextContent(
+      'A change is waiting for review.',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows nothing while the setting reads cleanly', async () => {
+    let reads = 0;
+    server.use(
+      API_CONFIG_MOCKS.auth.me.get.success({
+        mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] },
+      }),
+      http.get(URL, () => {
+        reads += 1;
+        return HttpResponse.json(state({ mode_error: null }));
+      }),
+    );
+    render(<HuntScheduleWarning />, { wrapper });
+    await waitFor(() => expect(reads).toBe(1));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

@@ -6138,10 +6138,11 @@ export interface paths {
          * Put Hunt Schedule
          * @description Choose how every org's hunts are scheduled, as one audited commit.
          *
-         *     The runner and next_due follow without a restart, and each interval still runs once.
-         *     A production+team write goes to a review branch: ``mode`` then stays as it was,
-         *     ``pending_mode`` names the change and the ``X-DFE-Review-Required`` header is set.
-         *     ``If-Match`` takes the ETag of the GET. 503 ``not_configured`` without a deploy repo.
+         *     The runner and next_due follow without a restart. A production+team write goes to a
+         *     review branch: ``mode`` then stays as it was, ``pending_mode`` names the change and the
+         *     ``X-DFE-Review-Required`` header is set. A broken settings file is written afresh.
+         *     ``If-Match`` takes the ETag of the GET. The answer carries no ``flatness``.
+         *     503 ``not_configured`` without a deploy repo.
          */
         put: operations["governance.hunt-schedule.apply"];
         post?: never;
@@ -10768,11 +10769,16 @@ export interface components {
             review_branch?: string | null;
             /** @description simple: each hunt fires at a fixed point inside its interval. auto_level: a beta that moves those points to spread the load */
             mode: components["schemas"]["ScheduleMode"];
+            /**
+             * Mode Error
+             * @description Why the stored settings file was not used, which makes the mode simple until a PUT rewrites it. Null when it reads cleanly or there is none
+             */
+            mode_error?: string | null;
             /** @description The mode a change waiting for review would set, on review_branch. Null when nothing is waiting */
             pending_mode?: components["schemas"]["ScheduleMode"] | null;
             /**
              * Flatness
-             * @description Peak over mean of the hunt load across one cycle of the intervals, 1.0 when flat. Null when no hunt has a measured cost or ClickHouse cannot answer
+             * @description Peak over mean of the hunt load across one cycle of the intervals, 1.0 when flat. Null on a PUT answer, when no hunt has a measured cost or ClickHouse cannot answer
              */
             flatness?: number | null;
             /**
@@ -10781,6 +10787,11 @@ export interface components {
              * @default 0
              */
             costed_hunts: number;
+            /**
+             * Would Change
+             * @description On a dry run, whether the PUT would write. Null otherwise
+             */
+            would_change?: boolean | null;
         };
         /**
          * HuntSummary

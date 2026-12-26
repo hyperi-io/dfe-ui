@@ -36913,7 +36913,7 @@
           "Governed Ops: Actions"
         ],
         "summary": "Put Hunt Schedule",
-        "description": "Choose how every org's hunts are scheduled, as one audited commit.\n\nThe runner and next_due follow without a restart, and each interval still runs once.\nA production+team write goes to a review branch: ``mode`` then stays as it was,\n``pending_mode`` names the change and the ``X-DFE-Review-Required`` header is set.\n``If-Match`` takes the ETag of the GET. 503 ``not_configured`` without a deploy repo.",
+        "description": "Choose how every org's hunts are scheduled, as one audited commit.\n\nThe runner and next_due follow without a restart. A production+team write goes to a\nreview branch: ``mode`` then stays as it was, ``pending_mode`` names the change and the\n``X-DFE-Review-Required`` header is set. A broken settings file is written afresh.\n``If-Match`` takes the ETag of the GET. The answer carries no ``flatness``.\n503 ``not_configured`` without a deploy repo.",
         "operationId": "governance.hunt-schedule.apply",
         "parameters": [
           {
@@ -46648,6 +46648,18 @@
             "$ref": "#/components/schemas/ScheduleMode",
             "description": "simple: each hunt fires at a fixed point inside its interval. auto_level: a beta that moves those points to spread the load"
           },
+          "mode_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode Error",
+            "description": "Why the stored settings file was not used, which makes the mode simple until a PUT rewrites it. Null when it reads cleanly or there is none"
+          },
           "pending_mode": {
             "anyOf": [
               {
@@ -46669,13 +46681,25 @@
               }
             ],
             "title": "Flatness",
-            "description": "Peak over mean of the hunt load across one cycle of the intervals, 1.0 when flat. Null when no hunt has a measured cost or ClickHouse cannot answer"
+            "description": "Peak over mean of the hunt load across one cycle of the intervals, 1.0 when flat. Null on a PUT answer, when no hunt has a measured cost or ClickHouse cannot answer"
           },
           "costed_hunts": {
             "type": "integer",
             "title": "Costed Hunts",
             "description": "Hunts whose measured cost flatness covers",
             "default": 0
+          },
+          "would_change": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Would Change",
+            "description": "On a dry run, whether the PUT would write. Null otherwise"
           }
         },
         "type": "object",

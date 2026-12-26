@@ -3,6 +3,7 @@
 import { AwaitingReviewNote } from '@/core/components/AwaitingReview';
 import { Popover } from '@/core/components/Popover';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { useFetchHuntSchedule } from '@/Hunts/hooks/useFetchHuntSchedule';
 import { useUpdateHuntSchedule } from '@/Hunts/hooks/useUpdateHuntSchedule';
 import { IconAdjustmentsHorizontal } from '@repo/dfe-icons';
@@ -70,8 +71,9 @@ const SchedulePanel = () => {
         </RbacProtected.Restricted>
       </RbacProtected>
       <p className="m-0 text-sm">
-        The auto leveller moves when each hunt starts within its interval to
-        spread the load on ClickHouse, and never changes how often it runs.
+        Simple is the default: each hunt starts at a fixed time in its interval.
+        The auto leveller shifts those start times so hunts don&apos;t all hit
+        the database at once, and each still runs as often as before.
       </p>
       <p className={`m-0 ${mutedStyle}`}>
         The choice applies to every organisation&apos;s hunts.
@@ -123,7 +125,7 @@ const ScheduleTrigger = () => {
   return (
     <Popover
       trigger="click"
-      placement="bottomRight"
+      placement="bottom"
       title="Hunt schedule"
       content={<SchedulePanel />}
     >
@@ -134,6 +136,55 @@ const ScheduleTrigger = () => {
     </Popover>
   );
 };
+
+const UnreadableSetting = () => {
+  const { data, etag } = useFetchHuntSchedule();
+  const { mutate, isPending, error } = useUpdateHuntSchedule(etag);
+  const { isAuthorized: canRepair } = useRbac({
+    action: RbacProtected.rbacActions.governance_write,
+  });
+
+  if (!data?.mode_error) return null;
+
+  let remedy = 'A platform administrator can repair it by saving a choice.';
+  if (data.pending_mode) remedy = 'A change is waiting for review.';
+  else if (canRepair) remedy = 'Save a choice to repair it.';
+
+  return (
+    <Alert
+      banner
+      type="warning"
+      title={`The schedule setting can't be read, so hunts run on the simple schedule. ${remedy}`}
+      description={
+        canRepair && (
+          <div className="flex flex-col items-start gap-2">
+            <code className="break-words">{data.mode_error}</code>
+            {error && <span>Not saved: {error.message}</span>}
+            {/* The control's selected choice sends nothing, so it is saved from here. */}
+            {!data.pending_mode && (
+              <Button
+                size="small"
+                loading={isPending}
+                onClick={() => mutate({ mode: data.mode })}
+              >
+                Save {MODE_LABEL[data.mode]}
+              </Button>
+            )}
+          </div>
+        )
+      }
+    />
+  );
+};
+
+/** Tells every hunt reader that the stored schedule setting was not used. */
+export const HuntScheduleWarning = () => (
+  <RbacProtected action={RbacProtected.rbacActions.hunt_read}>
+    <RbacProtected.Unrestricted>
+      <UnreadableSetting />
+    </RbacProtected.Unrestricted>
+  </RbacProtected>
+);
 
 /** The hunts page's view of how hunts are scheduled, and the control for it. */
 export const HuntSchedule = () => (

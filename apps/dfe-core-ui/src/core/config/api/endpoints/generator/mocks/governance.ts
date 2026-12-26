@@ -270,6 +270,8 @@ export const governance = {
       success: ({
         mockedResponse = {
           mode: 'simple',
+          mode_error: null,
+          would_change: null,
           pending_mode: null,
           flatness: 2.4,
           costed_hunts: 3,
@@ -289,8 +291,10 @@ export const governance = {
       success: ({
         mockedResponse = {
           mode: 'auto_level',
+          mode_error: null,
+          would_change: null,
           pending_mode: null,
-          flatness: 2.4,
+          flatness: null,
           costed_hunts: 3,
           review_required: false,
           pr_url: null,

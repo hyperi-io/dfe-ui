@@ -4,7 +4,10 @@ import { Toolbar } from '@/core/components/Toolbar';
 import { cn } from '@/core/utils/style';
 import { CreateHuntDrawer } from '@/Hunts/components/CreateHuntDrawer';
 import { EngineStatus } from '@/Hunts/components/EngineStatus';
-import { HuntSchedule } from '@/Hunts/components/HuntSchedule';
+import {
+  HuntSchedule,
+  HuntScheduleWarning,
+} from '@/Hunts/components/HuntSchedule';
 import { ListHuntsProvider } from '@/Hunts/contexts/ListHuntsContext';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -49,6 +52,7 @@ export const HuntsToolbar = () => {
           <CreateHuntDrawer />
         </div>
       </Toolbar>
+      <HuntScheduleWarning />
     </ListHuntsProvider>
   );
 };
