@@ -27,7 +27,7 @@ import {
 
 type TReviewState = 'unmerged' | 'settled' | 'unknown';
 
-// setup-status reports the local admin only, and never the merge instruction itself.
+// setup-status reports the local admin only.
 const reviewStateFor = (
   status: TFetchSetupStatusResponse | undefined,
   username: string,
@@ -42,6 +42,22 @@ const reviewStateFor = (
     git.committed &&
     !git.merged;
   return unmerged ? 'unmerged' : 'settled';
+};
+
+/**
+ * The engine's instruction, else this browser's. On a forge deployment setup-status
+ * names the branch and never the review link, which the change itself answered.
+ */
+const instructionFor = (
+  held: TPendingReview | null | undefined,
+  stored: TPendingReview | null,
+): TPendingReview | null => {
+  if (!held) {
+    return stored;
+  }
+  return !held.pr_url && stored?.pr_url && stored.branch === held.branch
+    ? { ...held, pr_url: stored.pr_url }
+    : held;
 };
 
 type TView =
@@ -82,6 +98,12 @@ const PendingReview = ({
     )}
     {pending && !pending.pr_url && pending.command && (
       <CopyCodeBlock code={pending.command} />
+    )}
+    {pending && !pending.pr_url && !pending.command && pending.branch && (
+      <p className="text-sm break-all">
+        Merge the pull request for the branch <code>{pending.branch}</code> in
+        the deploy repo.
+      </p>
     )}
     <div className="flex items-center justify-between">
       {secondaryAction}
@@ -127,7 +149,7 @@ export const ChangePasswordScene = () => {
   } = useCurrentUserResetPassword({
     onSuccess: (data) => {
       if (!data.git.merged && data.git.pending) {
-        // setup-status cannot hand the instruction back after a reload, so this browser keeps it.
+        // Kept for the review link, which setup-status doesn't carry.
         if (username) {
           savePendingReview(username, data.git.pending);
         }
@@ -157,7 +179,8 @@ export const ChangePasswordScene = () => {
       ? 'unknown'
       : reviewStateFor(setupStatus, username);
     if (review === 'unmerged') {
-      return { kind: 'review', pending: stored };
+      const held = setupStatus?.break_glass?.pending;
+      return { kind: 'review', pending: instructionFor(held, stored) };
     }
     if (stored) {
       return review === 'unknown'

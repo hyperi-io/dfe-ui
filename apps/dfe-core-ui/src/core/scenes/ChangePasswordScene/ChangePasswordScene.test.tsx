@@ -47,8 +47,13 @@ const SETTLED: TBreakGlass = {
   merged: true,
   pending: null,
 };
-// What setup-status reports while a review holds the change: it never carries the instruction.
+// A review holds the change, and the engine's clone names no branch for it.
 const UNMERGED: TBreakGlass = { ...SETTLED, merged: false };
+const BRANCH = 'dfe/governance/admin/1a2b3c4d';
+const heldOn = (pending: TBreakGlass['pending']): TBreakGlass => ({
+  ...UNMERGED,
+  pending,
+});
 
 const me = (passwordChangeRequired: boolean) =>
   API_CONFIG_MOCKS.auth.me.get.success({
@@ -339,6 +344,45 @@ describe('ChangePasswordScene', () => {
     ).toHaveAttribute('href', PR_URL);
     expectNoForm();
   });
+
+  test('a reload in a browser that stored nothing shows the engine command', async () => {
+    reload(heldOn({ branch: BRANCH, command: COMMAND }));
+
+    expect(await screen.findByText(commandBlock)).toBeInTheDocument();
+    expect(
+      screen.getByText('Merge the review to keep this password'),
+    ).toBeInTheDocument();
+    expectNoForm();
+  });
+
+  test('a forge deployment names the branch where the engine gives no link', async () => {
+    reload(heldOn({ branch: BRANCH }));
+
+    expect(await screen.findByText(BRANCH)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Merge the pull request for the branch/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(document.querySelector('pre')).not.toBeInTheDocument();
+    expectNoForm();
+  });
+
+  test.each([
+    { stored: BRANCH, links: 1 },
+    { stored: 'dfe/governance/admin/older', links: 0 },
+  ])(
+    'keeps the stored review link only for the branch the engine names ($links)',
+    async ({ stored, links }) => {
+      savePendingReview(ADMIN, { pr_url: PR_URL, branch: stored });
+
+      reload(heldOn({ branch: BRANCH }));
+
+      await screen.findByText('Merge the review to keep this password');
+      expect(
+        screen.queryAllByRole('link', { name: 'Open the review' }),
+      ).toHaveLength(links);
+    },
+  );
 
   test('once the review merges, the stored instruction is cleared and the console opens', async () => {
     savePendingReview(ADMIN, { command: COMMAND });
