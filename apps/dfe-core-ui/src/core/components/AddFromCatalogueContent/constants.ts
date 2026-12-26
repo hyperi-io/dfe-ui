@@ -7,6 +7,8 @@ export const INTAKE_OPTIONS_MAP: Readonly<
   beats: 'Beats',
   receiver: 'Pushed to the receiver',
   fetcher: 'Pulled by a fetcher',
+  hyperi_agent: 'Sent by hyperi-agent',
+  edge_integration_macos: 'Sent by edge-integration-macos',
 });
 
 export const isKnownIntake = (

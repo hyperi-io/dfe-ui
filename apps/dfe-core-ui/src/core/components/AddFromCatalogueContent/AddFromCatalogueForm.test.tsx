@@ -15,6 +15,7 @@ import {
   vi,
 } from 'vitest';
 import { AddFromCatalogueForm } from './AddFromCatalogueForm';
+import { INTAKE_OPTIONS } from './constants';
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
@@ -80,6 +81,63 @@ describe('AddFromCatalogueForm', () => {
           .some((input) => (input as HTMLInputElement).value === 'Bad Name'),
       ).toBe(true);
     });
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  it.each(INTAKE_OPTIONS)(
+    'offers and uploads the $value intake',
+    async ({ value, label }) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const other = value === 'beats' ? 'fetcher' : 'beats';
+      const row = {
+        entry: 'macos-audit',
+        name: 'macos-audit',
+        intake: value,
+        transport: 'bus' as const,
+        archive: false,
+      };
+      render(
+        <AddFromCatalogueForm
+          initialValues={[{ ...row, intakeOptions: [value, other] }]}
+          onFinish={onFinish}
+        />,
+        { wrapper },
+      );
+
+      const cell = screen.getByText(value).closest('td') as HTMLElement;
+      await user.click(within(cell).getByRole('button'));
+      expect(within(cell).getByText(label)).toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'Upload Catalogues' }),
+      );
+
+      await waitFor(() => expect(onFinish).toHaveBeenCalledWith([row]));
+    },
+  );
+
+  it('refuses an intake the console has no label for', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    render(
+      <AddFromCatalogueForm
+        initialValues={[
+          {
+            entry: 'okta',
+            name: 'okta',
+            intake: 'carrier' as 'beats',
+            transport: 'bus',
+            archive: false,
+          },
+        ]}
+        onFinish={onFinish}
+      />,
+      { wrapper },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
+
+    expect(await screen.findByText('Select an intake')).toBeInTheDocument();
     expect(onFinish).not.toHaveBeenCalled();
   });
 

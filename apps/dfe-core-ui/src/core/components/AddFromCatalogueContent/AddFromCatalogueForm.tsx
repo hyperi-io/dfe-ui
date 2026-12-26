@@ -6,6 +6,7 @@ import { InlineEditInput } from '@/core/components/Table/InlineEditInput';
 import { InlineEditSelect } from '@/core/components/Table/InlineEditSelect';
 import { TransportSelect } from '@/core/components/TransportSelect';
 import { useFetchDeployment } from '@/core/hooks/useFetchDeployment';
+import { TSourceCatalogueIntake } from '@/core/hooks/useFetchInfiniteSourceCatalogues/types';
 import { useFetchReservedSourceNames } from '@/core/hooks/useFetchReservedSourceNames';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
@@ -19,12 +20,15 @@ import type { FormListFieldData } from 'antd/es/form';
 import { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import z from 'zod';
-import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP } from './constants';
+import { INTAKE_OPTIONS, intakeOptionsFor, isKnownIntake } from './constants';
 
 const formSchema = z.object({
   entry: z.string().min(1),
   name: sourceNameValidator,
-  intake: z.enum(['beats', 'fetcher', 'receiver']),
+  intake: z.custom<TSourceCatalogueIntake>(
+    (value) => typeof value === 'string' && isKnownIntake(value),
+    'Select an intake',
+  ),
   transport: z.enum(['bus', 'direct']),
   archive: z.boolean(),
 });
@@ -250,14 +254,10 @@ export const AddFromCatalogueForm = ({
               render: (_value, record) => {
                 const { key: _rowKey, name: rowIndex, ...restField } = record;
 
-                const intakeOptions =
-                  initialValues[rowIndex]?.intakeOptions?.map((option) => ({
-                    value: option,
-                    label:
-                      INTAKE_OPTIONS_MAP[
-                        option as keyof typeof INTAKE_OPTIONS_MAP
-                      ],
-                  })) ?? INTAKE_OPTIONS;
+                const offered = initialValues[rowIndex]?.intakeOptions;
+                const intakeOptions = offered
+                  ? intakeOptionsFor(offered)
+                  : INTAKE_OPTIONS;
                 return (
                   <Form.Item
                     {...restField}

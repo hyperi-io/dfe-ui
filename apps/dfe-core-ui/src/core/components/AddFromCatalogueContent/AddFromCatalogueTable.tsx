@@ -142,7 +142,7 @@ export const AddFromCatalogueTable = ({
           key: 'intakes',
           width: 220,
           render: (intakes: string[]) => (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {intakes.map((intake) => (
                 <Tag key={intake}>
                   <Highlighter

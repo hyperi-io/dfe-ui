@@ -51,7 +51,6 @@ export const API_CONFIG = Object.freeze({
     default: '/api/v1/field-maps',
     standard: '/api/v1/field-maps/{standard}',
     source: '/api/v1/field-maps/{standard}/{source}',
-    seed: '/api/v1/field-maps/seed',
   },
   rules: {
     default: '/api/v1/rules',
