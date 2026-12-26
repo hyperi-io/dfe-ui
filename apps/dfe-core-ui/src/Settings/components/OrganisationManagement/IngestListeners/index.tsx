@@ -12,7 +12,10 @@ import {
 } from '@/Settings/hooks/ingestListeners/types';
 import { Tag } from 'antd';
 import { useRef, useState } from 'react';
-import { NotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
+import {
+  isNotApplied,
+  NotApplied,
+} from '@/Settings/components/OrganisationManagement/NotApplied';
 import { ChangeListener } from './ChangeListener';
 
 const LABELS: Record<TIngestListenerName, string> = {
@@ -69,14 +72,16 @@ const ListenerRow = ({
     why =
       'Accepts senders that send no token. Close it before an organisation adds an ingest credential for it.';
   }
+  // What the receiver may still do while it runs the old setting.
+  const stale = open
+    ? 'The receiver may still ask for a token'
+    : 'The receiver may still accept senders without a token';
   if (behind?.apps_sync_error) {
     state = { text: `${state.text}, apps not updated`, color: 'orange' };
-    why = open
-      ? 'The receiver may still ask for a token.'
-      : 'The receiver may still accept senders without a token.';
+    why = `${stale}.`;
   } else if (restarts.length) {
     state = { text: `${state.text}, restart needed`, color: 'orange' };
-    why = 'Not in effect until the apps below restart.';
+    why = `${stale} until it restarts.`;
   }
   const unapplied = {
     apps_sync_error: behind?.apps_sync_error ?? null,
@@ -92,36 +97,39 @@ const ListenerRow = ({
       ref={row}
       tabIndex={-1}
       aria-label={`${label} listener`}
-      className="flex flex-col gap-2 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tertiary"
+      className="grid gap-2 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tertiary @md:grid-cols-[minmax(0,1fr)_auto] @md:items-center @md:gap-x-4"
     >
-      <div className="flex flex-col gap-2 @md:flex-row @md:items-center @md:justify-between @md:gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{label}</span>
-            <Tag className="m-0" color={state.color}>
-              {state.text}
-            </Tag>
-            <span className="text-sm">{credentials(credential_count)}</span>
-          </span>
-          <span className="text-sm text-foreground/70 dark:text-dark-foreground/70">
-            {why}
-          </span>
-        </div>
-        <div className="flex shrink-0 gap-2 @md:justify-end">
-          {changes.map(([change, offered]) => (
-            <ChangeListener
-              key={change}
-              change={change}
-              listener={name}
-              label={label}
-              offered={offered}
-              onChanged={(result) => setWritten({ change, result })}
-              onDone={() => row.current?.focus()}
-            />
-          ))}
-        </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{label}</span>
+          <Tag className="m-0" color={state.color}>
+            {state.text}
+          </Tag>
+          <span className="text-sm">{credentials(credential_count)}</span>
+        </span>
+        <span className="text-sm text-foreground/70 dark:text-dark-foreground/70">
+          {why}
+        </span>
       </div>
-      <NotApplied done={open ? 'Opened' : 'Closed'} write={unapplied} />
+      {isNotApplied(unapplied) && (
+        <div className="@md:col-span-2">
+          <NotApplied done={open ? 'Opened' : 'Closed'} write={unapplied} />
+        </div>
+      )}
+      {/* After the notice in a narrow card, so the command is read before the button that undoes the change. */}
+      <div className="flex gap-2 empty:hidden @md:col-start-2 @md:row-start-1 @md:justify-end">
+        {changes.map(([change, offered]) => (
+          <ChangeListener
+            key={change}
+            change={change}
+            listener={name}
+            label={label}
+            offered={offered}
+            onChanged={(result) => setWritten({ change, result })}
+            onDone={() => row.current?.focus()}
+          />
+        ))}
+      </div>
     </li>
   );
 };

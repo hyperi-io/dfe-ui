@@ -213,13 +213,23 @@ describe('IngestListeners', () => {
     ).toBeInTheDocument();
   });
 
+  const STILL_ASKS =
+    'The receiver may still ask for a token until it restarts.';
+  const STILL_ACCEPTS =
+    'The receiver may still accept senders without a token until it restarts.';
+
   test.each([
-    ['Open, restart needed', { token_required: false }, 'Opened'],
-    ['Closed, restart needed', {}, 'Closed'],
-    ['Token required, restart needed', { credential_count: 1 }, 'Closed'],
+    ['Open, restart needed', { token_required: false }, 'Opened', STILL_ASKS],
+    ['Closed, restart needed', {}, 'Closed', STILL_ACCEPTS],
+    [
+      'Token required, restart needed',
+      { credential_count: 1 },
+      'Closed',
+      STILL_ACCEPTS,
+    ],
   ])(
     'says %s from the list alone, as after a reload',
-    async (tag, overrides, done) => {
+    async (tag, overrides, done, meanwhile) => {
       server.use(
         listeners.get.success({
           listeners: [
@@ -234,6 +244,7 @@ describe('IngestListeners', () => {
 
       const listed = await row('HTTP');
       expect(await listed.findByText(tag)).toBeInTheDocument();
+      expect(listed.getByText(meanwhile)).toBeInTheDocument();
       expect(
         listed.getByText('docker compose restart dfe-receiver'),
       ).toBeInTheDocument();
