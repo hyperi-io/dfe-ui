@@ -6,6 +6,7 @@ import { TGovernancePoliciesResponse } from '@/Platform/hooks/governance/useFetc
 import { TGovernancePolicyDetailResponse } from '@/Platform/hooks/governance/useFetchGovernancePolicyDetail/types';
 import { TGovernanceActionInvokeResponse } from '@/Platform/hooks/governance/useInvokeGovernanceAction/types';
 import { TReconcileGovernanceChRbacResponse } from '@/Platform/hooks/governance/useReconcileGovernanceChRbac/types';
+import { THuntScheduleState } from '@/Hunts/hooks/useFetchHuntSchedule/api';
 import { http, HttpResponse } from 'msw';
 import {
   DEFAULT_VALIDATION_ERROR,
@@ -259,6 +260,45 @@ export const governance = {
       }: { mockedResponse?: TValidationError; status?: number } = {}) => {
         return http.post(governance.reconcileChRbac.mockedUrl, () => {
           return HttpResponse.json(mockedResponse, { status });
+        });
+      },
+    },
+  },
+  huntSchedule: {
+    mockedUrl: '/api/v1/governance/hunt-schedule',
+    get: {
+      success: ({
+        mockedResponse = {
+          mode: 'simple',
+          pending_mode: null,
+          flatness: 2.4,
+          costed_hunts: 3,
+          review_required: false,
+          pr_url: null,
+          review_branch: null,
+        },
+      }: { mockedResponse?: THuntScheduleState } = {}) => {
+        return http.get(governance.huntSchedule.mockedUrl, () => {
+          return HttpResponse.json(mockedResponse, {
+            headers: { ETag: '"revision-1"' },
+          });
+        });
+      },
+    },
+    put: {
+      success: ({
+        mockedResponse = {
+          mode: 'auto_level',
+          pending_mode: null,
+          flatness: 2.4,
+          costed_hunts: 3,
+          review_required: false,
+          pr_url: null,
+          review_branch: null,
+        },
+      }: { mockedResponse?: THuntScheduleState } = {}) => {
+        return http.put(governance.huntSchedule.mockedUrl, () => {
+          return HttpResponse.json(mockedResponse);
         });
       },
     },

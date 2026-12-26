@@ -135,6 +135,7 @@ export const API_CONFIG = Object.freeze({
     adminPolicies: '/api/v1/governance/admin/policies',
     adminPolicy: '/api/v1/governance/admin/policies/{name}',
     reconcileChRbac: '/api/v1/governance/ch-rbac/reconcile',
+    huntSchedule: '/api/v1/governance/hunt-schedule',
   },
   helm: {
     listFiles: '/api/v1/helm/files',
