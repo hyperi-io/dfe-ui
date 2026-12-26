@@ -23,13 +23,24 @@ const behind = new WeakMap<NotificationInstance, Behind>();
 /** Puts what an organisation save left undone into the one notice that says so. */
 export const reportNotApplied = (
   api: NotificationInstance,
-  { org, done, write }: { org: string; done: string; write: TAppsWrite },
+  {
+    org,
+    label,
+    done,
+    write,
+  }: {
+    org: string;
+    /** The display name the notice calls it by. */
+    label: string;
+    done: string;
+    write: TAppsWrite;
+  },
 ) => {
   const held = behind.get(api) ?? {
     commands: [],
     from: new Map<string, string>(),
   };
-  const did = `Organisation ${org} ${done}`;
+  const did = `Organisation ${label} ${done}`;
   // A save reconciles every app, so one with no error leaves none behind.
   held.failed = write.apps_sync_error
     ? { done: did, error: write.apps_sync_error }

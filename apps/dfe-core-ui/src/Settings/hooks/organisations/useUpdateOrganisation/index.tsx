@@ -62,6 +62,7 @@ export const useUpdateOrganisation = ({
       // Held by the app: the drawer or menu that saved may be gone.
       reportNotApplied(notification, {
         org: org_name,
+        label: data.display_name || org_name,
         done: onlySwitched ? switched : 'saved',
         write: data,
       });
