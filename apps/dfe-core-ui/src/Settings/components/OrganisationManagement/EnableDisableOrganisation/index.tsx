@@ -8,6 +8,7 @@ import { useUpdateOrganisation } from '@/Settings/hooks/organisations/useUpdateO
 import { IconBan, IconCircleCheck } from '@repo/dfe-icons';
 import { Button, notification } from 'antd';
 import { useState } from 'react';
+import { isNotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
 
 /** Disables an organisation from a confirmation that takes the password, or enables a disabled one after the password prompt. */
 export const EnableDisableOrganisation = ({
@@ -36,8 +37,8 @@ export const EnableDisableOrganisation = ({
     onSuccess: (updated) => {
       reauth.drop();
       setConfirming(false);
-      // The held notice says the organisation is saved, and two would overlap.
-      if (!awaitsReview(updated)) {
+      // The held and not-applied notices say it is saved, and two would overlap.
+      if (!awaitsReview(updated) && !isNotApplied(updated)) {
         notify.success({
           title: `${display_name} ${enabled ? 'disabled' : 'enabled'}`,
           placement: 'bottomLeft',

@@ -9,6 +9,7 @@ import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateOrganisation } from './api';
+import { reportNotApplied } from './reportNotApplied';
 import {
   TOrganisationUpdateRequestBody,
   TOrganisationUpdateResponse,
@@ -37,12 +38,16 @@ export const useUpdateOrganisation = ({
         pathParams: { name: org_name },
         headerParams: { [REAUTH_HEADER]: reauth?.() },
       }),
-    onSuccess: (data) => {
+    onSuccess: (data, sent) => {
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.default(),
       });
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.org(),
+      });
+      // An organisation's credentials count against the listeners they list.
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.ingest.listeners(),
       });
       if (awaitsReview(data)) {
         announceAwaitingReview(notification, huntsReviewTitle(org_name), {
@@ -50,6 +55,16 @@ export const useUpdateOrganisation = ({
           review: data,
         });
       }
+      // Enable and disable send the switch without the organisation's IDs.
+      const switched = sent.enabled ? 'enabled' : 'disabled';
+      const onlySwitched =
+        sent.org_ids === undefined && sent.enabled !== undefined;
+      // Held by the app: the drawer or menu that saved may be gone.
+      reportNotApplied(notification, {
+        org: org_name,
+        done: onlySwitched ? switched : 'saved',
+        write: data,
+      });
       onSuccess?.(data);
     },
     onError: (error) => {

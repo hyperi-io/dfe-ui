@@ -1001,14 +1001,15 @@ export interface paths {
         put?: never;
         /**
          * Recover Admin
-         * @description Create a local admin, or reset one, from a recovery session, which then ends.
+         * @description End a recovery session, and create or reset a local admin with it.
          *
          *     A new name is created in the admin group. An existing local account holding the
          *     admin role takes the new password and is enabled and unblocked. Neither recovery
          *     credential, the bootstrap admin, an identity provider's account nor any other
-         *     account can be named. Every session the recovery credential holds ends once the
+         *     account can be named. Every session the recovery credential holds ends before the
          *     admin is made, so a second change needs a second sign-in, and the audit trail
-         *     records each one (``auth.recovery.admin``).
+         *     records each one (``auth.recovery.admin``). A session that can't be ended makes
+         *     no admin.
          */
         post: operations["auth.recovery.admin"];
         delete?: never;
@@ -1033,7 +1034,7 @@ export interface paths {
          *     The session is the one break-glass opens: no roles, and only
          *     ``POST /api/v1/auth/recovery/admin`` and sign-out answer it. The token is burnt by
          *     a conditional commit to the deploy repo, so it works once across every replica,
-         *     and every attempt is audited (``auth.recovery_token.login``). A malformed,
+         *     and every attempt it reads is audited (``auth.recovery_token.login``). A malformed,
          *     unknown, wrong, used or revoked token is refused alike and counted against the
          *     address.
          */
@@ -1065,7 +1066,7 @@ export interface paths {
          *
          *     The setup wizard's last step calls this, and an admin calls it again to rotate.
          *     A token makes an admin, so the caller must hold the admin role and a re-auth grant
-         *     for the setting ``recovery-tokens``. The tokens are in this response only: the
+         *     for the setting ``recovery-tokens``, which an API key can't have. The tokens are in this response only: the
          *     deploy repo keeps their SHA-384 hashes at ``governance/settings/auth.yaml``,
          *     beside the break-glass hash. The set is routed as a break-glass hash change is:
          *     live at once on a direct-commit deployment, live once the review merges in
@@ -23263,6 +23264,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The session couldn't be ended, so no admin was made */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Problem details (RFC 9457) */
             default: {
                 headers: {
@@ -23323,7 +23333,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The deploy repo kept changing, so try the token again, or its auth settings can't be used until they are fixed */
+            /** @description The deploy repo kept changing, so try the token again. Or its auth settings can't be used until fixed, or it refused the engine's push */
             503: {
                 headers: {
                     [name: string]: unknown;

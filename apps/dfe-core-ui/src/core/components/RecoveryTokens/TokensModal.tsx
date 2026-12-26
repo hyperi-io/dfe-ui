@@ -72,7 +72,7 @@ export const TokensModal = ({
       okButtonProps: { danger: true },
       cancelText: 'Keep them open',
       // A second Enter keeps the set.
-      autoFocusButton: 'cancel',
+      focusable: { autoFocusButton: 'cancel' },
       onOk: leave,
       afterClose: () => {
         asking.current = false;

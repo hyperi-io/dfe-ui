@@ -130,6 +130,8 @@ export const QUERY_KEYS = Object.freeze({
     rulesOrder: () => ['ingest', 'rules', 'order'],
     compat: () => ['ingest', 'compat'],
     compatProfiles: () => ['ingest', 'compat-profiles'],
+    listeners: () => ['ingest', 'listeners'],
+    listenerOpen: () => ['ingest', 'listeners', '{listener}', 'open'],
   },
   usage: {
     overview: () => ['usage', 'overview'],
