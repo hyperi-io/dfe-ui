@@ -6119,6 +6119,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/governance/hunt-schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Hunt Schedule
+         * @description How hunts are scheduled and how flat the load is.
+         *
+         *     Each hunt's next run is ``next_due`` on the hunts list. Without a deploy repo the mode
+         *     is simple.
+         */
+        get: operations["governance.hunt-schedule.get"];
+        /**
+         * Put Hunt Schedule
+         * @description Choose how every org's hunts are scheduled, as one audited commit.
+         *
+         *     The runner and next_due follow without a restart. A production+team write goes to a
+         *     review branch: ``mode`` then stays as it was, ``pending_mode`` names the change and the
+         *     ``X-DFE-Review-Required`` header is set. A broken settings file is written afresh.
+         *     ``If-Match`` takes the ETag of the GET. The answer carries no ``flatness``.
+         *     503 ``not_configured`` without a deploy repo.
+         */
+        put: operations["governance.hunt-schedule.apply"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gitops/auto-merge": {
         parameters: {
             query?: never;
@@ -10705,6 +10738,60 @@ export interface components {
              * @description How often a runner looks for work, so the longest wait before it starts
              */
             poll_seconds: number;
+        };
+        /**
+         * HuntScheduleRequest
+         * @description Body for choosing how hunts are scheduled.
+         */
+        HuntScheduleRequest: {
+            mode: components["schemas"]["ScheduleMode"];
+        };
+        /**
+         * HuntScheduleState
+         * @description How hunts are scheduled, and how flat the load that makes is.
+         */
+        HuntScheduleState: {
+            /**
+             * Review Required
+             * @description True when production+team sent the write to a review branch: main is unchanged and the apps follow once the branch is merged
+             * @default false
+             */
+            review_required: boolean;
+            /**
+             * Pr Url
+             * @description The review PR, where a forge is configured to open one
+             */
+            pr_url?: string | null;
+            /**
+             * Review Branch
+             * @description The branch carrying the write, while it awaits review
+             */
+            review_branch?: string | null;
+            /** @description simple: each hunt fires at a fixed point inside its interval. auto_level: a beta that moves those points to spread the load */
+            mode: components["schemas"]["ScheduleMode"];
+            /**
+             * Mode Error
+             * @description Why the stored settings file was not used, which makes the mode simple until a PUT rewrites it. Null when it reads cleanly or there is none
+             */
+            mode_error?: string | null;
+            /** @description The mode a change waiting for review would set, on review_branch. Null when nothing is waiting */
+            pending_mode?: components["schemas"]["ScheduleMode"] | null;
+            /**
+             * Flatness
+             * @description Peak over mean of the hunt load across one cycle of the intervals, 1.0 when flat. Null on a PUT answer, when no hunt has a measured cost or ClickHouse cannot answer
+             */
+            flatness?: number | null;
+            /**
+             * Costed Hunts
+             * @description Hunts whose measured cost flatness covers
+             * @default 0
+             */
+            costed_hunts: number;
+            /**
+             * Would Change
+             * @description On a dry run, whether the PUT would write. Null otherwise
+             */
+            would_change?: boolean | null;
         };
         /**
          * HuntSummary
@@ -15517,6 +15604,12 @@ export interface components {
             /** Memory Limit */
             memory_limit?: string | null;
         };
+        /**
+         * ScheduleMode
+         * @description How the hunt runner places each rate hunt inside its interval.
+         * @enum {string}
+         */
+        ScheduleMode: "simple" | "auto_level";
         /**
          * SchemaColumn
          * @description A column in the schema.
@@ -39570,6 +39663,150 @@ export interface operations {
             };
             /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "governance.hunt-schedule.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The current entity-tag, for If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "governance.hunt-schedule.apply": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description The current ETag: the write fails with 412 if it has changed */
+                "If-Match"?: string | null;
+                /** @description `*` to create: the write fails with 412 if the resource exists */
+                "If-None-Match"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HuntScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A precondition failed: the mode changed since it was read */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description precondition_required: send If-Match */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description not_configured: this engine has no deploy repo */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

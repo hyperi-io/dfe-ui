@@ -36,6 +36,8 @@ export const AwaitingReviewNote = ({
 /** What a held write of each kind leaves behind. */
 export const REVIEW_DETAIL = {
   huntCreate: 'It appears in Hunts once a reviewer accepts it.',
+  huntSchedule:
+    'The change is saved for review. Hunts keep the schedule they have until a reviewer accepts it.',
   huntUpdate:
     'The change is saved for review. The hunt in use stays as it was until a reviewer accepts it.',
   huntEnable:

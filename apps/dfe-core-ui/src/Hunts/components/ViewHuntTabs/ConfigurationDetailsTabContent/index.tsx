@@ -17,22 +17,32 @@ const EmptyData = ({ text = 'None' }: { text?: string }) => (
   <span className={mutedStyle}>{text}</span>
 );
 
-/** When the hunt last fired, what that run wrote, and whether another run is on its way. */
+/** When the hunt last fired and next fires, what the last run wrote, and whether one is on its way. */
 const HuntRunRows = ({ name }: { name: string }) => {
   const { run, isLoading, error } = useFetchHuntRunState({ name });
   const now = useNow();
 
   let fired: ReactNode;
+  let next: ReactNode;
   let rows: ReactNode;
   let status: ReactNode;
   if (isLoading) {
-    fired = rows = status = <EmptyData text="Loading" />;
+    fired = next = rows = status = <EmptyData text="Loading" />;
   } else if (error) {
     fired = <span className="text-error">Could not read the run state</span>;
-    rows = status = <EmptyData text="Not available" />;
+    next = rows = status = <EmptyData text="Not available" />;
   } else if (!run) {
-    fired = rows = status = <EmptyData text="Not available" />;
+    fired = next = rows = status = <EmptyData text="Not available" />;
   } else {
+    // A stopped or disabled hunt has a schedule and no coming run.
+    next =
+      run.enabled === false || run.auto_disabled_at != null ? (
+        <EmptyData text="None while the hunt is off" />
+      ) : run.next_due == null ? (
+        <EmptyData text="Not scheduled" />
+      ) : (
+        formatEpochSecondsLocal(run.next_due)
+      );
     fired =
       run.last_run == null ? (
         <EmptyData text="Never run" />
@@ -63,6 +73,8 @@ const HuntRunRows = ({ name }: { name: string }) => {
     <>
       <dt className={dataListTermStyle}>Last Fired:</dt>
       <dd>{fired}</dd>
+      <dt className={dataListTermStyle}>Next Run:</dt>
+      <dd>{next}</dd>
       <dt className={dataListTermStyle}>Rows Written:</dt>
       <dd>{rows}</dd>
       <dt className={dataListTermStyle}>Run Status:</dt>
