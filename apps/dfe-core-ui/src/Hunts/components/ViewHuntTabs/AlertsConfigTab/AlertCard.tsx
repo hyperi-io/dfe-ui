@@ -1,10 +1,14 @@
+import {
+  AwaitingReviewNote,
+  REVIEW_DETAIL,
+} from '@/core/components/AwaitingReview';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import { SimpleCollapse } from '@/core/components/SimpleCollapse';
 import { TAlertListResponseItem } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts/types';
-import { IconEdit } from '@repo/dfe-icons';
+import { IconChevronDown, IconChevronUp, IconEdit } from '@repo/dfe-icons';
 import { Button, Tag } from 'antd';
 import { useState } from 'react';
 import { DeleteAlertModal } from './DeleteAlertModal';
+import { RemoveFromHuntModal } from './RemoveFromHuntModal';
 import { UpdateAlertForm } from './UpdateAlertForm';
 
 const dataListTermStyle =
@@ -12,63 +16,130 @@ const dataListTermStyle =
 const EmptyData = () => (
   <span className="text-foreground/40 dark:text-dark-foreground/40">None</span>
 );
-export const AlertCard = ({ alert }: { alert: TAlertListResponseItem }) => {
+
+const SERVICE_NAMES: Record<string, string> = {
+  discord: 'Discord',
+  form: 'Webhook',
+  forms: 'Webhook',
+  json: 'Webhook',
+  jsons: 'Webhook',
+  mailto: 'Email',
+  mailtos: 'Email',
+  msteams: 'Microsoft Teams',
+  pagerduty: 'PagerDuty',
+  slack: 'Slack',
+  tgram: 'Telegram',
+  workflows: 'Microsoft Teams',
+  xml: 'Webhook',
+  xmls: 'Webhook',
+};
+
+const storedAddress = (scheme: string | undefined) =>
+  scheme
+    ? `${SERVICE_NAMES[scheme] ?? scheme}, stored and hidden`
+    : 'Stored and hidden';
+
+export const AlertCard = ({
+  alert,
+  huntName,
+}: {
+  alert: TAlertListResponseItem;
+  huntName: string;
+}) => {
+  const [open, setOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const title = alert.enabled ? (
-    alert.name
-  ) : (
-    <span className="flex items-center gap-2">
-      {alert.name}
-      <Tag>Disabled</Tag>
-    </span>
-  );
+  const { name, pending_change, hunts = [] } = alert;
+  // Every stored destination has a scheme, so one without is deleted and only its name is left.
+  const deleted = pending_change === 'remove' && !alert.url_scheme;
+  const waitingDetail = deleted
+    ? REVIEW_DETAIL.alertDeleted
+    : pending_change === 'remove'
+      ? REVIEW_DETAIL.alertRemove
+      : REVIEW_DETAIL.alertAdd;
+
+  const toggle = () => {
+    setOpen(!open);
+    setIsEditing(false);
+  };
 
   return (
     <div className="border rounded-lg border-foreground/10 dark:border-dark-foreground/10">
-      {/* A closed card mounts nothing, so its form reads no destination until opened. */}
-      <SimpleCollapse className="border-none" destroyOnClose title={title}>
-        {() => (
-          <div className="flex flex-col gap-2">
-            <div className="flex justify-end gap-2">
-              <RbacProtected action={RbacProtected.rbacActions.alert_write}>
-                <RbacProtected.Unrestricted>
-                  <Button
-                    type="link"
-                    aria-label={`Edit ${alert.name}`}
-                    aria-pressed={isEditing}
-                    icon={<IconEdit />}
-                    onClick={() => setIsEditing(!isEditing)}
-                  />
-                </RbacProtected.Unrestricted>
-              </RbacProtected>
-              <DeleteAlertModal name={alert.name} />
-            </div>
-
-            {isEditing && (
-              <UpdateAlertForm
-                alert={alert}
-                onSaved={() => setIsEditing(false)}
-              />
+      <div className="flex flex-wrap items-center gap-2 p-2">
+        <div className="flex flex-wrap items-center gap-2 mr-auto min-w-0">
+          {deleted ? (
+            <span className="font-medium break-all">{name}</span>
+          ) : (
+            <button
+              type="button"
+              className="flex items-center gap-2 min-w-0 text-left"
+              aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`}
+              aria-expanded={open}
+              onClick={toggle}
+            >
+              {open ? <IconChevronUp /> : <IconChevronDown />}
+              <span className="font-medium break-all">{name}</span>
+            </button>
+          )}
+          {deleted ? (
+            <Tag>Deleted</Tag>
+          ) : (
+            <Tag>{alert.enabled ? 'Enabled' : 'Disabled'}</Tag>
+          )}
+          {pending_change && <Tag color="warning">Waiting for review</Tag>}
+        </div>
+        {!deleted && (
+          <div className="flex flex-wrap items-center gap-2">
+            <RbacProtected action={RbacProtected.rbacActions.alert_write}>
+              <RbacProtected.Unrestricted>
+                <Button
+                  size="small"
+                  aria-label={`Edit ${name}`}
+                  icon={<IconEdit />}
+                  disabled={isEditing}
+                  onClick={() => {
+                    setOpen(true);
+                    setIsEditing(true);
+                  }}
+                >
+                  Edit
+                </Button>
+              </RbacProtected.Unrestricted>
+            </RbacProtected>
+            {/* One still waiting to join or leave has nothing to take off. */}
+            {!pending_change && (
+              <RemoveFromHuntModal name={name} huntName={huntName} />
             )}
-            {!isEditing && (
-              <dl className="grid grid-cols-[110px_1fr] lg:grid-cols-[110px_1fr_110px_1fr] gap-x-6 gap-y-1 break-words">
-                <dt className={dataListTermStyle}>Name:</dt>
-                <dd>{alert.name || <EmptyData />}</dd>
-                <dt className={dataListTermStyle}>URL:</dt>
-                <dd>
-                  {alert.url_scheme
-                    ? `${alert.url_scheme} address set, not shown`
-                    : 'Set, not shown'}
-                </dd>
-                <dt className={dataListTermStyle}>Description:</dt>
-                <dd>{alert.description || <EmptyData />}</dd>
-                <dt className={dataListTermStyle}>Enabled:</dt>
-                <dd>{alert.enabled ? 'Enabled' : 'Disabled'}</dd>
-              </dl>
-            )}
+            <DeleteAlertModal name={name} hunts={hunts} />
           </div>
         )}
-      </SimpleCollapse>
+      </div>
+
+      {pending_change && (
+        <div className="px-2 pb-2">
+          <AwaitingReviewNote detail={waitingDetail} review={alert} />
+        </div>
+      )}
+
+      {open && !deleted && (
+        <div className="border-t border-foreground/10 dark:border-dark-foreground/10 p-2">
+          {isEditing ? (
+            <UpdateAlertForm
+              alert={alert}
+              huntName={huntName}
+              onDone={() => setIsEditing(false)}
+            />
+          ) : (
+            <dl className="grid grid-cols-[110px_1fr] gap-x-6 gap-y-1 break-words">
+              <dt className={dataListTermStyle}>URL:</dt>
+              <dd>{storedAddress(alert.url_scheme)}</dd>
+              <dt className={dataListTermStyle}>Description:</dt>
+              <dd>{alert.description || <EmptyData />}</dd>
+              <dt className={dataListTermStyle}>Used by:</dt>
+              <dd>{hunts.length > 0 ? hunts.join(', ') : <EmptyData />}</dd>
+            </dl>
+          )}
+        </div>
+      )}
     </div>
   );
 };

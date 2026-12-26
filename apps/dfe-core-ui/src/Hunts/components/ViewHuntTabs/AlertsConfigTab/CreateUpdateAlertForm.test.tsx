@@ -15,7 +15,9 @@ describe('CreateUpdateAlertForm name', () => {
     'takes the names the engine takes and refuses the ones it refuses',
     { timeout: NAME_RULE_TEST_TIMEOUT_MS },
     async () => {
-      render(<CreateUpdateAlertForm onFinish={vi.fn()} />, { wrapper });
+      render(<CreateUpdateAlertForm onFinish={vi.fn()} onCancel={vi.fn()} />, {
+        wrapper,
+      });
 
       await expectNameRule({
         input: screen.getByLabelText(/^Name/),

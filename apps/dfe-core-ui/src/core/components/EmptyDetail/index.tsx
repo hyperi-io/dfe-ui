@@ -17,7 +17,7 @@ export const EmptyDetail = ({
         className,
       )}
     >
-      <IconInfoCircle className="w-6 h-6 text-foreground" />
+      <IconInfoCircle className="w-6 h-6 text-foreground dark:text-dark-foreground" />
       <h2 className="text-xl font-medium">{title}</h2>
       <p className="text-foreground-muted dark:text-dark-foreground-muted">
         {description}

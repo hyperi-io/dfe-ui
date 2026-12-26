@@ -37,6 +37,10 @@ export const AwaitingReviewNote = ({
 export const REVIEW_DETAIL = {
   alertAdd:
     'The destination is saved. This hunt notifies it once a reviewer accepts the change.',
+  alertRemove:
+    'The change is saved for review. This hunt keeps notifying it until a reviewer accepts it.',
+  alertDeleted:
+    'The destination is deleted. Its name stays on this hunt until a reviewer accepts the change.',
   huntCreate: 'It appears in Hunts once a reviewer accepts it.',
   huntSchedule:
     'The change is saved for review. Hunts keep the schedule they have until a reviewer accepts it.',

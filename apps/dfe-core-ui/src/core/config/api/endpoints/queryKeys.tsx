@@ -497,6 +497,12 @@ export const QUERY_KEYS = Object.freeze({
       'executions',
       ...(name ? [name] : []),
     ],
+    alertDestination: () => [
+      'hunts',
+      '{name}',
+      'alert-destinations',
+      '{destination}',
+    ],
   },
   oidc: {
     login: ({

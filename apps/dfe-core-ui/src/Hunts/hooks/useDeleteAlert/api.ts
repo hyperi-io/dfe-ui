@@ -6,4 +6,4 @@ export const deleteAlertPath = API_CONFIG.alerts.destination;
 
 export const deleteAlert = (
   options?: DfeClientRequestOptions<typeof deleteAlertPath, 'delete'>,
-) => apiClient.delete(deleteAlertPath, options);
+) => apiClient.writeReviewable(deleteAlertPath, 'delete', options);

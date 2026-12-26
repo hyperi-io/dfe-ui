@@ -20,6 +20,7 @@ export const alerts = {
               description: 'string',
               enabled: true,
               url_scheme: 'string',
+              review_required: false,
             },
           ],
           total_size: 0,
