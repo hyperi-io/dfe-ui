@@ -175,7 +175,8 @@ export interface paths {
          *     admin-role account of its own -- ``retire_admin_available`` on the setup status
          *     is the same predicate. Returns the setup status, which now
          *     reports ``admin_retired``. Reversal is not an API: remove ``admin_retired``
-         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart.
+         *     from ``governance/settings/auth.yaml`` in the deploy repo and restart. Then enable
+         *     the account as another admin, and merge the review if that opens one.
          */
         post: operations["auth.setup.retire-admin"];
         delete?: never;
@@ -755,7 +756,7 @@ export interface paths {
          * Create Api Key
          * @description Create a new API key. Returns the full key exactly once.
          *
-         *     422 ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.
+         *     422 ``unknown_group`` when a group is neither a stored group's name nor its provider id, ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.
          */
         post: operations["auth.api-keys.create"];
         delete?: never;
@@ -1015,6 +1016,11 @@ export interface paths {
          *     A hunt already naming the org, such as one whose org was deleted, has the new
          *     org's tenant ids stored first. A production+team posture routes that hunt
          *     change to review, and the ``X-DFE-Review-Required`` header says so.
+         *
+         *     Whatever is still bound to the name is removed first: the admin and viewer groups, the
+         *     accounts and sign-in providers, the API keys bound to it or naming only those groups,
+         *     and the groups come off every other key. The create answers 503, creating nothing, when
+         *     that cannot be done, and 409 for a name differing only in case from a stored group's.
          */
         post: operations["orgs.create"];
         delete?: never;
@@ -1072,6 +1078,9 @@ export interface paths {
          *     changing nothing, when the closed list cannot record them. A listener another write
          *     adds after that check is confirmed last, so a 503 or 409 there says the org's hunts
          *     were already changed.
+         *
+         *     A disable takes the org's tokens off the receiver before it writes the org, and
+         *     answers 503 with the org still enabled when that fails.
          */
         put: operations["orgs.apply"];
         post?: never;
@@ -1084,11 +1093,24 @@ export interface paths {
          *     rather than reading the rows the org left behind. A production+team posture
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.
          *
+         *     An API key, account or sign-in provider file, or a file of the org's admin or viewer
+         *     group, that does not load answers 503, changing nothing.
+         *
          *     Your org cannot be deleted, nor can an org another org's ingest credential binds
          *     or a fetched source names: each answers 409. The listeners its ingest credentials
          *     list are closed first, and the delete answers 503, changing nothing, when the closed
          *     list cannot record them. A listener another write adds after that check is confirmed
          *     last, so a 503 there says what was already changed.
+         *
+         *     The org's tokens come off the receiver before anything is deleted, and a delete that
+         *     cannot do that answers 503 with the org kept. Send it again to finish.
+         *
+         *     Its accounts, sign-in providers and API keys go with it, and its admin and viewer
+         *     groups, by name and by provider id, come off every other key. A key that named no
+         *     other group is revoked too.
+         *
+         *     The org's admin and viewer groups go last. When they cannot be removed the delete
+         *     answers 500, saying the org is gone and the groups are left.
          */
         delete: operations["orgs.delete"];
         options?: never;
@@ -1135,10 +1157,12 @@ export interface paths {
          *     ``If-None-Match: *`` creates it and answers 201 with the token, once.
          *     ``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its
          *     token, and answers 503, changing nothing, when it drops a listener the closed
-         *     list cannot record. Once the edit is stored it answers 200, and ``apps_sync_error``
-         *     says so where the bearer secrets were not rewritten. A credential id is unique across every org, so creating one another org
+         *     list cannot record or the token cannot be taken off. Once the edit is stored it
+         *     answers 200, and ``apps_sync_error`` says so where the bearer secrets were not
+         *     rewritten. A credential id is unique across every org, so creating one another org
          *     holds answers 409 ``credential_id_taken``, as does the engine's own
-         *     ``dfe-engine-synthetic-data``. A binding the receiver could not
+         *     ``dfe-engine-synthetic-data``. Below system scope, listing a listener that needs no
+         *     token yet answers 409 ``listener_open``. A binding the receiver could not
          *     hold answers 422 ``invalid_binding`` with a field error for each problem. A write
          *     another one got to first answers 412 where its precondition no longer holds, else
          *     409 ``conflict``, and changes nothing.
@@ -1895,6 +1919,30 @@ export interface paths {
         get: operations["ingest.listeners.list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingest/listeners/{listener}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Ingest Listener
+         * @description Make a listener take only requests with a token, from every org's senders.
+         *
+         *     An org's admin can add an ingest credential to it from then. A sender without a
+         *     token gets 401 once the receiver has the change. Closing a closed listener changes
+         *     nothing.
+         */
+        post: operations["ingest.listeners.close"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11062,6 +11110,11 @@ export interface components {
              * @description Why every listener reads as closed, when the closed list cannot be read
              */
             closed_reason?: string | null;
+            /**
+             * Restart Required
+             * @description One command per app still to restart before this listener behaves as token_required says. Set until the app reports a start since the change. Empty where a chart restarts it
+             */
+            restart_required?: string[];
         };
         /**
          * IngestListenerWriteResponse
@@ -11090,6 +11143,11 @@ export interface components {
              */
             closed_reason?: string | null;
             /**
+             * Restart Required
+             * @description One command per app that cannot take the change in place
+             */
+            restart_required?: string[];
+            /**
              * Dry Run
              * @description Nothing was written: this is what the write would do
              */
@@ -11104,11 +11162,6 @@ export interface components {
              * @description Why the app overlays were not brought into step, if not
              */
             apps_sync_error?: string | null;
-            /**
-             * Restart Required
-             * @description One command per app that cannot take the change in place
-             */
-            restart_required?: string[];
         };
         /**
          * InitialSetupState
@@ -19506,6 +19559,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The local admin can't sign in until the deploy repo is cloned; Retry-After gives the seconds to wait */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Problem details (RFC 9457) */
             default: {
                 headers: {
@@ -25619,6 +25681,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_IngestListenerResponse_"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "ingest.listeners.close": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description The grant POST /auth/reauth returned for this change */
+                "X-DFE-Reauth"?: string;
+            };
+            path: {
+                listener: "http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestListenerWriteResponse"];
                 };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */

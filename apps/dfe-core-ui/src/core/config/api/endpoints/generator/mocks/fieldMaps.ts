@@ -152,12 +152,4 @@ export const fieldMaps = {
       },
     },
   },
-  seed: {
-    mockedUrl: '/api/v1/field-maps/seed',
-    post: {
-      success: () => {
-        console.error('Not implemented');
-      },
-    },
-  },
 };

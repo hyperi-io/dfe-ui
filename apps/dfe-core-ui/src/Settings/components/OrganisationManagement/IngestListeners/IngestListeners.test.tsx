@@ -27,8 +27,8 @@ vi.mock('@/core/components/RbacProtected/hooks/useRbac', () => ({
   }),
 }));
 
-const { listeners, listenerOpen } = API_CONFIG_MOCKS.ingest;
-/** Every read of the list and every open the console sent. */
+const { listeners, listenerOpen, listenerClose } = API_CONFIG_MOCKS.ingest;
+/** Every read of the list and every write the console sent. */
 const requests: string[] = [];
 const sent: { dryRun: string | null; reauth: string | null }[] = [];
 
@@ -39,6 +39,7 @@ const server = setupServer(
   API_CONFIG_MOCKS.auth.reauth.post.success(),
   listeners.get.success(),
   listenerOpen.post.success(),
+  listenerClose.post.success(),
 );
 
 beforeAll(() => {
@@ -48,7 +49,7 @@ beforeAll(() => {
     if (url.pathname.startsWith('/api/v1/ingest/')) {
       requests.push(url.pathname);
     }
-    if (url.pathname.endsWith('/open')) {
+    if (/\/(open|close)$/.test(url.pathname)) {
       sent.push({
         dryRun: url.searchParams.get('dry_run'),
         reauth: request.headers.get('X-DFE-Reauth'),
@@ -103,7 +104,7 @@ describe('IngestListeners', () => {
   test.each([
     ['HTTP', 'Closed', '0 ingest credentials', /rejected until it is opened/],
     ['gRPC', 'Token required', '2 ingest credentials', /needs a token/],
-    ['OTLP', 'Open', '0 ingest credentials', /send no token.*add an ingest/],
+    ['OTLP', 'Open', '0 ingest credentials', /send no token.*adds an ingest/],
   ])('says %s is %s', async (label, state, count, why) => {
     draw();
 
@@ -111,9 +112,9 @@ describe('IngestListeners', () => {
     expect(listed.getByText(state)).toBeInTheDocument();
     expect(listed.getByText(count)).toBeInTheDocument();
     expect(listed.getByText(why)).toBeInTheDocument();
-    expect(listed.queryAllByRole('button')).toHaveLength(
-      label === 'HTTP' ? 1 : 0,
-    );
+    expect(
+      listed.queryAllByRole('button').map((button) => button.textContent),
+    ).toEqual({ HTTP: ['Open'], gRPC: [], OTLP: ['Close'] }[label]);
   });
 
   test('says an unreadable list cannot be read, and offers no Open', async () => {
@@ -162,14 +163,85 @@ describe('IngestListeners', () => {
     expect(screen.queryByText('Ingest listeners')).not.toBeInTheDocument();
   });
 
-  test('disables Open without the permission to write credentials', async () => {
+  test('disables Open and Close without the permission to write credentials', async () => {
     rbac.denied = ['org:ingest_credentials:write'];
     draw();
 
     expect(
       await screen.findByRole('button', { name: 'Open the HTTP listener' }),
     ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Close the OTLP listener' }),
+    ).toBeDisabled();
   });
+
+  test('closes after the password, the dry run and a confirmation', async () => {
+    const user = userEvent.setup();
+    server.use(
+      listeners.get.success({
+        listeners: [listener({ token_required: false })],
+      }),
+    );
+    draw();
+    await user.click(
+      await screen.findByRole('button', { name: 'Close the HTTP listener' }),
+    );
+    await user.type(await screen.findByLabelText('Your password'), 'pw');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    const confirm = await screen.findByRole('button', {
+      name: 'Close listener',
+    });
+    expect(sent).toEqual([{ dryRun: 'true', reauth: 'reauth-grant' }]);
+    expect(
+      screen.getByText(/Every sender without a token is rejected/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+    server.use(listeners.get.success({ listeners: [listener()] }));
+    await user.click(confirm);
+
+    expect(await screen.findByText('HTTP listener closed')).toBeInTheDocument();
+    expect(sent[1]).toEqual({ dryRun: 'false', reauth: 'reauth-grant' });
+    expect(
+      requests.filter((path) => path.endsWith('/listeners/http/close')),
+    ).toHaveLength(2);
+    const listed = await row('HTTP');
+    expect(await listed.findByText('Closed')).toBeInTheDocument();
+    expect(
+      listed.getByRole('button', { name: 'Open the HTTP listener' }),
+    ).toBeInTheDocument();
+  });
+
+  test.each([
+    ['Open, restart needed', { token_required: false }, 'Opened'],
+    ['Closed, restart needed', {}, 'Closed'],
+    ['Token required, restart needed', { credential_count: 1 }, 'Closed'],
+  ])(
+    'says %s from the list alone, as after a reload',
+    async (tag, overrides, done) => {
+      server.use(
+        listeners.get.success({
+          listeners: [
+            listener({
+              ...overrides,
+              restart_required: ['docker compose restart dfe-receiver'],
+            }),
+          ],
+        }),
+      );
+      draw();
+
+      const listed = await row('HTTP');
+      expect(await listed.findByText(tag)).toBeInTheDocument();
+      expect(
+        listed.getByText('docker compose restart dfe-receiver'),
+      ).toBeInTheDocument();
+      expect(
+        listed.getByText(`${done}. These apps need a restart to read it`),
+      ).toBeInTheDocument();
+    },
+  );
 
   test('opens after the password, the dry run and a confirmation', async () => {
     const user = userEvent.setup();
@@ -184,9 +256,7 @@ describe('IngestListeners', () => {
       screen.getByText(/Anyone your network rules let reach this listener/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/add an ingest credential for this listener/, {
-        selector: '.ant-modal p',
-      }),
+      screen.getByText('You can close it again here.'),
     ).toBeInTheDocument();
     // Focus stays in the dialog, on the answer that writes nothing.
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();

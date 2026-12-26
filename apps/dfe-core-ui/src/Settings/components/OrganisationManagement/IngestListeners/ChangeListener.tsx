@@ -4,10 +4,11 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { ReauthPanel } from '@/core/components/ReauthPanel';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
-import { useOpenIngestListener } from '@/Settings/hooks/ingestListeners';
+import { useChangeIngestListener } from '@/Settings/hooks/ingestListeners';
 import {
+  TChangedListener,
   TIngestListenerName,
-  TOpenedListener,
+  TListenerChange,
 } from '@/Settings/hooks/ingestListeners/types';
 import { App, Button } from 'antd';
 import { useRef, useState } from 'react';
@@ -15,43 +16,69 @@ import { isNotApplied } from '@/Settings/components/OrganisationManagement/NotAp
 
 const REAUTH_TARGET = 'ingest_listeners';
 
-/** Opens a closed listener: the password, then the engine's dry run, then the confirmation that writes. */
-export const OpenListener = ({
+const CHANGES: Record<
+  TListenerChange,
+  { verb: string; done: string; consequence: string[] }
+> = {
+  open: {
+    verb: 'Open',
+    done: 'opened',
+    consequence: [
+      'Anyone your network rules let reach this listener can send data without a token. It goes to the default organisation.',
+      'You can close it again here.',
+    ],
+  },
+  close: {
+    verb: 'Close',
+    done: 'closed',
+    consequence: [
+      'Every sender without a token is rejected, from every organisation, until an ingest credential gives it one.',
+      'You can open it again while no credential lists it.',
+    ],
+  },
+};
+
+/** Closes or opens a listener: the password, then the engine's dry run, then the confirmation that writes. */
+export const ChangeListener = ({
+  change,
   listener,
   label,
-  canOpen,
-  onOpened,
+  offered,
+  onChanged,
   onDone,
 }: {
+  change: TListenerChange;
   listener: TIngestListenerName;
   label: string;
   /** Offers the button. A dialog already open stays, so a refusal outlives the row changing under it. */
-  canOpen: boolean;
-  onOpened: (opened: TOpenedListener) => void;
-  /** The dialog has gone after an opening, and with it the button that would take focus back. */
+  offered: boolean;
+  onChanged: (changed: TChangedListener) => void;
+  /** The dialog has gone after a write, and with it the button that would take focus back. */
   onDone: () => void;
 }) => {
   const [open, setOpen] = useState(false);
   const { notification } = App.useApp();
-  const opened = useRef(false);
+  const written = useRef(false);
   const reauth = useReauthGrant(REAUTH_TARGET, 'setting');
-  const check = useOpenIngestListener({
+  const check = useChangeIngestListener({
     listener,
+    change,
     dryRun: true,
     reauth: reauth.grant,
   });
-  const apply = useOpenIngestListener({
+  const apply = useChangeIngestListener({
     listener,
+    change,
     dryRun: false,
     reauth: reauth.grant,
     onSuccess: (result) => {
-      opened.current = true;
-      onOpened(result);
+      written.current = true;
+      onChanged(result);
       close();
       // Anything short of applied stays on the row, not in a toast.
       if (!isNotApplied(result)) {
         notification.success({
-          title: `${label} listener opened`,
+          title: `${label} listener ${CHANGES[change].done}`,
           placement: 'bottomLeft',
         });
       }
@@ -69,24 +96,17 @@ export const OpenListener = ({
   const expired =
     getApiErrorResponseBody(apply.error)?.code === 'reauth_required';
   const confirming = check.isSuccess && !expired;
+  const { verb, consequence } = CHANGES[change];
 
-  const consequence = (
-    <>
-      <p>
-        Anyone your network rules let reach this listener can send data without
-        a token. It goes to the default organisation.
-      </p>
-      <p>To close it again, add an ingest credential for this listener.</p>
-    </>
-  );
+  const warning = consequence.map((line) => <p key={line}>{line}</p>);
 
   const trigger = (disabled: boolean) => (
     <Button
-      aria-label={`Open the ${label} listener`}
+      aria-label={`${verb} the ${label} listener`}
       disabled={disabled}
       onClick={() => setOpen(true)}
     >
-      Open
+      {verb}
     </Button>
   );
 
@@ -95,27 +115,27 @@ export const OpenListener = ({
       action={RbacProtected.rbacActions.org_ingest_credentials_write}
     >
       <RbacProtected.Unrestricted>
-        {canOpen && trigger(false)}
+        {offered && trigger(false)}
         <Modal
-          title={`Open the ${label} listener?`}
+          title={`${verb} the ${label} listener?`}
           open={open}
           destroyOnHidden
           onCancel={close}
           afterClose={() => {
-            if (!opened.current) return;
-            opened.current = false;
+            if (!written.current) return;
+            written.current = false;
             onDone();
           }}
           footer={null}
         >
           {confirming ? (
             <div className="flex flex-col gap-3">
-              {consequence}
+              {warning}
               {apply.error && (
                 <FormNotification type="error" text={apply.error.message} />
               )}
               <div className="flex justify-end gap-2">
-                {/* The password button has gone, and a second Enter must not open. */}
+                {/* The password button has gone, and a second Enter must not write. */}
                 <Button autoFocus onClick={close}>
                   Cancel
                 </Button>
@@ -125,7 +145,7 @@ export const OpenListener = ({
                   loading={apply.isPending}
                   onClick={() => apply.mutate()}
                 >
-                  Open listener
+                  {verb} listener
                 </Button>
               </div>
             </div>
@@ -143,12 +163,12 @@ export const OpenListener = ({
                 check.mutate();
               }}
             >
-              {consequence}
+              {warning}
             </ReauthPanel>
           )}
         </Modal>
       </RbacProtected.Unrestricted>
-      {canOpen && (
+      {offered && (
         <RbacProtected.Restricted tooltip={{ show: true }}>
           {trigger(true)}
         </RbacProtected.Restricted>

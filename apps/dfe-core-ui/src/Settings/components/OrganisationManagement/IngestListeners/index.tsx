@@ -5,14 +5,15 @@ import { SectionCard } from '@/core/components/SectionCard';
 import { ApiError } from '@/core/config/api/client';
 import { useFetchIngestListeners } from '@/Settings/hooks/ingestListeners';
 import {
+  TChangedListener,
   TIngestListener,
   TIngestListenerName,
-  TOpenedListener,
+  TListenerChange,
 } from '@/Settings/hooks/ingestListeners/types';
 import { Tag } from 'antd';
 import { useRef, useState } from 'react';
 import { NotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
-import { OpenListener } from './OpenListener';
+import { ChangeListener } from './ChangeListener';
 
 const LABELS: Record<TIngestListenerName, string> = {
   http: 'HTTP',
@@ -25,9 +26,6 @@ const LABELS: Record<TIngestListenerName, string> = {
 const credentials = (count: number) =>
   `${count} ingest ${count === 1 ? 'credential' : 'credentials'}`;
 
-const CLOSE_AGAIN =
-  'To close it again, add an ingest credential for this listener.';
-
 const ListenerRow = ({
   listener,
   unreadable,
@@ -37,12 +35,26 @@ const ListenerRow = ({
 }) => {
   const { name, token_required, credential_count } = listener;
   const row = useRef<HTMLLIElement>(null);
-  const [opened, setOpened] = useState<TOpenedListener>();
+  const [written, setWritten] = useState<{
+    change: TListenerChange;
+    result: TChangedListener;
+  }>();
   // No credential lists a closed one, so no sender's token gets in.
   const closed = (token_required || unreadable) && credential_count === 0;
   const open = !token_required && !unreadable;
   const canOpen = closed && !unreadable;
-  const behind = open ? opened : undefined;
+  // What this session's write left behind, while the list still agrees with it.
+  const behind =
+    written && written.change === (open ? 'open' : 'close')
+      ? written.result
+      : undefined;
+  // The list keeps a restart the receiver has not taken across a reload.
+  const restarts = [
+    ...new Set([
+      ...(listener.restart_required ?? []),
+      ...(behind?.restart_required ?? []),
+    ]),
+  ];
   const label = LABELS[name];
 
   let state = { text: 'Token required', color: 'green' };
@@ -51,18 +63,29 @@ const ListenerRow = ({
     state = { text: 'Closed', color: 'orange' };
     why = unreadable
       ? 'Closed until the list can be read.'
-      : 'No credential lists it, so every sender is rejected until it is opened.';
+      : 'No credential lists it, so every sender is rejected until it is opened or a credential is added.';
   } else if (open) {
     state = { text: 'Open', color: 'blue' };
-    why = `Accepts senders that send no token. ${CLOSE_AGAIN}`;
-    if (behind?.apps_sync_error) {
-      state = { text: 'Open, apps not updated', color: 'orange' };
-      why = `The receiver may still ask for a token. ${CLOSE_AGAIN}`;
-    } else if (behind?.restart_required?.length) {
-      state = { text: 'Open, restart needed', color: 'orange' };
-      why = `Not in effect until the apps below restart. ${CLOSE_AGAIN}`;
-    }
+    why =
+      'Accepts senders that send no token. Close it before an organisation adds an ingest credential for it.';
   }
+  if (behind?.apps_sync_error) {
+    state = { text: `${state.text}, apps not updated`, color: 'orange' };
+    why = open
+      ? 'The receiver may still ask for a token.'
+      : 'The receiver may still accept senders without a token.';
+  } else if (restarts.length) {
+    state = { text: `${state.text}, restart needed`, color: 'orange' };
+    why = 'Not in effect until the apps below restart.';
+  }
+  const unapplied = {
+    apps_sync_error: behind?.apps_sync_error ?? null,
+    restart_required: restarts,
+  };
+  const changes: [TListenerChange, boolean][] = [
+    ['open', canOpen],
+    ['close', open],
+  ];
 
   return (
     <li
@@ -85,16 +108,20 @@ const ListenerRow = ({
           </span>
         </div>
         <div className="flex shrink-0 gap-2 @md:justify-end">
-          <OpenListener
-            listener={name}
-            label={label}
-            canOpen={canOpen}
-            onOpened={setOpened}
-            onDone={() => row.current?.focus()}
-          />
+          {changes.map(([change, offered]) => (
+            <ChangeListener
+              key={change}
+              change={change}
+              listener={name}
+              label={label}
+              offered={offered}
+              onChanged={(result) => setWritten({ change, result })}
+              onDone={() => row.current?.focus()}
+            />
+          ))}
         </div>
       </div>
-      {behind && <NotApplied done="Opened" write={behind} />}
+      <NotApplied done={open ? 'Opened' : 'Closed'} write={unapplied} />
     </li>
   );
 };
@@ -118,7 +145,7 @@ export const IngestListeners = () => {
   return (
     <SectionCard
       title="Ingest listeners"
-      description="The receiver inputs that can require a token. A closed listener has no credential and rejects senders."
+      description="The receiver inputs that can require a token, shared by every organisation. A closed listener has no credential and rejects senders."
     >
       {!data && error && (
         <GenericErrorCard
