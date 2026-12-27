@@ -1465,13 +1465,14 @@ export interface paths {
         put?: never;
         /**
          * Create Sources From Catalogue
-         * @description Create a source for each catalogue entry, on the intake it arrives by.
+         * @description Create a source for each catalogue entry, on the intake named or on every one it lists.
          *
-         *     Each entry's file is the write body for its default intake, and another intake
-         *     swaps in the match rule that intake derives. A variant the deployed transform's
-         *     contract does not list is refused for that entry, and one whose contract is not
-         *     mounted is allowed. The source records the catalogue entry and the intake that
-         *     was selected, and a later edit leaves both in place.
+         *     The match rule comes from the intake. With none named it takes the records of
+         *     every intake the entry lists, or the entry's fetcher alone where it has one. A
+         *     variant the deployed transform's contract does not list is refused for that
+         *     entry, and one whose contract is not mounted is allowed. The source records the
+         *     catalogue entry and its intake where it has just one, and a later edit leaves
+         *     both in place.
          *
          *     At most 50 entries. A longer or empty selection is refused before anything is
          *     stored, as ``{code, message}``. Entries are stored in the order given. One
@@ -7999,7 +8000,7 @@ export interface components {
             dataset: string;
             /**
              * Datasets
-             * @description Every dataset the source takes, dataset alone unless the entry lists some. A Beats event carries it in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent in _tags.hyperi.dataset or the syslog msgid
+             * @description Every dataset the source takes, dataset alone unless the entry lists some. A Beats event carries it in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent in _tags.hyperi.dataset, the hyperi_dataset OTLP attribute or the syslog msgid
              */
             datasets: string[];
             /**
@@ -8009,10 +8010,10 @@ export interface components {
             intakes: string[];
             /**
              * Default Intake
-             * @description The intake a create takes when it names none: the first of fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos and receiver the entry lists
+             * @description The first of fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event, receiver the entry lists, and the one runnable is about. A create that names no intake takes every one the entry lists, or fetcher alone where it is one
              * @enum {string}
              */
-            default_intake: "beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos";
+            default_intake: "beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event";
             /**
              * Has Schema
              * @description Whether the entry binds a table schema. A fetcher intake without one is refused on create (422), because a fetcher on its own topic needs one
@@ -8090,9 +8091,9 @@ export interface components {
             entry: string;
             /**
              * Intake
-             * @description How this source's data arrives, the entry's default intake when omitted
+             * @description The one way this source's data arrives. Omit it to take every intake the entry lists, or fetcher alone where it is one
              */
-            intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos") | null;
+            intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event") | null;
             /**
              * Name
              * @description Source name, the entry's own name when omitted
@@ -16851,9 +16852,9 @@ export interface components {
             from_catalogue_item?: string | null;
             /**
              * From Catalogue Intake
-             * @description Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent, edge_integration_linux or edge_integration_macos
+             * @description The one intake selected for that catalogue entry, null when the source takes every intake the entry lists. One of beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event
              */
-            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos") | null;
+            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event") | null;
             /**
              * State
              * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table retained)
@@ -17846,9 +17847,9 @@ export interface components {
             from_catalogue_item?: string | null;
             /**
              * From Catalogue Intake
-             * @description Intake selected for that catalogue entry: beats, receiver, fetcher, hyperi_agent, edge_integration_linux or edge_integration_macos
+             * @description The one intake selected for that catalogue entry, null when the source takes every intake the entry lists. One of beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event
              */
-            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos") | null;
+            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event") | null;
             /**
              * Views
              * @description Naming-standard views for this revision (sigma, ecs, cim, ocsf)
@@ -24451,7 +24452,7 @@ export interface operations {
     "sources.catalogue": {
         parameters: {
             query?: {
-                /** @description Only entries that arrive this way (beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos) */
+                /** @description Only entries that arrive this way (fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event, receiver) */
                 intake?: string | null;
                 /** @description Search the entry name, package and data stream */
                 search?: string | null;

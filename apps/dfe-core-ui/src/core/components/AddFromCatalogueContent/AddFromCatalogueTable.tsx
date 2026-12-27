@@ -43,7 +43,6 @@ export const toSelectedEntry = (
 ): AddFromCatalogueFormValues => ({
   entry: row.name,
   name: toSourceName(row.name),
-  intake: row.default_intake,
   transport: 'bus',
   archive: false,
   intakeOptions: row.intakes,

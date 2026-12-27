@@ -18,6 +18,8 @@ interface InlineEditSelectProps extends Omit<SelectProps, 'classNames'> {
     label?: string;
   };
   component?: React.ComponentType<SelectProps>;
+  /** What the cell shows for its value while it isn't being edited. */
+  renderLabel?: (value: SelectProps['value']) => React.ReactNode;
 }
 
 const valueSignature = (v: unknown) =>
@@ -59,6 +61,7 @@ export const InlineEditSelect = ({
   options,
   defaultEditing = false,
   component: Component = Select,
+  renderLabel = transformLabel,
   ...props
 }: InlineEditSelectProps) => {
   const resolved = propValue ?? initialValue;
@@ -170,7 +173,7 @@ export const InlineEditSelect = ({
               classNames?.label,
             )}
           >
-            {transformLabel(resolved)}
+            {renderLabel(resolved)}
           </div>
         </div>
       )}

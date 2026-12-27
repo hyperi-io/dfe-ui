@@ -20,15 +20,23 @@ import type { FormListFieldData } from 'antd/es/form';
 import { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import z from 'zod';
-import { INTAKE_OPTIONS, intakeOptionsFor, isKnownIntake } from './constants';
+import {
+  INTAKE_OPTIONS,
+  intakeLabel,
+  intakeOptionsFor,
+  isKnownIntake,
+  unpickedIntakeLabel,
+} from './constants';
 
 const formSchema = z.object({
   entry: z.string().min(1),
   name: sourceNameValidator,
-  intake: z.custom<TSourceCatalogueIntake>(
-    (value) => typeof value === 'string' && isKnownIntake(value),
-    'Select an intake',
-  ),
+  intake: z
+    .custom<TSourceCatalogueIntake>(
+      (value) => typeof value === 'string' && isKnownIntake(value),
+      'Select an intake',
+    )
+    .optional(),
   transport: z.enum(['bus', 'direct']),
   archive: z.boolean(),
 });
@@ -258,6 +266,7 @@ export const AddFromCatalogueForm = ({
                 const intakeOptions = offered
                   ? intakeOptionsFor(offered)
                   : INTAKE_OPTIONS;
+                const unpicked = unpickedIntakeLabel(offered ?? []);
                 return (
                   <Form.Item
                     {...restField}
@@ -271,6 +280,11 @@ export const AddFromCatalogueForm = ({
                       defaultEditing={fieldEditing(rowIndex, 'intake')}
                       options={intakeOptions}
                       editable={intakeOptions.length > 1}
+                      placeholder={unpicked}
+                      popupMatchSelectWidth={false}
+                      renderLabel={(intake?: string) =>
+                        intake ? intakeLabel(intake) : unpicked
+                      }
                     />
                   </Form.Item>
                 );

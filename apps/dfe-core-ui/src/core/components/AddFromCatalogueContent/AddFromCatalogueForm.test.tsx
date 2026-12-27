@@ -26,25 +26,88 @@ const testWrapper = buildTestWrapper().withTheme().withReactQuery();
 const { wrapper } = testWrapper;
 
 describe('AddFromCatalogueForm', () => {
-  it('shows the catalogue entry and its intake', () => {
+  it.each([
+    { picked: 'beats', offered: ['beats', 'fetcher'], shown: 'Beats' },
+    { offered: ['beats', 'fetcher'], shown: 'Pulled by a fetcher' },
+    { offered: ['receiver'], shown: 'Pushed to the receiver' },
+    { offered: ['beats', 'windows_event'], shown: 'All intakes' },
+    { offered: ['carrier'], shown: 'carrier' },
+    { offered: null, shown: 'All intakes' },
+  ] as const)(
+    'shows $shown for $picked of $offered',
+    ({ offered, shown, ...row }) => {
+      render(
+        <AddFromCatalogueForm
+          initialValues={[
+            {
+              entry: 'okta',
+              name: 'okta-logs',
+              intake: 'picked' in row ? row.picked : undefined,
+              transport: 'bus',
+              intakeOptions: offered && [...offered],
+              archive: false,
+            },
+          ]}
+        />,
+        { wrapper },
+      );
+
+      expect(screen.getByText('okta')).toBeInTheDocument();
+      expect(screen.getByText(shown)).toBeInTheDocument();
+    },
+  );
+
+  it('sends no intake until one is picked, and none once it is cleared', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const row = {
+      entry: 'windows',
+      name: 'windows',
+      transport: 'bus' as const,
+      archive: false,
+    };
     render(
       <AddFromCatalogueForm
         initialValues={[
-          {
-            entry: 'okta',
-            name: 'okta-logs',
-            intake: 'beats',
-            transport: 'bus',
-            intakeOptions: ['beats', 'fetcher'],
-            archive: false,
-          },
+          { ...row, intakeOptions: ['hyperi_agent', 'windows_event'] },
         ]}
+        onFinish={onFinish}
       />,
       { wrapper },
     );
+    const upload = async () => {
+      onFinish.mockClear();
+      await user.click(
+        screen.getByRole('button', { name: 'Upload Catalogues' }),
+      );
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+      // As the request body has it.
+      return JSON.parse(JSON.stringify(onFinish.mock.calls[0][0]));
+    };
+    const cellOf = (text: string) =>
+      within(screen.getByText(text).closest('td') as HTMLElement);
+    const accept = async (cell: ReturnType<typeof cellOf>) => {
+      const buttons = cell.getAllByRole('button');
+      await user.click(buttons[buttons.length - 1]);
+    };
 
-    expect(screen.getByText('okta')).toBeInTheDocument();
-    expect(screen.getByText('beats')).toBeInTheDocument();
+    expect(await upload()).toEqual([row]);
+
+    const cell = cellOf('All intakes');
+    await user.click(cell.getByRole('button'));
+    await user.click(cell.getByRole('combobox'));
+    const label = 'Sent by Fluent Bit, NXLog or OpenTelemetry';
+    const options = await screen.findAllByText(label);
+    await user.click(options[options.length - 1]);
+    await accept(cell);
+    expect(await upload()).toEqual([{ ...row, intake: 'windows_event' }]);
+
+    await user.click(cell.getByRole('button'));
+    const clear = document.querySelector('.ant-select-clear') as HTMLElement;
+    await user.pointer({ keys: '[MouseLeft]', target: clear });
+    await accept(cell);
+    expect(cell.getByText('All intakes')).toBeInTheDocument();
+    expect(await upload()).toEqual([row]);
   });
 
   it('opens an invalid source name for editing and keeps the upload', async () => {
@@ -105,7 +168,7 @@ describe('AddFromCatalogueForm', () => {
         { wrapper },
       );
 
-      const cell = screen.getByText(value).closest('td') as HTMLElement;
+      const cell = screen.getByText(label).closest('td') as HTMLElement;
       await user.click(within(cell).getByRole('button'));
       expect(within(cell).getByText(label)).toBeInTheDocument();
       await user.click(

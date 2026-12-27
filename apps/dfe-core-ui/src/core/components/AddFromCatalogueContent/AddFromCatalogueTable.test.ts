@@ -12,11 +12,10 @@ describe('toSourceName', () => {
 });
 
 describe('toSelectedEntry', () => {
-  it("starts on the engine's default intake, not the first one listed", () => {
-    expect(toSelectedEntry(OKTA_CATALOGUE_ENTRY)).toEqual({
+  it('picks no intake, so the engine takes every one the entry lists', () => {
+    expect(toSelectedEntry(OKTA_CATALOGUE_ENTRY)).toStrictEqual({
       entry: 'okta',
       name: 'okta',
-      intake: 'fetcher',
       transport: 'bus',
       archive: false,
       intakeOptions: ['beats', 'fetcher'],
