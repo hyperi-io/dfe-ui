@@ -41,8 +41,8 @@ const Held = () => null;
 const MappingValueInput = ({
   value,
   ...props
-}: Omit<InputProps, 'value'> & { value?: string | TFieldTarget }) =>
-  typeof value === 'object' ? (
+}: Omit<InputProps, 'value'> & { value?: string | TFieldTarget | null }) =>
+  value && typeof value === 'object' ? (
     <Input
       {...props}
       readOnly
@@ -50,7 +50,7 @@ const MappingValueInput = ({
       value={describeFieldTarget(value)}
     />
   ) : (
-    <Input {...props} placeholder="Enter value" value={value} />
+    <Input {...props} placeholder="Enter value" value={value ?? undefined} />
   );
 
 /** A view's standard picker, locked when the view already carries a standard no new view can pick. */

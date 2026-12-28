@@ -145,7 +145,7 @@ export const sources = {
           return HttpResponse.json({
             ...mockedResponse,
             items,
-            total: items.length,
+            total_size: items.length,
           });
         });
       },
