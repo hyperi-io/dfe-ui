@@ -1799,6 +1799,7 @@ export interface paths {
          *     ``enable`` / ``disable`` / ``dormant`` / ``delete`` apply immediately.
          *     ``deploy`` submits one ``source:deploy`` background task per accepted source
          *     (poll ``GET /operations/{operation}``). Refused names land in ``failed``.
+         *     Each action needs the permission its single call needs.
          *
          *     An action that applies immediately reports the one reconcile it ends with, as
          *     a single-source write does.
@@ -25145,7 +25146,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A backing service refused the deploy: ClickHouse rejected the DDL, or the source rides the bus and the broker did not create its topics (code topics_not_created, naming each topic and the broker's error code) */
+            /** @description A backing service refused the deploy: ClickHouse rejected the DDL, or the source rides the bus and the broker did not create its topics (code topics_not_created, naming each topic and the broker's error code), or ClickHouse did not take the source's access rules (code access_rules_not_applied) */
             502: {
                 headers: {
                     [name: string]: unknown;
