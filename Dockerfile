@@ -7,8 +7,8 @@
 #
 # docs/build-and-deploy.md covers the three stages.
 
-# Trixie by name: the bare node:24-slim tag is still Debian 12. Renovate moves both digests.
-ARG NODE_IMAGE=node:24-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea
+# Trixie by name, so a new Debian release never moves under the build. Renovate moves both digests.
+ARG NODE_IMAGE=node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 ARG BASE_IMAGE=ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # The target arch's official image, the source of the runtime's node binary.
@@ -38,7 +38,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
 
-RUN corepack enable
+# Node 25 and later ship no corepack. Yarn's version comes from the packageManager pin.
+ADD --checksum=sha256:6d6d915f2ff791d251248003ba839842735be525adec278f7058755c51f5ef60 \
+    https://registry.npmjs.org/corepack/-/corepack-0.37.0.tgz /tmp/corepack.tgz
+RUN npm install -g /tmp/corepack.tgz && rm /tmp/corepack.tgz && corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml turbo.json ./
 COPY --from=manifests /out/ ./
@@ -83,7 +86,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Unpinned: the archive removes superseded versions, so a version pin breaks the build.
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates libstdc++6 \
+      ca-certificates libatomic1 libstdc++6 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd -g 1001 nodejs && useradd -u 1001 -g nodejs -m nextjs
 
