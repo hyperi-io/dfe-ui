@@ -65,6 +65,16 @@
               }
             }
           },
+          "503": {
+            "description": "The local admin can't sign in until the deploy repo is cloned; Retry-After gives the seconds to wait",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -4201,7 +4211,7 @@
           "API Keys"
         ],
         "summary": "Create Api Key",
-        "description": "Create a new API key. Returns the full key exactly once.\n\n422 ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.",
+        "description": "Create a new API key. Returns the full key exactly once.\n\n422 ``unknown_group`` when a group is neither a stored group's name nor its provider id, ``unknown_org`` when ``org`` names no registered org, ``org_role_only`` when a key bound to an org other than yours names a group outside that org's admin and viewer roles.",
         "operationId": "auth.api-keys.create",
         "parameters": [
           {
@@ -6256,7 +6266,7 @@
           "Recovery"
         ],
         "summary": "Recover Admin",
-        "description": "End a recovery session, and create or reset a local admin with it.\n\nA new name is created in the admin group. An existing local account holding the\nadmin role takes the new password and is enabled and unblocked. Neither recovery\ncredential, the bootstrap admin, an identity provider's account nor any other\naccount can be named. Every session the recovery credential holds ends before the\nadmin is made, so a second change needs a second sign-in, and the audit trail\nrecords each one (``auth.recovery.admin``). A session that can't be ended makes\nno admin.",
+        "description": "Create or reset a local admin with a recovery session, and end the session.\n\nA new name is created in the admin group. An existing local account holding the\nadmin role takes the new password and is enabled and unblocked. Neither recovery\ncredential, the bootstrap admin, an identity provider's account nor any other\naccount can be named. Everything is checked before anything is written, so a\nrefused name leaves the session as it was.\n\nThe session is bound to the username before the admin is written, so a write that\nfails can be sent again, for that name alone. The session ends once the admin is\nmade. Each admin is audited (``auth.recovery.admin``), and so is whether the end\nreached the deploy repo (``auth.recovery.session_end``). A session that couldn't be ended stays usable for that\nname until it expires. A token session is bound in the deploy repo, a break-glass\none in this replica's account store, so it works while the deploy repo is\nunreachable.",
         "operationId": "auth.recovery.admin",
         "requestBody": {
           "content": {
@@ -6290,7 +6300,7 @@
             }
           },
           "403": {
-            "description": "The caller is not a recovery session (recovery_session_required)",
+            "description": "The caller is not a recovery session (recovery_session_required), or the break-glass account is turned off (breakglass_disabled)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6300,7 +6310,7 @@
             }
           },
           "409": {
-            "description": "The account is a recovery credential (protected_account), signs in through an identity provider (external_account), or is not a local admin (not_a_local_admin)",
+            "description": "The account is a recovery credential (protected_account), signs in through an identity provider (external_account), is not a local admin (not_a_local_admin), has the name in another case (conflict) or belongs to a disabled organisation (org_disabled). Or the session can only finish another name (session_bound)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6310,7 +6320,7 @@
             }
           },
           "422": {
-            "description": "Validation Error",
+            "description": "The body is invalid, or the name ends in -deleted (validation_error)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6320,7 +6330,7 @@
             }
           },
           "503": {
-            "description": "The session couldn't be ended, so no admin was made",
+            "description": "No admin was made: the token session couldn't be bound in the deploy repo, or the admin group can't give the role",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6368,7 +6378,7 @@
           "Recovery"
         ],
         "summary": "Recovery Login",
-        "description": "Burn a recovery token and open a recovery session with it.\n\nThe session is the one break-glass opens: no roles, and only\n``POST /api/v1/auth/recovery/admin`` and sign-out answer it. The token is burnt by\na conditional commit to the deploy repo, so it works once across every replica,\nand every attempt it reads is audited (``auth.recovery_token.login``). A malformed,\nunknown, wrong, used or revoked token is refused alike and counted against the\naddress.",
+        "description": "Open a recovery session with a recovery token.\n\nThe session is the one break-glass opens: no roles, and only\n``POST /api/v1/auth/recovery/admin`` and sign-out answer it. The token is spent\nwhen that route binds an admin to it, so one token makes one admin. Until then it\nsigns in again, and the newer session stops the older. Every attempt it reads is\naudited (``auth.recovery_token.login``). A malformed, unknown, wrong, spent or\nrevoked token is refused alike and counted against the address.",
         "operationId": "auth.recovery.login",
         "requestBody": {
           "content": {
@@ -6412,7 +6422,7 @@
             }
           },
           "503": {
-            "description": "The deploy repo kept changing, so try the token again. Or its auth settings can't be used until fixed, or it refused the engine's push",
+            "description": "The deploy repo kept changing or stopped answering, so send the token again: it isn't spent until it makes an admin. Or its auth settings can't be used until fixed, or it refused the engine's push",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6594,7 +6604,7 @@
             }
           },
           "409": {
-            "description": "Gitops is off, so there is nowhere to keep the hashes",
+            "description": "No deploy repo the engine pushes to, so nowhere to keep the hashes",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6605,6 +6615,16 @@
           },
           "422": {
             "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No tokens were issued: the deploy repo or a settings file can't be used, or the forge didn't open the review. Or the deploy repo stopped answering a push, so it isn't known whether the set was issued: look at issued_at and pending before issuing again",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6653,7 +6673,7 @@
           "Organisations"
         ],
         "summary": "Create Org",
-        "description": "Create a new customer organisation (admin only).\n\nIf the Search integration is enabled, the lifecycle manager handles\nteam creation as part of org provisioning.  Failure is non-fatal.\n\nA hunt already naming the org, such as one whose org was deleted, has the new\norg's tenant ids stored first. A production+team posture routes that hunt\nchange to review, and the ``X-DFE-Review-Required`` header says so.",
+        "description": "Create a new customer organisation (admin only).\n\nIf the Search integration is enabled, the lifecycle manager handles\nteam creation as part of org provisioning.  Failure is non-fatal.\n\nA hunt already naming the org, such as one whose org was deleted, has the new\norg's tenant ids stored first. A production+team posture routes that hunt\nchange to review, and the ``X-DFE-Review-Required`` header says so.\n\nWhatever is still bound to the name is removed first: the admin and viewer groups, the\naccounts and sign-in providers, the API keys bound to it or naming only those groups,\nand the groups come off every other key. The create answers 503, creating nothing, when\nthat cannot be done, and 409 for a name differing only in case from a stored group's.",
         "operationId": "orgs.create",
         "requestBody": {
           "required": true,
@@ -7131,7 +7151,7 @@
           "Organisations"
         ],
         "summary": "Update Org",
-        "description": "Update an organisation (admin only).\n\nThe org's tenant ids are stored afresh in every hunt naming it before the org is\nwritten, which also repairs a hunt holding stale ones. A production+team posture\nroutes that hunt change to review, and the ``X-DFE-Review-Required`` header says\nso. An org's name is its identity, so it cannot be changed here.\n\nA disable first closes the listeners its ingest credentials list, and answers 503,\nchanging nothing, when the closed list cannot record them. A listener another write\nadds after that check is confirmed last, so a 503 or 409 there says the org's hunts\nwere already changed.",
+        "description": "Update an organisation (admin only).\n\nThe org's tenant ids are stored afresh in every hunt naming it before the org is\nwritten, which also repairs a hunt holding stale ones. A production+team posture\nroutes that hunt change to review, and the ``X-DFE-Review-Required`` header says\nso. An org's name is its identity, so it cannot be changed here.\n\nA disable first closes the listeners its ingest credentials list, and answers 503,\nchanging nothing, when the closed list cannot record them. A listener another write\nadds after that check is confirmed last, so a 503 or 409 there says the org's hunts\nwere already changed.\n\nA disable takes the org's tokens off the receiver before it writes the org, and\nanswers 503 with the org still enabled when that fails.",
         "operationId": "orgs.apply",
         "parameters": [
           {
@@ -7244,7 +7264,7 @@
           "Organisations"
         ],
         "summary": "Delete Org",
-        "description": "Delete an organisation (admin only), and the ingest credentials it owns.\n\nEvery hunt naming the org loses its stored tenant ids first and keeps the name,\nso it fails as ``unknown_customers`` and holds its watermark until it is edited,\nrather than reading the rows the org left behind. A production+team posture\nroutes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.\n\nYour org cannot be deleted, nor can an org another org's ingest credential binds\nor a fetched source names: each answers 409. The listeners its ingest credentials\nlist are closed first, and the delete answers 503, changing nothing, when the closed\nlist cannot record them. A listener another write adds after that check is confirmed\nlast, so a 503 there says what was already changed.",
+        "description": "Delete an organisation (admin only), and the ingest credentials it owns.\n\nEvery hunt naming the org loses its stored tenant ids first and keeps the name,\nso it fails as ``unknown_customers`` and holds its watermark until it is edited,\nrather than reading the rows the org left behind. A production+team posture\nroutes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.\n\nAn API key, account or sign-in provider file, or a file of the org's admin or viewer\ngroup, that does not load answers 503, changing nothing.\n\nYour org cannot be deleted, nor can an org another org's ingest credential binds\nor a fetched source names: each answers 409. The listeners its ingest credentials\nlist are closed first, and the delete answers 503, changing nothing, when the closed\nlist cannot record them. A listener another write adds after that check is confirmed\nlast, so a 503 there says what was already changed.\n\nThe org's tokens come off the receiver before anything is deleted, and a delete that\ncannot do that answers 503 with the org kept. Send it again to finish.\n\nIts accounts, sign-in providers and API keys go with it, and its admin and viewer\ngroups, by name and by provider id, come off every other key. A key that named no\nother group is revoked too.\n\nThe org's admin and viewer groups go last. When they cannot be removed the delete\nanswers 500, saying the org is gone and the groups are left.",
         "operationId": "orgs.delete",
         "parameters": [
           {
@@ -7598,7 +7618,7 @@
           "Ingest credentials"
         ],
         "summary": "Apply Ingest Credential",
-        "description": "Create an ingest credential and mint its token, or change what it binds.\n\n``If-None-Match: *`` creates it and answers 201 with the token, once.\n``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its\ntoken, and answers 503, changing nothing, when it drops a listener the closed\nlist cannot record. Once the edit is stored it answers 200, and ``apps_sync_error``\nsays so where the bearer secrets were not rewritten. A credential id is unique across every org, so creating one another org\nholds answers 409 ``credential_id_taken``, as does the engine's own\n``dfe-engine-synthetic-data``. A binding the receiver could not\nhold answers 422 ``invalid_binding`` with a field error for each problem. A write\nanother one got to first answers 412 where its precondition no longer holds, else\n409 ``conflict``, and changes nothing.",
+        "description": "Create an ingest credential and mint its token, or change what it binds.\n\n``If-None-Match: *`` creates it and answers 201 with the token, once.\n``If-Match: <etag>`` updates its orgs, default org and listeners and keeps its\ntoken, and answers 503, changing nothing, when it drops a listener the closed\nlist cannot record or the token cannot be taken off. Once the edit is stored it\nanswers 200, and ``apps_sync_error`` says so where the bearer secrets were not\nrewritten. A credential id is unique across every org, so creating one another org\nholds answers 409 ``credential_id_taken``, as does the engine's own\n``dfe-engine-synthetic-data``. Below system scope, listing a listener that needs no\ntoken yet answers 409 ``listener_open``. A binding the receiver could not\nhold answers 422 ``invalid_binding`` with a field error for each problem. A write\nanother one got to first answers 412 where its precondition no longer holds, else\n409 ``conflict``, and changes nothing.",
         "operationId": "orgs.ingest-credentials.apply",
         "parameters": [
           {
@@ -9772,7 +9792,7 @@
             }
           },
           "502": {
-            "description": "A backing service refused the deploy: ClickHouse rejected the DDL, or the source rides the bus and the broker did not create its topics (code topics_not_created, naming each topic and the broker's error code)",
+            "description": "A backing service refused the deploy: ClickHouse rejected the DDL, or the source rides the bus and the broker did not create its topics (code topics_not_created, naming each topic and the broker's error code), or ClickHouse did not take the source's access rules (code access_rules_not_applied)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10626,7 +10646,7 @@
           "Sources"
         ],
         "summary": "Bulk Action",
-        "description": "Perform a bulk action on multiple sources.\n\n``enable`` / ``disable`` / ``dormant`` / ``delete`` apply immediately.\n``deploy`` submits one ``source:deploy`` background task per accepted source\n(poll ``GET /operations/{operation}``). Refused names land in ``failed``.\n\nAn action that applies immediately reports the one reconcile it ends with, as\na single-source write does.",
+        "description": "Perform a bulk action on multiple sources.\n\n``enable`` / ``disable`` / ``dormant`` / ``delete`` apply immediately.\n``deploy`` submits one ``source:deploy`` background task per accepted source\n(poll ``GET /operations/{operation}``). Refused names land in ``failed``.\nEach action needs the permission its single call needs.\n\nAn action that applies immediately reports the one reconcile it ends with, as\na single-source write does.",
         "operationId": "sources.bulk",
         "requestBody": {
           "content": {
@@ -11868,6 +11888,131 @@
             "skip": true,
             "filter": false
           }
+        }
+      }
+    },
+    "/api/v1/ingest/listeners/{listener}/close": {
+      "post": {
+        "tags": [
+          "Ingest rules"
+        ],
+        "summary": "Close Ingest Listener",
+        "description": "Make a listener take only requests with a token, from every org's senders.\n\nAn org's admin can add an ingest credential to it from then. A sender without a\ntoken gets 401 once the receiver has the change. Closing a closed listener changes\nnothing.",
+        "operationId": "ingest.listeners.close",
+        "parameters": [
+          {
+            "name": "listener",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "http",
+                "grpc",
+                "otlp",
+                "splunk_hec",
+                "prometheus_rw"
+              ],
+              "type": "string",
+              "title": "Listener"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate and report the change without committing it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Validate and report the change without committing it"
+          },
+          {
+            "name": "X-DFE-Reauth",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The grant POST /auth/reauth returned for this change",
+              "default": "",
+              "title": "X-Dfe-Reauth"
+            },
+            "description": "The grant POST /auth/reauth returned for this change"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestListenerWriteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-scalo": {
+          "group": "ingest",
+          "resource": "listeners",
+          "hierarchy": [
+            "ingest",
+            "listeners"
+          ],
+          "verb": "close",
+          "read_only": false,
+          "cli": {
+            "hidden": false,
+            "aliases": [],
+            "positional": []
+          },
+          "action": "org:ingest_credentials:write"
         }
       }
     },
@@ -13888,78 +14033,6 @@
             "positional": []
           },
           "action": "fieldmap:delete"
-        }
-      }
-    },
-    "/api/v1/field-maps/seed": {
-      "post": {
-        "tags": [
-          "Field Maps"
-        ],
-        "summary": "Seed Field Maps",
-        "description": "Seed built-in default field maps. Non-destructive.",
-        "operationId": "field-maps.seed",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/dfe_engine__api__v1__fieldmaps__SeedResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details (RFC 9457)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-scalo": {
-          "group": "field-maps",
-          "resource": "field-maps",
-          "hierarchy": [
-            "field-maps"
-          ],
-          "verb": "seed",
-          "read_only": false,
-          "cli": {
-            "hidden": false,
-            "aliases": [],
-            "positional": []
-          },
-          "action": "fieldmap:write"
         }
       }
     },
@@ -16357,7 +16430,7 @@
           "Alerts"
         ],
         "summary": "Create Destination",
-        "description": "Create an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A URL whose scheme\nApprise has no service for is 422 ``unsupported_url_scheme``, and one naming a\nloopback, link-local or cloud metadata host is 422 ``host_blocked``.",
+        "description": "Create an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A URL whose scheme\nApprise has no service for is 422 ``unsupported_url_scheme``, and one naming a\nloopback, link-local or cloud metadata host is 422 ``host_blocked``. A caller held\nto some orgs is 403 ``org_not_granted`` where a hunt using it reads another.",
         "operationId": "alerts.create-destination",
         "requestBody": {
           "required": true,
@@ -16541,7 +16614,7 @@
           "Alerts"
         ],
         "summary": "Update Destination",
-        "description": "Update an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A changed URL is\nchecked as a create checks it.",
+        "description": "Update an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A changed URL is\nchecked as a create checks it. A caller held to some orgs is 403 ``org_not_granted``\nwhere a hunt using it reads another.",
         "operationId": "alerts.destinations.apply",
         "parameters": [
           {
@@ -16643,7 +16716,7 @@
           "Alerts"
         ],
         "summary": "Delete Destination",
-        "description": "Delete an alert destination.",
+        "description": "Delete an alert destination, and take it out of every hunt that names it.\n\nThe hunts change in one commit, then the destination goes. In production+team\nthat commit waits on a review branch (``X-DFE-Review-Required``) while the\ndestination goes at once. A caller held to some orgs is 403 ``org_not_granted``\nwhere a hunt using it reads another.",
         "operationId": "alerts.destinations.delete",
         "parameters": [
           {
@@ -18308,7 +18381,7 @@
           "hunts"
         ],
         "summary": "List Hunts",
-        "description": "List persisted hunt configurations, each with its run state, paginated.\n\nRun state comes from ONE ClickHouse read across every listed hunt: the watermark\n(last run), the lease (running now), hunt_state (too aggressive) and hunt_run\n(rows the last run wrote). Next due is derived, not stored. A hunt naming a rule\nwith no stored rule file carries ``missing_rules`` and an ``error``.",
+        "description": "List persisted hunt configurations, each with its run state, paginated.\n\nRun state comes from ONE ClickHouse read across every listed hunt: the watermark\n(last run), the lease (running now), hunt_state (too aggressive) and hunt_run\n(rows the last run wrote, and the ``error`` of a newest fire that failed). Next due is\nderived, not stored. A hunt naming a rule with no stored rule file carries\n``missing_rules`` and an ``error``.",
         "operationId": "hunts.list",
         "parameters": [
           {
@@ -18763,7 +18836,7 @@
           "hunts"
         ],
         "summary": "Get Hunt",
-        "description": "Get full hunt configuration by file name, with the runner's stop on it if any.\n\nEach rule item carries the stored rule's description. A hunt naming a rule with\nno stored rule file carries ``missing_rules`` and an ``error``, and that item's\ndescription is absent.",
+        "description": "Get full hunt configuration by file name, with the runner's stop on it if any.\n\nEach rule item carries the stored rule's description. A hunt naming a rule with\nno stored rule file carries ``missing_rules`` and an ``error``, and that item's\ndescription is absent. Any other ``error`` is why the hunt's newest fire failed.",
         "operationId": "hunts.get",
         "parameters": [
           {
@@ -25964,652 +26037,6 @@
         }
       }
     },
-    "/api/v1/sigma/views": {
-      "get": {
-        "tags": [
-          "sigma"
-        ],
-        "summary": "List Sigma View Definitions",
-        "description": "List the sources that have a stored Sigma view definition, paginated.",
-        "operationId": "sigma.views.list",
-        "parameters": [
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Items per page: 0 means 50, above 1000 is cut to it",
-              "default": 0,
-              "title": "Page Size"
-            },
-            "description": "Items per page: 0 means 50, above 1000 is cut to it"
-          },
-          {
-            "name": "page_token",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The next_page_token of the previous page",
-              "title": "Page Token"
-            },
-            "description": "The next_page_token of the previous page"
-          },
-          {
-            "name": "skip",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Items to skip, after page_token",
-              "default": 0,
-              "title": "Skip"
-            },
-            "description": "Items to skip, after page_token"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Page_SigmaViewSummary_"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details (RFC 9457)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-scalo": {
-          "group": "sigma",
-          "resource": "views",
-          "hierarchy": [
-            "sigma",
-            "views"
-          ],
-          "verb": "list",
-          "read_only": true,
-          "cli": {
-            "hidden": false,
-            "aliases": [],
-            "positional": []
-          },
-          "action": "sigma:read",
-          "list": {
-            "page_size": {
-              "default": 50,
-              "max": 1000,
-              "over_max": "capped"
-            },
-            "skip": true,
-            "filter": false
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "sigma"
-        ],
-        "summary": "Generate All Sigma Views",
-        "description": "Generate Sigma view DDL for all sources (stored definitions win over field maps).\n\nDefaults to the data database, since that is where a propagated hunt reads\nthe view from (``{source}_sigma``). An explicit ``database`` still overrides it.",
-        "operationId": "sigma.views.create",
-        "parameters": [
-          {
-            "name": "database",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Target database; defaults to the data database",
-              "title": "Database"
-            },
-            "description": "Target database; defaults to the data database"
-          },
-          {
-            "name": "enabled_only",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "description": "Only generate for enabled sources",
-              "default": true,
-              "title": "Enabled Only"
-            },
-            "description": "Only generate for enabled sources"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SigmaViewResult"
-                  },
-                  "title": "Response Sigma.Views.Create"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details (RFC 9457)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-scalo": {
-          "group": "sigma",
-          "resource": "views",
-          "hierarchy": [
-            "sigma",
-            "views"
-          ],
-          "verb": "create",
-          "read_only": false,
-          "cli": {
-            "hidden": false,
-            "aliases": [],
-            "positional": []
-          },
-          "action": "sigma:write"
-        }
-      }
-    },
-    "/api/v1/sigma/views/{source_name}": {
-      "get": {
-        "tags": [
-          "sigma"
-        ],
-        "summary": "Get Sigma View Definition",
-        "description": "Get a source's stored Sigma view definition.",
-        "operationId": "sigma.views.get",
-        "parameters": [
-          {
-            "name": "source_name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Source Name"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SigmaViewDefinition"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details (RFC 9457)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-scalo": {
-          "group": "sigma",
-          "resource": "views",
-          "hierarchy": [
-            "sigma",
-            "views"
-          ],
-          "verb": "get",
-          "read_only": true,
-          "cli": {
-            "hidden": false,
-            "aliases": [],
-            "positional": []
-          },
-          "action": "sigma:read"
-        }
-      },
-      "put": {
-        "tags": [
-          "sigma"
-        ],
-        "summary": "Put Sigma View Definition",
-        "description": "Create or replace a source's Sigma view definition.",
-        "operationId": "sigma.views.apply",
-        "parameters": [
-          {
-            "name": "source_name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Source Name"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SigmaViewWriteRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SigmaViewDefinition"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details (RFC 9457)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-scalo": {
-          "group": "sigma",
-          "resource": "views",
-          "hierarchy": [
-            "sigma",
-            "views"
-          ],
-          "verb": "apply",
-          "read_only": false,
-          "cli": {
-            "hidden": false,
-            "aliases": [],
-            "positional": []
-          },
-          "action": "sigma:write"
-        }
-      },
-      "delete": {
-        "tags": [
-          "sigma"
-        ],
-        "summary": "Delete Sigma View Definition",
-        "description": "Delete a source's Sigma view definition.",
-        "operationId": "sigma.views.delete",
-        "parameters": [
-          {
-            "name": "source_name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Source Name"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details (RFC 9457)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-scalo": {
-          "group": "sigma",
-          "resource": "views",
-          "hierarchy": [
-            "sigma",
-            "views"
-          ],
-          "verb": "delete",
-          "read_only": false,
-          "cli": {
-            "hidden": false,
-            "aliases": [],
-            "positional": []
-          },
-          "action": "sigma:write"
-        }
-      },
-      "post": {
-        "tags": [
-          "sigma"
-        ],
-        "summary": "Generate Sigma View",
-        "description": "Generate (preview) Sigma view DDL for a source.\n\nA stored view definition drives generation - including its JSON-derived\ncolumns - when one exists. Otherwise falls back to the static field maps via\nthe source mapper, keeping only the mappings whose column the source's table\ncarries. Returns the DDL string. Does NOT execute it against ClickHouse.\n\nDefaults to the data database, since that is where a propagated hunt reads\nthe view from (``{source}_sigma``). An explicit ``database`` still overrides it.",
-        "operationId": "sigma.views.post",
-        "parameters": [
-          {
-            "name": "source_name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Source Name"
-            }
-          },
-          {
-            "name": "database",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Target database; defaults to the data database",
-              "title": "Database"
-            },
-            "description": "Target database; defaults to the data database"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SigmaViewResult"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details (RFC 9457)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "x-scalo": {
-          "group": "sigma",
-          "resource": "views",
-          "hierarchy": [
-            "sigma",
-            "views"
-          ],
-          "verb": "post",
-          "read_only": false,
-          "cli": {
-            "hidden": false,
-            "aliases": [],
-            "positional": []
-          },
-          "action": "sigma:write"
-        }
-      }
-    },
     "/api/v1/sigma/logsource": {
       "get": {
         "tags": [
@@ -28536,7 +27963,7 @@
           "sigma"
         ],
         "summary": "Propagate",
-        "description": "Generate sigma-bound DFE rules + hunts from the current selection.\n\nFor each SELECTED sigma rule, converts its detection to a ClickHouse WHERE over\nthe matching source's ``{source}_sigma`` view and stores a DFE rule (with a\n``sigma_rule_id`` back-reference), then binds it into a per-source hunt. Drifted\nor hand-edited bindings are reported ``skipped_drifted`` unless ``force``.\nSubmitted to the task manager. Blocks up to ``wait`` seconds for inline\ncompletion, else returns ``pending`` - poll via GET /sigma/propagations/{id}.\n\nA production+team run commits each generated rule and hunt to its own review\nbranch rather than the branch the hunt runner syncs. The report carries every\nbranch and PR, and ``X-DFE-Review-Required`` says so on a run that completed\ninline. 422 ``unknown_org`` when ``hunt_customers`` names no registered org, and\n403 ``org_not_granted`` when it names one the caller may not read.",
+        "description": "Generate sigma-bound DFE rules + hunts from the current selection.\n\nFor each SELECTED sigma rule, converts its detection to a ClickHouse WHERE over\nthe matching source's table and stores a DFE rule (with a\n``sigma_rule_id`` back-reference), then binds it into a per-source hunt. Drifted\nor hand-edited bindings are reported ``skipped_drifted`` unless ``force``.\nSubmitted to the task manager. Blocks up to ``wait`` seconds for inline\ncompletion, else returns ``pending`` - poll via GET /sigma/propagations/{id}.\n\nA production+team run commits each generated rule and hunt to its own review\nbranch rather than the branch the hunt runner syncs. The report carries every\nbranch and PR, and ``X-DFE-Review-Required`` says so on a run that completed\ninline. 422 ``invalid_target`` when the runner can't write to ``hunt_target_table``, or\nto a results table of a stored hunt the run binds rules into.\n422 ``unknown_org`` when ``hunt_customers`` names no registered org, and 403\n``org_not_granted`` when it names one the caller may not read.",
         "operationId": "sigma.propagate",
         "parameters": [
           {
@@ -36181,7 +35608,7 @@
           "Governed Ops: Actions"
         ],
         "summary": "Invoke Action",
-        "description": "Invoke a defined action - gated on the action's OWN required_action.\n\n``body.params`` supplies values for the action's declared params (422 on a\nconstraint violation. Omitted params take their defaults). A hunt or rule\ndocument the action would leave invalid is 422 ``invalid_document``, with the\nhunts API's own message. A change to the infra overlay meets the backing-services\nguards on what the action leaves, dry run included, whatever the caller holds:\n409 ``managed_by_provider`` for a read-only value of a service DFE does not run,\nthen 400 ``scale_down_refused`` where it lowers or un-declares a node or broker\ncount.\n``diff`` holds the changes to what the caller may read, and ``not_shown`` names the\nrest. A refusal there gives no reason.\nDirect commit in dev/solo. A production+team invoke is routed to a review PR (or\n409 ``review_required`` when no forge is configured).",
+        "description": "Invoke a defined action - gated on the action's OWN required_action.\n\n``body.params`` supplies values for the action's declared params (422 on a\nconstraint violation. Omitted params take their defaults). A hunt or rule\ndocument the action would leave invalid is 422 ``invalid_document``, with the\nhunts API's own message. A change to the infra overlay meets the backing-services\nguards on what the action leaves, dry run included, whatever the caller holds:\n409 ``managed_by_provider`` for a read-only value of a service DFE does not run,\nthen 400 ``scale_down_refused`` where it lowers or un-declares a node or broker\ncount.\nA hunt moved to a results table the runner can't write to is 422 ``invalid_target``.\n``diff`` holds the changes to what the caller may read, and ``not_shown`` names the\nrest. A refusal there gives no reason that depends on what is stored, and is 403\n``action_forbidden`` where its own code would give one.\nDirect commit in dev/solo. A production+team invoke is routed to a review PR (or\n409 ``review_required`` when no forge is configured).",
         "operationId": "governance.actions.invoke",
         "parameters": [
           {
@@ -36303,7 +35730,7 @@
           "Governed Ops: Actions"
         ],
         "summary": "Validate Action",
-        "description": "Dry-check an action definition: every violation + the would-be diff.\n\nNothing is committed - this is the authoring hand-hold, run before the\ndefine endpoint so a wizard can show the full diff and every problem in\none round trip. That includes each class the caller lacks write on, and each change invoke would refuse under the\ninfra overlay guards (``managed_by_provider``, ``scale_down_refused``), on\nevery enum map branch, reported by its message. ``diff`` holds the changes to what\nthe caller may read, and ``not_shown`` names the rest.",
+        "description": "Dry-check an action definition: every violation + the would-be diff.\n\nNothing is committed - this is the authoring hand-hold, run before the\ndefine endpoint so a wizard can show the full diff and every problem in\none round trip. That includes each class the caller lacks write on, and each change invoke would refuse under the\ninfra overlay guards (``managed_by_provider``, ``scale_down_refused``) or for a\nhunt's results table (``invalid_target``), on every enum map branch, reported by its\nmessage. ``diff`` holds the changes to what the caller may read, and ``not_shown``\nnames the rest.",
         "operationId": "governance.admin.actions.validate",
         "requestBody": {
           "content": {
@@ -41368,6 +40795,14 @@
             "title": "Severity",
             "default": "medium"
           },
+          "missing_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Fields",
+            "description": "Fields the rule tests that the source doesn't have"
+          },
           "hunts": {
             "items": {
               "type": "string"
@@ -45076,7 +44511,7 @@
           "standard": {
             "type": "string",
             "title": "Standard",
-            "description": "Standard identifier (sigma, ecs, cim)"
+            "description": "Standard identifier (sigma, ecs, cim, ...)"
           },
           "source": {
             "anyOf": [
@@ -45128,11 +44563,42 @@
           },
           "mappings": {
             "additionalProperties": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/FieldTarget"
+                }
+              ]
             },
             "type": "object",
             "title": "Mappings",
-            "description": "standard_field -> dfe_column_name"
+            "description": "standard_field -> column name, or {column, json_path, type}"
+          },
+          "sigma": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Renames"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Values"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LogSources"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Sigma",
+            "description": "Sigma product ('*' for the rest) -> the steps that rename a rule's fields to this standard's, each a mapping an installed pySigma package holds or the renames, the values its events hold and the events each of its log sources means"
           }
         },
         "type": "object",
@@ -45140,7 +44606,7 @@
           "standard"
         ],
         "title": "FieldMap",
-        "description": "A mapping from a detection/analytics standard's fields to DFE columns.\n\nTwo-tier resolution: a default map applies to all sources for a\nstandard, and source-specific maps override individual entries.\n\nAttributes:\n    standard: Standard identifier (e.g. \"sigma\", \"ecs\", \"cim\").\n    source: Source name this map applies to, or None for default map.\n    version: Standard version (e.g. \"8.11\" for ECS). Informational.\n    description: Human-readable description.\n    inherits: Reference to base map (e.g. \"_default\"). Declarative\n        -- the resolver does not auto-fetch, caller is responsible.\n    mappings: Dict of standard_field -> dfe_column_name."
+        "description": "A mapping from a detection/analytics standard's fields to DFE columns.\n\nTwo-tier resolution: a default map applies to all sources for a\nstandard, and source-specific maps override individual entries.\n\nAttributes:\n    standard: Standard identifier (e.g. \"sigma\", \"ecs\", \"cim\").\n    source: Source name this map applies to, or None for default map.\n    version: Standard version (e.g. \"8.11\" for ECS). Informational.\n    description: Human-readable description.\n    inherits: Reference to base map (e.g. \"_default\"). Declarative\n        -- the resolver does not auto-fetch, caller is responsible.\n    mappings: Dict of standard_field -> column name, or a FieldTarget.\n    sigma: How a Sigma rule's fields are renamed to this standard's, and which events\n        each log source means, by the rule's product. Only the default map of a\n        standard is read for it."
       },
       "FieldMapSummary": {
         "properties": {
@@ -45206,17 +44672,34 @@
             "title": "Sigma Field"
           },
           "column_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Column Name"
+          },
+          "json_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Json Path"
           }
         },
         "type": "object",
         "required": [
-          "sigma_field",
-          "column_name"
+          "sigma_field"
         ],
         "title": "FieldMapping",
-        "description": "A single Sigma field -> column mapping."
+        "description": "Where one Sigma field is read from: a column, a path inside _json, or both."
       },
       "FieldMapsListOrderBy": {
         "type": "string",
@@ -45265,6 +44748,51 @@
         ],
         "title": "FieldNotApplied",
         "description": "A pinned value the deployed table did not take."
+      },
+      "FieldTarget": {
+        "properties": {
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column",
+            "description": "A column on the source's table"
+          },
+          "json_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Json Path",
+            "description": "A dotted path inside _json (e.g. 'EventID', 'process.command_line'), or one item of a list of text, counted from 0 ('process.args[1]')"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "ClickHouse type the value is read as"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FieldTarget",
+        "description": "What a standard field reads, where a column name alone can't say it.\n\nA view takes ``column`` when its table has it, else the ``json_path`` inside\n``_json``, else leaves the field out."
       },
       "FileDetail": {
         "properties": {
@@ -46399,7 +45927,7 @@
           "error": {
             "type": "string",
             "title": "Error",
-            "description": "Why the runner cannot fire the hunt; empty when nothing stops it",
+            "description": "Why the runner cannot fire the hunt, or why its newest fire failed. Empty otherwise",
             "default": ""
           }
         },
@@ -46856,7 +46384,7 @@
           "error": {
             "type": "string",
             "title": "Error",
-            "description": "Why the runner cannot fire the hunt; empty when nothing stops it",
+            "description": "Why the runner cannot fire the hunt, or why its newest fire failed. Empty otherwise",
             "default": ""
           }
         },
@@ -47482,6 +47010,14 @@
             "title": "Credential Count",
             "description": "Accepted ingest credentials that list it, the engine's own not counted"
           },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/ListenerCredential"
+            },
+            "type": "array",
+            "title": "Credentials",
+            "description": "Those in orgs the caller reads, so it can be shorter than credential_count"
+          },
           "closed_reason": {
             "anyOf": [
               {
@@ -47493,6 +47029,38 @@
             ],
             "title": "Closed Reason",
             "description": "Why every listener reads as closed, when the closed list cannot be read"
+          },
+          "receiver_in_step": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiver In Step",
+            "description": "True only where the receiver's config holds the auth block, mode and secret source, that token_required calls for: in the deploy repo as this engine last had it, and on Compose in the rendered file too. False otherwise, and where that cannot be compared. Sending the same change again writes it. Null on a dry run"
+          },
+          "restart_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restart Command",
+            "description": "The command an operator runs to restart the receiver here. None where the platform restarts it itself"
+          },
+          "restart_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restart Required",
+            "description": "One command per app still to restart before this listener behaves as token_required says. Set until the app reports a start since the change. Empty where a chart restarts it"
           }
         },
         "type": "object",
@@ -47528,6 +47096,14 @@
             "title": "Credential Count",
             "description": "Accepted ingest credentials that list it, the engine's own not counted"
           },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/ListenerCredential"
+            },
+            "type": "array",
+            "title": "Credentials",
+            "description": "Those in orgs the caller reads, so it can be shorter than credential_count"
+          },
           "closed_reason": {
             "anyOf": [
               {
@@ -47539,6 +47115,38 @@
             ],
             "title": "Closed Reason",
             "description": "Why every listener reads as closed, when the closed list cannot be read"
+          },
+          "receiver_in_step": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiver In Step",
+            "description": "True only where the receiver's config holds the auth block, mode and secret source, that token_required calls for: in the deploy repo as this engine last had it, and on Compose in the rendered file too. False otherwise, and where that cannot be compared. Sending the same change again writes it. Null on a dry run"
+          },
+          "restart_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restart Command",
+            "description": "The command an operator runs to restart the receiver here. None where the platform restarts it itself"
+          },
+          "restart_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Restart Required",
+            "description": "One command per app that cannot take the change in place"
           },
           "dry_run": {
             "type": "boolean",
@@ -47564,14 +47172,6 @@
             ],
             "title": "Apps Sync Error",
             "description": "Why the app overlays were not brought into step, if not"
-          },
-          "restart_required": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Restart Required",
-            "description": "One command per app that cannot take the change in place"
           }
         },
         "type": "object",
@@ -48354,6 +47954,43 @@
         "title": "LinkedIdentityResponse",
         "description": "An IdP sign-in linked to an account, which reaches it without a password."
       },
+      "ListenerCredential": {
+        "properties": {
+          "org": {
+            "type": "string",
+            "title": "Org",
+            "description": "The org that owns it"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The credential id"
+          },
+          "listeners": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "http",
+                "grpc",
+                "otlp",
+                "splunk_hec",
+                "prometheus_rw"
+              ]
+            },
+            "type": "array",
+            "title": "Listeners",
+            "description": "Every listener it covers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "org",
+          "name",
+          "listeners"
+        ],
+        "title": "ListenerCredential",
+        "description": "An accepted ingest credential that covers a listener."
+      },
       "LogEntryModel": {
         "properties": {
           "sha": {
@@ -48484,6 +48121,129 @@
         ],
         "title": "LogResponse",
         "description": "A page of the audit log, with the cursor for the next page."
+      },
+      "LogSource": {
+        "anyOf": [
+          {
+            "properties": {
+              "category": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "category"
+            ]
+          },
+          {
+            "properties": {
+              "service": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "service"
+            ]
+          }
+        ],
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Sigma logsource category"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service",
+            "description": "Sigma logsource service"
+          },
+          "where": {
+            "items": {
+              "patternProperties": {
+                "\\S": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
+                      },
+                      "type": "array",
+                      "minItems": 1
+                    }
+                  ]
+                }
+              },
+              "propertyNames": {
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              "type": "object",
+              "minProperties": 1
+            },
+            "type": "array",
+            "title": "Where",
+            "description": "Alternatives, each field -> a value or a list of values, in the naming standard's field names. Empty means every event"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "where"
+        ],
+        "title": "LogSource",
+        "description": "Which of a source's events one Sigma log source means.\n\n``where`` lists alternatives, each a map of field to one value or a list of them. An\nevent matches when every field of any one alternative does. No alternative at all\nmeans every event."
+      },
+      "LogSources": {
+        "properties": {
+          "log_sources": {
+            "items": {
+              "$ref": "#/components/schemas/LogSource"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Log Sources"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "log_sources"
+        ],
+        "title": "LogSources",
+        "description": "Which of a source's events each Sigma log source means, in the standard's names."
       },
       "LoginConfigCheck": {
         "properties": {
@@ -51536,44 +51296,6 @@
         ],
         "title": "Page[ServiceInfo]"
       },
-      "Page_SigmaViewSummary_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SigmaViewSummary"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "next_page_token": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Page Token"
-          },
-          "total_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Total Size"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "title": "Page[SigmaViewSummary]"
-      },
       "Page_SourceDefaultDrift_": {
         "properties": {
           "items": {
@@ -52564,10 +52286,12 @@
           },
           "skipped_no_source": {
             "items": {
-              "type": "string"
+              "additionalProperties": true,
+              "type": "object"
             },
             "type": "array",
-            "title": "Skipped No Source"
+            "title": "Skipped No Source",
+            "description": "Selected rules no source takes, with their log source"
           },
           "failed": {
             "items": {
@@ -52591,7 +52315,7 @@
             },
             "type": "array",
             "title": "Stale Bindings",
-            "description": "Bindings left behind by a deselect (still firing until deleted)"
+            "description": "Bindings the run didn't bind, each with why (still firing until deleted)"
           },
           "warnings": {
             "items": {
@@ -53692,6 +53416,71 @@
         ],
         "title": "RelinkResult",
         "description": "The write result, with the links it moved."
+      },
+      "Renames": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Only rules of this Sigma category"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service",
+            "description": "Only rules of this Sigma service"
+          },
+          "fields": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/_Name"
+                },
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/_Name"
+                  },
+                  "type": "array",
+                  "minItems": 1
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/_Name"
+            },
+            "type": "object",
+            "title": "Fields",
+            "description": "Sigma field -> the standard's field, or several"
+          },
+          "prefixes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/_Name"
+            },
+            "type": "object",
+            "title": "Prefixes",
+            "description": "Start of a field's name -> what replaces it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Renames",
+        "description": "Sigma field names and the standard's, for the rules of one log source.\n\nA field with several names is tested under each of them. Whole names are renamed\nbefore the starts of names."
       },
       "ResetPasswordRequest": {
         "properties": {
@@ -57109,6 +56898,14 @@
             "type": "array",
             "title": "Validation Errors"
           },
+          "views_skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Views Skipped",
+            "description": "Standards whose view was not created because a table holds its name"
+          },
           "statements_applied": {
             "type": "integer",
             "title": "Statements Applied",
@@ -58203,176 +58000,6 @@
         ],
         "title": "SetupStep",
         "description": "One step of the first-run wizard."
-      },
-      "SigmaViewColumn": {
-        "properties": {
-          "sigma_field": {
-            "type": "string",
-            "title": "Sigma Field",
-            "description": "Standard Sigma field name (the view alias)"
-          },
-          "source_column": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Column",
-            "description": "A real column on the source table"
-          },
-          "json_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Json Path",
-            "description": "A dotted path inside _json (e.g. 'EventID', 'process.command_line')"
-          },
-          "type": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 10000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Type",
-            "description": "Optional ClickHouse type for the value (e.g. 'String', 'UInt32')"
-          }
-        },
-        "type": "object",
-        "required": [
-          "sigma_field"
-        ],
-        "title": "SigmaViewColumn",
-        "description": "One column exposed by a Sigma source-view.\n\nA column maps a standard ``sigma_field`` (the alias the view exposes) to EITHER\na real table column (``source_column``) OR a dotted path inside the source's\n``_json`` column (``json_path``) - exactly one of the two. ``type`` is an\noptional ClickHouse type for the value, read as RemapColumn reads it. This is the\nSigma-named shape of :class:`~dfe_engine.fieldmap.remap_view.RemapColumn`."
-      },
-      "SigmaViewDefinition": {
-        "properties": {
-          "source_name": {
-            "type": "string",
-            "title": "Source Name",
-            "description": "The _source label the view is for (the store key)"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description",
-            "description": "Human-readable description",
-            "default": ""
-          },
-          "columns": {
-            "items": {
-              "$ref": "#/components/schemas/SigmaViewColumn"
-            },
-            "type": "array",
-            "title": "Columns",
-            "description": "Sigma-aligned column mappings"
-          },
-          "include_source_columns": {
-            "type": "boolean",
-            "title": "Include Source Columns",
-            "description": "Also SELECT * (keep the base table columns in the view)",
-            "default": true
-          }
-        },
-        "type": "object",
-        "required": [
-          "source_name"
-        ],
-        "title": "SigmaViewDefinition",
-        "description": "A CRUD-managed Sigma view definition for one source.\n\nKeyed (in the store) by ``source_name``. The generated view targets table\n``source_name`` and is named ``{source_name}_sigma``. ``include_source_columns``\nappends ``SELECT *`` so the base table columns remain visible alongside the\nSigma-aligned aliases (the legacy view's behaviour)."
-      },
-      "SigmaViewResult": {
-        "properties": {
-          "source_name": {
-            "type": "string",
-            "title": "Source Name"
-          },
-          "ddl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ddl",
-            "description": "DDL for the view, or null if no mappings"
-          }
-        },
-        "type": "object",
-        "required": [
-          "source_name",
-          "ddl"
-        ],
-        "title": "SigmaViewResult",
-        "description": "Generated Sigma view DDL for a source."
-      },
-      "SigmaViewSummary": {
-        "properties": {
-          "source_name": {
-            "type": "string",
-            "title": "Source Name"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description",
-            "default": ""
-          },
-          "column_count": {
-            "type": "integer",
-            "title": "Column Count",
-            "default": 0
-          },
-          "json_derived_count": {
-            "type": "integer",
-            "title": "Json Derived Count",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [
-          "source_name"
-        ],
-        "title": "SigmaViewSummary",
-        "description": "A row in the stored-view-definition list."
-      },
-      "SigmaViewWriteRequest": {
-        "properties": {
-          "description": {
-            "type": "string",
-            "title": "Description",
-            "description": "Human-readable description",
-            "default": ""
-          },
-          "columns": {
-            "items": {
-              "$ref": "#/components/schemas/SigmaViewColumn"
-            },
-            "type": "array",
-            "title": "Columns",
-            "description": "Sigma-aligned column mappings"
-          },
-          "include_source_columns": {
-            "type": "boolean",
-            "title": "Include Source Columns",
-            "description": "Also SELECT * (keep the base table columns in the view)",
-            "default": true
-          }
-        },
-        "type": "object",
-        "title": "SigmaViewWriteRequest",
-        "description": "Create/replace body for a source's Sigma view definition (source_name is the path).\n\nEach column maps a Sigma field to a real source column OR a path inside the\nsource's ``_json`` payload (a JSON-derived column). The ``SigmaViewColumn``\nvalidator enforces exactly one per column."
       },
       "SourceBundle-Input": {
         "properties": {
@@ -60667,9 +60294,16 @@
       "SourceView": {
         "properties": {
           "standard": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Standard",
-            "description": "Naming standard (sigma, ecs, cim, ocsf)"
+            "description": "Naming standard: one the field-map registry holds a map for. Unset follows the deployment's fieldmap.default_standard"
           },
           "field_map": {
             "anyOf": [
@@ -60685,11 +60319,24 @@
           },
           "custom_mappings": {
             "additionalProperties": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/FieldTarget"
+                }
+              ]
             },
             "type": "object",
             "title": "Custom Mappings",
-            "description": "Inline per-source field overrides (standard_field: column_name); wins over the registry field_map"
+            "description": "Inline per-source field overrides, each a column name or a field target; wins over the registry field_map"
+          },
+          "include_source_columns": {
+            "type": "boolean",
+            "title": "Include Source Columns",
+            "description": "Also SELECT * (keep the table's own columns in the view)",
+            "default": true
           },
           "taxonomy": {
             "anyOf": [
@@ -60713,7 +60360,7 @@
               }
             ],
             "title": "Category",
-            "description": "Sigma logsource category this source serves (None = any)"
+            "description": "Sigma logsource category this source serves (None = any). A source declaring one holds that category's events alone"
           },
           "service": {
             "anyOf": [
@@ -60725,13 +60372,30 @@
               }
             ],
             "title": "Service",
-            "description": "Sigma logsource service this source serves (None = any)"
+            "description": "Sigma logsource service this source serves (None = any). A source declaring one holds that service's events alone"
+          },
+          "log_sources": {
+            "items": {
+              "$ref": "#/components/schemas/LogSource"
+            },
+            "type": "array",
+            "title": "Log Sources",
+            "description": "Which events each Sigma log source means here, added to the naming standard's entries or replacing them (sigma views only)"
+          },
+          "rule_standard": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Standard",
+            "description": "Naming standard this source's fields follow, which a Sigma rule's fields are renamed to (sigma views only). Unset follows the deployment's fieldmap.default_standard"
           }
         },
         "type": "object",
-        "required": [
-          "standard"
-        ],
         "title": "SourceView",
         "description": "A naming-standard view this source exposes (sigma, ecs, cim, ocsf).\n\nCollapses the former ``mapping_standards`` + ``sigma`` + ``field_mappings``\ntrio into one generic entry per standard. Inline ``custom_mappings`` WIN\nover the registry ``field_map`` when both are present."
       },
@@ -63116,6 +62780,71 @@
         "title": "ValidationResult",
         "description": "Whether a service config is valid, and its errors."
       },
+      "Values": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "Only rules of this Sigma category"
+          },
+          "service": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service",
+            "description": "Only rules of this Sigma service"
+          },
+          "values": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/_Name"
+              },
+              "propertyNames": {
+                "$ref": "#/components/schemas/_Name"
+              },
+              "type": "object",
+              "minProperties": 1
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/_Name"
+            },
+            "type": "object",
+            "title": "Values",
+            "description": "Sigma field -> the value a rule writes -> the events' value"
+          },
+          "refused": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/_Name"
+            },
+            "type": "object",
+            "title": "Refused",
+            "description": "Sigma field -> texts its values never hold. An empty text is every value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Values",
+        "description": "Where the standard's events hold other values than a Sigma rule writes.\n\nA rule is rejected when it tests a field of ``values`` for a value not listed, or a\nfield of ``refused`` for a value holding one of its texts. Both ignore case, and\napply before any field is renamed."
+      },
       "ValuesResponse": {
         "properties": {
           "values": {
@@ -63905,6 +63634,11 @@
         "title": "YourOrganisationUpdate",
         "description": "The registered org to name as yours."
       },
+      "_Name": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
       "dfe_engine__api__v1__account_groups__AttributesRequest": {
         "properties": {
           "attributes": {
@@ -64004,20 +63738,6 @@
         ],
         "title": "WriteResult",
         "description": "The outcome of a write: its commit, review routing, validation and reload."
-      },
-      "dfe_engine__api__v1__fieldmaps__SeedResponse": {
-        "properties": {
-          "seeded": {
-            "type": "integer",
-            "title": "Seeded"
-          }
-        },
-        "type": "object",
-        "required": [
-          "seeded"
-        ],
-        "title": "SeedResponse",
-        "description": "How many default field maps were seeded."
       },
       "dfe_engine__api__v1__helm__WriteResult": {
         "properties": {
