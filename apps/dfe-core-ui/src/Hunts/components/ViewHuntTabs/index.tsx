@@ -1,17 +1,20 @@
 'use client';
 
 import { EmptyDetail } from '@/core/components/EmptyDetail';
+import { RbacProtected } from '@/core/components/RbacProtected';
+import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { Tabs } from 'antd';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
+import { AlertsConfigTab } from './AlertsConfigTab';
 import { AssociatedRulesTab } from './AssociatedRulesTab';
 import { ConfigurationDetailsTabContent } from './ConfigurationDetailsTabContent';
 import { ExecutionsTab } from './ExecutionsTab';
 
 const HUNT_DETAIL_TAB_KEY_MAP = {
   configuration: 'Configuration Details',
-  alerts: 'Alerts Configuration',
+  alerts: 'Alert Destinations',
   executions: 'Executions',
   associatedRules: 'Associated Rules',
 } as const;
@@ -35,6 +38,9 @@ export const ViewHuntDetailTabs = ({
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const canReadAlerts = useRbac({
+    action: RbacProtected.rbacActions.alert_read,
+  }).isAuthorized;
 
   const activeTab = useMemo(() => {
     const tab = searchParams.get('tab');
@@ -75,6 +81,20 @@ export const ViewHuntDetailTabs = ({
           label: HUNT_DETAIL_TAB_KEY_MAP['configuration'],
           children: <ConfigurationDetailsTabContent {...huntDetailData} />,
         },
+        ...(canReadAlerts
+          ? [
+              {
+                key: 'alerts',
+                label: HUNT_DETAIL_TAB_KEY_MAP['alerts'],
+                children: (
+                  <AlertsConfigTab
+                    key={selectedHuntName}
+                    huntName={selectedHuntName}
+                  />
+                ),
+              },
+            ]
+          : []),
         {
           key: 'executions',
           label: HUNT_DETAIL_TAB_KEY_MAP['executions'],

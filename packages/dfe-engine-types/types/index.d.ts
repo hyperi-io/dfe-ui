@@ -2802,6 +2802,9 @@ export interface paths {
         /**
          * List Destinations
          * @description List alert destinations.
+         *
+         *     With ``hunt``, those it notifies and those a waiting review would add to it, each
+         *     waiting one marked by ``pending_change`` with its review branch and pull request.
          */
         get: operations["alerts.destinations"];
         put?: never;
@@ -2812,7 +2815,8 @@ export interface paths {
          *     Linking it to a hunt writes the hunt YAML, so in production+team that link is
          *     routed to a review branch and ``X-DFE-Review-Required`` says so. A URL whose scheme
          *     Apprise has no service for is 422 ``unsupported_url_scheme``, and one naming a
-         *     loopback, link-local or cloud metadata host is 422 ``host_blocked``.
+         *     loopback, link-local or cloud metadata host is 422 ``host_blocked``. A caller held
+         *     to some orgs is 403 ``org_not_granted`` where a hunt using it reads another.
          */
         post: operations["alerts.create-destination"];
         delete?: never;
@@ -2839,13 +2843,19 @@ export interface paths {
          *
          *     Linking it to a hunt writes the hunt YAML, so in production+team that link is
          *     routed to a review branch and ``X-DFE-Review-Required`` says so. A changed URL is
-         *     checked as a create checks it.
+         *     checked as a create checks it. A caller held to some orgs is 403 ``org_not_granted``
+         *     where a hunt using it reads another.
          */
         put: operations["alerts.destinations.apply"];
         post?: never;
         /**
          * Delete Destination
-         * @description Delete an alert destination.
+         * @description Delete an alert destination, and take it out of every hunt that names it.
+         *
+         *     The hunts change in one commit, then the destination goes. In production+team
+         *     that commit waits on a review branch (``X-DFE-Review-Required``) while the
+         *     destination goes at once. A caller held to some orgs is 403 ``org_not_granted``
+         *     where a hunt using it reads another.
          */
         delete: operations["alerts.destinations.delete"];
         options?: never;
@@ -3328,6 +3338,40 @@ export interface paths {
          *     ``DELETE /alerts/destinations/{name}``.
          */
         delete: operations["hunts.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hunts/{name}/alert-destinations/{destination}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link Alert Destination
+         * @description Add a stored alert destination to a hunt, which then notifies it.
+         *
+         *     Repeating it changes nothing. A production+team write is routed to a review branch,
+         *     so the hunt notifies the destination once that merges, and ``X-DFE-Review-Required``
+         *     says so. 404 where the hunt or the destination isn't stored, 403 ``org_not_granted``
+         *     where the hunt reads an org the caller may not change.
+         */
+        put: operations["hunts.alert-destinations.apply"];
+        post?: never;
+        /**
+         * Unlink Alert Destination
+         * @description Take an alert destination off one hunt. The destination itself stays.
+         *
+         *     A production+team write is routed to a review branch, so the hunt keeps notifying
+         *     the destination until that merges, and ``X-DFE-Review-Required`` says so. 404 where
+         *     the hunt isn't stored or doesn't name the destination, 403 ``org_not_granted`` where
+         *     it reads an org the caller may not change.
+         */
+        delete: operations["hunts.alert-destinations.delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7000,6 +7044,22 @@ export interface components {
          * @description An alert destination in a listing, without its URL.
          */
         AlertDestinationSummary: {
+            /**
+             * Review Required
+             * @description True when production+team sent the write to a review branch: main is unchanged and the apps follow once the branch is merged
+             * @default false
+             */
+            review_required: boolean;
+            /**
+             * Pr Url
+             * @description The review PR, where a forge is configured to open one
+             */
+            pr_url?: string | null;
+            /**
+             * Review Branch
+             * @description The branch carrying the write, while it awaits review
+             */
+            review_branch?: string | null;
             /** Name */
             name: string;
             /**
@@ -7018,6 +7078,16 @@ export interface components {
              * @default
              */
             url_scheme: string;
+            /**
+             * Hunts
+             * @description The hunts that notify it
+             */
+            hunts?: string[];
+            /**
+             * Pending Change
+             * @description With `hunt` set, what a waiting review would do to this hunt's use of the destination. One deleted since is listed by its name alone
+             */
+            pending_change?: ("add" | "remove") | null;
         };
         /**
          * AlertsDestinationsOrderBy
@@ -30278,6 +30348,126 @@ export interface operations {
             header?: never;
             path: {
                 name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "hunts.alert-destinations.apply": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+                destination: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "hunts.alert-destinations.delete": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+                destination: string;
             };
             cookie?: never;
         };

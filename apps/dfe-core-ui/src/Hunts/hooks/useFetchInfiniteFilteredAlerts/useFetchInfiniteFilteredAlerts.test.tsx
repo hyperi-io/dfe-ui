@@ -67,6 +67,7 @@ describe('useFetchInfiniteFilteredAlerts', () => {
         description: 'string',
         enabled: true,
         url_scheme: 'string',
+        review_required: false,
       };
 
       expect(result.current.data).toBeDefined();

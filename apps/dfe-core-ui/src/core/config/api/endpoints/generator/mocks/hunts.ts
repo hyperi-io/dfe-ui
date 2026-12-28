@@ -279,4 +279,25 @@ export const hunts = {
       },
     },
   },
+  alertDestination: {
+    mockedUrl: '/api/v1/hunts/{name}/alert-destinations/{destination}',
+    put: {
+      success: () =>
+        http.put(
+          hunts.alertDestination.mockedUrl
+            .replace('{name}', ':name')
+            .replace('{destination}', ':destination'),
+          () => new HttpResponse(null, { status: 204 }),
+        ),
+    },
+    delete: {
+      success: () =>
+        http.delete(
+          hunts.alertDestination.mockedUrl
+            .replace('{name}', ':name')
+            .replace('{destination}', ':destination'),
+          () => new HttpResponse(null, { status: 204 }),
+        ),
+    },
+  },
 };
