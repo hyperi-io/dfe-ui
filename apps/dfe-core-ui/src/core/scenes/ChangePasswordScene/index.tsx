@@ -40,15 +40,17 @@ const needsMerge = (
 };
 
 /**
- * The engine's instruction, with this browser's review link where both name one
- * branch: on a forge deployment setup-status never carries the link.
+ * The engine's instruction, with this browser's review link where the engine
+ * names no other branch: on a forge deployment setup-status never carries it.
  */
 const engineInstruction = (
   held: TPendingReview | null | undefined,
   stored: TPendingReview | null,
 ): TPendingReview | null => {
   if (!held?.pr_url && !held?.command && !held?.branch) {
-    return null;
+    return stored?.pr_url
+      ? { pr_url: stored.pr_url, command: null, branch: null }
+      : null;
   }
   const sameBranch = Boolean(held.branch) && stored?.branch === held.branch;
   return !held.pr_url && sameBranch && stored?.pr_url
@@ -61,12 +63,14 @@ type TView =
   | { kind: 'form' }
   | { kind: 'review'; pending: TPendingReview | null; fromBrowser?: boolean }
   | { kind: 'unchecked' }
+  | { kind: 'unknown' }
   | { kind: 'completed' };
 
 const HEADINGS = {
   form: 'Set your own password',
   review: 'Password set',
   unchecked: 'Your password',
+  unknown: 'Your password',
 };
 
 const reviewTitle = (
@@ -81,15 +85,31 @@ const reviewTitle = (
     : 'A merge is still needed to keep this password';
 };
 
+const reviewDescription = (
+  pending: TPendingReview | null,
+  fromBrowser: boolean,
+): string => {
+  if (fromBrowser) {
+    return "From this browser, not confirmed: the deployment couldn't be asked. If the review hasn't merged, a restart brings back the issued password.";
+  }
+  return pending
+    ? 'This deployment reviews account changes. The new password works now, but a restart before the review merges brings back the issued one.'
+    : 'The new password works now, but the deploy repo has not merged it, and a restart before it does brings back the issued one. Merge the review shown when the password was set, or ask whoever runs the deploy repo to.';
+};
+
 const PendingReview = ({
   pending,
   fromBrowser = false,
+  onRetry,
+  isRetrying,
   onContinue,
   secondaryAction,
 }: {
   pending: TPendingReview | null;
   /** setup-status couldn't be read, so this is what this browser kept. */
   fromBrowser?: boolean;
+  onRetry: () => void;
+  isRetrying: boolean;
   onContinue: () => void;
   secondaryAction: ReactNode;
 }) => (
@@ -98,61 +118,74 @@ const PendingReview = ({
       type="warning"
       showIcon
       title={reviewTitle(pending, fromBrowser)}
-      description={
-        pending
-          ? 'This deployment reviews account changes. The new password works now, but a restart before the review merges brings back the issued one.'
-          : 'The new password works now, but the deploy repo has not merged it, and a restart before it does brings back the issued one. Run the merge command shown when the password was set, or ask whoever runs the deploy repo to merge the account review.'
-      }
+      description={reviewDescription(pending, fromBrowser)}
     />
-    {fromBrowser && (
-      <p className="text-sm">
-        From this browser, not confirmed: the deployment couldn&apos;t be asked.
-      </p>
-    )}
     {pending?.pr_url && (
       <a href={pending.pr_url} target="_blank" rel="noreferrer">
         Open the review
       </a>
     )}
     {pending?.command && !pending.pr_url && (
-      <CopyCodeBlock code={pending.command} />
+      <>
+        <p className="text-sm">Run this in a clone of the deploy repo:</p>
+        <CopyCodeBlock code={pending.command} />
+      </>
     )}
     {pending?.branch && !pending.pr_url && !pending.command && (
       <p className="text-sm">
         The review is on the branch{' '}
-        <code className="break-all">{pending.branch}</code>.
+        <code className="break-all">{pending.branch}</code>. Merge it in your
+        forge, or ask whoever runs the deploy repo to.
       </p>
     )}
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-2">
       {secondaryAction}
-      <Button type="primary" onClick={onContinue}>
-        Continue
-      </Button>
+      <div className="flex gap-2">
+        {fromBrowser && (
+          <Button onClick={onRetry} loading={isRetrying}>
+            Try again
+          </Button>
+        )}
+        <Button type="primary" onClick={onContinue}>
+          Continue
+        </Button>
+      </div>
     </div>
   </div>
 );
 
 const Unchecked = ({
   onRetry,
+  isRetrying,
   onContinue,
   secondaryAction,
 }: {
   onRetry: () => void;
-  onContinue: () => void;
+  isRetrying: boolean;
+  /** Absent where the account itself couldn't be read. */
+  onContinue?: () => void;
   secondaryAction: ReactNode;
 }) => (
   <div className="flex flex-col gap-3 w-full">
     <Alert
       type="warning"
       showIcon
-      title="Couldn't check whether a merge is needed"
-      description="The deployment didn't answer. Where it reviews account changes, a password that hasn't merged is lost at a restart."
+      title={
+        onContinue
+          ? "Couldn't check whether a merge is needed"
+          : "Couldn't load your account"
+      }
+      description={
+        onContinue
+          ? "The deployment didn't answer. Where it reviews account changes, a password that hasn't merged is lost at a restart."
+          : 'Try again, or log out and sign in again.'
+      }
     />
     <div className="flex items-center justify-between gap-2">
       {secondaryAction}
       <div className="flex gap-2">
-        <Button onClick={onContinue}>Continue</Button>
-        <Button type="primary" onClick={onRetry}>
+        {onContinue && <Button onClick={onContinue}>Continue</Button>}
+        <Button type="primary" onClick={onRetry} loading={isRetrying}>
           Try again
         </Button>
       </div>
@@ -164,12 +197,15 @@ export const ChangePasswordScene = () => {
   // The plain login, never back here: the flag brings a flagged sign-in to this screen, and an unflagged one must not land on it.
   const { handleLogout } = useLogout({ callbackUrl: '/login' });
   const [pending, setPending] = useState<TPendingReview | null>(null);
+  // The view "Try again" was pressed on, which stays up until the answer is in.
+  const [retried, setRetried] = useState<TView | null>(null);
   const { data: me, isLoading: isLoadingMe, refetch: refetchMe } = useAuthMe();
   const {
     data: setupStatus,
     isLoading: isLoadingStatus,
+    error: statusError,
     refetch: refetchStatus,
-  } = useFetchSetupStatus();
+  } = useFetchSetupStatus({ fresh: true });
   const username = me?.user_id ?? '';
   // Read once per account, so clearing it on the way out does not flash the form.
   const stored = useMemo(
@@ -221,13 +257,13 @@ export const ChangePasswordScene = () => {
       return { kind: 'form' };
     }
     if (!username) {
-      return { kind: 'unchecked' };
+      return { kind: 'unknown' };
     }
-    // An answer is the engine's word, even one a later failed read has not replaced.
-    if (setupStatus) {
-      if (!needsMerge(setupStatus, username)) {
-        return { kind: 'completed' };
-      }
+    // A review stays on screen when a later read fails, but leaving takes a current answer.
+    if (setupStatus && !statusError && !needsMerge(setupStatus, username)) {
+      return { kind: 'completed' };
+    }
+    if (setupStatus && needsMerge(setupStatus, username)) {
       const held = setupStatus.break_glass?.pending;
       return { kind: 'review', pending: engineInstruction(held, stored) };
     }
@@ -235,7 +271,13 @@ export const ChangePasswordScene = () => {
       ? { kind: 'review', pending: stored, fromBrowser: true }
       : { kind: 'unchecked' };
   };
-  const view = resolveView();
+  const view = retried ?? resolveView();
+
+  const retry = async () => {
+    setRetried(view);
+    await Promise.all([refetchMe(), refetchStatus()]);
+    setRetried(null);
+  };
 
   useEffect(() => {
     if (view.kind !== 'completed') {
@@ -299,18 +341,20 @@ export const ChangePasswordScene = () => {
               <PendingReview
                 pending={view.pending}
                 fromBrowser={view.fromBrowser}
+                onRetry={() => void retry()}
+                isRetrying={retried !== null}
                 // A review shown right after the change: that change ended this session.
                 onContinue={pending ? signInAgain : enterConsole}
                 secondaryAction={logout}
               />
             )}
-            {view.kind === 'unchecked' && (
+            {(view.kind === 'unchecked' || view.kind === 'unknown') && (
               <Unchecked
-                onRetry={() => {
-                  void refetchMe();
-                  void refetchStatus();
-                }}
-                onContinue={enterConsole}
+                onRetry={() => void retry()}
+                isRetrying={retried !== null}
+                onContinue={
+                  view.kind === 'unchecked' ? enterConsole : undefined
+                }
                 secondaryAction={logout}
               />
             )}

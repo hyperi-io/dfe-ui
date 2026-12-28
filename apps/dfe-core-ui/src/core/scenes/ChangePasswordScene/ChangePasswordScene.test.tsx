@@ -3,7 +3,7 @@ import type { TAuthMeResponse } from '@/core/hooks/useAuthMe/types';
 import type { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -74,7 +74,7 @@ const me = (passwordChangeRequired: boolean) =>
     } satisfies TAuthMeResponse,
   });
 
-const setupStatus = (breakGlass: TBreakGlass) =>
+const setupStatus = (breakGlass: TBreakGlass, admin = ADMIN) =>
   API_CONFIG_MOCKS.auth.setupStatus.get.success({
     mockedResponse: {
       initial_setup: {
@@ -93,7 +93,7 @@ const setupStatus = (breakGlass: TBreakGlass) =>
       credential_fetch_command: '',
       default_engine: 'MergeTree',
       default_ttl_days: 90,
-      admin_username: ADMIN,
+      admin_username: admin,
       admin_retired: false,
       retire_admin_available: false,
     },
@@ -164,8 +164,8 @@ const refuseCurrentPassword = () =>
   );
 
 // The screen as it loads again after the change, with the account no longer flagged.
-const reload = (breakGlass: TBreakGlass) => {
-  server.use(me(false), setupStatus(breakGlass));
+const reload = (breakGlass: TBreakGlass, admin = ADMIN) => {
+  server.use(me(false), setupStatus(breakGlass, admin));
   render(<ChangePasswordScene />, { wrapper });
 };
 
@@ -369,17 +369,17 @@ describe('ChangePasswordScene', () => {
       branch: false,
     },
     {
-      case: 'nothing stored where it names no instruction',
+      case: 'the stored link and no more where it names no instruction',
       held: null,
       stored: { command: COMMAND, pr_url: PR_URL },
-      links: 0,
+      links: 1,
       command: false,
       branch: false,
     },
     {
       case: 'nothing stored where its instruction is empty',
       held: { branch: null, command: '', pr_url: null },
-      stored: { command: COMMAND, pr_url: PR_URL },
+      stored: { command: COMMAND },
       links: 0,
       command: false,
       branch: false,
@@ -411,7 +411,14 @@ describe('ChangePasswordScene', () => {
       // The command names the branch too, so the sentence is what is looked for.
       expect(
         screen.queryByText(/The review is on the branch/)?.textContent,
-      ).toBe(branch ? `The review is on the branch ${BRANCH}.` : undefined);
+      ).toBe(
+        branch
+          ? `The review is on the branch ${BRANCH}. Merge it in your forge, or ask whoever runs the deploy repo to.`
+          : undefined,
+      );
+      expect(
+        screen.queryAllByText('Run this in a clone of the deploy repo:'),
+      ).toHaveLength(command ? 1 : 0);
       expect(screen.queryByText(/not confirmed/)).not.toBeInTheDocument();
       expectNoForm();
       expect(replace).not.toHaveBeenCalled();
@@ -422,12 +429,21 @@ describe('ChangePasswordScene', () => {
     { case: 'the review merged', breakGlass: SETTLED },
     {
       case: 'the account is not reviewed',
-      breakGlass: { ...SETTLED, enabled: false },
+      breakGlass: { ...UNMERGED, enabled: false },
+    },
+    {
+      case: 'nothing was committed',
+      breakGlass: { ...UNMERGED, committed: false },
+    },
+    {
+      case: "the review is another account's",
+      breakGlass: UNMERGED,
+      admin: 'someone-else',
     },
   ])(
     'a browser with nothing stored enters the console where $case',
-    async ({ breakGlass }) => {
-      reload(breakGlass);
+    async ({ breakGlass, admin }) => {
+      reload(breakGlass, admin);
 
       await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
       expectNoForm();
@@ -506,11 +522,64 @@ describe('ChangePasswordScene', () => {
       expect(
         screen.getByText('A merge may still be needed to keep this password'),
       ).toBeInTheDocument();
+      expect(screen.queryByText(/works now/)).not.toBeInTheDocument();
       expect(readPendingReview(ADMIN)).not.toBeNull();
       expectNoForm();
       expect(replace).not.toHaveBeenCalled();
+
+      server.use(setupStatus(heldOn({ branch: OLDER })));
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText(OLDER)).toBeInTheDocument();
+      expect(screen.queryByText(/not confirmed/)).not.toBeInTheDocument();
     },
   );
+
+  test('an answer from before this screen opened never leaves it', async () => {
+    reload(SETTLED);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    cleanup();
+    replace.mockClear();
+
+    reload(heldOn({ branch: BRANCH }));
+
+    expect(await screen.findByText(BRANCH)).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  test('an unreadable account is offered neither the form nor the console', async () => {
+    const meUrl = API_CONFIG_MOCKS.auth.me.mockedUrl;
+    server.use(
+      http.get(meUrl, () =>
+        HttpResponse.json({ message: 'unavailable' }, { status: 503 }),
+      ),
+    );
+    render(<ChangePasswordScene />, { wrapper });
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Try again' },
+      { timeout: 5000 },
+    );
+    expect(screen.getByText("Couldn't load your account")).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Continue' }),
+    ).not.toBeInTheDocument();
+    expectNoForm();
+
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(me(false), setupStatus(heldOn({ branch: BRANCH })));
+    // Falls through to the answer above once let go.
+    server.use(http.get(meUrl, () => asked.then(() => undefined)));
+    await userEvent.setup().click(retry);
+    expect(retry).toHaveFocus();
+    answer();
+
+    expect(await screen.findByText(BRANCH)).toBeInTheDocument();
+  });
 
   test('an unreadable setup-status with nothing stored asks again, and never shows the form', async () => {
     server.use(me(false), unreadableStatus());
