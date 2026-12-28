@@ -15,7 +15,8 @@ export const useAllDestinations = ({ enabled }: { enabled: boolean }) =>
 
 /**
  * Who uses one destination, read again when a dialog or form opens on it. A hunt
- * whose add waits for review is not in `hunts`, so `adding` says this one is.
+ * whose add waits for review is not in `hunts`, so `adding` says this one is. The
+ * list for this hunt alone says that, and misses a destination it no longer uses.
  */
 export const useDestinationUse = ({
   name,
@@ -31,22 +32,30 @@ export const useDestinationUse = ({
 }) => {
   const { data, dataUpdatedAt, error, isFetching } = useQuery({
     queryKey: [...QUERY_KEYS.alerts.destinations(), 'use', huntName, name],
-    queryFn: ({ signal }) =>
-      apiClient.getAll(API_CONFIG.alerts.destinations, {
-        queryParams: { hunt: huntName, search: name },
-        signal,
-      }),
+    queryFn: async ({ signal }) => {
+      const find = async (queryParams: { hunt?: string }) => {
+        const found = await apiClient.getAll(API_CONFIG.alerts.destinations, {
+          queryParams: { ...queryParams, search: name },
+          signal,
+        });
+        return found.find((item) => item.name === name);
+      };
+      const [here, stored] = await Promise.all([
+        find({ hunt: huntName }),
+        find({}),
+      ]);
+      const row = stored ?? here;
+      return row
+        ? { hunts: row.hunts ?? [], adding: here?.pending_change === 'add' }
+        : null;
+    },
     enabled,
     refetchOnMount: 'always',
   });
   const answer = dataUpdatedAt >= since ? data : undefined;
-  const row = answer?.find((item) => item.name === name);
   return {
-    use: answer && {
-      hunts: row?.hunts ?? [],
-      adding: row?.pending_change === 'add',
-    },
+    use: answer ?? undefined,
     checking: isFetching,
-    error,
+    error: answer === null ? new Error(`${name} is no longer stored`) : error,
   };
 };

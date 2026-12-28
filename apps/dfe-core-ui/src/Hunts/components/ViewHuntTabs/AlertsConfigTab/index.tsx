@@ -81,7 +81,7 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
       {error && (
         <FormNotification
           type="warning"
-          title="This list couldn't be refreshed"
+          title="This list couldn't be brought up to date"
           text={
             <div className="flex flex-col items-start gap-2">
               <p>{error.message}</p>

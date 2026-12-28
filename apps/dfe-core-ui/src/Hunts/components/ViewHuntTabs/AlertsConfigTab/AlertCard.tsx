@@ -52,14 +52,14 @@ export const AlertCard = ({
   const [typed, setTyped] = useState(false);
   const saving = useRef(false);
   const editButton = useRef<HTMLButtonElement>(null);
-  const { confirmLeave } = usePreventNavigate({
-    enabled: typed,
-    blockBrowserBack: false,
-    modal: {},
-  });
   const { name, pending_change, hunts = [] } = alert;
   // Every stored destination has a scheme, so one without is deleted and only its name is left.
   const deleted = Boolean(pending_change) && !alert.url_scheme;
+  const { confirmLeave } = usePreventNavigate({
+    enabled: typed && !deleted,
+    blockBrowserBack: false,
+    modal: {},
+  });
   const waitingDetail =
     pending_change === 'remove'
       ? REVIEW_DETAIL[deleted ? 'alertDeleted' : 'alertRemove']

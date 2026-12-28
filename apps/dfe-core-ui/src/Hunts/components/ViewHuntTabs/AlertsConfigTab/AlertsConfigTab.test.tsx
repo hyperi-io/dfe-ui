@@ -591,7 +591,7 @@ describe('.AlertsConfigTab when something goes wrong', () => {
     await refocus();
 
     expect(
-      await screen.findByText("This list couldn't be refreshed"),
+      await screen.findByText("This list couldn't be brought up to date"),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
 
@@ -599,7 +599,7 @@ describe('.AlertsConfigTab when something goes wrong', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() =>
       expect(
-        screen.queryByText("This list couldn't be refreshed"),
+        screen.queryByText("This list couldn't be brought up to date"),
       ).not.toBeInTheDocument(),
     );
   });
@@ -850,6 +850,38 @@ describe('.AlertsConfigTab before a shared destination is changed', () => {
       'Save ops-slack for 2 hunts?',
     );
     expect(writes(asked)).toEqual([]);
+  });
+
+  it('names the other hunts of one this hunt has dropped since', async () => {
+    serve(['*']);
+    const user = show();
+    const remove = await screen.findByRole('button', {
+      name: 'Delete everywhere: ops-slack',
+    });
+    serve(['*'], { items: [], others: [{ ...stored, hunts: ['logins'] }] });
+    await user.click(remove);
+
+    expect(
+      await within(await screen.findByRole('dialog')).findByText(/logins/),
+    ).toBeInTheDocument();
+  });
+
+  it('does not delete one that is gone already', async () => {
+    serve(['*']);
+    const user = show();
+    const remove = await screen.findByRole('button', {
+      name: 'Delete everywhere: ops-slack',
+    });
+    serve(['*'], { items: [] });
+    await user.click(remove);
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      await within(dialog).findByText(/ops-slack is no longer stored/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete' }),
+    ).toBeDisabled();
   });
 
   it('counts a hunt whose add waits for review', async () => {
