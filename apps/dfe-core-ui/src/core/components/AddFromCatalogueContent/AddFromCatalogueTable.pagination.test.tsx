@@ -33,6 +33,7 @@ const catalogueItem = (index: number): TSourceCatalogueItem => ({
   package: 'pkg',
   data_stream: 'stream',
   dataset: 'dataset',
+  datasets: ['dataset'],
   intakes: ['beats'],
   default_intake: 'beats',
   has_schema: true,

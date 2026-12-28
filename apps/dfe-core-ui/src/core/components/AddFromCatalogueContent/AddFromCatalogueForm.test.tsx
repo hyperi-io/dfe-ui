@@ -15,6 +15,7 @@ import {
   vi,
 } from 'vitest';
 import { AddFromCatalogueForm } from './AddFromCatalogueForm';
+import { INTAKE_OPTIONS, unpickedIntakeLabel } from './constants';
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
@@ -25,25 +26,82 @@ const testWrapper = buildTestWrapper().withTheme().withReactQuery();
 const { wrapper } = testWrapper;
 
 describe('AddFromCatalogueForm', () => {
-  it('shows the catalogue entry and its intake', () => {
+  it.each([
+    { picked: 'beats', offered: ['beats', 'fetcher'], shown: 'Beats' },
+    { offered: ['beats', 'fetcher'], shown: 'Pulled by a fetcher' },
+    { offered: ['receiver'], shown: 'Pushed to the receiver' },
+    { offered: ['beats', 'windows_event'], shown: 'All intakes' },
+    { offered: ['carrier'], shown: 'carrier' },
+    { offered: null, shown: 'All intakes' },
+  ] as const)(
+    'shows $shown for $picked of $offered',
+    ({ offered, shown, ...row }) => {
+      render(
+        <AddFromCatalogueForm
+          initialValues={[
+            {
+              entry: 'okta',
+              name: 'okta-logs',
+              intake: 'picked' in row ? row.picked : undefined,
+              transport: 'bus',
+              intakeOptions: offered && [...offered],
+              archive: false,
+            },
+          ]}
+        />,
+        { wrapper },
+      );
+
+      expect(screen.getByText('okta')).toBeInTheDocument();
+      expect(screen.getByText(shown)).toBeInTheDocument();
+    },
+  );
+
+  it('sends no intake until one is picked, and none once it is cleared', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const row = {
+      entry: 'windows',
+      name: 'windows',
+      transport: 'bus' as const,
+      archive: false,
+    };
     render(
       <AddFromCatalogueForm
         initialValues={[
-          {
-            entry: 'okta',
-            name: 'okta-logs',
-            intake: 'beats',
-            transport: 'bus',
-            intakeOptions: ['beats', 'fetcher'],
-            archive: false,
-          },
+          { ...row, intakeOptions: ['hyperi_agent', 'windows_event'] },
         ]}
+        onFinish={onFinish}
       />,
       { wrapper },
     );
+    const upload = async () => {
+      onFinish.mockClear();
+      await user.click(
+        screen.getByRole('button', { name: 'Upload Catalogues' }),
+      );
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+      // As the request body has it.
+      return JSON.parse(JSON.stringify(onFinish.mock.calls[0][0]));
+    };
+    const cellOf = (text: string) =>
+      within(screen.getByText(text).closest('td') as HTMLElement);
 
-    expect(screen.getByText('okta')).toBeInTheDocument();
-    expect(screen.getByText('beats')).toBeInTheDocument();
+    expect(await upload()).toEqual([row]);
+
+    const cell = cellOf('All intakes');
+    await user.click(cell.getByRole('button'));
+    await user.click(cell.getByRole('combobox'));
+    const label = 'Sent by Fluent Bit, NXLog or OpenTelemetry';
+    const options = await screen.findAllByText(label);
+    await user.click(options[options.length - 1]);
+    expect(await upload()).toEqual([{ ...row, intake: 'windows_event' }]);
+
+    await user.click(cell.getByRole('button'));
+    const clear = document.querySelector('.ant-select-clear') as HTMLElement;
+    await user.pointer({ keys: '[MouseLeft]', target: clear });
+    expect(cell.getByText('All intakes')).toBeInTheDocument();
+    expect(await upload()).toEqual([row]);
   });
 
   it('opens an invalid source name for editing and keeps the upload', async () => {
@@ -80,6 +138,98 @@ describe('AddFromCatalogueForm', () => {
           .some((input) => (input as HTMLInputElement).value === 'Bad Name'),
       ).toBe(true);
     });
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  it.each(INTAKE_OPTIONS)(
+    'offers and uploads the $value intake',
+    async ({ value, label }) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const other = value === 'beats' ? 'fetcher' : 'beats';
+      const row = {
+        entry: 'macos-audit',
+        name: 'macos-audit',
+        intake: value,
+        transport: 'bus' as const,
+        archive: false,
+      };
+      render(
+        <AddFromCatalogueForm
+          initialValues={[{ ...row, intakeOptions: [value, other] }]}
+          onFinish={onFinish}
+        />,
+        { wrapper },
+      );
+
+      const cell = screen.getByText(label).closest('td') as HTMLElement;
+      await user.click(within(cell).getByRole('button'));
+      expect(within(cell).getByText(label)).toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'Upload Catalogues' }),
+      );
+
+      await waitFor(() => expect(onFinish).toHaveBeenCalledWith([row]));
+    },
+  );
+
+  it.each([[['beats', 'fetcher']], [['beats', 'carrier']]])(
+    'uploads an intake picked from %j with no accept click',
+    async (offered) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const row = {
+        entry: 'okta',
+        name: 'okta',
+        transport: 'bus' as const,
+        archive: false,
+      };
+      render(
+        <AddFromCatalogueForm
+          initialValues={[{ ...row, intakeOptions: offered }]}
+          onFinish={onFinish}
+        />,
+        { wrapper },
+      );
+
+      const cell = screen
+        .getByText(unpickedIntakeLabel(offered))
+        .closest('td') as HTMLElement;
+      await user.click(within(cell).getByRole('button', { name: 'Edit' }));
+      await user.click(within(cell).getByRole('combobox'));
+      await user.click(await screen.findByTitle('Beats'));
+      await user.click(
+        screen.getByRole('button', { name: 'Upload Catalogues' }),
+      );
+
+      await waitFor(() =>
+        expect(onFinish).toHaveBeenCalledWith([{ ...row, intake: 'beats' }]),
+      );
+    },
+  );
+
+  it('refuses an intake the console has no label for', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    render(
+      <AddFromCatalogueForm
+        initialValues={[
+          {
+            entry: 'okta',
+            name: 'okta',
+            intake: 'carrier' as 'beats',
+            transport: 'bus',
+            archive: false,
+          },
+        ]}
+        onFinish={onFinish}
+      />,
+      { wrapper },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
+
+    expect(await screen.findByText('Select an intake')).toBeInTheDocument();
     expect(onFinish).not.toHaveBeenCalled();
   });
 

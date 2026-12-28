@@ -18,6 +18,10 @@ interface InlineEditSelectProps extends Omit<SelectProps, 'classNames'> {
     label?: string;
   };
   component?: React.ComponentType<SelectProps>;
+  /** Takes an option as it is picked, so a submit can't miss an unaccepted one. */
+  acceptOnChange?: boolean;
+  /** What the cell shows for its value while it isn't being edited. */
+  renderLabel?: (value: SelectProps['value']) => React.ReactNode;
 }
 
 const valueSignature = (v: unknown) =>
@@ -58,7 +62,9 @@ export const InlineEditSelect = ({
   editable = true,
   options,
   defaultEditing = false,
+  acceptOnChange = false,
   component: Component = Select,
+  renderLabel = transformLabel,
   ...props
 }: InlineEditSelectProps) => {
   const resolved = propValue ?? initialValue;
@@ -87,8 +93,8 @@ export const InlineEditSelect = ({
     );
   }, [options, search]);
 
-  const handleUpdateValue = () => {
-    onChange?.({ target: { value: draft } } as ChangeEvent<HTMLInputElement>);
+  const accept = (value: SelectProps['value']) => {
+    onChange?.({ target: { value } } as ChangeEvent<HTMLInputElement>);
     setIsEditing(false);
   };
 
@@ -125,7 +131,7 @@ export const InlineEditSelect = ({
             {...props}
             className={cn('w-full max-w-96', classNames?.select)}
             size="small"
-            onChange={(v) => setDraft(v)}
+            onChange={acceptOnChange ? accept : (v) => setDraft(v)}
             value={draft}
             options={filteredOptions}
             showSearch={{
@@ -134,19 +140,23 @@ export const InlineEditSelect = ({
             allowClear
           />
           <Button
+            aria-label="Cancel"
             className={classNames?.cancelButton}
             icon={<IconX />}
             size="small"
             type="text"
             onClick={handleCancel}
           />
-          <Button
-            className={classNames?.acceptButton}
-            icon={<IconCheck />}
-            size="small"
-            type="text"
-            onClick={handleUpdateValue}
-          />
+          {!acceptOnChange && (
+            <Button
+              aria-label="Accept"
+              className={classNames?.acceptButton}
+              icon={<IconCheck />}
+              size="small"
+              type="text"
+              onClick={() => accept(draft)}
+            />
+          )}
         </div>
       ) : (
         <div
@@ -157,6 +167,7 @@ export const InlineEditSelect = ({
         >
           {editable && (
             <Button
+              aria-label="Edit"
               className={classNames?.editButton}
               icon={<IconEdit />}
               size="small"
@@ -170,7 +181,7 @@ export const InlineEditSelect = ({
               classNames?.label,
             )}
           >
-            {transformLabel(resolved)}
+            {renderLabel(resolved)}
           </div>
         </div>
       )}

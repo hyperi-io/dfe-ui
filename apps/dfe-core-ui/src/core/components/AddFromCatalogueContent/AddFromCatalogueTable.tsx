@@ -13,7 +13,7 @@ import { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import Highlighter from 'react-highlight-words';
 import { AddFromCatalogueFormValues } from './AddFromCatalogueForm';
-import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP } from './constants';
+import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP, isKnownIntake } from './constants';
 
 /** The engine refuses a catalogue create longer than this. */
 export const MAX_CATALOGUE_ENTRIES = 50;
@@ -38,19 +38,43 @@ export const toSourceName = (entryName: string) =>
     .toLowerCase()
     .slice(0, 40);
 
+/** The intakes a create takes here. The engine refuses the fetcher one for an entry with no table schema. */
+const usableIntakes = (row: TSourceCatalogueItem): string[] => {
+  const intakes =
+    row.runnable === false ? (row.runnable_intakes ?? []) : row.intakes;
+  return row.has_schema
+    ? intakes
+    : intakes.filter((intake) => intake !== 'fetcher');
+};
+
 export const toSelectedEntry = (
   row: TSourceCatalogueItem,
-): AddFromCatalogueFormValues => ({
-  entry: row.name,
-  name: toSourceName(row.name),
-  intake: row.default_intake,
-  transport: 'bus',
-  archive: false,
-  intakeOptions: row.intakes,
-});
+): AddFromCatalogueFormValues => {
+  const intakeOptions = usableIntakes(row);
+  return {
+    entry: row.name,
+    name: toSourceName(row.name),
+    transport: 'bus',
+    archive: false,
+    intakeOptions,
+    // The default intake can't run here, so the entry starts on one that can.
+    ...(row.runnable === false || !intakeOptions.includes(row.default_intake)
+      ? { intake: intakeOptions.find(isKnownIntake) }
+      : {}),
+  };
+};
 
-/** An entry the engine says this deployment cannot run. Older engines send no flag, which reads as runnable. */
-const isBlocked = (row: TSourceCatalogueItem) => row.runnable === false;
+/** Why the engine would refuse to create this entry, or undefined where it wouldn't. */
+const blockedReason = (row: TSourceCatalogueItem): string | undefined => {
+  if (row.availability === 'missing_variant') return row.availability_reason;
+  if (usableIntakes(row).length > 0) return undefined;
+  return row.runnable === false
+    ? row.runnable_reason
+    : 'It has no table schema, and a fetcher source needs one';
+};
+
+const isBlocked = (row: TSourceCatalogueItem) =>
+  blockedReason(row) !== undefined;
 
 export const AddFromCatalogueTable = ({
   selectedEntries,
@@ -82,6 +106,8 @@ export const AddFromCatalogueTable = ({
     data: { items: entries, total_size: total },
     isLoading,
     isFetchingNextPage,
+    isError,
+    refetch,
   } = useFetchInfiniteSourceCatalogues({
     search,
     intake: intakeFilter,
@@ -122,7 +148,7 @@ export const AddFromCatalogueTable = ({
               <Highlighter searchWords={[search]} textToHighlight={name} />
             );
             return isBlocked(row) ? (
-              <Tooltip title={row.runnable_reason}>
+              <Tooltip title={blockedReason(row)}>
                 <span className="opacity-50">{entry}</span>
               </Tooltip>
             ) : (
@@ -142,7 +168,7 @@ export const AddFromCatalogueTable = ({
           key: 'intakes',
           width: 220,
           render: (intakes: string[]) => (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {intakes.map((intake) => (
                 <Tag key={intake}>
                   <Highlighter
@@ -208,7 +234,7 @@ export const AddFromCatalogueTable = ({
         <NotificationCard
           type="info"
           title="This deployment cannot run any of the entries on this page"
-          description={`For example: ${rows[0].runnable_reason}`}
+          description={`For example: ${blockedReason(rows[0])}`}
         />
       )}
 
@@ -224,11 +250,19 @@ export const AddFromCatalogueTable = ({
         loading={isLoading || isFetchingNextPage}
         scroll={{ y: componentHeight, x: 'max-content' }}
         locale={{
-          emptyText: !isLoading && (
+          emptyText: isError ? (
             <NotificationCard
-              type="default"
-              title="No catalogue is mounted on this deployment, or nothing matches the filter."
+              type="error"
+              title="The catalogue couldn't be loaded"
+              action={<Button onClick={() => refetch()}>Retry</Button>}
             />
+          ) : (
+            !isLoading && (
+              <NotificationCard
+                type="default"
+                title="No catalogue is mounted on this deployment, or nothing matches the filter."
+              />
+            )
           ),
         }}
         rowSelection={{

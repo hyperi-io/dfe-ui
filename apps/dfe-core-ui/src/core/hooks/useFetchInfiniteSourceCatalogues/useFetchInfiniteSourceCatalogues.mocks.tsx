@@ -9,6 +9,7 @@ export const SOURCE_CATALOGUE_ITEM: TSourceCatalogueItem = {
   package: 'string',
   data_stream: 'string',
   dataset: 'string',
+  datasets: ['string'],
   intakes: ['beats'],
   default_intake: 'beats',
   has_schema: true,

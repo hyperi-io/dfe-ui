@@ -109,6 +109,7 @@ export const InlineEditInput = ({
             allowClear
           />
           <Button
+            aria-label="Cancel"
             className={classNames?.cancelButton}
             icon={<IconX />}
             size="small"
@@ -116,6 +117,7 @@ export const InlineEditInput = ({
             onClick={handleCancel}
           />
           <Button
+            aria-label="Accept"
             className={classNames?.acceptButton}
             icon={<IconCheck />}
             size="small"
@@ -132,6 +134,7 @@ export const InlineEditInput = ({
         >
           {editable && (
             <Button
+              aria-label="Edit"
               className={classNames?.editButton}
               icon={<IconEdit />}
               size="small"
