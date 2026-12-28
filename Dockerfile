@@ -8,7 +8,7 @@
 # docs/build-and-deploy.md covers the three stages.
 
 # Trixie by name: the bare node:24-slim tag is still Debian 12. Renovate moves both digests.
-ARG NODE_IMAGE=node:24-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea
+ARG NODE_IMAGE=node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 ARG BASE_IMAGE=ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # The target arch's official image, the source of the runtime's node binary.
