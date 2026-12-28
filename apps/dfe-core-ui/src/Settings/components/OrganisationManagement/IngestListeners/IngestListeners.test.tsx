@@ -304,10 +304,13 @@ describe('IngestListeners', () => {
       ),
     ).toBeInTheDocument();
     expect(
+      screen.getByText("DFE's own synthetic data still gets in."),
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(/create an ingest credential and give its token/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Kubernetes restarts the receiver by itself/),
+      screen.getByText(/There is no command to run here/),
     ).toBeInTheDocument();
     // The block draws each token apart, so the path is the code's text.
     expect(
@@ -498,7 +501,7 @@ describe('IngestListeners', () => {
     [
       'http',
       'Close the HTTP listener',
-      'HTTP closes as soon as the receiver reloads its settings.',
+      'HTTP closes as soon as the receiver reloads its settings, or at its next restart at the latest.',
     ],
     [
       'grpc',
@@ -629,7 +632,7 @@ describe('IngestListeners', () => {
         'Someone else changed this. Reload to see the current state.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/still open/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/still shows HTTP open/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Your password')).not.toBeInTheDocument();
     server.use(listeners.get.success({ listeners: [listener()] }));
     await user.click(screen.getByRole('button', { name: 'Reload' }));
@@ -641,7 +644,7 @@ describe('IngestListeners', () => {
     [
       'the list still reads open',
       false,
-      'Not closed. HTTP is still open. The engine could not save. Press Close listener to try again.',
+      'Not confirmed closed. The list still shows HTTP open. The engine could not save. Press Close listener to try again.',
     ],
     [
       'the list reads closed',

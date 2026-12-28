@@ -113,7 +113,7 @@ export const ChangeListener = ({
   const failure = ({ message }: Error) => {
     const reached =
       change === 'close' ? listener.token_required : !listener.token_required;
-    let state = `Not ${done}. ${label} is still ${before}.`;
+    let state = `Not confirmed ${done}. The list still shows ${label} ${before}.`;
     if (retry) {
       state = `Still not ${done}.`;
     } else if (reached) {

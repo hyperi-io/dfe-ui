@@ -47,11 +47,12 @@ const Timing = ({
   if (!listener.restart_command) {
     return (
       <p>
-        Kubernetes restarts the receiver by itself, so there is nothing to run.
+        There is no command to run here. Your deployment passes the change to
+        the receiver.
       </p>
     );
   }
-  let when = `${label} ${change === 'open' ? 'opens' : 'closes'} as soon as the receiver reloads its settings.`;
+  let when = `${label} ${change === 'open' ? 'opens' : 'closes'} as soon as the receiver reloads its settings, or at its next restart at the latest.`;
   if (change === 'close' && listener.name === 'grpc') {
     when = 'gRPC stays open until you restart the receiver.';
   }
@@ -112,6 +113,9 @@ export const CloseConsequence = ({
   return (
     <>
       <p>{`Every sender on ${label} is rejected, from every organisation, because no token exists for this listener yet.`}</p>
+      {listener.name === 'http' && (
+        <p>DFE&apos;s own synthetic data still gets in.</p>
+      )}
       <Timing change="close" listener={listener} label={label} />
       <p>
         {
