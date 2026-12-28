@@ -5,6 +5,7 @@ import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
@@ -47,8 +48,14 @@ const SETTLED: TBreakGlass = {
   merged: true,
   pending: null,
 };
-// What setup-status reports while a review holds the change: it never carries the instruction.
+// A review holds the change, and the engine's clone names no branch for it.
 const UNMERGED: TBreakGlass = { ...SETTLED, merged: false };
+const BRANCH = 'dfe/governance/admin/1a2b3c4d';
+const OLDER = 'dfe/governance/admin/older';
+const heldOn = (pending: TBreakGlass['pending']): TBreakGlass => ({
+  ...UNMERGED,
+  pending,
+});
 
 const me = (passwordChangeRequired: boolean) =>
   API_CONFIG_MOCKS.auth.me.get.success({
@@ -68,7 +75,7 @@ const me = (passwordChangeRequired: boolean) =>
     } satisfies TAuthMeResponse,
   });
 
-const setupStatus = (breakGlass: TBreakGlass) =>
+const setupStatus = (breakGlass: TBreakGlass, admin = ADMIN) =>
   API_CONFIG_MOCKS.auth.setupStatus.get.success({
     mockedResponse: {
       initial_setup: {
@@ -87,7 +94,7 @@ const setupStatus = (breakGlass: TBreakGlass) =>
       credential_fetch_command: '',
       default_engine: 'MergeTree',
       default_ttl_days: 90,
-      admin_username: ADMIN,
+      admin_username: admin,
       admin_retired: false,
       retire_admin_available: false,
     },
@@ -103,7 +110,10 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = buildTestWrapper()
+  .withTheme()
+  .withReactQuery()
+  .withWrapper(({ children }) => <App>{children}</App>);
 
 const ISSUED_PASSWORD = 'the-password-issued';
 const NEW_PASSWORD = 'a-password-of-my-own';
@@ -158,8 +168,8 @@ const refuseCurrentPassword = () =>
   );
 
 // The screen as it loads again after the change, with the account no longer flagged.
-const reload = (breakGlass: TBreakGlass) => {
-  server.use(me(false), setupStatus(breakGlass));
+const reload = (breakGlass: TBreakGlass, admin = ADMIN) => {
+  server.use(me(false), setupStatus(breakGlass, admin));
   render(<ChangePasswordScene />, { wrapper });
 };
 
@@ -313,32 +323,142 @@ describe('ChangePasswordScene', () => {
     });
   });
 
-  test('a reload with the review unmerged shows the stored merge command, not the form', async () => {
-    savePendingReview(ADMIN, { command: COMMAND });
+  test.each([
+    {
+      case: 'its command over an older stored one',
+      held: { branch: BRANCH, command: COMMAND },
+      stored: { branch: OLDER, command: 'git merge older', pr_url: PR_URL },
+      links: 0,
+      command: true,
+      branch: false,
+    },
+    {
+      case: 'its command in a browser that stored nothing',
+      held: { branch: BRANCH, command: COMMAND },
+      stored: null,
+      links: 0,
+      command: true,
+      branch: false,
+    },
+    {
+      case: 'the branch alone where it gives no command',
+      held: { branch: BRANCH },
+      stored: null,
+      links: 0,
+      command: false,
+      branch: true,
+    },
+    {
+      case: 'the stored link for the branch it names',
+      held: { branch: BRANCH },
+      stored: { branch: BRANCH, pr_url: PR_URL },
+      links: 1,
+      command: false,
+      branch: false,
+    },
+    {
+      case: 'no stored link for another branch',
+      held: { branch: BRANCH },
+      stored: { branch: OLDER, pr_url: PR_URL },
+      links: 0,
+      command: false,
+      branch: true,
+    },
+    {
+      case: 'no stored link where neither names a branch',
+      held: { branch: null, command: COMMAND },
+      stored: { pr_url: PR_URL },
+      links: 0,
+      command: true,
+      branch: false,
+    },
+    {
+      case: 'the stored link as a saved one where it names no instruction',
+      held: null,
+      stored: { command: COMMAND, pr_url: PR_URL },
+      links: 0,
+      saved: 1,
+      command: false,
+      branch: false,
+    },
+    {
+      case: 'nothing stored where its instruction is empty',
+      held: { branch: null, command: '', pr_url: null },
+      stored: { command: COMMAND },
+      links: 0,
+      command: false,
+      branch: false,
+    },
+  ])(
+    'a reload while unmerged shows $case',
+    async ({ held, stored, links, saved = 0, command, branch }) => {
+      if (stored) {
+        savePendingReview(ADMIN, stored);
+      }
 
-    reload(UNMERGED);
+      reload(heldOn(held));
 
-    expect(await screen.findByText(commandBlock)).toBeInTheDocument();
-    expect(
-      screen.getByText('Merge the review to keep this password'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Password set' }),
-    ).toBeInTheDocument();
-    expectNoForm();
-    expect(replace).not.toHaveBeenCalled();
-  });
+      const instructed = links > 0 || command || branch;
+      expect(
+        await screen.findByText(
+          instructed
+            ? 'Merge the review to keep this password'
+            : 'A merge is still needed to keep this password',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { name: 'Password set' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryAllByRole('link', { name: 'Open the review' }),
+      ).toHaveLength(links);
+      expect(
+        screen.queryAllByRole('link', {
+          name: 'Open the last review this browser saved',
+        }),
+      ).toHaveLength(saved);
+      expect(screen.queryAllByText(commandBlock)).toHaveLength(command ? 1 : 0);
+      // The command names the branch too, so the sentence is what is looked for.
+      expect(
+        screen.queryByText(/The review is on the branch/)?.textContent,
+      ).toBe(
+        branch
+          ? `The review is on the branch ${BRANCH}. Merge it in your forge, or ask whoever runs the deploy repo to.`
+          : undefined,
+      );
+      expect(
+        screen.queryAllByText(/^Run this in a clone of the deploy repo/),
+      ).toHaveLength(command ? 1 : 0);
+      expect(screen.queryByText(/not confirmed/)).not.toBeInTheDocument();
+      expectNoForm();
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
 
-  test('a reload on a forge deployment shows the stored review link, not the form', async () => {
-    savePendingReview(ADMIN, { pr_url: PR_URL });
+  test.each([
+    { case: 'the review merged', breakGlass: SETTLED },
+    {
+      case: 'the account is not reviewed',
+      breakGlass: { ...UNMERGED, enabled: false },
+    },
+    {
+      case: 'nothing was committed',
+      breakGlass: { ...UNMERGED, committed: false },
+    },
+    {
+      case: "the review is another account's",
+      breakGlass: UNMERGED,
+      admin: 'someone-else',
+    },
+  ])(
+    'a browser with nothing stored enters the console where $case',
+    async ({ breakGlass, admin }) => {
+      reload(breakGlass, admin);
 
-    reload(UNMERGED);
-
-    expect(
-      await screen.findByRole('link', { name: 'Open the review' }),
-    ).toHaveAttribute('href', PR_URL);
-    expectNoForm();
-  });
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+      expectNoForm();
+    },
+  );
 
   test('once the review merges, the stored instruction is cleared and the console opens', async () => {
     savePendingReview(ADMIN, { command: COMMAND });
@@ -350,20 +470,6 @@ describe('ChangePasswordScene', () => {
     expectNoForm();
   });
 
-  test('a reload with nothing stored and the review unmerged says a merge is waiting, not the form', async () => {
-    reload(UNMERGED);
-
-    expect(
-      await screen.findByText('A merge is still needed to keep this password'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'Password set' }),
-    ).toBeInTheDocument();
-    expectNoForm();
-    expect(screen.getByRole('button', { name: /Log out/ })).toBeInTheDocument();
-    expect(replace).not.toHaveBeenCalled();
-  });
-
   test('a storage that throws still gives the waiting state on a reload', async () => {
     refuseStorage();
 
@@ -372,6 +478,7 @@ describe('ChangePasswordScene', () => {
     expect(
       await screen.findByText('A merge is still needed to keep this password'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Log out/ })).toBeInTheDocument();
     expectNoForm();
   });
 
@@ -398,20 +505,151 @@ describe('ChangePasswordScene', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  test('an unreachable setup-status keeps the stored instruction rather than reading as merged', async () => {
-    savePendingReview(ADMIN, { command: COMMAND });
+  const unreadableStatus = () =>
+    http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, () =>
+      HttpResponse.json({ message: 'unavailable' }, { status: 503 }),
+    );
+
+  test.each([
+    { case: 'command', stored: { command: COMMAND }, shown: commandBlock },
+    { case: 'branch', stored: { branch: BRANCH }, shown: BRANCH },
+  ])(
+    'an unreadable setup-status shows the stored $case as unconfirmed',
+    async ({ stored, shown }) => {
+      savePendingReview(ADMIN, stored);
+      server.use(me(false), unreadableStatus());
+
+      render(<ChangePasswordScene />, { wrapper });
+
+      expect(
+        await screen.findByText(
+          /From this browser, not confirmed/,
+          {},
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText(shown)).toBeInTheDocument();
+      expect(
+        screen.getByText('A merge may still be needed to keep this password'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/works now/)).not.toBeInTheDocument();
+      expect(readPendingReview(ADMIN)).not.toBeNull();
+      expectNoForm();
+      expect(replace).not.toHaveBeenCalled();
+
+      server.use(setupStatus(heldOn({ branch: OLDER })));
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText(OLDER)).toBeInTheDocument();
+      expect(screen.queryByText(/not confirmed/)).not.toBeInTheDocument();
+    },
+  );
+
+  test.each([
+    {
+      case: 'the review it has now',
+      answer: setupStatus(heldOn({ branch: BRANCH })),
+      shown: BRANCH,
+    },
+    {
+      case: 'that it could not ask',
+      answer: unreadableStatus(),
+      shown: "Couldn't check whether a merge is needed",
+    },
+  ])(
+    'an answer from before this screen opened gives way to $case',
+    async ({ answer, shown }) => {
+      server.use(me(false), setupStatus(SETTLED));
+      const { rerender } = render(<ChangePasswordScene key="first" />, {
+        wrapper,
+      });
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+      replace.mockClear();
+
+      server.use(answer);
+      rerender(<ChangePasswordScene key="second" />);
+
+      expect(
+        await screen.findByText(shown, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a retry that fails again says so and keeps the focus', async () => {
+    server.use(me(false), unreadableStatus());
+    render(<ChangePasswordScene />, { wrapper });
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Try again' },
+      { timeout: 5000 },
+    );
+
+    await userEvent.setup().click(retry);
+
+    expect(
+      await screen.findByText(
+        "The deployment still didn't answer",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(retry).toHaveFocus();
+  });
+
+  test('an unreadable account is offered neither the form nor the console', async () => {
+    const meUrl = API_CONFIG_MOCKS.auth.me.mockedUrl;
     server.use(
-      me(false),
-      http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, () =>
+      http.get(meUrl, () =>
         HttpResponse.json({ message: 'unavailable' }, { status: 503 }),
       ),
     );
-
     render(<ChangePasswordScene />, { wrapper });
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Try again' },
+      { timeout: 5000 },
+    );
+    expect(screen.getByText("Couldn't load your account")).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Continue' }),
+    ).not.toBeInTheDocument();
+    expectNoForm();
+
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(me(false), setupStatus(heldOn({ branch: BRANCH })));
+    // Falls through to the answer above once let go.
+    server.use(http.get(meUrl, () => asked.then(() => undefined)));
+    await userEvent.setup().click(retry);
+    expect(retry).toHaveFocus();
+    answer();
+
+    expect(await screen.findByText(BRANCH)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Password set' }),
+      ).toHaveFocus(),
+    );
+  });
+
+  test('an unreadable setup-status with nothing stored asks again, and never shows the form', async () => {
+    server.use(me(false), unreadableStatus());
+    render(<ChangePasswordScene />, { wrapper });
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Try again' },
+      { timeout: 5000 },
+    );
+    expectNoForm();
+
+    server.use(setupStatus(heldOn({ branch: BRANCH, command: COMMAND })));
+    await userEvent.setup().click(retry);
 
     expect(await screen.findByText(commandBlock)).toBeInTheDocument();
-    expect(readPendingReview(ADMIN)).not.toBeNull();
-    expect(replace).not.toHaveBeenCalled();
   });
 
   test('shows the engine refusal and stays put', async () => {
