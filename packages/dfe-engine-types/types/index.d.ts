@@ -1660,8 +1660,8 @@ export interface paths {
          *     command that takes away the containers the source's instances ran in.
          *
          *     A delete production+team sends to review answers ``review_required`` and
-         *     touches nothing else: main still carries the source, so its topics, records and
-         *     Search source stay until the branch is merged.
+         *     touches nothing else: main still carries the source, so its records and Search
+         *     source stay until the branch is merged. Its topics stay after that too.
          *
          *     A stored source with a definition that no longer validates is deleted too. Its
          *     topics stay, because only the definition says which are its own, and ``message``
@@ -2386,7 +2386,7 @@ export interface paths {
          *     validates column references, and optionally estimates query cost. A rule whose SQL
          *     the hunt runner could not compile is refused with 422. A ``_json`` path the source's
          *     recent rows never carried comes back as a warning. The cost preview counts only the
-         *     orgs the hunts running the rule read, cut to the orgs its author may read.
+         *     orgs the hunts running the rule run it for, cut to the orgs its author may read.
          *
          *     A production+team write is routed to a review branch instead of the branch the
          *     runner git-syncs, and the ``X-DFE-Review-Required`` header says so.
@@ -2738,7 +2738,8 @@ export interface paths {
          *     Each item is one fire of one such hunt, named ``{hunt}:{fire}``: how many rows
          *     the fire wrote, the error when it failed, how long it took, and the alert-volume
          *     estimate over its cost window. A fire runs every rule in its hunt together, so
-         *     those figures are the fire's, and the rows themselves are not returned. A
+         *     those figures are the fire's, and the rows themselves are not returned. A fire
+         *     this rule missed by itself is ``failed`` here, though its hunt completed. A
          *     run-now that is still queued is not a fire yet. A rule no hunt names has an
          *     empty list, and so has a caller who may not list a hunt's own executions.
          *
@@ -3243,7 +3244,7 @@ export interface paths {
          *     (last run), the lease (running now), hunt_state (too aggressive) and hunt_run
          *     (rows the last run wrote, and the ``error`` of a newest fire that failed). Next due is
          *     derived, not stored. A hunt naming a rule with no stored rule file carries
-         *     ``missing_rules`` and an ``error``.
+         *     ``missing_rules``, and an ``error`` where the runner can't fire it without the rule.
          */
         get: operations["hunts.list"];
         put?: never;
@@ -3307,8 +3308,9 @@ export interface paths {
          * @description Get full hunt configuration by file name, with the runner's stop on it if any.
          *
          *     Each rule item carries the stored rule's description. A hunt naming a rule with
-         *     no stored rule file carries ``missing_rules`` and an ``error``, and that item's
-         *     description is absent. Any other ``error`` is why the hunt's newest fire failed.
+         *     no stored rule file carries ``missing_rules``, and an ``error`` where the runner can't
+         *     fire it without the rule. That item's description is absent. Any other ``error`` is why the hunt's newest fire failed.
+         *     ``missed_rules`` are those the last completed fire ran without.
          */
         get: operations["hunts.get"];
         /**
@@ -3323,8 +3325,11 @@ export interface paths {
          *     A production+team write is routed to a review branch instead of the branch the
          *     runner git-syncs, and the ``X-DFE-Review-Required`` header says so. 422
          *     ``unknown_org`` when a customer names no registered org, 422 ``unknown_rule`` when a
-         *     rule newly named has no stored rule file. 403 ``org_not_granted`` when the edit
-         *     changes the customers and names one the caller may not read.
+         *     rule newly named has no stored rule file. 422 ``validation_error`` when the hunt has
+         *     ``org_lists`` and the edit changes its customers, or adds a rule while it is enabled,
+         *     which no list is for.
+         *     403 ``org_not_granted`` when the edit changes the customers and names one the caller
+         *     may not read.
          */
         put: operations["hunts.apply"];
         post?: never;
@@ -6289,6 +6294,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Packs
+         * @description List the packs this engine ships and the packs installed.
+         *
+         *     A caller held to its orgs sees the packs installed for them, and nothing else.
+         */
+        get: operations["packs.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packs/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pack
+         * @description Get one pack: its settings, and the state of each object it owns.
+         *
+         *     A pack not installed for any org the caller holds answers 404, as one that isn't there.
+         */
+        get: operations["packs.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packs/{name}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan Pack
+         * @description Work out what a change to a pack would do on main, with every check the change runs.
+         *
+         *     A pack that isn't installed needs ``orgs``, as its install does.
+         */
+        post: operations["packs.plan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packs/{name}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Pack
+         * @description Install a pack for the orgs named, as one commit.
+         *
+         *     Nothing is taken over: an object that is already there fails the whole install. The
+         *     same install again writes nothing.
+         */
+        post: operations["packs.install"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packs/{name}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Pack
+         * @description Move an installed pack to the version the engine ships, as one commit.
+         *
+         *     An object an operator edited keeps the edits, and ``differs`` says where it is not what
+         *     the pack holds. A hunt still loses an org the install dropped and gains one it added.
+         */
+        post: operations["packs.update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packs/{name}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Pack
+         * @description Remove a pack as one commit, leaving its tables and their rows.
+         *
+         *     An object an operator edited stays and becomes the operator's. Records still on a
+         *     removed source's topics, sent and not loaded yet, are lost.
+         */
+        post: operations["packs.remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lifecycle": {
         parameters: {
             query?: never;
@@ -6931,6 +7071,12 @@ export interface components {
              */
             last_login_at: string;
         };
+        /**
+         * Action
+         * @description What a change does to one object.
+         * @enum {string}
+         */
+        Action: "create" | "update" | "unchanged" | "delete" | "keep" | "release" | "missing";
         /**
          * ActionDef
          * @description A curated, RBAC-gated bundle of var changes (a "big dial").
@@ -8353,6 +8499,8 @@ export interface components {
              */
             opt_in_required?: string | null;
         };
+        /** @enum {string} */
+        ChangeName: "install" | "update" | "remove";
         /**
          * ChangeOwnPasswordRequest
          * @description The owner's own change, which proves the password as well as the session.
@@ -9561,7 +9709,7 @@ export interface components {
         };
         /**
          * DerivedSelectEntry
-         * @description One selected column, optionally re-answering the question it is asked.
+         * @description One selected column, with the index and cardinality this source gives it.
          */
         DerivedSelectEntry: {
             /**
@@ -9574,6 +9722,11 @@ export interface components {
              * @description Index use case for this column, overriding the base column's. 'none' keeps the column and drops its index; omitting the key keeps the base column's use case.
              */
             index?: string | null;
+            /**
+             * Cardinality
+             * @description How many distinct values this source puts in the column: low, high or unknown. A shared base can't know. Omitting the key keeps the base column's. A table that exists keeps the type it was created with
+             */
+            cardinality?: ("low" | "high" | "unknown") | null;
         };
         /**
          * DetachResponse
@@ -10678,9 +10831,16 @@ export interface components {
             query?: string | null;
             /**
              * Customer Tenant Ids
-             * @description Each customer's tenant ids, resolved when the hunt was saved: the _org_id values the runner reads. A customer missing here stops every run.
+             * @description Each customer's tenant ids, resolved when the hunt was saved: the _org_id values the runner reads. A customer missing here stops every run, or with org_lists is a miss for each rule listing it.
              */
             customer_tenant_ids?: {
+                [key: string]: string[];
+            };
+            /**
+             * Org Lists
+             * @description Lists of orgs the rules of a generated hunt name, empty for any other. Read back by GET alone
+             */
+            org_lists?: {
                 [key: string]: string[];
             };
             /**
@@ -10696,9 +10856,14 @@ export interface components {
             auto_disabled_reason: string;
             /**
              * Missing Rules
-             * @description Rules the hunt names that no stored rule file backs, so it cannot fire
+             * @description Rules the hunt names that no stored rule file backs
              */
             missing_rules?: string[];
+            /**
+             * Missed Rules
+             * @description Rules that missed the last completed fire, which ran the others. Null when ClickHouse didn't say, and in the answer to a write
+             */
+            missed_rules?: components["schemas"]["MissedRule"][] | null;
             /**
              * Error
              * @description Why the runner cannot fire the hunt, or why its newest fire failed. Empty otherwise
@@ -10737,7 +10902,9 @@ export interface components {
         };
         /**
          * HuntExecution
-         * @description One finished fire of a hunt. The rows it wrote are not included.
+         * @description One finished fire of a hunt, as it went for a rule where one is asked about.
+         *
+         *     The rows it wrote are not included.
          */
         HuntExecution: {
             /**
@@ -10752,17 +10919,17 @@ export interface components {
             fire: number;
             /**
              * Status
-             * @description completed, or failed when the fire raised
+             * @description completed, or failed when the fire raised or the rule missed it
              */
             status: string;
             /**
              * Rows Returned
-             * @description Rows the fire wrote. A failed fire is 0
+             * @description Rows the fire wrote, for all its rules. 0 where it or the rule failed
              */
             rows_returned: number;
             /**
              * Error
-             * @description Why the fire failed, or which rules a completed fire ran without. Absent otherwise
+             * @description Why the fire failed, the window the rule missed for some org and why, or which rules a completed fire ran without. Absent otherwise
              */
             error?: string | null;
             /**
@@ -10801,6 +10968,31 @@ export interface components {
             source?: string | null;
             /** Initial Checkpoint Lookback Minutes */
             initial_checkpoint_lookback_minutes?: number | null;
+            /**
+             * Orgs
+             * @description Which of the hunt's org_lists the rule is for, absent in a hunt with none. This, held, over and fault are read back by GET alone
+             */
+            orgs?: string | null;
+            /**
+             * Held
+             * @description Each org of those the rule doesn't run for, with why
+             */
+            held?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Over
+             * @description Each org the rule runs for above its limit, with the count that is over
+             */
+            over?: {
+                [key: string]: number;
+            };
+            /**
+             * Fault
+             * @description Why the runner can't tell which orgs the rule is for, else empty
+             * @default
+             */
+            fault: string;
         };
         /**
          * HuntRunQueued
@@ -10976,7 +11168,7 @@ export interface components {
             auto_disabled_reason: string;
             /**
              * Missing Rules
-             * @description Rules the hunt names that no stored rule file backs, so it cannot fire
+             * @description Rules the hunt names that no stored rule file backs
              */
             missing_rules?: string[];
             /**
@@ -12417,6 +12609,22 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * MissedRule
+         * @description A rule that didn't read the window of its hunt's last completed fire for every org.
+         */
+        MissedRule: {
+            /**
+             * Rule Name
+             * @description The rule's file name
+             */
+            rule_name: string;
+            /**
+             * Reason
+             * @description The window it missed, and why
+             */
+            reason: string;
+        };
         NonEmptyDict_str_SchemaVersionCreate_: {
             [key: string]: components["schemas"]["SchemaVersionCreate"];
         };
@@ -12840,6 +13048,160 @@ export interface components {
             member_count: number;
         };
         /**
+         * PackApp
+         * @description An app a pack needs.
+         */
+        PackApp: {
+            /** App */
+            app: string;
+            /**
+             * Source
+             * @description The source it runs for, null for a stack-wide app
+             */
+            source?: string | null;
+        };
+        /**
+         * PackChangeResponse
+         * @description What a change did, or would do.
+         */
+        PackChangeResponse: {
+            /**
+             * Review Required
+             * @description True when production+team sent the write to a review branch: main is unchanged and the apps follow once the branch is merged
+             * @default false
+             */
+            review_required: boolean;
+            /**
+             * Pr Url
+             * @description The review PR, where a forge is configured to open one
+             */
+            pr_url?: string | null;
+            /**
+             * Review Branch
+             * @description The branch carrying the write, while it awaits review
+             */
+            review_branch?: string | null;
+            /** Pack */
+            pack: string;
+            change: components["schemas"]["ChangeName"];
+            /**
+             * Dry Run
+             * @description Whether this only says what the change would do
+             */
+            dry_run: boolean;
+            /**
+             * Changed
+             * @description Whether there is anything to write
+             */
+            changed: boolean;
+            /** From Version */
+            from_version?: string | null;
+            /** To Version */
+            to_version?: string | null;
+            /** Objects */
+            objects?: components["schemas"]["PackObjectChange"][];
+            /** Warnings */
+            warnings?: string[];
+            /**
+             * Commit
+             * @description The one commit with the pack's objects and its install record
+             */
+            commit?: string | null;
+            /**
+             * Sources Pending
+             * @description Sources with a table the engine creates next, or once the review merges. GET the pack to see them land
+             */
+            sources_pending?: string[];
+            /**
+             * Sources Removing
+             * @description Deleted sources whose apps and Search entry the engine takes down next
+             */
+            sources_removing?: string[];
+            /**
+             * Topics Left
+             * @description Kafka topics of the sources the change deletes. They stay, as the tables do, and the operator deletes them on the broker
+             */
+            topics_left?: string[];
+        };
+        /**
+         * PackDetail
+         * @description One pack in full.
+         */
+        PackDetail: {
+            /** Name */
+            name: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /**
+             * Licence
+             * @default
+             */
+            licence: string;
+            /**
+             * Version
+             * @description The version shipped, null once the engine no longer ships it
+             */
+            version?: string | null;
+            /**
+             * Installed Version
+             * @description Null where not installed
+             */
+            installed_version?: string | null;
+            /**
+             * Update Available
+             * @default false
+             */
+            update_available: boolean;
+            /**
+             * Orgs
+             * @description The orgs it is installed for
+             */
+            orgs?: string[];
+            /**
+             * Problem
+             * @description Why the shipped folder or the install record can't be used
+             */
+            problem?: string | null;
+            /**
+             * Needs Dfe
+             * @description The DFE versions. Null for a caller who doesn't read every org
+             */
+            needs_dfe?: string | null;
+            /**
+             * Needs Packs
+             * @description Null for a caller who doesn't read every org
+             */
+            needs_packs?: string[] | null;
+            /**
+             * Needs Apps
+             * @description Null for a caller who doesn't read every org
+             */
+            needs_apps?: components["schemas"]["PackApp"][] | null;
+            /**
+             * Parameters
+             * @description Null for a caller who doesn't read every org
+             */
+            parameters?: components["schemas"]["PackParameter"][] | null;
+            /**
+             * Objects
+             * @description Null for a caller who doesn't read every org
+             */
+            objects?: components["schemas"]["PackObject"][] | null;
+            /**
+             * Unfinished
+             * @description What the engine's last background pass could not do for any pack or source, each with its reason. The next pass tries it again. Null before the engine's first pass, and for a caller who doesn't read every org
+             */
+            unfinished?: string[] | null;
+        };
+        /**
          * PackInfo
          * @description A generatable schema pack (a meta schema under the schemas root).
          */
@@ -12871,6 +13233,175 @@ export interface components {
              * @default 0
              */
             hinted_columns: number;
+        };
+        /**
+         * PackInstallRequest
+         * @description The orgs a pack is for, and its parameters.
+         */
+        PackInstallRequest: {
+            /**
+             * Parameters
+             * @description Values for the pack's parameters, by name. Null takes the pack's default
+             */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Orgs
+             * @description The registered orgs that see the pack and that its hunts read
+             */
+            orgs: string[];
+        };
+        /**
+         * PackObject
+         * @description One object an installed pack owns.
+         */
+        PackObject: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @description edited and missing are an operator's doing, which an update leaves alone
+             * @enum {string}
+             */
+            state: "installed" | "edited" | "missing";
+            /**
+             * Applied
+             * @description For a source with a table of its own: whether that is deployed. For a dashboard or search: whether the console held the pack when last asked. Null for the rest
+             */
+            applied?: boolean | null;
+        };
+        /**
+         * PackObjectChange
+         * @description What a change does to one object.
+         */
+        PackObjectChange: {
+            /**
+             * Kind
+             * @description sources, rules, hunts, console/dashboards, console/searches, or helmvars for the values overlay of an app
+             */
+            kind: string;
+            /** Name */
+            name: string;
+            /** @description create, update, unchanged or delete. keep: an operator edited it, so the edits stay, and a hunt loses an org the install dropped and gains one it added. release: edited or used elsewhere, so it stays and is no longer the pack's. missing: an operator deleted it, so it stays deleted. The console keeps a dashboard or search edited there, whatever the action says */
+            action: components["schemas"]["Action"];
+            /**
+             * Differs
+             * @description For a kept object, each path where it differs from the pack's
+             */
+            differs?: string[];
+        };
+        /**
+         * PackParameter
+         * @description One value a pack asks for.
+         */
+        PackParameter: {
+            /** Name */
+            name: string;
+            type: components["schemas"]["ParameterType"];
+            /** Description */
+            description: string;
+            /** Default */
+            default?: unknown;
+            /**
+             * Secret
+             * @description It takes a reference to a secret, never the secret itself
+             * @default false
+             */
+            secret: boolean;
+            /**
+             * Value
+             * @description The value set at install, null for the default
+             */
+            value?: unknown;
+        };
+        /**
+         * PackPlanRequest
+         * @description The change to plan.
+         */
+        PackPlanRequest: {
+            /**
+             * Parameters
+             * @description Values for the pack's parameters, by name. Null takes the pack's default
+             */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Orgs
+             * @description The registered orgs, in place of the current ones
+             */
+            orgs?: string[] | null;
+            /** @description The change to plan: an update where the pack is installed, else an install */
+            change?: components["schemas"]["ChangeName"] | null;
+        };
+        /**
+         * PackSummary
+         * @description One pack, shipped or installed.
+         */
+        PackSummary: {
+            /** Name */
+            name: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /**
+             * Licence
+             * @default
+             */
+            licence: string;
+            /**
+             * Version
+             * @description The version shipped, null once the engine no longer ships it
+             */
+            version?: string | null;
+            /**
+             * Installed Version
+             * @description Null where not installed
+             */
+            installed_version?: string | null;
+            /**
+             * Update Available
+             * @default false
+             */
+            update_available: boolean;
+            /**
+             * Orgs
+             * @description The orgs it is installed for
+             */
+            orgs?: string[];
+            /**
+             * Problem
+             * @description Why the shipped folder or the install record can't be used
+             */
+            problem?: string | null;
+        };
+        /**
+         * PackUpdateRequest
+         * @description New settings for an installed pack. What is left out stays as installed.
+         */
+        PackUpdateRequest: {
+            /**
+             * Parameters
+             * @description Values for the pack's parameters, by name. Null takes the pack's default
+             */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Orgs
+             * @description The registered orgs, in place of the current ones
+             */
+            orgs?: string[] | null;
         };
         /** Page[APIKeyResponse] */
         Page_APIKeyResponse_: {
@@ -13142,6 +13673,15 @@ export interface components {
             /** Total Size */
             total_size?: number | null;
         };
+        /** Page[PackSummary] */
+        Page_PackSummary_: {
+            /** Items */
+            items: components["schemas"]["PackSummary"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+            /** Total Size */
+            total_size?: number | null;
+        };
         /** Page[PipelineTemplate] */
         Page_PipelineTemplate_: {
             /** Items */
@@ -13352,6 +13892,12 @@ export interface components {
              */
             description: string;
         };
+        /**
+         * ParameterType
+         * @description What a parameter's value may be.
+         * @enum {string}
+         */
+        ParameterType: "string" | "integer" | "number" | "boolean" | "list" | "org";
         /**
          * PatchArtifactRequest
          * @description Body for changing an artefact's metadata, where an omitted field keeps its value.
@@ -14029,7 +14575,7 @@ export interface components {
             options?: components["schemas"]["QueryOptions"] | null;
         };
         /** @enum {string} */
-        RbacScope: "group:write" | "group:read" | "group:delete" | "group:add_member" | "group:remove_member" | "account:write" | "account:read" | "account:delete" | "accounts:reset_password" | "account:attributes:read" | "account:attributes:write" | "account:attributes:read_sensitive" | "account:attributes:write_sensitive" | "group:attributes:read" | "group:attributes:write" | "group:attributes:read_sensitive" | "group:attributes:write_sensitive" | "alert:read" | "alert:write" | "alert:delete" | "api_key:read" | "api_key:write" | "api_key:delete" | "cel:check" | "clickhouse_cloud:manage" | "dashboard:read" | "synthetic-data:read" | "synthetic-data:run" | "deployment:read" | "deployment:write" | "deployment:delete" | "deployment:admin_links:read" | "fieldmap:read" | "fieldmap:write" | "fieldmap:delete" | "hunt:read" | "hunt:write" | "hunt:delete" | "hunt:execute" | "oidc:read" | "oidc:write" | "oidc:delete" | "org:read" | "org:write" | "org:delete" | "org:ingest_credentials:write" | "pipeline:read" | "pipeline:write" | "query:read" | "query:execute" | "raw_query:execute" | "repository:read" | "repository:write" | "role:read" | "role:write" | "role:delete" | "role:scopes" | "rule:read" | "rule:write" | "rule:delete" | "rule:validate" | "sampler:read" | "schema:read" | "schema:write" | "schema:delete" | "service_surface:read" | "service_surface:write" | "service:read" | "service:write" | "service:delete" | "service:validate" | "sigma:read" | "sigma:write" | "sigma:admin" | "source:read" | "source:write" | "source:delete" | "source:deploy" | "system:read" | "system:write" | "task:read" | "task:write" | "transform:compile" | "transform:test" | "usage:read" | "governance:read" | "governance:write" | "helmvars:read" | "helmvars:write" | "dryrun:execute" | "library:read" | "library:write" | "lifecycle:read" | "config:write";
+        RbacScope: "group:write" | "group:read" | "group:delete" | "group:add_member" | "group:remove_member" | "account:write" | "account:read" | "account:delete" | "accounts:reset_password" | "account:attributes:read" | "account:attributes:write" | "account:attributes:read_sensitive" | "account:attributes:write_sensitive" | "group:attributes:read" | "group:attributes:write" | "group:attributes:read_sensitive" | "group:attributes:write_sensitive" | "alert:read" | "alert:write" | "alert:delete" | "api_key:read" | "api_key:write" | "api_key:delete" | "cel:check" | "clickhouse_cloud:manage" | "dashboard:read" | "synthetic-data:read" | "synthetic-data:run" | "deployment:read" | "deployment:write" | "deployment:delete" | "deployment:admin_links:read" | "fieldmap:read" | "fieldmap:write" | "fieldmap:delete" | "hunt:read" | "hunt:write" | "hunt:delete" | "hunt:execute" | "oidc:read" | "oidc:write" | "oidc:delete" | "org:read" | "org:write" | "org:delete" | "org:ingest_credentials:write" | "packs:read" | "packs:write" | "pipeline:read" | "pipeline:write" | "query:read" | "query:execute" | "raw_query:execute" | "repository:read" | "repository:write" | "role:read" | "role:write" | "role:delete" | "role:scopes" | "rule:read" | "rule:write" | "rule:delete" | "rule:validate" | "sampler:read" | "schema:read" | "schema:write" | "schema:delete" | "service_surface:read" | "service_surface:write" | "service:read" | "service:write" | "service:delete" | "service:validate" | "sigma:read" | "sigma:write" | "sigma:admin" | "source:read" | "source:write" | "source:delete" | "source:deploy" | "system:read" | "system:write" | "task:read" | "task:write" | "transform:compile" | "transform:test" | "usage:read" | "governance:read" | "governance:write" | "helmvars:read" | "helmvars:write" | "dryrun:execute" | "library:read" | "library:write" | "lifecycle:read" | "config:write";
         /** @enum {string} */
         ReauthKind: "account" | "api_key" | "credential" | "group" | "org" | "provider" | "role" | "setting";
         /**
@@ -14714,28 +15260,23 @@ export interface components {
              */
             execution_id: string;
             /**
-             * Hunt Name
-             * @description Hunt whose fire this is
-             */
-            hunt_name: string;
-            /**
              * Fire
              * @description Epoch seconds of the scheduled fire
              */
             fire: number;
             /**
              * Status
-             * @description completed, or failed when the fire raised
+             * @description completed, or failed when the fire raised or the rule missed it
              */
             status: string;
             /**
              * Rows Returned
-             * @description Rows the fire wrote. A failed fire is 0
+             * @description Rows the fire wrote, for all its rules. 0 where it or the rule failed
              */
             rows_returned: number;
             /**
              * Error
-             * @description Why the fire failed, or which rules a completed fire ran without. Absent otherwise
+             * @description Why the fire failed, the window the rule missed for some org and why, or which rules a completed fire ran without. Absent otherwise
              */
             error?: string | null;
             /**
@@ -14749,6 +15290,11 @@ export interface components {
              */
             cost_window_minutes: number;
             cost_estimate: components["schemas"]["CostEstimate"];
+            /**
+             * Hunt Name
+             * @description Hunt whose fire this is
+             */
+            hunt_name: string;
         };
         /**
          * RuleFromHyperdxRequest
@@ -14969,7 +15515,7 @@ export interface components {
             cost_window_minutes?: number | null;
             /**
              * Name
-             * @description The rule being edited. The volume preview then counts the orgs of the hunts that run it and of the hunt it names, as its save would
+             * @description The rule being edited. The volume preview then counts the orgs the hunts that run it, and the hunt it names, run it for
              */
             name?: string | null;
             /**
@@ -17426,7 +17972,7 @@ export interface components {
             meta_schema_version?: string | null;
             /**
              * Derived Schema
-             * @description Derived-schema registry path (e.g. derived/beats/filebeat_auth). It SELECTS from the meta schema: the table's columns become the names it lists, in its order, after the common header, then any column promoted out of _json since. It is not an override layer -- everything but the column's index resolves from the base -- and it also carries the _json/_raw capture switches for this table
+             * @description Derived-schema registry path (e.g. derived/beats/filebeat_auth). It SELECTS from the meta schema: the table's columns become the names it lists, in its order, after the common header, then any column promoted out of _json since. It is not an override layer -- everything but the column's index and cardinality resolves from the base -- and it also carries the _json/_raw capture switches for this table
              */
             derived_schema?: string | null;
             /**
@@ -40103,6 +40649,479 @@ export interface operations {
                 };
             };
             /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "packs.list": {
+        parameters: {
+            query?: {
+                /** @description Items per page: 0 means 50, above 1000 is cut to it */
+                page_size?: number;
+                /** @description The next_page_token of the previous page */
+                page_token?: string | null;
+                /** @description Items to skip, after page_token */
+                skip?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_PackSummary_"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "packs.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackDetail"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "packs.plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PackPlanRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChangeResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The engine ships no such pack, or it is not installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused whole, nothing written: an object is already there (code pack_object_taken), something still reads an object that would go, needs the pack or is bound to an org it drops (code pack_in_use), a need isn't met (code pack_needs_unmet), the pack is installed with other settings (code pack_installed), it holds content this version doesn't install (code pack_unsupported), or an install record in the deploy repo doesn't parse (code pack_record_unreadable). ``objects`` names what stands in the way for pack_object_taken, pack_in_use and pack_needs_unmet, where that is an object or a pack */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The parameters don't fit or the folder is broken (code invalid_pack), an org isn't registered (code unknown_org), an install names no org (code validation_error), or the engine would refuse an object if it were saved by itself (code pack_content_refused) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "packs.install": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackInstallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChangeResponse"];
+                };
+            };
+            /** @description Production+team sent the change to review (``review_required``) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChangeResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The engine ships no such pack, or it is not installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused whole, nothing written: an object is already there (code pack_object_taken), something still reads an object that would go, needs the pack or is bound to an org it drops (code pack_in_use), a need isn't met (code pack_needs_unmet), the pack is installed with other settings (code pack_installed), it holds content this version doesn't install (code pack_unsupported), a review branch already installs it (code pack_in_review), the deploy repo moved (code conflict, which alone is worth sending again), or an install record in the deploy repo doesn't parse (code pack_record_unreadable). ``objects`` names what stands in the way for pack_object_taken, pack_in_use and pack_needs_unmet, where that is an object or a pack */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The parameters don't fit or the folder is broken (code invalid_pack), an org isn't registered (code unknown_org), an install names no org (code validation_error), or the engine would refuse an object if it were saved by itself (code pack_content_refused) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "packs.update": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PackUpdateRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChangeResponse"];
+                };
+            };
+            /** @description Production+team sent the change to review (``review_required``) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChangeResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The engine ships no such pack, or it is not installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused whole, nothing written: an object is already there (code pack_object_taken), something still reads an object that would go, needs the pack or is bound to an org it drops (code pack_in_use), a need isn't met (code pack_needs_unmet), the pack is installed with other settings (code pack_installed), it holds content this version doesn't install (code pack_unsupported), a review branch already installs it (code pack_in_review), the deploy repo moved (code conflict, which alone is worth sending again), or an install record in the deploy repo doesn't parse (code pack_record_unreadable). ``objects`` names what stands in the way for pack_object_taken, pack_in_use and pack_needs_unmet, where that is an object or a pack */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The parameters don't fit or the folder is broken (code invalid_pack), an org isn't registered (code unknown_org), an install names no org (code validation_error), or the engine would refuse an object if it were saved by itself (code pack_content_refused) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "packs.remove": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChangeResponse"];
+                };
+            };
+            /** @description Production+team sent the change to review (``review_required``) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackChangeResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The engine ships no such pack, or it is not installed */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused whole, nothing written: an object is already there (code pack_object_taken), something still reads an object that would go, needs the pack or is bound to an org it drops (code pack_in_use), a need isn't met (code pack_needs_unmet), the pack is installed with other settings (code pack_installed), it holds content this version doesn't install (code pack_unsupported), a review branch already installs it (code pack_in_review), the deploy repo moved (code conflict, which alone is worth sending again), or an install record in the deploy repo doesn't parse (code pack_record_unreadable). ``objects`` names what stands in the way for pack_object_taken, pack_in_use and pack_needs_unmet, where that is an object or a pack */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The parameters don't fit or the folder is broken (code invalid_pack), an org isn't registered (code unknown_org), an install names no org (code validation_error), or the engine would refuse an object if it were saved by itself (code pack_content_refused) */
             422: {
                 headers: {
                     [name: string]: unknown;
