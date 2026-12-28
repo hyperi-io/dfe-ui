@@ -36,11 +36,13 @@ export const AwaitingReviewNote = ({
 /** What a held write of each kind leaves behind. */
 export const REVIEW_DETAIL = {
   alertAdd:
-    'The destination is saved. This hunt notifies it once a reviewer accepts the change.',
+    'The destination is saved. It joins this hunt once a reviewer accepts the change.',
   alertRemove:
-    'The change is saved for review. This hunt keeps notifying it until a reviewer accepts it.',
+    'The change is saved for review. It stays on this hunt until a reviewer accepts it.',
   alertDeleted:
     'The destination is deleted. Its name stays on this hunt until a reviewer accepts the change.',
+  alertDeletedAdd:
+    'The destination is deleted. A change waiting for review would still add its name to this hunt.',
   huntCreate: 'It appears in Hunts once a reviewer accepts it.',
   huntSchedule:
     'The change is saved for review. Hunts keep the schedule they have until a reviewer accepts it.',

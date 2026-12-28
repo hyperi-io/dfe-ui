@@ -50,6 +50,7 @@ const URL_REFUSALS: Record<string, string> = {
 export const CreateUpdateAlertForm = ({
   onFinish,
   onCancel,
+  onTyped,
   initialValues,
   isPending,
   error,
@@ -57,6 +58,8 @@ export const CreateUpdateAlertForm = ({
 }: {
   onFinish: (values: EditAlertCardFormData) => void;
   onCancel: () => void;
+  /** Something was typed, so leaving now would lose it. */
+  onTyped?: () => void;
   /** A stored destination being changed. */
   initialValues?: EditAlertCardFormData;
   isPending?: boolean;
@@ -79,10 +82,11 @@ export const CreateUpdateAlertForm = ({
 
   return (
     <Form
-      name={editing ? `alert-${initialValues.name}` : 'alert-new'}
+      name={editing ? `alert-edit-${initialValues.name}` : 'alert-new'}
       layout="vertical"
       form={form}
       onFinish={onFinish}
+      onValuesChange={onTyped}
       initialValues={initialValues ?? NEW_DESTINATION}
     >
       <Form.Item

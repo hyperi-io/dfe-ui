@@ -4,9 +4,10 @@ import {
 } from '@/core/components/AwaitingReview';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { TAlertListResponseItem } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts/types';
+import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
 import { IconChevronDown, IconChevronUp, IconEdit } from '@repo/dfe-icons';
 import { Button, Tag } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { DeleteAlertModal } from './DeleteAlertModal';
 import { RemoveFromHuntModal } from './RemoveFromHuntModal';
 import { UpdateAlertForm } from './UpdateAlertForm';
@@ -48,19 +49,39 @@ export const AlertCard = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [typed, setTyped] = useState(false);
+  const saving = useRef(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const { confirmLeave } = usePreventNavigate({
+    enabled: typed,
+    blockBrowserBack: false,
+    modal: {},
+  });
   const { name, pending_change, hunts = [] } = alert;
   // Every stored destination has a scheme, so one without is deleted and only its name is left.
-  const deleted = pending_change === 'remove' && !alert.url_scheme;
-  const waitingDetail = deleted
-    ? REVIEW_DETAIL.alertDeleted
-    : pending_change === 'remove'
-      ? REVIEW_DETAIL.alertRemove
-      : REVIEW_DETAIL.alertAdd;
+  const deleted = Boolean(pending_change) && !alert.url_scheme;
+  const waitingDetail =
+    pending_change === 'remove'
+      ? REVIEW_DETAIL[deleted ? 'alertDeleted' : 'alertRemove']
+      : REVIEW_DETAIL[deleted ? 'alertDeletedAdd' : 'alertAdd'];
 
-  const toggle = () => {
-    setOpen(!open);
+  const closeForm = () => {
     setIsEditing(false);
+    setTyped(false);
   };
+  const backToEdit = () => {
+    closeForm();
+    editButton.current?.focus();
+  };
+  // Asks first where something is typed, and waits out a running save.
+  const leaveForm = (then: () => void) => {
+    if (!saving.current) confirmLeave(then);
+  };
+  const toggle = () =>
+    leaveForm(() => {
+      setOpen(!open);
+      closeForm();
+    });
 
   return (
     <div className="border rounded-lg border-foreground/10 dark:border-dark-foreground/10">
@@ -92,10 +113,10 @@ export const AlertCard = ({
             <RbacProtected action={RbacProtected.rbacActions.alert_write}>
               <RbacProtected.Unrestricted>
                 <Button
+                  ref={editButton}
                   size="small"
                   aria-label={`Edit ${name}`}
                   icon={<IconEdit />}
-                  disabled={isEditing}
                   onClick={() => {
                     setOpen(true);
                     setIsEditing(true);
@@ -109,7 +130,11 @@ export const AlertCard = ({
             {!pending_change && (
               <RemoveFromHuntModal name={name} huntName={huntName} />
             )}
-            <DeleteAlertModal name={name} hunts={hunts} />
+            <DeleteAlertModal
+              name={name}
+              huntName={huntName}
+              enabled={alert.enabled}
+            />
           </div>
         )}
       </div>
@@ -126,7 +151,12 @@ export const AlertCard = ({
             <UpdateAlertForm
               alert={alert}
               huntName={huntName}
-              onDone={() => setIsEditing(false)}
+              onSaved={backToEdit}
+              onCancel={() => leaveForm(backToEdit)}
+              onTyped={() => setTyped(true)}
+              onBusy={(busy) => {
+                saving.current = busy;
+              }}
             />
           ) : (
             <dl className="grid grid-cols-[110px_1fr] gap-x-6 gap-y-1 break-words">

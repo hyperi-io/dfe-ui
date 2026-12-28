@@ -16,7 +16,7 @@ export const RemoveFromHuntModal = ({
 }) => {
   const [open, setOpen] = useState(false);
   const { notification } = App.useApp();
-  const { mutate, isPending, error } = useUnlinkDestination({
+  const { mutate, isPending, error, reset } = useUnlinkDestination({
     onSuccess: (data) => {
       setOpen(false);
       // A held removal says so on the destination's own row.
@@ -35,14 +35,20 @@ export const RemoveFromHuntModal = ({
           size="small"
           aria-label={`Remove from this hunt: ${name}`}
           icon={<IconLinkOff />}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            reset();
+            setOpen(true);
+          }}
         >
           Remove from this hunt
         </Button>
         <Modal
           title={`Remove ${name} from this hunt`}
           open={open}
-          onCancel={() => setOpen(false)}
+          closable={{ disabled: isPending }}
+          onCancel={() => {
+            if (!isPending) setOpen(false);
+          }}
           footer={
             <>
               <Button disabled={isPending} onClick={() => setOpen(false)}>

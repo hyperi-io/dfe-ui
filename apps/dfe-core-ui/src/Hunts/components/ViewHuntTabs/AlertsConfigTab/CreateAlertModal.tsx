@@ -4,6 +4,7 @@ import { Modal } from '@/core/components/Modal';
 import { useAllDestinations } from '@/Hunts/hooks/useAllDestinations';
 import { useCreateAlert } from '@/Hunts/hooks/useCreateAlert';
 import { useLinkDestination } from '@/Hunts/hooks/useLinkDestination';
+import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
 import { App, Button, Radio, Select, Spin } from 'antd';
 import { useState } from 'react';
 import {
@@ -13,17 +14,26 @@ import {
 
 type TMode = 'existing' | 'new';
 
+type TAddProps = {
+  huntName: string;
+  onDone: () => void;
+  onCancel: () => void;
+  /** A write is running, or has ended. */
+  onBusy: (busy: boolean) => void;
+};
+
 const NewDestination = ({
   huntName,
   onDone,
-}: {
-  huntName: string;
-  onDone: () => void;
-}) => {
+  onCancel,
+  onBusy,
+  onTyped,
+}: TAddProps & { onTyped: () => void }) => {
   const { notification } = App.useApp();
   const { mutate, isPending, error } = useCreateAlert();
 
   const onFinish = (values: EditAlertCardFormData) => {
+    onBusy(true);
     mutate(
       { ...values, hunt_name: huntName },
       {
@@ -37,6 +47,7 @@ const NewDestination = ({
           }
           onDone();
         },
+        onSettled: () => onBusy(false),
       },
     );
   };
@@ -44,7 +55,8 @@ const NewDestination = ({
   return (
     <CreateUpdateAlertForm
       onFinish={onFinish}
-      onCancel={onDone}
+      onCancel={onCancel}
+      onTyped={onTyped}
       isPending={isPending}
       error={error}
       buttonLabel="Add destination"
@@ -56,17 +68,16 @@ const ExistingDestination = ({
   huntName,
   names,
   onDone,
-}: {
-  huntName: string;
-  names: string[];
-  onDone: () => void;
-}) => {
+  onCancel,
+  onBusy,
+}: TAddProps & { names: string[] }) => {
   const [chosen, setChosen] = useState<string>();
   const { notification } = App.useApp();
   const { mutate, isPending, error } = useLinkDestination();
 
   const link = () => {
     if (!chosen) return;
+    onBusy(true);
     mutate(
       { hunt: huntName, destination: chosen },
       {
@@ -79,6 +90,7 @@ const ExistingDestination = ({
           }
           onDone();
         },
+        onSettled: () => onBusy(false),
       },
     );
   };
@@ -101,7 +113,7 @@ const ExistingDestination = ({
       </p>
       <ApiErrorNotification error={error} />
       <div className="flex justify-end gap-2">
-        <Button disabled={isPending} onClick={onDone}>
+        <Button disabled={isPending} onClick={onCancel}>
           Cancel
         </Button>
         <Button
@@ -119,39 +131,62 @@ const ExistingDestination = ({
 
 /** Mounted only while the dialog is open, so a refusal is gone on the next open. */
 const AddDestination = ({
-  huntName,
   listed,
   canCreate,
   canLink,
-  onDone,
-}: {
-  huntName: string;
+  busy,
+  onTyped,
+  onLeave,
+  ...form
+}: TAddProps & {
   listed: string[];
   canCreate: boolean;
   canLink: boolean;
-  onDone: () => void;
+  busy: boolean;
+  onTyped: () => void;
+  /** Runs *then*, once the user agrees to lose what they typed. */
+  onLeave: (then: () => void) => void;
 }) => {
-  const [picked, setPicked] = useState<TMode>();
+  const [shown, setShown] = useState<TMode>();
   const all = useAllDestinations({ enabled: canLink });
 
-  if (all.isLoading) {
-    return <Spin />;
+  // Only before the form is up: a later read must not take it away.
+  if (shown === undefined && all.isLoading) {
+    return (
+      <>
+        <Spin />
+        <p role="status" className="sr-only">
+          Loading destinations
+        </p>
+      </>
+    );
   }
+  // `listed` adds the waiting ones, and the loaded pages alone are not all of them.
   const names = (all.data ?? [])
+    .filter((alert) => !alert.hunts?.includes(form.huntName))
     .map((alert) => alert.name)
     .filter((name) => !listed.includes(name));
   // With nothing to choose from, only a role that can't make one is offered the list.
   const offerExisting = canLink && (names.length > 0 || !canCreate);
-  const mode: TMode = offerExisting ? (picked ?? 'existing') : 'new';
+  const mode: TMode = shown ?? (offerExisting ? 'existing' : 'new');
+  if (shown === undefined) setShown(mode);
 
   return (
     <div className="flex flex-col gap-4 w-full">
-      <ApiErrorNotification error={all.error} />
-      {canCreate && offerExisting && (
+      {all.error && (
+        <div className="flex flex-col items-start gap-2">
+          <ApiErrorNotification error={all.error} />
+          <Button onClick={() => void all.refetch()}>Try again</Button>
+        </div>
+      )}
+      {canCreate && (offerExisting || mode === 'existing') && (
         <Radio.Group
           aria-label="How to add it"
           value={mode}
-          onChange={(event) => setPicked(event.target.value as TMode)}
+          disabled={busy}
+          onChange={(event) =>
+            onLeave(() => setShown(event.target.value as TMode))
+          }
           options={[
             { value: 'existing', label: 'Use an existing destination' },
             { value: 'new', label: 'Make a new one' },
@@ -159,13 +194,9 @@ const AddDestination = ({
         />
       )}
       {mode === 'existing' ? (
-        <ExistingDestination
-          huntName={huntName}
-          names={names}
-          onDone={onDone}
-        />
+        all.data && <ExistingDestination {...form} names={names} />
       ) : (
-        <NewDestination huntName={huntName} onDone={onDone} />
+        <NewDestination {...form} onTyped={onTyped} />
       )}
     </div>
   );
@@ -184,6 +215,22 @@ export const CreateAlertModal = ({
   canLink: boolean;
 }) => {
   const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { confirmLeave } = usePreventNavigate({
+    enabled: typed,
+    blockBrowserBack: false,
+    modal: {},
+  });
+  const leave = (then: () => void) =>
+    confirmLeave(() => {
+      setTyped(false);
+      then();
+    });
+  // A running write holds the dialog open, so its result is seen.
+  const cancel = () => {
+    if (!busy) leave(() => setOpen(false));
+  };
 
   return (
     <>
@@ -194,7 +241,8 @@ export const CreateAlertModal = ({
         destroyOnHidden
         title="Add alert destination"
         open={open}
-        onCancel={() => setOpen(false)}
+        closable={{ disabled: busy }}
+        onCancel={cancel}
         footer={null}
       >
         <AddDestination
@@ -202,7 +250,15 @@ export const CreateAlertModal = ({
           listed={listed}
           canCreate={canCreate}
           canLink={canLink}
-          onDone={() => setOpen(false)}
+          busy={busy}
+          onBusy={setBusy}
+          onTyped={() => setTyped(true)}
+          onLeave={leave}
+          onCancel={cancel}
+          onDone={() => {
+            setTyped(false);
+            setOpen(false);
+          }}
         />
       </Modal>
     </>

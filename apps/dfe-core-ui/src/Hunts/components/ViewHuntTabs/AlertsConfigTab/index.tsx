@@ -1,10 +1,12 @@
+import { reviewTitle } from '@/core/components/AwaitingReview';
 import { EmptyDetail } from '@/core/components/EmptyDetail';
+import { FormNotification } from '@/core/components/FormNotification';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { useFetchInfiniteFilteredAlerts } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts';
-import { Spin } from 'antd';
+import { Button, Spin } from 'antd';
 import { AlertCard } from './AlertCard';
 import { CreateAlertModal } from './CreateAlertModal';
 
@@ -12,8 +14,11 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
   const {
     data: { items: alerts },
     isLoading,
+    isLoadingError,
     error,
+    refetch,
     loadMoreRef,
+    isFetchingNextPage,
   } = useFetchInfiniteFilteredAlerts({
     hunt: huntName,
   });
@@ -23,21 +28,31 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
   const canEditHunt = useRbac({
     action: RbacProtected.rbacActions.hunt_write,
   }).isAuthorized;
+  const canDelete = useRbac({
+    action: RbacProtected.rbacActions.alert_delete,
+  }).isAuthorized;
   const canChange = canWriteDestinations || canEditHunt;
+  const waiting = alerts
+    .filter((alert) => alert.pending_change)
+    .map((alert) => alert.name);
 
   if (isLoading) {
     return (
       <>
-        <Spin /> <p className="sr-only">Loading alert destinations</p>
+        <Spin />{' '}
+        <p role="status" className="sr-only">
+          Loading alert destinations
+        </p>
       </>
     );
   }
 
-  if (error) {
+  // Only with nothing to show: a failed refresh keeps the list and any open form.
+  if (isLoadingError) {
     return (
       <GenericErrorCard
         title="Error fetching alert destinations"
-        description={error.message}
+        description={error?.message}
       />
     );
   }
@@ -48,7 +63,9 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
         variant="subtle"
         title="Alert destinations"
         description={`A destination is shared by name, and each hunt links to the ones it uses. This hunt notifies each enabled one when a run writes results.${
-          canChange ? '' : ' Your role can view them but not change them.'
+          canChange || canDelete
+            ? ''
+            : ' Your role can view them but not change them.'
         }`}
         action={
           canChange && (
@@ -61,6 +78,24 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
           )
         }
       />
+      {error && (
+        <FormNotification
+          type="warning"
+          title="This list couldn't be refreshed"
+          text={
+            <div className="flex flex-col items-start gap-2">
+              <p>{error.message}</p>
+              <Button size="small" onClick={() => void refetch()}>
+                Try again
+              </Button>
+            </div>
+          }
+        />
+      )}
+      {/* Mounted before anything waits, so a held change is read out. */}
+      <p role="status" className="sr-only">
+        {waiting.length > 0 && reviewTitle(...waiting)}
+      </p>
       {alerts.length === 0 && (
         <EmptyDetail
           title="No destinations"
@@ -76,7 +111,13 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
           ))}
         </ul>
       )}
-      <div ref={loadMoreRef} />
+      {/* Hidden after a failure, so the next page is not asked for over and over. */}
+      <div
+        ref={loadMoreRef}
+        className={error ? 'hidden' : 'h-4 flex justify-center'}
+      >
+        {isFetchingNextPage && <Spin />}
+      </div>
     </div>
   );
 };

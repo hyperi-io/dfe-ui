@@ -12,7 +12,7 @@ export const useUnlinkDestination = ({
   onSuccess?: (data: ReviewFields | undefined) => void;
 } = {}) => {
   const queryClient = useQueryClient();
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: ({ hunt, destination }: THuntDestination) =>
       unlinkDestination({ pathParams: { name: hunt, destination } }),
     onSuccess: (data) => {
@@ -22,5 +22,5 @@ export const useUnlinkDestination = ({
       onSuccess?.(data as ReviewFields | undefined);
     },
   });
-  return { mutate, isPending, error };
+  return { mutate, isPending, error, reset };
 };

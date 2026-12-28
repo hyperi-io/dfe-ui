@@ -1,11 +1,14 @@
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import {
@@ -70,6 +73,9 @@ const stored = {
   url_scheme: 'slack',
   hunts: ['audit'],
 };
+
+/** One this hunt does not use. */
+const pager = { ...stored, name: 'pager', hunts: [] as string[] };
 
 type TItem = typeof stored & {
   pending_change?: 'add' | 'remove';
@@ -164,13 +170,28 @@ const serve = (
 const writes = (asked: ReturnType<typeof serve>) =>
   asked.filter((call) => call.method !== 'GET');
 
+/** Marks that the user's permissions are in, so an absent button means something. */
+const SignedIn = ({
+  action = RbacProtected.rbacActions.alert_read,
+}: {
+  action?: Parameters<typeof useRbac>[0]['action'];
+}) =>
+  useRbac({ action }).isAuthorized ? <span data-testid="signed-in" /> : null;
+
 const show = () => {
-  render(<AlertsConfigTab huntName="audit" />, { wrapper: mounted() });
+  render(
+    <>
+      <AlertsConfigTab huntName="audit" />
+      <SignedIn />
+    </>,
+    { wrapper: mounted() },
+  );
   return userEvent.setup();
 };
 
 const press = async (name: string) => {
   const user = show();
+  await screen.findByTestId('signed-in');
   await user.click(await screen.findByRole('button', { name }));
   return user;
 };
@@ -269,7 +290,7 @@ describe('.AlertsConfigTab', () => {
   });
 
   it('adds an existing destination the hunt does not use yet', async () => {
-    const asked = serve(['*'], { others: [{ ...stored, name: 'pager' }] });
+    const asked = serve(['*'], { others: [pager] });
     const user = await press('Add destination');
     const dialog = await screen.findByRole('dialog');
     await user.click(
@@ -303,12 +324,19 @@ describe('.AlertsConfigTab', () => {
     'offers no empty list to a role that $role',
     async ({ permissions, shown }) => {
       serve(permissions);
+      server.use(
+        http.get(LIST, async ({ request }) => {
+          if (!new URL(request.url).searchParams.has('hunt')) await delay(50);
+          return HttpResponse.json({ items: [stored], total_size: 1 });
+        }),
+      );
       const user = await press('Add destination');
       const dialog = await screen.findByRole('dialog');
-      const list = within(dialog).queryByRole('combobox', {
-        name: 'Destination',
-      });
-      if (list) await user.click(list);
+      if (!permissions.includes('*')) {
+        await user.click(
+          await within(dialog).findByRole('combobox', { name: 'Destination' }),
+        );
+      }
 
       expect(await shown()).toBeInTheDocument();
       expect(
@@ -360,7 +388,7 @@ describe('.AlertsConfigTab', () => {
         expect(screen.queryAllByRole('listitem')).toHaveLength(left),
       );
       expect(
-        screen.queryAllByText(/keeps notifying it until a reviewer/),
+        screen.queryAllByText(/stays on this hunt until a reviewer/),
       ).toHaveLength(left);
     },
   );
@@ -490,6 +518,538 @@ describe('.AlertsConfigTab', () => {
   });
 });
 
+/** An engine refusal, or a fault, with words of its own. */
+const failing = (status = 500) =>
+  HttpResponse.json(
+    { title: 'Failed', detail: 'engine down', code: 'broken' },
+    { status },
+  );
+
+/** Holds a response back until opened. */
+const gate = () => {
+  let open = () => {};
+  const shut = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { shut, open };
+};
+
+/** Answers the destination list from now on: one hunt's, and every one. */
+const list = (of: TItem[], every: TItem[] = of) =>
+  server.use(
+    http.get(LIST, ({ request }) => {
+      const found = new URL(request.url).searchParams.has('hunt') ? of : every;
+      return HttpResponse.json({ items: found, total_size: found.length });
+    }),
+  );
+
+/** What coming back to the browser tab does to every read on screen. */
+const refocus = async () => {
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  focusManager.setFocused(undefined);
+};
+
+type TUser = ReturnType<typeof userEvent.setup>;
+
+const openAdd = async () => {
+  const user = await press('Add destination');
+  return { user, dialog: await screen.findByRole('dialog') };
+};
+
+const DISCARD = 'You have unsaved changes. Leave anyway?';
+
+const fillNew = async (user: TUser, dialog: HTMLElement) => {
+  await user.type(await within(dialog).findByLabelText('Name'), 'typed');
+  await user.type(within(dialog).getByLabelText('URL'), 'json://a.example');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Add destination' }),
+  );
+};
+
+const choose = async (user: TUser, dialog: HTMLElement) => {
+  await user.click(
+    await within(dialog).findByRole('combobox', { name: 'Destination' }),
+  );
+  await user.click(await screen.findByTitle('pager'));
+};
+
+const confirmIn = async (user: TUser, dialog: HTMLElement, name: string) => {
+  const button = within(dialog).getByRole('button', { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  await user.click(button);
+};
+
+describe('.AlertsConfigTab when something goes wrong', () => {
+  it('keeps the list and the open form when a refresh fails', async () => {
+    serve(['*']);
+    const user = await press('Edit ops-slack');
+    await user.type(await screen.findByLabelText('URL'), 'json://typed');
+    server.use(http.get(LIST, () => failing()));
+    await refocus();
+
+    expect(
+      await screen.findByText("This list couldn't be refreshed"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
+
+    list([stored]);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText("This list couldn't be refreshed"),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the add form it opened on when another appears', async () => {
+    serve(['*']);
+    const { user, dialog } = await openAdd();
+    await user.type(await within(dialog).findByLabelText('Name'), 'typed');
+    list([stored], [stored, pager]);
+    await refocus();
+
+    expect(
+      await within(dialog).findByRole('radio', {
+        name: 'Use an existing destination',
+      }),
+    ).not.toBeChecked();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('typed');
+  });
+
+  it('says a failed read is one, not that there is nothing to add', async () => {
+    serve(['alert:read', 'hunt:write']);
+    server.use(
+      http.get(LIST, ({ request }) =>
+        new URL(request.url).searchParams.has('hunt')
+          ? HttpResponse.json({ items: [stored], total_size: 1 })
+          : failing(),
+      ),
+    );
+    const { user, dialog } = await openAdd();
+
+    expect(await within(dialog).findByText('engine down')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument();
+
+    list([stored], [stored, pager]);
+    await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(
+      await within(dialog).findByRole('combobox', { name: 'Destination' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers none the hunt uses on a page not yet loaded', async () => {
+    serve(['*']);
+    list([stored], [stored, { ...stored, name: 'far' }, pager]);
+    const { user, dialog } = await openAdd();
+    await user.click(
+      await within(dialog).findByRole('combobox', { name: 'Destination' }),
+    );
+
+    expect(await screen.findByTitle('pager')).toBeInTheDocument();
+    expect(screen.queryByTitle('far')).not.toBeInTheDocument();
+  });
+
+  it.each(['Cancel', 'Close', 'Escape'])(
+    'asks before %s throws away a new destination',
+    async (way) => {
+      serve(['*']);
+      const { user, dialog } = await openAdd();
+      await user.type(await within(dialog).findByLabelText('Name'), 'typed');
+      const click = (name: string) =>
+        user.click(within(dialog).getByRole('button', { name }));
+
+      await (way === 'Escape'
+        ? user.type(within(dialog).getByLabelText('Name'), '{Escape}')
+        : click(way));
+      expect(await screen.findByText(DISCARD)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+      expect(within(dialog).getByLabelText('Name')).toHaveValue('typed');
+
+      // Every dialog has one id in a test, so closing the question ends Escape for both.
+      await click(way === 'Escape' ? 'Close' : way);
+      await user.click(await screen.findByRole('button', { name: 'Discard' }));
+      await waitFor(() =>
+        expect(screen.queryByLabelText('Name')).not.toBeInTheDocument(),
+      );
+    },
+  );
+
+  it('asks before the other way of adding throws away what was typed', async () => {
+    serve(['*'], { others: [pager] });
+    const { user, dialog } = await openAdd();
+    await user.click(
+      await within(dialog).findByRole('radio', { name: 'Make a new one' }),
+    );
+    await user.type(within(dialog).getByLabelText('Name'), 'typed');
+    await user.click(
+      within(dialog).getByRole('radio', {
+        name: 'Use an existing destination',
+      }),
+    );
+
+    expect(await screen.findByText(DISCARD)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('typed');
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() =>
+      expect(within(dialog).queryByLabelText('Name')).not.toBeInTheDocument(),
+    );
+  });
+
+  it.each(['Cancel', 'Collapse ops-slack'])(
+    'asks before "%s" throws away an edit',
+    async (name) => {
+      serve(['*']);
+      const user = await press('Edit ops-slack');
+      await user.type(await screen.findByLabelText('URL'), 'json://typed');
+
+      await user.click(screen.getByRole('button', { name }));
+      expect(await screen.findByText(DISCARD)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+      expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
+
+      await user.click(screen.getByRole('button', { name }));
+      await user.click(await screen.findByRole('button', { name: 'Discard' }));
+      await waitFor(() =>
+        expect(screen.queryByLabelText('URL')).not.toBeInTheDocument(),
+      );
+    },
+  );
+
+  it.each([
+    {
+      write: 'an add',
+      opener: 'Add destination',
+      others: [] as TItem[],
+      refuse: (shut: Promise<void>) =>
+        http.post(LIST, async () => {
+          await shut;
+          return failing(422);
+        }),
+      send: fillNew,
+    },
+    {
+      write: 'a link',
+      opener: 'Add destination',
+      others: [pager] as TItem[],
+      refuse: (shut: Promise<void>) =>
+        http.put(LINK, async () => {
+          await shut;
+          return failing(422);
+        }),
+      send: async (user: TUser, dialog: HTMLElement) => {
+        await choose(user, dialog);
+        await confirmIn(user, dialog, 'Add to this hunt');
+      },
+    },
+    {
+      write: 'a removal',
+      opener: 'Remove from this hunt: ops-slack',
+      others: [] as TItem[],
+      refuse: (shut: Promise<void>) =>
+        http.delete(LINK, async () => {
+          await shut;
+          return failing(422);
+        }),
+      send: (user: TUser, dialog: HTMLElement) =>
+        confirmIn(user, dialog, 'Remove'),
+    },
+    {
+      write: 'a delete',
+      opener: 'Delete everywhere: ops-slack',
+      others: [] as TItem[],
+      refuse: (shut: Promise<void>) =>
+        http.delete(ONE, async () => {
+          await shut;
+          return failing(422);
+        }),
+      send: (user: TUser, dialog: HTMLElement) =>
+        confirmIn(user, dialog, 'Delete'),
+    },
+  ])(
+    'stays open while $write runs, and shows its refusal',
+    async ({ opener, others, refuse, send }) => {
+      serve(['*'], { others });
+      const { shut, open } = gate();
+      server.use(refuse(shut));
+      const user = await press(opener);
+      const dialog = await screen.findByRole('dialog');
+      await send(user, dialog);
+
+      await user.keyboard('{Escape}');
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.queryByText(DISCARD)).not.toBeInTheDocument();
+
+      open();
+      expect(await within(dialog).findByText('engine down')).toBeVisible();
+    },
+  );
+
+  it.each([
+    {
+      opener: 'Remove from this hunt: ops-slack',
+      action: 'Remove',
+      url: LINK,
+    },
+    { opener: 'Delete everywhere: ops-slack', action: 'Delete', url: ONE },
+  ])(
+    'forgets an old refusal when "$action" opens again',
+    async ({ opener, action, url }) => {
+      serve(['*']);
+      server.use(http.delete(url, () => failing(403)));
+      const user = await press(opener);
+      let dialog = await screen.findByRole('dialog');
+      await confirmIn(user, dialog, action);
+      await within(dialog).findByText('engine down');
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      await user.click(screen.getByRole('button', { name: opener }));
+      dialog = await screen.findByRole('dialog');
+      expect(within(dialog).queryByText('engine down')).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe('.AlertsConfigTab before a shared destination is changed', () => {
+  const shared = { ...stored, hunts: ['audit', 'logins'] };
+
+  /** The row's button, pressed after the hunts using the destination changed. */
+  const openAfterSharing = async (name: string) => {
+    const user = show();
+    await screen.findByTestId('signed-in');
+    const opener = await screen.findByRole('button', { name });
+    list([shared]);
+    await user.click(opener);
+    return user;
+  };
+
+  it('names the hunts as they are when delete opens', async () => {
+    serve(['*']);
+    await openAfterSharing('Delete everywhere: ops-slack');
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      await within(dialog).findByText(/2 hunts use it: audit, logins/),
+    ).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Its stored URL is deleted for good.');
+  });
+
+  it('asks about the hunts as they are when edit opens', async () => {
+    const asked = serve(['*']);
+    const user = await openAfterSharing('Edit ops-slack');
+    await screen.findByLabelText('URL');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'Save ops-slack for 2 hunts?',
+    );
+    expect(writes(asked)).toEqual([]);
+  });
+
+  it('counts a hunt whose add waits for review', async () => {
+    serve(['*'], {
+      items: [{ ...stored, hunts: [], pending_change: 'add' }],
+    });
+    await press('Delete everywhere: ops-slack');
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      await within(dialog).findByText(/waiting for review adds it to audit/),
+    ).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('No hunt uses it.');
+  });
+
+  it('does not delete while it cannot tell who uses it', async () => {
+    serve(['*']);
+    const user = show();
+    await screen.findByTestId('signed-in');
+    const opener = await screen.findByRole('button', {
+      name: 'Delete everywhere: ops-slack',
+    });
+    server.use(http.get(LIST, () => failing()));
+    await user.click(opener);
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByText('engine down')).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete' }),
+    ).toBeDisabled();
+  });
+});
+
+describe('.AlertsConfigTab for each role and reader', () => {
+  it('does not tell a role that can delete it can change nothing', async () => {
+    serve(['alert:read', 'alert:delete']);
+    show();
+    await screen.findByTestId('signed-in');
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Delete everywhere: ops-slack',
+      }),
+    ).toBeEnabled();
+    expect(screen.queryByText(/not change them/)).not.toBeInTheDocument();
+  });
+
+  it('says a held add was deleted, by the name left of it', async () => {
+    serve(['*'], {
+      items: [{ ...stored, url_scheme: '', hunts: [], pending_change: 'add' }],
+    });
+    show();
+
+    expect(await screen.findByText('Deleted')).toBeInTheDocument();
+    expect(screen.getByText(/would still add its name/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /ops-slack/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  const heldResponse = (items: TItem[]) => {
+    list(items);
+    return new HttpResponse(null, { status: 204, headers: HELD_HEADERS });
+  };
+
+  it.each([
+    {
+      write: 'link',
+      opener: 'Add destination',
+      items: [] as TItem[],
+      others: [pager] as TItem[],
+      handler: () =>
+        http.put(LINK, () =>
+          heldResponse([{ ...pager, pending_change: 'add' }]),
+        ),
+      send: async (user: TUser, dialog: HTMLElement) => {
+        await choose(user, dialog);
+        await confirmIn(user, dialog, 'Add to this hunt');
+      },
+      name: 'pager',
+    },
+    {
+      write: 'removal',
+      opener: 'Remove from this hunt: ops-slack',
+      items: [stored] as TItem[],
+      others: [] as TItem[],
+      handler: () =>
+        http.delete(LINK, () =>
+          heldResponse([{ ...stored, pending_change: 'remove' }]),
+        ),
+      send: (user: TUser, dialog: HTMLElement) =>
+        confirmIn(user, dialog, 'Remove'),
+      name: 'ops-slack',
+    },
+    {
+      write: 'delete',
+      opener: 'Delete everywhere: ops-slack',
+      items: [stored] as TItem[],
+      others: [] as TItem[],
+      handler: () =>
+        http.delete(ONE, () =>
+          heldResponse([
+            { ...stored, url_scheme: '', pending_change: 'remove' },
+          ]),
+        ),
+      send: (user: TUser, dialog: HTMLElement) =>
+        confirmIn(user, dialog, 'Delete'),
+      name: 'ops-slack',
+    },
+  ])(
+    'announces a held $write and reports nothing done',
+    async ({ opener, items, others, handler, send, name }) => {
+      serve(['*'], { items, others });
+      server.use(handler());
+      const user = await press(opener);
+      await send(user, await screen.findByRole('dialog'));
+
+      expect(
+        await screen.findByText(`${name} is waiting for review`),
+      ).toHaveAttribute('role', 'status');
+      expect(
+        screen.queryByText(/^(Destination .* (added|deleted)|Removed )/),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('promises a disabled destination no notification', async () => {
+    serve(['*'], {
+      items: [{ ...stored, enabled: false, pending_change: 'remove' }],
+    });
+    show();
+
+    expect(
+      await screen.findByText(/stays on this hunt until a reviewer/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/keeps notifying/)).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(
+        screen.getByRole('button', { name: 'Delete everywhere: ops-slack' }),
+      );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(/1 hunt uses it: audit/),
+    ).not.toHaveTextContent('stop straight away');
+  });
+
+  it.each(['Cancel', 'Save'])(
+    'puts focus back on Edit after %s',
+    async (by) => {
+      serve(['*']);
+      const user = await press('Edit ops-slack');
+      const edit = screen.getByRole('button', { name: 'Edit ops-slack' });
+      expect(edit).toHaveFocus();
+
+      await screen.findByLabelText('URL');
+      await user.click(screen.getByRole('button', { name: by }));
+
+      await waitFor(() => expect(edit).toHaveFocus());
+    },
+  );
+
+  it('gives the add form and an edit of "new" their own ids', async () => {
+    const named = { ...stored, name: 'new' };
+    serve(['*'], { items: [named] });
+    server.use(
+      http.get(ONE.replace('ops-slack', 'new'), () =>
+        HttpResponse.json({ ...named, url: MASK }),
+      ),
+    );
+    const user = await press('Edit new');
+    await screen.findByLabelText('URL');
+    await user.click(screen.getByRole('button', { name: 'Add destination' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByLabelText('URL');
+
+    const ids = [...document.querySelectorAll('input[id]')].map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it.each([
+    { opener: 'Add destination', words: 'Loading destinations' },
+    { opener: 'Edit ops-slack', words: 'Loading the destination' },
+  ])('announces "$words"', async ({ opener, words }) => {
+    serve(['*']);
+    const user = show();
+    await screen.findByTestId('signed-in');
+    const button = await screen.findByRole('button', { name: opener });
+    const { shut } = gate();
+    const held = async () => {
+      await shut;
+      return failing();
+    };
+    server.use(http.get(LIST, held), http.get(ONE, held));
+    await user.click(button);
+
+    expect(await screen.findByText(words)).toHaveAttribute('role', 'status');
+  });
+});
+
 const HUNT: THuntDetailResponse = {
   name: 'audit',
   display_name: 'Audit',
@@ -508,17 +1068,20 @@ describe('the hunt tab for destinations', () => {
     { permissions: ['hunt:read'], tabs: 0 },
   ])('shows $tabs tab holding $permissions', async ({ permissions, tabs }) => {
     serve(permissions);
-    render(<ViewHuntDetailTabs selectedHuntName="audit" {...HUNT} />, {
-      wrapper: mounted(),
-    });
+    render(
+      <>
+        <ViewHuntDetailTabs selectedHuntName="audit" {...HUNT} />
+        <SignedIn action={RbacProtected.rbacActions.hunt_read} />
+      </>,
+      { wrapper: mounted() },
+    );
 
     expect(
       await screen.findByRole('tab', { name: 'Executions' }),
     ).toBeVisible();
-    await waitFor(() =>
-      expect(
-        screen.queryAllByRole('tab', { name: 'Alert Destinations' }),
-      ).toHaveLength(tabs),
-    );
+    await screen.findByTestId('signed-in');
+    expect(
+      screen.queryAllByRole('tab', { name: 'Alert Destinations' }),
+    ).toHaveLength(tabs);
   });
 });

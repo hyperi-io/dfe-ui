@@ -12,7 +12,7 @@ export const useDeleteAlert = ({
   onError: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: (name: string) =>
       deleteAlert({
         pathParams: { name },
@@ -27,5 +27,5 @@ export const useDeleteAlert = ({
       onError?.(error);
     },
   });
-  return { mutate, isPending, error };
+  return { mutate, isPending, error, reset };
 };

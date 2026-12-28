@@ -1,26 +1,45 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
+import { useDestinationUse } from '@/Hunts/hooks/useAllDestinations';
 import { useFetchAlertDetail } from '@/Hunts/hooks/useFetchAlertDetail';
 import { TAlertListResponseItem } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts/types';
 import { useUpdateAlert } from '@/Hunts/hooks/useUpdateAlert';
 import { App, Button, Spin } from 'antd';
+import { useState } from 'react';
 import {
   CreateUpdateAlertForm,
   EditAlertCardFormData,
 } from './CreateUpdateAlertForm';
 
 export const UpdateAlertForm = ({
-  onDone,
+  onSaved,
+  onCancel,
+  onTyped,
+  onBusy,
   alert,
   huntName,
 }: {
-  /** Saved or cancelled. */
-  onDone: () => void;
+  onSaved: () => void;
+  onCancel: () => void;
+  onTyped: () => void;
+  /** A save is running, or has ended. */
+  onBusy: (busy: boolean) => void;
   alert: TAlertListResponseItem;
   huntName: string;
 }) => {
   const { notification, modal } = App.useApp();
   // The read answers the URL as the engine's mask, which written back keeps it.
   const stored = useFetchAlertDetail({ name: alert.name });
+  const [openedAt] = useState(() => Date.now());
+  const {
+    use,
+    checking,
+    error: useError,
+  } = useDestinationUse({
+    name: alert.name,
+    huntName,
+    since: openedAt,
+    enabled: true,
+  });
   const {
     mutate: updateAlert,
     isPending,
@@ -32,27 +51,40 @@ export const UpdateAlertForm = ({
         title: `Destination ${alert.name} saved`,
         placement: 'bottomLeft',
       });
-      onDone();
+      onSaved();
     },
   });
 
-  if (stored.isLoading) {
-    return <Spin />;
-  }
-  const mask = stored.data?.url;
-  if (mask === undefined) {
+  if (stored.isLoading || (!use && checking)) {
     return (
       <>
-        <ApiErrorNotification error={stored.error} />
-        <Button onClick={onDone}>Cancel</Button>
+        <Spin />
+        <p role="status" className="sr-only">
+          Loading the destination
+        </p>
+      </>
+    );
+  }
+  const mask = stored.data?.url;
+  if (mask === undefined || !use) {
+    return (
+      <>
+        <ApiErrorNotification error={stored.error ?? useError} />
+        <Button onClick={onCancel}>Cancel</Button>
       </>
     );
   }
 
-  const hunts = alert.hunts ?? [];
+  const hunts = use.adding ? [...use.hunts, huntName] : use.hunts;
 
   const handleFinish = (values: EditAlertCardFormData) => {
-    const save = () => updateAlert({ ...values, url: values.url || mask });
+    const save = () => {
+      onBusy(true);
+      updateAlert(
+        { ...values, url: values.url || mask },
+        { onSettled: () => onBusy(false) },
+      );
+    };
     if (!hunts.some((hunt) => hunt !== huntName)) {
       save();
       return;
@@ -74,7 +106,8 @@ export const UpdateAlertForm = ({
   return (
     <CreateUpdateAlertForm
       onFinish={handleFinish}
-      onCancel={onDone}
+      onCancel={onCancel}
+      onTyped={onTyped}
       initialValues={{
         name: alert.name,
         url: '',

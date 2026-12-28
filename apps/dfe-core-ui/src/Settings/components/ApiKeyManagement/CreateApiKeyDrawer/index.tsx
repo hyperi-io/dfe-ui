@@ -2,7 +2,7 @@ import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { CreateApiKeyForm } from '@/Settings/components/ApiKeyManagement/CreateApiKeyForm';
 import { TApiKeyCreateResponse } from '@/Settings/hooks/apiKeys/useCreateApiKey/types';
-import { usePreventNavigate } from '@/Settings/hooks/usePreventNavigate';
+import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
 import { Button } from 'antd';
 import { useCallback, useState } from 'react';
 
