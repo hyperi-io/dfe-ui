@@ -38,25 +38,43 @@ export const toSourceName = (entryName: string) =>
     .toLowerCase()
     .slice(0, 40);
 
+/** The intakes a create takes here. The engine refuses the fetcher one for an entry with no table schema. */
+const usableIntakes = (row: TSourceCatalogueItem): string[] => {
+  const intakes =
+    row.runnable === false ? (row.runnable_intakes ?? []) : row.intakes;
+  return row.has_schema
+    ? intakes
+    : intakes.filter((intake) => intake !== 'fetcher');
+};
+
 export const toSelectedEntry = (
   row: TSourceCatalogueItem,
-): AddFromCatalogueFormValues => ({
-  entry: row.name,
-  name: toSourceName(row.name),
-  transport: 'bus',
-  archive: false,
-  // The default intake can't run here, so the entry starts on one that can.
-  ...(row.runnable === false
-    ? {
-        intake: row.runnable_intakes?.find(isKnownIntake),
-        intakeOptions: row.runnable_intakes,
-      }
-    : { intakeOptions: row.intakes }),
-});
+): AddFromCatalogueFormValues => {
+  const intakeOptions = usableIntakes(row);
+  return {
+    entry: row.name,
+    name: toSourceName(row.name),
+    transport: 'bus',
+    archive: false,
+    intakeOptions,
+    // The default intake can't run here, so the entry starts on one that can.
+    ...(row.runnable === false || !intakeOptions.includes(row.default_intake)
+      ? { intake: intakeOptions.find(isKnownIntake) }
+      : {}),
+  };
+};
 
-/** An entry with no intake this deployment can run. Older engines send no flag, which reads as runnable. */
+/** Why the engine would refuse to create this entry, or undefined where it wouldn't. */
+const blockedReason = (row: TSourceCatalogueItem): string | undefined => {
+  if (row.availability === 'missing_variant') return row.availability_reason;
+  if (usableIntakes(row).length > 0) return undefined;
+  return row.runnable === false
+    ? row.runnable_reason
+    : 'It has no table schema, and a fetcher source needs one';
+};
+
 const isBlocked = (row: TSourceCatalogueItem) =>
-  row.runnable === false && !row.runnable_intakes?.length;
+  blockedReason(row) !== undefined;
 
 export const AddFromCatalogueTable = ({
   selectedEntries,
@@ -130,7 +148,7 @@ export const AddFromCatalogueTable = ({
               <Highlighter searchWords={[search]} textToHighlight={name} />
             );
             return isBlocked(row) ? (
-              <Tooltip title={row.runnable_reason}>
+              <Tooltip title={blockedReason(row)}>
                 <span className="opacity-50">{entry}</span>
               </Tooltip>
             ) : (
@@ -216,7 +234,7 @@ export const AddFromCatalogueTable = ({
         <NotificationCard
           type="info"
           title="This deployment cannot run any of the entries on this page"
-          description={`For example: ${rows[0].runnable_reason}`}
+          description={`For example: ${blockedReason(rows[0])}`}
         />
       )}
 

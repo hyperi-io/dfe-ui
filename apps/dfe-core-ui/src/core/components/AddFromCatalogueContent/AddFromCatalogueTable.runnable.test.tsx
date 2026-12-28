@@ -57,6 +57,62 @@ describe('AddFromCatalogueTable runnable', () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    {
+      why: 'the deployed transform lacks its variant',
+      change: {
+        availability: 'missing_variant' as const,
+        availability_reason: 'the deployed transform has no such variant',
+      },
+      reason: 'the deployed transform has no such variant',
+    },
+    {
+      why: 'a fetcher source has no table schema',
+      change: {
+        intakes: ['fetcher'],
+        default_intake: 'fetcher' as const,
+        has_schema: false,
+      },
+      reason: 'It has no table schema, and a fetcher source needs one',
+    },
+  ])('disables an entry where $why', async ({ change, reason }) => {
+    listed([entry('fine', true), { ...entry('refused', true), ...change }]);
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(screen.getByLabelText('Select row 1')).toBeEnabled();
+    expect(screen.getByLabelText('Select row 2')).toBeDisabled();
+    await userEvent.setup().hover(screen.getByText('refused'));
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+  });
+
+  it('starts an entry with no table schema on an intake other than the fetcher', async () => {
+    const onSelected = vi.fn();
+    listed([
+      {
+        ...entry('no-schema', true),
+        intakes: ['fetcher', 'receiver'],
+        default_intake: 'fetcher',
+        has_schema: false,
+      },
+    ]);
+    render(
+      <AddFromCatalogueTable
+        selectedEntries={[]}
+        onSelectedEntriesChange={onSelected}
+      />,
+      { wrapper },
+    );
+
+    await userEvent.setup().click(screen.getByLabelText('Select row 1'));
+
+    expect(onSelected).toHaveBeenCalledWith([
+      expect.objectContaining({
+        intake: 'receiver',
+        intakeOptions: ['receiver'],
+      }),
+    ]);
+  });
+
   it('says so once when nothing listed can run', () => {
     listed([entry('a', false), entry('b', false)]);
     render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
