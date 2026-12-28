@@ -7,6 +7,7 @@ import { Table } from '@/core/components/Table';
 import { useListFieldMapsContext } from '@/core/contexts/ListFieldMapsContext';
 import { useFetchFieldMapDetail } from '@/core/hooks/useFetchFieldMapDetail';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
+import { describeFieldTarget } from '@/core/utils/fieldTarget';
 import { Spin } from 'antd';
 import { type ReactNode } from 'react';
 
@@ -72,7 +73,10 @@ export const FieldMapsDetail = () => {
   const { standard, source, version, inherits, description, mappings } =
     fieldMapDetailData;
   const mappingRows: MappingRow[] = Object.entries(mappings ?? {}).map(
-    ([standardField, sourceField]) => ({ standardField, sourceField }),
+    ([standardField, target]) => ({
+      standardField,
+      sourceField: describeFieldTarget(target),
+    }),
   );
 
   return (

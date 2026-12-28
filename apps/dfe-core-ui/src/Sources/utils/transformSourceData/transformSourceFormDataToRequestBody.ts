@@ -141,6 +141,7 @@ export const transformSourceFormDataToRequestBody = (
     ...(schema != null ? { schema: schemaBody(schema) } : {}),
     ...(views != null
       ? {
+          // The generated type requires the members the engine defaults and leaves out.
           views: views.map((view) => {
             const { custom_mappings, ...viewRest } = view;
             const apiCustomMappings = objectArrayToObject(custom_mappings);
@@ -150,7 +151,7 @@ export const transformSourceFormDataToRequestBody = (
                 ? { custom_mappings: apiCustomMappings }
                 : {}),
             };
-          }),
+          }) as TSourceUpdateRequestBody['views'],
         }
       : {}),
     ...apiRule,

@@ -479,3 +479,27 @@ describe('formSchema external pipeline', () => {
     ]);
   });
 });
+
+describe('view standards and mappings', () => {
+  const view = (
+    standard: string | undefined,
+    value: string | { json_path: string },
+  ): CreateUpdateSourceFormData => ({
+    ...BASE,
+    origin: 'receiver',
+    match: { field: 'field', operator: 'equals', value: 'value' },
+    views: [{ standard, custom_mappings: [{ key: 'event.code', value }] }],
+  });
+
+  test.each([
+    ['a stored view naming no standard', view(undefined, 'event_code'), []],
+    ['a target mapping', view('ecs', { json_path: 'EventID' }), []],
+    ['a new view with none picked', view('', 'x'), ['Standard is required']],
+    ['a blank mapping', view('ecs', ''), ['Value is required']],
+  ])('%s', (_case, data, messages) => {
+    expect([
+      ...messagesAt(data, ['views', 0, 'standard']),
+      ...messagesAt(data, ['views', 0, 'custom_mappings', 0, 'value']),
+    ]).toEqual(messages);
+  });
+});

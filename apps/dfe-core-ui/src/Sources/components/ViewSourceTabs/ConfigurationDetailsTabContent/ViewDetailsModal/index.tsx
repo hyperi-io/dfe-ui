@@ -1,4 +1,5 @@
 import { Modal } from '@/core/components/Modal';
+import { describeFieldTarget } from '@/core/utils/fieldTarget';
 import { cn } from '@/core/utils/style';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import { IconEye } from '@repo/dfe-icons';
@@ -56,7 +57,9 @@ export const ViewDetailsModal = ({
             {hasCustomMappings ? (
               <pre className="bg-foreground/10 dark:bg-dark-foreground/10 rounded-md p-2 w-full shadow-inner border border-foreground/10 dark:border-dark-foreground/10">
                 {Object.entries(custom_mappings || {})
-                  .map(([key, value]) => `${key}: ${value}`)
+                  .map(
+                    ([key, value]) => `${key}: ${describeFieldTarget(value)}`,
+                  )
                   .join(',\n')}
               </pre>
             ) : (

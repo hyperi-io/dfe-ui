@@ -1,11 +1,11 @@
 import yaml from 'yaml';
 
-export type ObjectArrayFormEntries =
-  { key: string; value: string }[] | undefined;
+export type ObjectArrayFormEntries<V = string> =
+  { key: string; value: V }[] | undefined;
 
-export const objectArrayToObject = (
-  entries: ObjectArrayFormEntries,
-): Record<string, string> | undefined => {
+export const objectArrayToObject = <V = string>(
+  entries: ObjectArrayFormEntries<V>,
+): Record<string, V> | undefined => {
   if (!entries?.length) {
     return undefined;
   }
@@ -14,13 +14,13 @@ export const objectArrayToObject = (
       acc[key] = value;
       return acc;
     },
-    {} as Record<string, string>,
+    {} as Record<string, V>,
   );
 };
 
-export const objectToObjectArray = (
-  record: Record<string, string> | null | undefined,
-): ObjectArrayFormEntries => {
+export const objectToObjectArray = <V = string>(
+  record: Record<string, V> | null | undefined,
+): ObjectArrayFormEntries<V> => {
   if (!record || Object.keys(record).length === 0) {
     return undefined;
   }

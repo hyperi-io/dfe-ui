@@ -32,7 +32,10 @@ export const FieldMapSelectCreate = ({
             {...props}
             standard={standard}
             className="w-full"
-            placeholder="Select field map"
+            placeholder={
+              standard ? 'Select field map' : 'Select a standard first'
+            }
+            disabled={props.disabled || !standard}
             onChange={handleChange}
             allowClear
           />

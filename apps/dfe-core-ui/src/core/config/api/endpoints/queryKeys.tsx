@@ -132,6 +132,7 @@ export const QUERY_KEYS = Object.freeze({
     compatProfiles: () => ['ingest', 'compat-profiles'],
     listeners: () => ['ingest', 'listeners'],
     listenerOpen: () => ['ingest', 'listeners', '{listener}', 'open'],
+    listenerClose: () => ['ingest', 'listeners', '{listener}', 'close'],
   },
   usage: {
     overview: () => ['usage', 'overview'],
@@ -169,7 +170,6 @@ export const QUERY_KEYS = Object.freeze({
       ...(standard ? [standard] : []),
       ...(source ? [source] : []),
     ],
-    seed: () => ['field-maps', 'seed'],
   },
   rules: {
     default: ({

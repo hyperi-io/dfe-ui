@@ -40,6 +40,7 @@ export const API_CONFIG = Object.freeze({
     compatProfiles: '/api/v1/ingest/compat-profiles',
     listeners: '/api/v1/ingest/listeners',
     listenerOpen: '/api/v1/ingest/listeners/{listener}/open',
+    listenerClose: '/api/v1/ingest/listeners/{listener}/close',
   },
   usage: {
     overview: '/api/v1/usage/overview',
@@ -51,7 +52,6 @@ export const API_CONFIG = Object.freeze({
     default: '/api/v1/field-maps',
     standard: '/api/v1/field-maps/{standard}',
     source: '/api/v1/field-maps/{standard}/{source}',
-    seed: '/api/v1/field-maps/seed',
   },
   rules: {
     default: '/api/v1/rules',
