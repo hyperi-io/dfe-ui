@@ -39,6 +39,11 @@ const server = setupServer(
       mappings: {
         'host.name': 'hostname',
         'process.command_line': 'CommandLine',
+        'event.code': {
+          column: 'event_code',
+          json_path: 'EventID',
+          type: 'String',
+        },
       },
     },
   }),
@@ -76,6 +81,11 @@ describe('FieldMapsDetail', () => {
       name: 'process.command_line CommandLine',
     });
     expect(commandLine).toBeInTheDocument();
+    expect(
+      within(table).getByRole('row', {
+        name: 'event.code event_code, else _json.EventID (String)',
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByText('winlog')).toBeInTheDocument();
     expect(screen.queryByText(/TODO/)).not.toBeInTheDocument();
   });

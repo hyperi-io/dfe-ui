@@ -309,6 +309,7 @@ describe('transformSourceFormDataToRequestBody', () => {
           custom_mappings: [
             { key: 'EventID', value: 'event_id' },
             { key: 'UserName', value: 'user_name' },
+            { key: 'Image', value: { json_path: 'process.executable' } },
           ],
         },
       ],
@@ -322,6 +323,7 @@ describe('transformSourceFormDataToRequestBody', () => {
         custom_mappings: {
           EventID: 'event_id',
           UserName: 'user_name',
+          Image: { json_path: 'process.executable' },
         },
       },
     ]);
