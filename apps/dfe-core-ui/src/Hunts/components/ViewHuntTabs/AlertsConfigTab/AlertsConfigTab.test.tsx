@@ -288,6 +288,37 @@ describe('.AlertsConfigTab', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    {
+      role: 'can make one',
+      permissions: ['*'],
+      shown: () => screen.findByLabelText('URL'),
+    },
+    {
+      role: 'can only link one',
+      permissions: ['alert:read', 'hunt:write'],
+      shown: () => screen.findByText('No other destination to add.'),
+    },
+  ])(
+    'offers no empty list to a role that $role',
+    async ({ permissions, shown }) => {
+      serve(permissions);
+      const user = await press('Add destination');
+      const dialog = await screen.findByRole('dialog');
+      const list = within(dialog).queryByRole('combobox', {
+        name: 'Destination',
+      });
+      if (list) await user.click(list);
+
+      expect(await shown()).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole('radio', {
+          name: 'Use an existing destination',
+        }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it('shows an add held for review on its row, and says it once', async () => {
     serve(['*'], { items: [], held: true });
     await add('pager');

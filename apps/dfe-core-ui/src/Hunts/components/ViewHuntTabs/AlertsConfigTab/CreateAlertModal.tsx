@@ -94,6 +94,7 @@ const ExistingDestination = ({
         value={chosen}
         onChange={setChosen}
         options={names.map((name) => ({ value: name, label: name }))}
+        notFoundContent="No other destination to add."
       />
       <p className="m-0 text-foreground-muted dark:text-dark-foreground-muted">
         Its settings are shared with every hunt that uses it.
@@ -139,15 +140,14 @@ const AddDestination = ({
   const names = (all.data ?? [])
     .map((alert) => alert.name)
     .filter((name) => !listed.includes(name));
-  // With nothing to choose from, a first add starts at the form.
-  const first: TMode =
-    canLink && (names.length > 0 || !canCreate) ? 'existing' : 'new';
-  const mode = picked ?? first;
+  // With nothing to choose from, only a role that can't make one is offered the list.
+  const offerExisting = canLink && (names.length > 0 || !canCreate);
+  const mode: TMode = offerExisting ? (picked ?? 'existing') : 'new';
 
   return (
     <div className="flex flex-col gap-4 w-full">
       <ApiErrorNotification error={all.error} />
-      {canCreate && canLink && (
+      {canCreate && offerExisting && (
         <Radio.Group
           aria-label="How to add it"
           value={mode}
