@@ -13,7 +13,7 @@ import { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import Highlighter from 'react-highlight-words';
 import { AddFromCatalogueFormValues } from './AddFromCatalogueForm';
-import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP } from './constants';
+import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP, isKnownIntake } from './constants';
 
 /** The engine refuses a catalogue create longer than this. */
 export const MAX_CATALOGUE_ENTRIES = 50;
@@ -45,11 +45,18 @@ export const toSelectedEntry = (
   name: toSourceName(row.name),
   transport: 'bus',
   archive: false,
-  intakeOptions: row.intakes,
+  // The default intake can't run here, so the entry starts on one that can.
+  ...(row.runnable === false
+    ? {
+        intake: row.runnable_intakes?.find(isKnownIntake),
+        intakeOptions: row.runnable_intakes,
+      }
+    : { intakeOptions: row.intakes }),
 });
 
-/** An entry the engine says this deployment cannot run. Older engines send no flag, which reads as runnable. */
-const isBlocked = (row: TSourceCatalogueItem) => row.runnable === false;
+/** An entry with no intake this deployment can run. Older engines send no flag, which reads as runnable. */
+const isBlocked = (row: TSourceCatalogueItem) =>
+  row.runnable === false && !row.runnable_intakes?.length;
 
 export const AddFromCatalogueTable = ({
   selectedEntries,
@@ -81,6 +88,8 @@ export const AddFromCatalogueTable = ({
     data: { items: entries, total_size: total },
     isLoading,
     isFetchingNextPage,
+    isError,
+    refetch,
   } = useFetchInfiniteSourceCatalogues({
     search,
     intake: intakeFilter,
@@ -223,11 +232,19 @@ export const AddFromCatalogueTable = ({
         loading={isLoading || isFetchingNextPage}
         scroll={{ y: componentHeight, x: 'max-content' }}
         locale={{
-          emptyText: !isLoading && (
+          emptyText: isError ? (
             <NotificationCard
-              type="default"
-              title="No catalogue is mounted on this deployment, or nothing matches the filter."
+              type="error"
+              title="The catalogue couldn't be loaded"
+              action={<Button onClick={() => refetch()}>Retry</Button>}
             />
+          ) : (
+            !isLoading && (
+              <NotificationCard
+                type="default"
+                title="No catalogue is mounted on this deployment, or nothing matches the filter."
+              />
+            )
           ),
         }}
         rowSelection={{

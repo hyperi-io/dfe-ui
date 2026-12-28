@@ -279,7 +279,12 @@ export const AddFromCatalogueForm = ({
                       }
                       defaultEditing={fieldEditing(rowIndex, 'intake')}
                       options={intakeOptions}
-                      editable={intakeOptions.length > 1}
+                      acceptOnChange
+                      // One known intake beside an unknown one is still a choice: picking none takes both.
+                      editable={
+                        intakeOptions.length > 0 &&
+                        (offered ?? intakeOptions).length > 1
+                      }
                       placeholder={unpicked}
                       popupMatchSelectWidth={false}
                       renderLabel={(intake?: string) =>
@@ -304,6 +309,7 @@ export const AddFromCatalogueForm = ({
                     rules={[formValidation]}
                   >
                     <InlineEditSelect
+                      acceptOnChange
                       key={
                         fieldEditing(rowIndex, 'transport') ? 'editing' : 'view'
                       }

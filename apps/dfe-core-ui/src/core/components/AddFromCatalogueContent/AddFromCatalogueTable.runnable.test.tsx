@@ -70,4 +70,50 @@ describe('AddFromCatalogueTable runnable', () => {
     expect(screen.getByLabelText('Select row 1')).toBeDisabled();
     expect(screen.getByLabelText('Select row 2')).toBeDisabled();
   });
+
+  it('offers an entry with another intake that can run, already on that intake', async () => {
+    const onSelected = vi.fn();
+    listed([
+      {
+        ...entry('pushed', false),
+        intakes: ['fetcher', 'beats', 'receiver'],
+        runnable_intakes: ['beats', 'receiver'],
+      },
+    ]);
+    render(
+      <AddFromCatalogueTable
+        selectedEntries={[]}
+        onSelectedEntriesChange={onSelected}
+      />,
+      { wrapper },
+    );
+
+    await userEvent.setup().click(screen.getByLabelText('Select row 1'));
+
+    expect(onSelected).toHaveBeenCalledWith([
+      expect.objectContaining({
+        intake: 'beats',
+        intakeOptions: ['beats', 'receiver'],
+      }),
+    ]);
+  });
+
+  it('says a failed load is one and reads it again on Retry', async () => {
+    const refetch = vi.fn();
+    catalogue.mockReturnValue({
+      data: { items: [], total_size: 0 },
+      isError: true,
+      refetch,
+    });
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(
+      screen.getByText("The catalogue couldn't be loaded"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No catalogue is mounted/)).toBeNull();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
 });

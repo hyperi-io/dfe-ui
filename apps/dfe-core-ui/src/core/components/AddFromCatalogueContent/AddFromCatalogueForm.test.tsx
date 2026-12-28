@@ -15,7 +15,7 @@ import {
   vi,
 } from 'vitest';
 import { AddFromCatalogueForm } from './AddFromCatalogueForm';
-import { INTAKE_OPTIONS } from './constants';
+import { INTAKE_OPTIONS, unpickedIntakeLabel } from './constants';
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
@@ -86,10 +86,6 @@ describe('AddFromCatalogueForm', () => {
     };
     const cellOf = (text: string) =>
       within(screen.getByText(text).closest('td') as HTMLElement);
-    const accept = async (cell: ReturnType<typeof cellOf>) => {
-      const buttons = cell.getAllByRole('button');
-      await user.click(buttons[buttons.length - 1]);
-    };
 
     expect(await upload()).toEqual([row]);
 
@@ -99,13 +95,11 @@ describe('AddFromCatalogueForm', () => {
     const label = 'Sent by Fluent Bit, NXLog or OpenTelemetry';
     const options = await screen.findAllByText(label);
     await user.click(options[options.length - 1]);
-    await accept(cell);
     expect(await upload()).toEqual([{ ...row, intake: 'windows_event' }]);
 
     await user.click(cell.getByRole('button'));
     const clear = document.querySelector('.ant-select-clear') as HTMLElement;
     await user.pointer({ keys: '[MouseLeft]', target: clear });
-    await accept(cell);
     expect(cell.getByText('All intakes')).toBeInTheDocument();
     expect(await upload()).toEqual([row]);
   });
@@ -176,6 +170,41 @@ describe('AddFromCatalogueForm', () => {
       );
 
       await waitFor(() => expect(onFinish).toHaveBeenCalledWith([row]));
+    },
+  );
+
+  it.each([[['beats', 'fetcher']], [['beats', 'carrier']]])(
+    'uploads an intake picked from %j with no accept click',
+    async (offered) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const row = {
+        entry: 'okta',
+        name: 'okta',
+        transport: 'bus' as const,
+        archive: false,
+      };
+      render(
+        <AddFromCatalogueForm
+          initialValues={[{ ...row, intakeOptions: offered }]}
+          onFinish={onFinish}
+        />,
+        { wrapper },
+      );
+
+      const cell = screen
+        .getByText(unpickedIntakeLabel(offered))
+        .closest('td') as HTMLElement;
+      await user.click(within(cell).getByRole('button', { name: 'Edit' }));
+      await user.click(within(cell).getByRole('combobox'));
+      await user.click(await screen.findByTitle('Beats'));
+      await user.click(
+        screen.getByRole('button', { name: 'Upload Catalogues' }),
+      );
+
+      await waitFor(() =>
+        expect(onFinish).toHaveBeenCalledWith([{ ...row, intake: 'beats' }]),
+      );
     },
   );
 
