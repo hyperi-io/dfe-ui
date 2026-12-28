@@ -91,12 +91,14 @@ export const SourceFlowTabContent = ({
     lagUnread ? LAG_NOT_READ : lag,
   );
 
-  const isMainSource = source === MAIN_SOURCE_NAME;
-
-  const stages =
-    isMainSource || (isMetaSchemaDefined && !isDeployed) || !isMetaSchemaDefined
-      ? rawStages.filter((stage) => stage.stage !== 'Transform')
-      : rawStages;
+  // Without a Processing tab there is no transform yet, and nowhere to link to.
+  const hasProcessingTab =
+    source !== MAIN_SOURCE_NAME && isMetaSchemaDefined && isDeployed;
+  const stages = hasProcessingTab
+    ? rawStages
+    : rawStages
+        .filter((stage) => stage.stage !== 'Transform')
+        .map((stage) => ({ ...stage, href: undefined }));
 
   const connection = sourceDetail?.connection;
 

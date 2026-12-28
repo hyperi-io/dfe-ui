@@ -84,10 +84,11 @@ describe('flowStages', () => {
   });
 
   it('links an engine-owned stage to where its instance is managed', () => {
-    const { stages } = flowStages(busFlow);
+    const { stages } = flowStages({ ...busFlow, origin: 'fetcher' });
 
-    expect(stages[1].href).toContain('dfe-transform-vrl');
-    expect(stages[1].href).toContain('auth');
+    const processing = '/sources?source_name=auth&tab=processing';
+    expect(stages[0].href).toBe(processing);
+    expect(stages[1].href).toBe(processing);
   });
 
   it('says whether the raw record is kept', () => {

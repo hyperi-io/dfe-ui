@@ -2,9 +2,9 @@ import type { FlowStageProps } from '@/Sources/components/FlowStage';
 import type { TSourceFlow } from '@/core/hooks/sources/useFetchSourceFlow/types';
 import type { TSourceLag } from '@/core/hooks/sources/useFetchSourceLag/types';
 
-/** Where a source's per-source app instances are managed. */
-const appPath = (service: string, instance: string) =>
-  `/components?service=${encodeURIComponent(service)}&instance=${encodeURIComponent(instance)}`;
+/** The source's Processing tab, where its own app instances are managed. */
+const processingPath = (source: string) =>
+  `/sources?source_name=${encodeURIComponent(source)}&tab=processing`;
 
 /** The parts of a lag reading the stage shows. */
 type TLagReading = Pick<TSourceLag, 'lag' | 'committed' | 'error'>;
@@ -54,10 +54,7 @@ export const flowStages = (
       { label: 'Transport', value: `${flow.transport} (${flow.carrier})` },
     ],
     engineOwned: flow.origin === 'fetcher',
-    href:
-      flow.origin === 'fetcher'
-        ? appPath('dfe-fetcher', flow.source)
-        : undefined,
+    href: flow.origin === 'fetcher' ? processingPath(flow.source) : undefined,
   };
 
   // The customer's own pipeline: nothing of DFE's runs here, so no app and no link.
@@ -109,7 +106,7 @@ export const flowStages = (
               : []),
           ],
           engineOwned: true,
-          href: appPath(transform.app, flow.source),
+          href: processingPath(flow.source),
         }
       : {
           stage: 'Transform',
