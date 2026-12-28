@@ -7,6 +7,7 @@ The app runs as a plain `next dev` process against a local dfe-engine -- no cont
 The engine is the one backend the console needs. Run it as a local process on port 8003 per [dfe-engine docs/local-dev.md](https://github.com/hyperi-io/dfe-engine/blob/main/docs/local-dev.md), then:
 
 ```bash
+npm install -g corepack   # once, node 25 and later ship none
 corepack enable   # once -- the repo pins yarn 4 via packageManager
 yarn install
 NEXT_PUBLIC_API_URL=http://localhost:8003 \
@@ -16,9 +17,7 @@ NEXTAUTH_SECRET=any-dev-value \
 yarn workspace dfe-core-ui dev --port 3000
 ```
 
-Node 25 and later ship no corepack, so run `npm install -g corepack` first.
-
-If `corepack enable` fails with `EACCES` (a system-installed node cannot symlink into `/usr/bin`), give it a writable directory on your PATH -- `corepack enable --install-directory ~/.local/bin` -- or run every yarn command through corepack (`corepack yarn install`), which needs no enable. Skipping corepack and using a yarn 1 from your PATH runs the wrong yarn against this lockfile.
+If either fails with `EACCES` (a system-installed node cannot write to `/usr`), run every yarn command through `npx corepack` instead (`npx corepack yarn install`), which installs nothing. Skipping corepack and using a yarn 1 from your PATH runs the wrong yarn against this lockfile.
 
 The app answers on <http://localhost:3000>. Port 3000 is not a habit -- the CORS allowlist a dev engine falls back to breaks the console on any other port (see the gotchas). `yarn dev` (turbo) runs the same app when you do not need to pass a port.
 

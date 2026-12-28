@@ -39,7 +39,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Node 25 and later ship no corepack. Yarn's version comes from the packageManager pin.
-RUN npm install -g corepack@0.37.0 && corepack enable
+ADD --checksum=sha256:6d6d915f2ff791d251248003ba839842735be525adec278f7058755c51f5ef60 \
+    https://registry.npmjs.org/corepack/-/corepack-0.37.0.tgz /tmp/corepack.tgz
+RUN npm install -g /tmp/corepack.tgz && rm /tmp/corepack.tgz && corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml turbo.json ./
 COPY --from=manifests /out/ ./

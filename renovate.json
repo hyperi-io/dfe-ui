@@ -23,7 +23,7 @@
       "minimumReleaseAge": "7 days"
     },
     {
-      "description": "antd 6.7 drops the row number from a table's checkbox labels, which screen readers read out. It also needs @rc-component/drawer 1.4.4.",
+      "description": "antd 6.7.2 needs @rc-component/drawer 1.4.3 or later, and 6.7.3 drops the row number screen readers read from a table's checkbox labels.",
       "matchPackageNames": [
         "antd"
       ],
@@ -34,7 +34,14 @@
       "matchPackageNames": [
         "@rc-component/drawer"
       ],
-      "allowedVersions": "<1.4.4"
+      "allowedVersions": "<=1.4.2"
+    },
+    {
+      "description": "The OpenTelemetry 2.x packages need an api under 1.10.",
+      "matchPackageNames": [
+        "@opentelemetry/api"
+      ],
+      "allowedVersions": "<1.10.0"
     },
     {
       "description": "0.300 and later belong to the OpenTelemetry 3 family, which moves with the 2.x packages beside it in one change by hand.",
