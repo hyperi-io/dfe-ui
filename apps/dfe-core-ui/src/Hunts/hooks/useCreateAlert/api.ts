@@ -6,4 +6,4 @@ export const createAlertPath = API_CONFIG.alerts.destinations;
 
 export const createAlert = (
   options?: DfeClientRequestOptions<typeof createAlertPath, 'post'>,
-) => apiClient.post(createAlertPath, options);
+) => apiClient.writeReviewable(createAlertPath, 'post', options);

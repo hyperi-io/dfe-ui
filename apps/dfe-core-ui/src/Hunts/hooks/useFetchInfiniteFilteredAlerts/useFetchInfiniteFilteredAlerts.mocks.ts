@@ -9,6 +9,7 @@ const ALERT_ITEM: TAlertListResponseItem = {
   description: 'string',
   enabled: true,
   url_scheme: 'string',
+  review_required: false,
 } as const;
 
 const TOTAL_ITEMS = 25;

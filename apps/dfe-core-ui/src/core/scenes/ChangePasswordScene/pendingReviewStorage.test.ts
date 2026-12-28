@@ -57,7 +57,7 @@ describe('pendingReviewStorage', () => {
     ['not JSON', '{'],
     ['not an object', '"a string"'],
     ['null', 'null'],
-    ['no instruction in it', '{"branch":"dfe/governance/admin/x"}'],
+    ['no instruction in it', '{"other":"field"}'],
   ])('treats a stored value that is %s as nothing stored', (_, raw) => {
     window.localStorage.setItem('dfe_pending_review:admin', raw);
 

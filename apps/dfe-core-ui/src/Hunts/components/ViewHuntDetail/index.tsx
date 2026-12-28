@@ -82,7 +82,8 @@ export const ViewHuntDetail = () => {
     );
   }
 
-  if (error) {
+  // Only with nothing to show: a failed refresh keeps the tabs and any open form.
+  if (error && !huntDetail) {
     return (
       <GenericErrorCard
         title="Error fetching hunt detail"

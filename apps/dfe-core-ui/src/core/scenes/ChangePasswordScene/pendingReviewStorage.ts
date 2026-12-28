@@ -31,7 +31,7 @@ export const readPendingReview = (username: string): TPendingReview | null => {
     command: nonEmpty(record.command),
     branch: nonEmpty(record.branch),
   };
-  return pending.pr_url || pending.command ? pending : null;
+  return pending.pr_url || pending.command || pending.branch ? pending : null;
 };
 
 /** Keeps the merge instruction across a reload. Only these three fields are written. */
