@@ -90,19 +90,64 @@ const listener = (
   name,
   token_required: false,
   credential_count: 0,
+  credentials: [],
   closed_reason: null,
+  receiver_in_step: true,
+  restart_command: null,
   ...overrides,
 });
 
 const MOCK_LISTENERS: TIngestListener[] = [
   listener('http', { token_required: true }),
-  listener('grpc', { token_required: true, credential_count: 2 }),
+  listener('grpc', {
+    token_required: true,
+    credential_count: 2,
+    credentials: [
+      { org: 'acme', name: 'edge', listeners: ['grpc', 'otlp'] },
+      { org: 'acme', name: 'agents', listeners: ['grpc', 'http'] },
+    ],
+  }),
   listener('otlp'),
   listener('splunk_hec'),
   listener('prometheus_rw'),
 ];
 
 const LISTENER_OPEN_PATH = '/api/v1/ingest/listeners/:listener/open';
+const LISTENER_CLOSE_PATH = '/api/v1/ingest/listeners/:listener/close';
+
+/** The engine's answers to one of a listener's two writes. */
+const listenerWrite = (path: string, closes: boolean) => ({
+  success: ({
+    appsSyncError = null,
+    restartRequired = [],
+  }: {
+    appsSyncError?: string | null;
+    restartRequired?: string[];
+  } = {}) =>
+    http.post(path, ({ request, params }) => {
+      const dryRun =
+        new URL(request.url).searchParams.get('dry_run') === 'true';
+      return HttpResponse.json({
+        ...listener(params.listener as TIngestListener['name'], {
+          token_required: closes,
+        }),
+        dry_run: dryRun,
+        apps_synced: [],
+        apps_sync_error: dryRun ? null : appsSyncError,
+        receiver_in_step: dryRun ? null : !appsSyncError,
+        restart_required: dryRun ? [] : restartRequired,
+      });
+    }),
+  error: ({
+    status = 409,
+    body = {
+      title: 'Error',
+      code: 'listener_in_use',
+      detail: "Listener 'http' is covered by ingest credential 'edge'",
+    },
+  }: { status?: number; body?: Record<string, unknown> } = {}) =>
+    http.post(path, () => HttpResponse.json(body, { status })),
+});
 
 export const ingest = {
   listeners: {
@@ -133,37 +178,11 @@ export const ingest = {
   },
   listenerOpen: {
     mockedUrl: '/api/v1/ingest/listeners/{listener}/open',
-    post: {
-      success: ({
-        appsSyncError = null,
-        restartRequired = [],
-      }: {
-        appsSyncError?: string | null;
-        restartRequired?: string[];
-      } = {}) =>
-        http.post(LISTENER_OPEN_PATH, ({ request, params }) => {
-          const dryRun =
-            new URL(request.url).searchParams.get('dry_run') === 'true';
-          return HttpResponse.json({
-            ...listener(params.listener as TIngestListener['name']),
-            dry_run: dryRun,
-            apps_synced: [],
-            apps_sync_error: dryRun ? null : appsSyncError,
-            restart_required: dryRun ? [] : restartRequired,
-          });
-        }),
-      error: ({
-        status = 409,
-        body = {
-          title: 'Error',
-          code: 'listener_in_use',
-          detail: "Listener 'http' is listed by ingest credential 'edge'",
-        },
-      }: { status?: number; body?: Record<string, unknown> } = {}) =>
-        http.post(LISTENER_OPEN_PATH, () =>
-          HttpResponse.json(body, { status }),
-        ),
-    },
+    post: listenerWrite(LISTENER_OPEN_PATH, false),
+  },
+  listenerClose: {
+    mockedUrl: '/api/v1/ingest/listeners/{listener}/close',
+    post: listenerWrite(LISTENER_CLOSE_PATH, true),
   },
   rules: {
     mockedUrl: '/api/v1/ingest/rules',

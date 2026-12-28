@@ -32,7 +32,10 @@ export const GenericErrorCard = ({
             {title}
           </h1>
         )}
-        {description && <p className="text-sm text-gray-500">{description}</p>}
+        {/* A path or an id with no spaces wraps rather than running off both sides. */}
+        {description && (
+          <p className="text-sm text-gray-500 wrap-anywhere">{description}</p>
+        )}
 
         {children}
       </div>

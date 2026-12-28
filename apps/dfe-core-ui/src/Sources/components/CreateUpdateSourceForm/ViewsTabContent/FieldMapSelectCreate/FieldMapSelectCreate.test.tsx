@@ -19,7 +19,9 @@ vi.mock('@/core/components/FieldMapSelect', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('@/core/components/FieldMapSelect')
   >()),
-  FieldMapSelect: () => null,
+  FieldMapSelect: ({ disabled }: { disabled?: boolean }) => (
+    <input aria-label="Field map" disabled={disabled} />
+  ),
 }));
 // Stands in for the drawer: it shows what it was opened with and hands back the map the engine stored.
 vi.mock('@/core/components/CreateFieldMapDrawer', () => ({
@@ -114,12 +116,13 @@ describe('FieldMapSelectCreate', () => {
       expect(
         screen.getByRole('button', { name: 'Create Field Map' }),
       ).toBeEnabled();
+      expect(screen.getByLabelText('Field map')).toBeEnabled();
       expect(preset()).toEqual(expected);
     },
   );
 
   it.each([undefined, ''])(
-    'offers no create until the view has a standard (%j)',
+    'offers no map and no create until the view has a standard (%j)',
     (standard) => {
       render(
         <FieldMapSelectCreate source_name="winlog" standard={standard} />,
@@ -131,6 +134,7 @@ describe('FieldMapSelectCreate', () => {
       expect(
         screen.getByRole('button', { name: 'Create Field Map' }),
       ).toBeDisabled();
+      expect(screen.getByLabelText('Field map')).toBeDisabled();
       expect(preset()).toEqual({});
     },
   );

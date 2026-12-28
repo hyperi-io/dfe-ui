@@ -2,6 +2,7 @@ import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { Form } from '@/core/components/Form';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
+import { describeFieldTarget, TFieldTarget } from '@/core/utils/fieldTarget';
 import { cn } from '@/core/utils/style';
 import { type CreateUpdateSourceFormData } from '@/Sources/components/CreateUpdateSourceForm';
 import { IconPlus, IconTrash } from '@repo/dfe-icons';
@@ -12,6 +13,7 @@ import {
   Input,
   Select,
   type FormListFieldData,
+  type InputProps,
   type SelectProps,
 } from 'antd';
 import {
@@ -32,6 +34,25 @@ const renderStandardOption: SelectProps['optionRender'] = (option) =>
     option.label
   );
 
+/** Holds a value with no control of its own, so a save returns it. */
+const Held = () => null;
+
+/** A column name to type, or a target set through the API, shown as it reads and kept as it is. */
+const MappingValueInput = ({
+  value,
+  ...props
+}: Omit<InputProps, 'value'> & { value?: string | TFieldTarget | null }) =>
+  value && typeof value === 'object' ? (
+    <Input
+      {...props}
+      readOnly
+      title="Delete this mapping to replace it with a column name"
+      value={describeFieldTarget(value)}
+    />
+  ) : (
+    <Input {...props} placeholder="Enter value" value={value ?? undefined} />
+  );
+
 /** A view's standard picker, locked when the view already carries a standard no new view can pick. */
 const StandardFormItem = ({
   name,
@@ -42,7 +63,7 @@ const StandardFormItem = ({
 }: {
   name: FormListFieldData['name'];
   restField: Omit<FormListFieldData, 'key' | 'name'>;
-  standard: string | undefined;
+  standard: string | null | undefined;
   options: SelectProps['options'];
   formValidation: FormRule;
 }) => {
@@ -65,7 +86,10 @@ const StandardFormItem = ({
         options={hiddenStandard ? [hiddenStandard] : options}
         optionRender={renderStandardOption}
         disabled={!!hiddenStandard}
-        placeholder="Select standard"
+        // A new view starts empty; a stored view naming none follows the deployment.
+        placeholder={
+          standard === '' ? 'Select standard' : 'Deployment default standard'
+        }
       />
     </Form.Item>
   );
@@ -168,7 +192,7 @@ export const ViewsTabContent = ({
                     >
                       <FieldMapSelectCreate
                         source_name={form.getFieldValue('source')}
-                        standard={standard}
+                        standard={standard ?? undefined}
                       />
                     </Form.Item>
                     {/* Hidden rather than unmounted, so a stored value is saved back unchanged and the save cuts no new version. */}
@@ -195,6 +219,20 @@ export const ViewsTabContent = ({
                       hidden={!isSigma}
                     >
                       <Input placeholder="Enter service" />
+                    </Form.Item>
+                    <Form.Item
+                      {...restField}
+                      name={[name, 'rule_standard']}
+                      noStyle
+                    >
+                      <Held />
+                    </Form.Item>
+                    <Form.Item
+                      {...restField}
+                      name={[name, 'include_source_columns']}
+                      noStyle
+                    >
+                      <Held />
                     </Form.Item>
 
                     <Form.List name={[name, 'custom_mappings']}>
@@ -234,7 +272,7 @@ export const ViewsTabContent = ({
                                 layout="horizontal"
                                 rules={[formValidation]}
                               >
-                                <Input placeholder="Enter value" />
+                                <MappingValueInput />
                               </Form.Item>
                               <Button
                                 htmlType="button"

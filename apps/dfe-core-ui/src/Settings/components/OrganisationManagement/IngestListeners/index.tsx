@@ -1,18 +1,25 @@
 import { GenericErrorCard } from '@/core/components/GenericError';
+import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { SectionCard } from '@/core/components/SectionCard';
 import { ApiError } from '@/core/config/api/client';
-import { useFetchIngestListeners } from '@/Settings/hooks/ingestListeners';
 import {
+  useFetchIngestListeners,
+  useRefreshIngestListeners,
+} from '@/Settings/hooks/ingestListeners';
+import {
+  TChangedListener,
   TIngestListener,
   TIngestListenerName,
-  TOpenedListener,
+  TListenerChange,
+  TListenerCredential,
 } from '@/Settings/hooks/ingestListeners/types';
-import { Tag } from 'antd';
+import { IconAlertTriangle } from '@repo/dfe-icons';
+import { Button, Tag } from 'antd';
 import { useRef, useState } from 'react';
-import { NotApplied } from '@/Settings/components/OrganisationManagement/NotApplied';
-import { OpenListener } from './OpenListener';
+import { ChangeListener, CHANGES } from './ChangeListener';
+import { RestartCommand } from './words';
 
 const LABELS: Record<TIngestListenerName, string> = {
   http: 'HTTP',
@@ -22,11 +29,37 @@ const LABELS: Record<TIngestListenerName, string> = {
   prometheus_rw: 'Prometheus remote write',
 };
 
+// A gRPC port started open has no auth to reload, so it stays open until the restart.
+const CLOSING: Partial<Record<TIngestListenerName, string>> = {
+  grpc: "Open. Closes at the receiver's next restart.",
+  otlp: "Open over gRPC. Closes at the receiver's next restart.",
+};
+
 const credentials = (count: number) =>
   `${count} ingest ${count === 1 ? 'credential' : 'credentials'}`;
 
-const CLOSE_AGAIN =
-  'To close it again, add an ingest credential for this listener.';
+/** What stands between a listener its credentials cover and opening it. */
+const howToOpen = (
+  label: string,
+  holders: TListenerCredential[],
+  count: number,
+) => {
+  // The engine names only the credentials of organisations the caller reads.
+  if (holders.length < count) {
+    return "To open it, every credential has to stop covering it, including those of organisations you can't see.";
+  }
+  const one = holders.length === 1;
+  const sole = holders.filter((held) => held.listeners.length === 1).length;
+  if (sole === holders.length) {
+    return one
+      ? 'To open it, first delete its credential, which covers nothing else.'
+      : `To open it, first delete its ${holders.length} credentials, which cover nothing else.`;
+  }
+  const remove = `To open it, first remove ${label} from its ${one ? 'credential' : `${holders.length} credentials`}.`;
+  return sole
+    ? `${remove} A credential that covers nothing else has to be deleted.`
+    : remove;
+};
 
 const ListenerRow = ({
   listener,
@@ -36,65 +69,139 @@ const ListenerRow = ({
   unreadable: boolean;
 }) => {
   const { name, token_required, credential_count } = listener;
+  const holders = listener.credentials ?? [];
   const row = useRef<HTMLLIElement>(null);
-  const [opened, setOpened] = useState<TOpenedListener>();
-  // No credential lists a closed one, so no sender's token gets in.
+  const refresh = useRefreshIngestListeners();
+  const [written, setWritten] = useState<{
+    change: TListenerChange;
+    result: TChangedListener;
+  }>();
+  // No credential covers a closed one, so no sender's token gets in.
   const closed = (token_required || unreadable) && credential_count === 0;
   const open = !token_required && !unreadable;
-  const canOpen = closed && !unreadable;
-  const behind = open ? opened : undefined;
+  const change: TListenerChange = open ? 'open' : 'close';
+  // What this session's write left behind, while the list still agrees with it.
+  const behind = written?.change === change ? written.result : undefined;
+  // The list keeps a restart the receiver has not taken across a reload.
+  const restarts = [
+    ...new Set([
+      ...(listener.restart_required ?? []),
+      ...(behind?.restart_required ?? []),
+    ]),
+  ];
+  const unapplied =
+    !unreadable &&
+    (listener.receiver_in_step === false || Boolean(behind?.apps_sync_error));
+  const pending = unapplied || restarts.length > 0;
   const label = LABELS[name];
+  const { verb, done } = CHANGES[change];
+  const opening =
+    credential_count > 0
+      ? ` ${howToOpen(label, holders, credential_count)}`
+      : '';
 
   let state = { text: 'Token required', color: 'green' };
-  let why = 'A sender needs a token from a credential that lists it.';
-  if (closed) {
+  let why = `A sender needs a token from a credential for this listener.${opening}`;
+  if (unreadable && credential_count === 0) {
+    state = { text: 'Unknown', color: 'default' };
+    why = "Not known while the list can't be read.";
+  } else if (closed) {
     state = { text: 'Closed', color: 'orange' };
-    why = unreadable
-      ? 'Closed until the list can be read.'
-      : 'No credential lists it, so every sender is rejected until it is opened.';
+    why =
+      'No credential covers it, so every sender is rejected until it is opened or a credential is added.';
   } else if (open) {
     state = { text: 'Open', color: 'blue' };
-    why = `Accepts senders that send no token. ${CLOSE_AGAIN}`;
-    if (behind?.apps_sync_error) {
-      state = { text: 'Open, apps not updated', color: 'orange' };
-      why = `The receiver may still ask for a token. ${CLOSE_AGAIN}`;
-    } else if (behind?.restart_required?.length) {
-      state = { text: 'Open, restart needed', color: 'orange' };
-      why = `Not in effect until the apps below restart. ${CLOSE_AGAIN}`;
-    }
+    why =
+      'Anyone who can reach it can send. Close it, or add an ingest credential for it, and every sender without a token is rejected.';
   }
+  // The engine can't say what the receiver does where the change is not confirmed.
+  if (unapplied) {
+    state = { text: `${verb} not confirmed`, color: 'orange' };
+    const now = open ? 'closed' : 'open';
+    why = `May still be ${now}. The engine can't confirm the receiver has this.${opening}`;
+  } else if (restarts.length > 0) {
+    state = { text: `${verb}s at restart`, color: 'orange' };
+    const now = open
+      ? "May already be open. Opens by the receiver's next restart."
+      : (CLOSING[name] ??
+        "May still be open. Closes by the receiver's next restart.");
+    why = `${now}${opening}`;
+  }
+  const actions = {
+    listener,
+    label,
+    onDone: () => row.current?.focus(),
+  };
 
   return (
     <li
       ref={row}
       tabIndex={-1}
       aria-label={`${label} listener`}
-      className="flex flex-col gap-2 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tertiary"
+      className="grid gap-2 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tertiary @md:grid-cols-[minmax(0,1fr)_auto] @md:items-center @md:gap-x-4"
     >
-      <div className="flex flex-col gap-2 @md:flex-row @md:items-center @md:justify-between @md:gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{label}</span>
-            <Tag className="m-0" color={state.color}>
-              {state.text}
-            </Tag>
-            <span className="text-sm">{credentials(credential_count)}</span>
-          </span>
-          <span className="text-sm text-foreground/70 dark:text-dark-foreground/70">
-            {why}
-          </span>
-        </div>
-        <div className="flex shrink-0 gap-2 @md:justify-end">
-          <OpenListener
-            listener={name}
-            label={label}
-            canOpen={canOpen}
-            onOpened={setOpened}
-            onDone={() => row.current?.focus()}
-          />
-        </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{label}</span>
+          <Tag className="m-0" color={state.color}>
+            {state.text}
+          </Tag>
+          <span className="text-sm">{credentials(credential_count)}</span>
+        </span>
+        <span className="text-sm text-foreground/70 dark:text-dark-foreground/70">
+          {why}
+        </span>
       </div>
-      {behind && <NotApplied done="Opened" write={behind} />}
+      <div className="flex gap-2 empty:hidden @md:col-start-2 @md:row-start-1 @md:justify-end">
+        <ChangeListener
+          {...actions}
+          change="open"
+          keep={pending}
+          offered={closed && !unreadable}
+          onChanged={(result) => setWritten({ change: 'open', result })}
+        />
+        <ChangeListener
+          {...actions}
+          change="close"
+          keep={pending}
+          offered={open}
+          onChanged={(result) => setWritten({ change: 'close', result })}
+        />
+        <ChangeListener
+          {...actions}
+          retry
+          change={change}
+          offered={unapplied}
+          onChanged={(result) => setWritten({ change, result })}
+        />
+      </div>
+      {pending && (
+        <div className="flex min-w-0 flex-col gap-2 @md:col-span-2">
+          {unapplied && (
+            <NotificationCard
+              type="warning"
+              icon={<IconAlertTriangle />}
+              title={`The receiver isn't confirmed ${done}.`}
+              description="Press Retry to write the receiver's settings. The engine doesn't retry by itself, but the next change to a source, organisation, ingest rule or credential writes them too. If Retry fails, the engine log says why."
+            />
+          )}
+          {restarts.length > 0 && (
+            <NotificationCard
+              type="warning"
+              icon={<IconAlertTriangle />}
+              title={`Restart the receiver to ${change} ${label}`}
+              description={
+                <div className="flex flex-col items-start gap-2 text-sm">
+                  <RestartCommand commands={restarts} />
+                  <Button size="small" onClick={() => void refresh()}>
+                    Check again
+                  </Button>
+                </div>
+              }
+            />
+          )}
+        </div>
+      )}
     </li>
   );
 };
@@ -104,33 +211,51 @@ export const IngestListeners = () => {
   const { isAuthorized } = useRbac({
     action: RbacProtected.rbacActions.org_read,
   });
-  const { data, error } = useFetchIngestListeners({
-    queryEnabled: isAuthorized,
-  });
+  const { data, error, errorUpdateCount, isFetching, refetch } =
+    useFetchIngestListeners({ queryEnabled: isAuthorized });
 
   // The engine answers 403 to a session scoped to an organisation, which sees no listeners.
   const forbidden = error instanceof ApiError && error.status === 403;
-  if (!isAuthorized || forbidden || (!data && !error)) return null;
+  // The count outlives the error, which a retry in flight clears.
+  const lost = !data && errorUpdateCount > 0;
+  if (!isAuthorized || forbidden || (!data && !lost)) return null;
 
   const listeners = data?.items ?? [];
   const unreadable = listeners.find((l) => l.closed_reason)?.closed_reason;
+  const cause = error ? ` ${error.message.replace(/\.?$/, '.')}` : '';
+  const readAgain = (
+    <Button
+      className="mt-3"
+      loading={isFetching}
+      onClick={() => void refetch()}
+    >
+      Retry
+    </Button>
+  );
 
   return (
     <SectionCard
       title="Ingest listeners"
-      description="The receiver inputs that can require a token. A closed listener has no credential and rejects senders."
+      description="The receiver inputs that can require a token, shared by every organisation. A closed listener has no credential and rejects senders."
     >
-      {!data && error && (
+      {lost && (
         <GenericErrorCard
-          title="Error fetching listeners"
-          description={error.message}
-        />
+          title="Couldn't load listener status"
+          description={`The receiver keeps running with its current settings, but the console can't show them.${cause} Press Retry, and if it keeps failing check the engine log.`}
+        >
+          {readAgain}
+        </GenericErrorCard>
       )}
       {unreadable && (
         <GenericErrorCard
-          title="The list of closed listeners can't be read"
-          description={unreadable}
-        />
+          title="Open listeners will start rejecting senders"
+          description="At the engine's next settings write, every listener requires a token and senders without one are rejected. Until then the receiver keeps what it has."
+        >
+          <p className="text-sm text-gray-500 wrap-anywhere">
+            {`${unreadable} Then press Retry.`}
+          </p>
+          {readAgain}
+        </GenericErrorCard>
       )}
       <ul className="@container flex flex-col divide-y divide-foreground/10 dark:divide-dark-foreground/10">
         {listeners.map((listener) => (
