@@ -7,8 +7,8 @@ import { TAGS } from '@e2e/config/tags.constants';
 /**
  * Creating a source from an installed catalogue entry.
  *
- * Okta arrives by Beats first. The console keeps that intake and names the
- * source after the entry, so the stored source is `okta`.
+ * Okta arrives by Beats or a fetcher, and the console starts it on the one this
+ * deployment can run. The source takes the entry's name, `okta`.
  */
 
 const ENTRY = 'okta';
@@ -51,9 +51,14 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
       .click();
 
     await expect(drawer.getByText('1 entries selected')).toBeVisible();
+    const review = drawer
+      .getByRole('row')
+      .filter({ has: page.getByRole('button', { name: `Remove ${ENTRY}` }) });
     await expect(
-      drawer.getByRole('row', { name: 'Remove okta okta okta beats bus' }),
-    ).toBeVisible();
+      review.getByRole('cell').filter({ hasText: /^okta$/ }),
+    ).toHaveCount(2);
+    await expect(review).toContainText(/Pulled by a fetcher|Beats/);
+    await expect(review).toContainText('bus');
 
     await drawer
       .getByRole('button', { name: 'Upload Catalogues', exact: true })

@@ -20,6 +20,7 @@ const entry = (name: string, runnable: boolean): TSourceCatalogueItem => ({
   package: 'pkg',
   data_stream: 'stream',
   dataset: 'dataset',
+  datasets: ['dataset'],
   intakes: ['beats'],
   default_intake: 'beats',
   has_schema: true,
@@ -41,19 +42,175 @@ const listed = (items: TSourceCatalogueItem[]) =>
 describe('AddFromCatalogueTable runnable', () => {
   beforeEach(() => catalogue.mockReset());
 
-  it('disables an entry the engine cannot run and says why on hover', async () => {
+  it('disables an entry the engine cannot run and says why in its row', () => {
     listed([entry('can-run', true), entry('cannot-run', false)]);
     render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
 
     expect(screen.getByLabelText('Select row 1')).toBeEnabled();
     expect(screen.getByLabelText('Select row 2')).toBeDisabled();
-    await userEvent.setup().hover(screen.getByText('cannot-run'));
-    expect(await screen.findByText(REASON)).toBeInTheDocument();
+    expect(
+      screen.getByRole('row', { name: new RegExp(`cannot-run.*${REASON}`) }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText(
         'This deployment cannot run any of the entries on this page',
       ),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      why: 'the deployed transform lacks its variant',
+      change: {
+        availability: 'missing_variant' as const,
+        availability_reason: 'the deployed transform has no such variant',
+      },
+      reason: 'the deployed transform has no such variant',
+    },
+    {
+      why: 'a fetcher source has no table schema',
+      change: {
+        intakes: ['fetcher'],
+        default_intake: 'fetcher' as const,
+        has_schema: false,
+      },
+      reason: 'It has no table schema, and a fetcher source needs one',
+    },
+    {
+      why: 'the engine refuses it and gives no reason',
+      change: { runnable: false, runnable_reason: '', runnable_intakes: [] },
+      reason: 'This entry cannot be created on this deployment',
+    },
+    {
+      why: 'the refusal omits both its reason and its intakes',
+      change: {
+        runnable: false,
+        runnable_reason: undefined as unknown as string,
+        runnable_intakes: undefined as unknown as string[],
+      },
+      reason: 'This entry cannot be created on this deployment',
+    },
+    {
+      why: 'a missing variant comes with no reason',
+      change: {
+        availability: 'missing_variant' as const,
+        availability_reason: '',
+      },
+      reason: 'This entry cannot be created on this deployment',
+    },
+  ])('disables an entry where $why', ({ change, reason }) => {
+    listed([entry('fine', true), { ...entry('refused', true), ...change }]);
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(screen.getByLabelText('Select row 1')).toBeEnabled();
+    expect(screen.getByLabelText('Select row 2')).toBeDisabled();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+  });
+
+  it('starts an entry with no table schema on an intake other than the fetcher', async () => {
+    const onSelected = vi.fn();
+    listed([
+      {
+        ...entry('no-schema', true),
+        intakes: ['fetcher', 'receiver'],
+        default_intake: 'fetcher',
+        has_schema: false,
+      },
+    ]);
+    render(
+      <AddFromCatalogueTable
+        selectedEntries={[]}
+        onSelectedEntriesChange={onSelected}
+      />,
+      { wrapper },
+    );
+
+    await userEvent.setup().click(screen.getByLabelText('Select row 1'));
+
+    expect(onSelected).toHaveBeenCalledWith([
+      expect.objectContaining({
+        intake: 'receiver',
+        intakeOptions: ['receiver'],
+      }),
+    ]);
+  });
+
+  it.each([
+    {
+      why: 'the only usable intake is one the console has no label for',
+      change: {
+        intakes: ['fetcher', 'carrier'],
+        default_intake: 'fetcher' as const,
+        has_schema: false,
+      },
+    },
+    {
+      why: 'the only runnable intake is unknown and the default is not',
+      change: {
+        runnable: false,
+        intakes: ['beats', 'carrier'],
+        runnable_intakes: ['carrier'],
+      },
+    },
+  ])('sends the raw intake where $why', async ({ change }) => {
+    const onSelected = vi.fn();
+    listed([{ ...entry('newer', true), ...change }]);
+    render(
+      <AddFromCatalogueTable
+        selectedEntries={[]}
+        onSelectedEntriesChange={onSelected}
+      />,
+      { wrapper },
+    );
+
+    await userEvent.setup().click(screen.getByLabelText('Select row 1'));
+
+    expect(onSelected).toHaveBeenCalledWith([
+      expect.objectContaining({ intake: 'carrier' }),
+    ]);
+  });
+
+  it('says a refresh failed over cached rows and reads again on Try again', async () => {
+    const refetch = vi.fn();
+    catalogue.mockReturnValue({
+      data: { items: [entry('cached', true)], total_size: 1 },
+      isError: true,
+      refetch,
+    });
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(screen.getByText('cached')).toBeInTheDocument();
+    expect(
+      screen.getByText("The catalogue couldn't be refreshed"),
+    ).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Try again' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('reaches every dataset of an entry from the keyboard', async () => {
+    listed([
+      {
+        ...entry('many', true),
+        datasets: ['pkg.first', 'pkg.second', 'pkg.third'],
+      },
+    ]);
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(screen.getByText('pkg.first')).toBeInTheDocument();
+    const more = screen.getByRole('button', {
+      name: '2 more datasets: pkg.second, pkg.third',
+    });
+    expect(more).toHaveTextContent('+2 more');
+    const user = userEvent.setup();
+    for (let i = 0; i < 20 && document.activeElement !== more; i += 1) {
+      await user.tab();
+    }
+    expect(more).toHaveFocus();
+    expect(
+      await screen.findByText('pkg.second, pkg.third'),
+    ).toBeInTheDocument();
   });
 
   it('says so once when nothing listed can run', () => {
@@ -68,5 +225,51 @@ describe('AddFromCatalogueTable runnable', () => {
     expect(screen.getByText(`For example: ${REASON}`)).toBeInTheDocument();
     expect(screen.getByLabelText('Select row 1')).toBeDisabled();
     expect(screen.getByLabelText('Select row 2')).toBeDisabled();
+  });
+
+  it('offers an entry with another intake that can run, already on that intake', async () => {
+    const onSelected = vi.fn();
+    listed([
+      {
+        ...entry('pushed', false),
+        intakes: ['fetcher', 'beats', 'receiver'],
+        runnable_intakes: ['beats', 'receiver'],
+      },
+    ]);
+    render(
+      <AddFromCatalogueTable
+        selectedEntries={[]}
+        onSelectedEntriesChange={onSelected}
+      />,
+      { wrapper },
+    );
+
+    await userEvent.setup().click(screen.getByLabelText('Select row 1'));
+
+    expect(onSelected).toHaveBeenCalledWith([
+      expect.objectContaining({
+        intake: 'beats',
+        intakeOptions: ['beats', 'receiver'],
+      }),
+    ]);
+  });
+
+  it('says a failed load is one and reads it again on Retry', async () => {
+    const refetch = vi.fn();
+    catalogue.mockReturnValue({
+      data: { items: [], total_size: 0 },
+      isError: true,
+      refetch,
+    });
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(
+      screen.getByText("The catalogue couldn't be loaded"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No catalogue is mounted/)).toBeNull();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

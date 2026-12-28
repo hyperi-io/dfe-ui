@@ -7,6 +7,7 @@ import { useFetchSourceLag } from '@/core/hooks/sources/useFetchSourceLag';
 import { FlowArrow, FlowStage } from '@/Sources/components/FlowStage';
 import { useSourceDetailsContext } from '@/Sources/contexts/SourceDetailsContext';
 import { Spin } from 'antd';
+import { useSearchParams } from 'next/navigation';
 import { Fragment } from 'react';
 import { MAIN_SOURCE_NAME } from './defaultSource';
 import { ExternalConnectionPanel } from './ExternalConnectionPanel';
@@ -40,6 +41,8 @@ export const SourceFlowTabContent = ({
     refusal,
     error,
   } = useFetchSourceFlow({ source });
+
+  const search = useSearchParams().toString();
 
   const { isMetaSchemaDefined, isDeployed, sourceDetail } =
     useSourceDetailsContext();
@@ -89,14 +92,20 @@ export const SourceFlowTabContent = ({
   const { stages: rawStages, arrows } = flowStages(
     flow,
     lagUnread ? LAG_NOT_READ : lag,
+    search,
   );
 
-  const isMainSource = source === MAIN_SOURCE_NAME;
+  // Without a Processing tab there is no transform yet, and nowhere to link to.
+  const hasProcessingTab =
+    source !== MAIN_SOURCE_NAME && isMetaSchemaDefined && isDeployed;
+  const stages = hasProcessingTab
+    ? rawStages
+    : rawStages
+        .filter((stage) => stage.stage !== 'Transform')
+        .map((stage) => ({ ...stage, href: undefined }));
 
-  const stages =
-    isMainSource || (isMetaSchemaDefined && !isDeployed) || !isMetaSchemaDefined
-      ? rawStages.filter((stage) => stage.stage !== 'Transform')
-      : rawStages;
+  // With Transform hidden the one arrow left runs to the loader, so it takes that label.
+  const shownArrows = hasProcessingTab ? arrows : arrows.slice(1);
 
   const connection = sourceDetail?.connection;
 
@@ -113,7 +122,7 @@ export const SourceFlowTabContent = ({
           >
             {stages.map((stage, index) => (
               <Fragment key={stage.stage}>
-                {index > 0 && <FlowArrow label={arrows[index - 1]} />}
+                {index > 0 && <FlowArrow label={shownArrows[index - 1]} />}
                 <FlowStage {...stage} />
               </Fragment>
             ))}

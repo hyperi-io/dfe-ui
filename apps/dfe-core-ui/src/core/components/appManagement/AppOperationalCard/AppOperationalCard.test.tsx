@@ -2,7 +2,15 @@ import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AppOperationalCard } from '.';
 import { COMPONENT, server } from './AppOperationalCard.mocks';
 import { TArgoSync } from './ArgoSyncStatus';
@@ -17,6 +25,8 @@ const statusOf = (
   reporting: boolean | null,
   sync?: TArgoSync | null,
   telemetryUnavailable: string | null = null,
+  startCommand: string | null = null,
+  lastSeenEpoch: number | null = null,
 ) =>
   API_CONFIG_MOCKS.apps.status.get.success({
     ...COMPONENT,
@@ -24,12 +34,66 @@ const statusOf = (
       telemetry_name: 'dfe-ui',
       reporting,
       telemetry_unavailable: telemetryUnavailable,
-      last_seen_epoch: null,
+      start_command: startCommand,
+      last_seen_epoch: lastSeenEpoch,
       started_epoch: null,
       uptime_seconds: null,
       ...(sync === undefined ? {} : { sync }),
     },
   });
+
+describe('AppOperationalCard start command', () => {
+  it.each([
+    { command: 'make apply SERVICES=dfe-fetcher-edge', shown: true },
+    { command: null, shown: false },
+  ])('shows the command $command: $shown', async ({ command, shown }) => {
+    server.use(statusOf(false, undefined, null, command));
+
+    render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+
+    expect(await screen.findByText('not reporting')).toBeInTheDocument();
+    const title = 'Nothing is reporting from this instance yet';
+    expect(screen.queryAllByText(title)).toHaveLength(shown ? 1 : 0);
+    // CopyCodeBlock renders each word in its own element.
+    const code = document.querySelector('pre code');
+    expect(code?.textContent ?? null).toBe(command);
+  });
+});
+
+describe('AppOperationalCard start notice', () => {
+  const COMMAND = 'make apply SERVICES=dfe-fetcher-edge';
+
+  it('says an app that reported before has stopped', async () => {
+    server.use(statusOf(false, undefined, null, COMMAND, 1_700_000_000));
+
+    render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+
+    expect(
+      await screen.findByText('This instance has stopped reporting'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/yet/)).not.toBeInTheDocument();
+  });
+
+  it('reads the status again until the app reports, then stops', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/status')) reads += 1;
+    });
+    server.use(statusOf(false, undefined, null, COMMAND));
+    render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+    expect(await screen.findByText('not reporting')).toBeInTheDocument();
+
+    server.use(statusOf(true));
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(await screen.findByText('reporting')).toBeInTheDocument();
+    const settled = reads;
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(reads).toBe(settled);
+    server.events.removeAllListeners();
+  });
+});
 
 const UNREADABLE = 'the telemetry tables could not be read';
 

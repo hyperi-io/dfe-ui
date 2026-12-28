@@ -31,6 +31,7 @@ export const COREDNS_CATALOGUE_ENTRY: TSourceCatalogueItem = {
   package: 'coredns',
   data_stream: 'log',
   dataset: 'coredns.log',
+  datasets: ['coredns.log'],
   intakes: ['beats', 'receiver'],
   default_intake: 'beats',
   variant: 'filebeat.coredns_log.default',

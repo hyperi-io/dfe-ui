@@ -14,11 +14,12 @@ import {
 import { SourceFlowTabContent } from '.';
 import { server } from './SourceFlowTabContent.mocks';
 
+const { details } = vi.hoisted(() => ({
+  details: { isMetaSchemaDefined: true, isDeployed: true },
+}));
+
 vi.mock('@/Sources/contexts/SourceDetailsContext', () => ({
-  useSourceDetailsContext: () => ({
-    isMetaSchemaDefined: true,
-    isDeployed: true,
-  }),
+  useSourceDetailsContext: () => details,
 }));
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -50,6 +51,21 @@ describe('SourceFlowTabContent', () => {
       screen.getByRole('img', { name: 'Carried on kafka source_load' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('kafka source_land')).not.toBeInTheDocument();
+  });
+
+  it('names what the loader reads on the one arrow left with Transform hidden', async () => {
+    details.isDeployed = false;
+    render(<SourceFlowTabContent source="source" />, { wrapper });
+
+    expect(
+      await screen.findByRole('img', { name: 'Carried on kafka source_load' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('img', { name: 'Carried on kafka source_land' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Transform')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    details.isDeployed = true;
   });
 
   it('shows the engine as the owner of a derived stage', async () => {

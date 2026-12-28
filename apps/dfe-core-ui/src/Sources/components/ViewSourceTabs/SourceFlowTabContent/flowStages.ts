@@ -2,9 +2,13 @@ import type { FlowStageProps } from '@/Sources/components/FlowStage';
 import type { TSourceFlow } from '@/core/hooks/sources/useFetchSourceFlow/types';
 import type { TSourceLag } from '@/core/hooks/sources/useFetchSourceLag/types';
 
-/** Where a source's per-source app instances are managed. */
-const appPath = (service: string, instance: string) =>
-  `/components?service=${encodeURIComponent(service)}&instance=${encodeURIComponent(instance)}`;
+/** The source's Processing tab, keeping the version and list filters the page is on. */
+const processingPath = (source: string, search?: string) => {
+  const params = new URLSearchParams(search);
+  params.set('source_name', source);
+  params.set('tab', 'processing');
+  return `/sources?${params.toString()}`;
+};
 
 /** The parts of a lag reading the stage shows. */
 type TLagReading = Pick<TSourceLag, 'lag' | 'committed' | 'error'>;
@@ -38,6 +42,7 @@ const carriedOn = (flow: TSourceFlow, target: string | null) =>
 export const flowStages = (
   flow: TSourceFlow,
   lag?: TLagReading,
+  search?: string,
 ): { stages: FlowStageProps[]; arrows: (string | undefined)[] } => {
   const transform = flow.transform;
 
@@ -56,7 +61,7 @@ export const flowStages = (
     engineOwned: flow.origin === 'fetcher',
     href:
       flow.origin === 'fetcher'
-        ? appPath('dfe-fetcher', flow.source)
+        ? processingPath(flow.source, search)
         : undefined,
   };
 
@@ -109,7 +114,7 @@ export const flowStages = (
               : []),
           ],
           engineOwned: true,
-          href: appPath(transform.app, flow.source),
+          href: processingPath(flow.source, search),
         }
       : {
           stage: 'Transform',

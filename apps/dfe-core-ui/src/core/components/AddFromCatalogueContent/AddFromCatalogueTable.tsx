@@ -13,7 +13,7 @@ import { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import Highlighter from 'react-highlight-words';
 import { AddFromCatalogueFormValues } from './AddFromCatalogueForm';
-import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP } from './constants';
+import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP, isKnownIntake } from './constants';
 
 /** The engine refuses a catalogue create longer than this. */
 export const MAX_CATALOGUE_ENTRIES = 50;
@@ -38,19 +38,56 @@ export const toSourceName = (entryName: string) =>
     .toLowerCase()
     .slice(0, 40);
 
+/** The intakes a create takes here. The engine refuses the fetcher one for an entry with no table schema. */
+const usableIntakes = (row: TSourceCatalogueItem): string[] => {
+  const intakes =
+    row.runnable === false ? (row.runnable_intakes ?? []) : row.intakes;
+  return row.has_schema
+    ? intakes
+    : intakes.filter((intake) => intake !== 'fetcher');
+};
+
 export const toSelectedEntry = (
   row: TSourceCatalogueItem,
-): AddFromCatalogueFormValues => ({
-  entry: row.name,
-  name: toSourceName(row.name),
-  intake: row.default_intake,
-  transport: 'bus',
-  archive: false,
-  intakeOptions: row.intakes,
-});
+): AddFromCatalogueFormValues => {
+  const intakeOptions = usableIntakes(row);
+  // An intake the console has no label for is named, so it can't be mistaken for every one listed.
+  const onlyUnknown =
+    intakeOptions.length === 1 && !isKnownIntake(intakeOptions[0]);
+  return {
+    entry: row.name,
+    name: toSourceName(row.name),
+    transport: 'bus',
+    archive: false,
+    intakes: row.intakes,
+    intakeOptions,
+    // The default intake can't run here, so the entry starts on one that can.
+    ...(row.runnable === false ||
+    !intakeOptions.includes(row.default_intake) ||
+    onlyUnknown
+      ? {
+          intake: (intakeOptions.find(isKnownIntake) ?? intakeOptions[0]) as
+            TSourceCatalogueIntake | undefined,
+        }
+      : {}),
+  };
+};
 
-/** An entry the engine says this deployment cannot run. Older engines send no flag, which reads as runnable. */
-const isBlocked = (row: TSourceCatalogueItem) => row.runnable === false;
+/** What a refused entry says when the engine sends no reason. */
+const UNEXPLAINED = 'This entry cannot be created on this deployment';
+
+/** Why the engine would refuse to create this entry, or undefined where it wouldn't. */
+const blockedReason = (row: TSourceCatalogueItem): string | undefined => {
+  if (row.availability === 'missing_variant') {
+    return row.availability_reason || UNEXPLAINED;
+  }
+  if (usableIntakes(row).length > 0) return undefined;
+  if (row.runnable === false) return row.runnable_reason || UNEXPLAINED;
+  return 'It has no table schema, and a fetcher source needs one';
+};
+
+const isBlocked = (row: TSourceCatalogueItem) =>
+  blockedReason(row) !== undefined;
 
 export const AddFromCatalogueTable = ({
   selectedEntries,
@@ -82,6 +119,8 @@ export const AddFromCatalogueTable = ({
     data: { items: entries, total_size: total },
     isLoading,
     isFetchingNextPage,
+    isError,
+    refetch,
   } = useFetchInfiniteSourceCatalogues({
     search,
     intake: intakeFilter,
@@ -97,7 +136,10 @@ export const AddFromCatalogueTable = ({
   const selectionExceedsLimit = selectedEntries.length > MAX_CATALOGUE_ENTRIES;
   const nothingRunnable = rows.length > 0 && rows.every(isBlocked);
 
+  const refreshFailed = isError && rows.length > 0;
+
   const rowsSelectedOffset = selectedEntries?.length > 0 ? 60 : 0;
+  const refreshFailedOffset = refreshFailed ? 60 : 0;
   const selectionExceedsLimitOffset = selectionExceedsLimit ? 45 : 0;
   const catalogueTagsOffset = searchTags.length > 0 ? 45 : 0;
   const { componentHeight } = useSetComponentHeight({
@@ -105,6 +147,7 @@ export const AddFromCatalogueTable = ({
       300 +
       selectionExceedsLimitOffset +
       rowsSelectedOffset +
+      refreshFailedOffset +
       catalogueTagsOffset,
   });
 
@@ -118,15 +161,19 @@ export const AddFromCatalogueTable = ({
           width: '40%',
           fixed: 'start',
           render: (name: string, row) => {
+            const reason = blockedReason(row);
             const entry = (
               <Highlighter searchWords={[search]} textToHighlight={name} />
             );
-            return isBlocked(row) ? (
-              <Tooltip title={row.runnable_reason}>
-                <span className="opacity-50">{entry}</span>
-              </Tooltip>
-            ) : (
+            return reason === undefined ? (
               entry
+            ) : (
+              <div className="max-w-80 whitespace-normal">
+                <span className="opacity-50">{entry}</span>
+                <div className="text-foreground/60 dark:text-dark-foreground/60 text-sm">
+                  {reason}
+                </div>
+              </div>
             );
           },
         },
@@ -135,6 +182,27 @@ export const AddFromCatalogueTable = ({
           dataIndex: 'dataset',
           key: 'dataset',
           width: '40%',
+          render: (dataset: string, row) => {
+            const [first, ...rest] = row.datasets?.length
+              ? row.datasets
+              : [dataset];
+            if (rest.length === 0) return first;
+            const others = rest.join(', ');
+            return (
+              <span>
+                {first}
+                <Tooltip title={others} trigger={['hover', 'focus']}>
+                  <Button
+                    type="link"
+                    size="small"
+                    aria-label={`${rest.length} more datasets: ${others}`}
+                  >
+                    +{rest.length} more
+                  </Button>
+                </Tooltip>
+              </span>
+            );
+          },
         },
         {
           title: 'Arrives by',
@@ -142,7 +210,7 @@ export const AddFromCatalogueTable = ({
           key: 'intakes',
           width: 220,
           render: (intakes: string[]) => (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {intakes.map((intake) => (
                 <Tag key={intake}>
                   <Highlighter
@@ -208,7 +276,16 @@ export const AddFromCatalogueTable = ({
         <NotificationCard
           type="info"
           title="This deployment cannot run any of the entries on this page"
-          description={`For example: ${rows[0].runnable_reason}`}
+          description={`For example: ${blockedReason(rows[0])}`}
+        />
+      )}
+
+      {refreshFailed && (
+        <NotificationCard
+          type="error"
+          title="The catalogue couldn't be refreshed"
+          description="These entries may be out of date."
+          action={<Button onClick={() => refetch()}>Try again</Button>}
         />
       )}
 
@@ -224,11 +301,19 @@ export const AddFromCatalogueTable = ({
         loading={isLoading || isFetchingNextPage}
         scroll={{ y: componentHeight, x: 'max-content' }}
         locale={{
-          emptyText: !isLoading && (
+          emptyText: isError ? (
             <NotificationCard
-              type="default"
-              title="No catalogue is mounted on this deployment, or nothing matches the filter."
+              type="error"
+              title="The catalogue couldn't be loaded"
+              action={<Button onClick={() => refetch()}>Retry</Button>}
             />
+          ) : (
+            !isLoading && (
+              <NotificationCard
+                type="default"
+                title="No catalogue is mounted on this deployment, or nothing matches the filter."
+              />
+            )
           ),
         }}
         rowSelection={{

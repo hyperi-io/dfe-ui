@@ -24,6 +24,9 @@ type Cat = {
     default_intake: string;
     runnable: boolean;
     runnable_reason?: string;
+    runnable_intakes?: string[];
+    has_schema: boolean;
+    availability: string;
   }[];
 };
 const cat = (q: string) =>
@@ -103,7 +106,7 @@ test(
     const page2 = await names();
     expect(page2).toHaveLength(10);
 
-    // A row can be selected when the API says the entry runs on this deployment.
+    // A row can be selected when the API says one of its intakes can be created here.
     await search.fill('okta');
     const entries = (await cat('search=okta')).items;
     const rows = drawer.locator('.ant-table-tbody tr.ant-table-row');
@@ -113,7 +116,11 @@ test(
         .filter({ hasText: entry.name })
         .first()
         .getByRole('checkbox');
-      if (entry.runnable) {
+      // The engine refuses a fetcher source with no table schema.
+      const usable = (
+        entry.runnable ? entry.intakes : (entry.runnable_intakes ?? [])
+      ).filter((intake) => entry.has_schema || intake !== 'fetcher');
+      if (entry.availability !== 'missing_variant' && usable.length > 0) {
         await expect(box, entry.name).toBeEnabled();
       } else {
         await expect(box, entry.name).toBeDisabled({ timeout: 2_000 });

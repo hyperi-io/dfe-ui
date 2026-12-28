@@ -5,6 +5,7 @@ import { useFetchAppResourceSeries } from '@/core/hooks/apps/operations/useFetch
 import { TAppResourceBucket } from '@/core/hooks/apps/operations/useFetchAppResourceSeries/types';
 import { useFetchAppStatus } from '@/core/hooks/apps/operations/useFetchAppStatus';
 import { useFetchAppTotals } from '@/core/hooks/apps/operations/useFetchAppTotals';
+import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { SectionCard } from '@/core/components/SectionCard';
@@ -276,7 +277,13 @@ export const AppOperationalCard = ({
     data: status,
     isLoading: isLoadingStatus,
     error: statusError,
-  } = useFetchAppStatus({ service, instance, process, refetchInterval });
+  } = useFetchAppStatus({
+    service,
+    instance,
+    process,
+    refetchInterval,
+    startPollInterval: LIVE_REFRESH_MS,
+  });
   const { data: metrics, error: metricsError } = useFetchAppMetrics({
     service,
     instance,
@@ -362,6 +369,7 @@ export const AppOperationalCard = ({
   const startTime = status?.started_epoch ?? gauges[START_TIME];
   const uptime = status?.uptime_seconds;
   const usageError = seriesError ?? totalsError;
+  const hasStopped = status?.last_seen_epoch != null;
   // An empty range is only known once both reads have answered
   const nothingReported =
     series && counted && totals.length === 0 && resourceRows.length === 0;
@@ -404,6 +412,23 @@ export const AppOperationalCard = ({
           )}
         </div>
         <ArgoSyncStatus sync={status?.sync} />
+        {status?.start_command && (
+          <NotificationCard
+            type="info"
+            title={
+              hasStopped
+                ? 'This instance has stopped reporting'
+                : 'Nothing is reporting from this instance yet'
+            }
+            description={
+              hasStopped
+                ? "If its container isn't running, start it again with this command where your Compose stack is installed. It shows as reporting about a minute after it starts."
+                : "Its config is written. If its container isn't running, start it with this command where your Compose stack is installed. It shows as reporting about a minute after it starts."
+            }
+          >
+            <CopyCodeBlock code={status.start_command} />
+          </NotificationCard>
+        )}
       </SectionCard>
 
       <SectionCard title="Metrics">
