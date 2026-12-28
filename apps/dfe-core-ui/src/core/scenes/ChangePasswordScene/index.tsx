@@ -11,13 +11,14 @@ import { useCurrentUserResetPassword } from '@/core/hooks/useCurrentUserResetPas
 import { useFetchSetupStatus } from '@/core/hooks/useFetchSetupStatus';
 import type { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
 import { useLogout } from '@/core/hooks/useLogout';
+import { useAuthStore } from '@/core/stores/authStore';
 import '@/core/scenes/LoginScene/Login.css';
 import { navigateWithReload } from '@/core/utils/navigation';
 import { cn } from '@/core/utils/style';
 import { IconLogout, IconPrimaryLogoFull } from '@repo/dfe-icons';
-import { Alert, Button, Spin } from 'antd';
+import { Alert, App, Button, Spin } from 'antd';
 import { signOut } from 'next-auth/react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   clearPendingReview,
   readPendingReview,
@@ -40,17 +41,15 @@ const needsMerge = (
 };
 
 /**
- * The engine's instruction, with this browser's review link where the engine
- * names no other branch: on a forge deployment setup-status never carries it.
+ * The engine's instruction, with this browser's review link where both name one
+ * branch: on a forge deployment setup-status never carries the link.
  */
 const engineInstruction = (
   held: TPendingReview | null | undefined,
   stored: TPendingReview | null,
 ): TPendingReview | null => {
   if (!held?.pr_url && !held?.command && !held?.branch) {
-    return stored?.pr_url
-      ? { pr_url: stored.pr_url, command: null, branch: null }
-      : null;
+    return null;
   }
   const sameBranch = Boolean(held.branch) && stored?.branch === held.branch;
   return !held.pr_url && sameBranch && stored?.pr_url
@@ -61,7 +60,12 @@ const engineInstruction = (
 type TView =
   | { kind: 'loading' }
   | { kind: 'form' }
-  | { kind: 'review'; pending: TPendingReview | null; fromBrowser?: boolean }
+  | {
+      kind: 'review';
+      pending: TPendingReview | null;
+      fromBrowser?: boolean;
+      savedLink?: string | null;
+    }
   | { kind: 'unchecked' }
   | { kind: 'unknown' }
   | { kind: 'completed' };
@@ -100,6 +104,7 @@ const reviewDescription = (
 const PendingReview = ({
   pending,
   fromBrowser = false,
+  savedLink,
   onRetry,
   isRetrying,
   onContinue,
@@ -108,6 +113,8 @@ const PendingReview = ({
   pending: TPendingReview | null;
   /** setup-status couldn't be read, so this is what this browser kept. */
   fromBrowser?: boolean;
+  /** This browser's link where the engine names no review, so it may be an older one's. */
+  savedLink?: string | null;
   onRetry: () => void;
   isRetrying: boolean;
   onContinue: () => void;
@@ -125,9 +132,16 @@ const PendingReview = ({
         Open the review
       </a>
     )}
+    {savedLink && (
+      <a href={savedLink} target="_blank" rel="noreferrer">
+        Open the last review this browser saved
+      </a>
+    )}
     {pending?.command && !pending.pr_url && (
       <>
-        <p className="text-sm">Run this in a clone of the deploy repo:</p>
+        <p className="text-sm">
+          Run this in a clone of the deploy repo, or ask whoever runs it to:
+        </p>
         <CopyCodeBlock code={pending.command} />
       </>
     )}
@@ -199,11 +213,12 @@ export const ChangePasswordScene = () => {
   const [pending, setPending] = useState<TPendingReview | null>(null);
   // The view "Try again" was pressed on, which stays up until the answer is in.
   const [retried, setRetried] = useState<TView | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { message } = App.useApp();
   const { data: me, isLoading: isLoadingMe, refetch: refetchMe } = useAuthMe();
   const {
     data: setupStatus,
     isLoading: isLoadingStatus,
-    error: statusError,
     refetch: refetchStatus,
   } = useFetchSetupStatus({ fresh: true });
   const username = me?.user_id ?? '';
@@ -259,13 +274,17 @@ export const ChangePasswordScene = () => {
     if (!username) {
       return { kind: 'unknown' };
     }
-    // A review stays on screen when a later read fails, but leaving takes a current answer.
-    if (setupStatus && !statusError && !needsMerge(setupStatus, username)) {
-      return { kind: 'completed' };
-    }
-    if (setupStatus && needsMerge(setupStatus, username)) {
+    if (setupStatus) {
+      if (!needsMerge(setupStatus, username)) {
+        return { kind: 'completed' };
+      }
       const held = setupStatus.break_glass?.pending;
-      return { kind: 'review', pending: engineInstruction(held, stored) };
+      const pending = engineInstruction(held, stored);
+      return {
+        kind: 'review',
+        pending,
+        savedLink: pending ? null : stored?.pr_url,
+      };
     }
     return stored
       ? { kind: 'review', pending: stored, fromBrowser: true }
@@ -275,8 +294,14 @@ export const ChangePasswordScene = () => {
 
   const retry = async () => {
     setRetried(view);
-    await Promise.all([refetchMe(), refetchStatus()]);
+    const [, status] = await Promise.all([refetchMe(), refetchStatus()]);
     setRetried(null);
+    if (status.isError || useAuthStore.getState().meError) {
+      void message.error("The deployment still didn't answer");
+    } else {
+      // The button is gone, so the result is where the reader goes on from.
+      heading.current?.focus();
+    }
   };
 
   useEffect(() => {
@@ -326,7 +351,13 @@ export const ChangePasswordScene = () => {
         ) : (
           <>
             <div className="w-full flex flex-col gap-1">
-              <h1 className="text-lg font-medium">{HEADINGS[view.kind]}</h1>
+              <h1
+                ref={heading}
+                tabIndex={-1}
+                className="text-lg font-medium outline-none"
+              >
+                {HEADINGS[view.kind]}
+              </h1>
               {view.kind === 'form' && (
                 <p className="text-sm text-foreground-muted dark:text-dark-foreground-muted">
                   You signed in with the password this deployment issued. Enter
@@ -341,6 +372,7 @@ export const ChangePasswordScene = () => {
               <PendingReview
                 pending={view.pending}
                 fromBrowser={view.fromBrowser}
+                savedLink={view.savedLink}
                 onRetry={() => void retry()}
                 isRetrying={retried !== null}
                 // A review shown right after the change: that change ended this session.

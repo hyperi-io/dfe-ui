@@ -3,8 +3,9 @@ import type { TAuthMeResponse } from '@/core/hooks/useAuthMe/types';
 import type { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
@@ -109,7 +110,10 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = buildTestWrapper()
+  .withTheme()
+  .withReactQuery()
+  .withWrapper(({ children }) => <App>{children}</App>);
 
 const ISSUED_PASSWORD = 'the-password-issued';
 const NEW_PASSWORD = 'a-password-of-my-own';
@@ -369,10 +373,11 @@ describe('ChangePasswordScene', () => {
       branch: false,
     },
     {
-      case: 'the stored link and no more where it names no instruction',
+      case: 'the stored link as a saved one where it names no instruction',
       held: null,
       stored: { command: COMMAND, pr_url: PR_URL },
-      links: 1,
+      links: 0,
+      saved: 1,
       command: false,
       branch: false,
     },
@@ -386,7 +391,7 @@ describe('ChangePasswordScene', () => {
     },
   ])(
     'a reload while unmerged shows $case',
-    async ({ held, stored, links, command, branch }) => {
+    async ({ held, stored, links, saved = 0, command, branch }) => {
       if (stored) {
         savePendingReview(ADMIN, stored);
       }
@@ -407,6 +412,11 @@ describe('ChangePasswordScene', () => {
       expect(
         screen.queryAllByRole('link', { name: 'Open the review' }),
       ).toHaveLength(links);
+      expect(
+        screen.queryAllByRole('link', {
+          name: 'Open the last review this browser saved',
+        }),
+      ).toHaveLength(saved);
       expect(screen.queryAllByText(commandBlock)).toHaveLength(command ? 1 : 0);
       // The command names the branch too, so the sentence is what is looked for.
       expect(
@@ -417,7 +427,7 @@ describe('ChangePasswordScene', () => {
           : undefined,
       );
       expect(
-        screen.queryAllByText('Run this in a clone of the deploy repo:'),
+        screen.queryAllByText(/^Run this in a clone of the deploy repo/),
       ).toHaveLength(command ? 1 : 0);
       expect(screen.queryByText(/not confirmed/)).not.toBeInTheDocument();
       expectNoForm();
@@ -536,16 +546,56 @@ describe('ChangePasswordScene', () => {
     },
   );
 
-  test('an answer from before this screen opened never leaves it', async () => {
-    reload(SETTLED);
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    cleanup();
-    replace.mockClear();
+  test.each([
+    {
+      case: 'the review it has now',
+      answer: setupStatus(heldOn({ branch: BRANCH })),
+      shown: BRANCH,
+    },
+    {
+      case: 'that it could not ask',
+      answer: unreadableStatus(),
+      shown: "Couldn't check whether a merge is needed",
+    },
+  ])(
+    'an answer from before this screen opened gives way to $case',
+    async ({ answer, shown }) => {
+      server.use(me(false), setupStatus(SETTLED));
+      const { rerender } = render(<ChangePasswordScene key="first" />, {
+        wrapper,
+      });
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+      replace.mockClear();
 
-    reload(heldOn({ branch: BRANCH }));
+      server.use(answer);
+      rerender(<ChangePasswordScene key="second" />);
 
-    expect(await screen.findByText(BRANCH)).toBeInTheDocument();
-    expect(replace).not.toHaveBeenCalled();
+      expect(
+        await screen.findByText(shown, {}, { timeout: 5000 }),
+      ).toBeInTheDocument();
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a retry that fails again says so and keeps the focus', async () => {
+    server.use(me(false), unreadableStatus());
+    render(<ChangePasswordScene />, { wrapper });
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Try again' },
+      { timeout: 5000 },
+    );
+
+    await userEvent.setup().click(retry);
+
+    expect(
+      await screen.findByText(
+        "The deployment still didn't answer",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(retry).toHaveFocus();
   });
 
   test('an unreadable account is offered neither the form nor the console', async () => {
@@ -579,6 +629,11 @@ describe('ChangePasswordScene', () => {
     answer();
 
     expect(await screen.findByText(BRANCH)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Password set' }),
+      ).toHaveFocus(),
+    );
   });
 
   test('an unreadable setup-status with nothing stored asks again, and never shows the form', async () => {
