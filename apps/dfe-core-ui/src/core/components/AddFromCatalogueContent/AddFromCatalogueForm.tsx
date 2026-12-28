@@ -24,16 +24,16 @@ import {
   INTAKE_OPTIONS,
   intakeLabel,
   intakeOptionsFor,
-  isKnownIntake,
   unpickedIntakeLabel,
 } from './constants';
 
 const formSchema = z.object({
   entry: z.string().min(1),
   name: sourceNameValidator,
+  // Any name the engine listed, including one newer than the console's labels.
   intake: z
     .custom<TSourceCatalogueIntake>(
-      (value) => typeof value === 'string' && isKnownIntake(value),
+      (value) => typeof value === 'string' && value !== '',
       'Select an intake',
     )
     .optional(),
@@ -41,8 +41,9 @@ const formSchema = z.object({
   archive: z.boolean(),
 });
 
-/** `intakeOptions` chooses the intake select. It is not a request field. */
+/** `intakes` and `intakeOptions` shape the intake select. Neither is a request field. */
 export type AddFromCatalogueFormValues = z.infer<typeof formSchema> & {
+  intakes?: string[] | null;
   intakeOptions?: string[] | null;
 };
 
@@ -266,7 +267,14 @@ export const AddFromCatalogueForm = ({
                 const intakeOptions = offered
                   ? intakeOptionsFor(offered)
                   : INTAKE_OPTIONS;
-                const unpicked = unpickedIntakeLabel(offered ?? []);
+                const listed = initialValues[rowIndex]?.intakes ?? offered;
+                const unpicked = unpickedIntakeLabel(listed ?? []);
+                // Naming no intake takes a listed fetcher, so it can't be cleared where the engine would refuse that.
+                const clearable =
+                  !listed ||
+                  (listed.length > 1 &&
+                    (!listed.includes('fetcher') ||
+                      !!offered?.includes('fetcher')));
                 return (
                   <Form.Item
                     {...restField}
@@ -280,6 +288,7 @@ export const AddFromCatalogueForm = ({
                       defaultEditing={fieldEditing(rowIndex, 'intake')}
                       options={intakeOptions}
                       acceptOnChange
+                      allowClear={clearable}
                       // One known intake beside an unknown one is still a choice: picking none takes both.
                       editable={
                         intakeOptions.length > 0 &&

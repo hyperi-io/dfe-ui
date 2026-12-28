@@ -18,6 +18,7 @@ describe('toSelectedEntry', () => {
       name: 'okta',
       transport: 'bus',
       archive: false,
+      intakes: ['beats', 'fetcher'],
       intakeOptions: ['beats', 'fetcher'],
     });
   });

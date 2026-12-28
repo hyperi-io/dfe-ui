@@ -63,6 +63,7 @@ export const InlineEditSelect = ({
   options,
   defaultEditing = false,
   acceptOnChange = false,
+  allowClear = true,
   component: Component = Select,
   renderLabel = transformLabel,
   ...props
@@ -95,10 +96,12 @@ export const InlineEditSelect = ({
 
   const accept = (value: SelectProps['value']) => {
     onChange?.({ target: { value } } as ChangeEvent<HTMLInputElement>);
+    setSearch('');
     setIsEditing(false);
   };
 
   const handleCancel = () => {
+    setSearch('');
     setIsEditing(false);
   };
 
@@ -137,7 +140,7 @@ export const InlineEditSelect = ({
             showSearch={{
               onSearch: setSearch,
             }}
-            allowClear
+            allowClear={allowClear}
           />
           <Button
             aria-label="Cancel"

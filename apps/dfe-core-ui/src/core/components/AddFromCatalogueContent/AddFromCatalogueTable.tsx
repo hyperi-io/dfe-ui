@@ -51,26 +51,39 @@ export const toSelectedEntry = (
   row: TSourceCatalogueItem,
 ): AddFromCatalogueFormValues => {
   const intakeOptions = usableIntakes(row);
+  // An intake the console has no label for is named, so it can't be mistaken for every one listed.
+  const onlyUnknown =
+    intakeOptions.length === 1 && !isKnownIntake(intakeOptions[0]);
   return {
     entry: row.name,
     name: toSourceName(row.name),
     transport: 'bus',
     archive: false,
+    intakes: row.intakes,
     intakeOptions,
     // The default intake can't run here, so the entry starts on one that can.
-    ...(row.runnable === false || !intakeOptions.includes(row.default_intake)
-      ? { intake: intakeOptions.find(isKnownIntake) }
+    ...(row.runnable === false ||
+    !intakeOptions.includes(row.default_intake) ||
+    onlyUnknown
+      ? {
+          intake: (intakeOptions.find(isKnownIntake) ?? intakeOptions[0]) as
+            TSourceCatalogueIntake | undefined,
+        }
       : {}),
   };
 };
 
+/** What a refused entry says when the engine sends no reason. */
+const UNEXPLAINED = 'This entry cannot be created on this deployment';
+
 /** Why the engine would refuse to create this entry, or undefined where it wouldn't. */
 const blockedReason = (row: TSourceCatalogueItem): string | undefined => {
-  if (row.availability === 'missing_variant') return row.availability_reason;
+  if (row.availability === 'missing_variant') {
+    return row.availability_reason || UNEXPLAINED;
+  }
   if (usableIntakes(row).length > 0) return undefined;
-  return row.runnable === false
-    ? row.runnable_reason
-    : 'It has no table schema, and a fetcher source needs one';
+  if (row.runnable === false) return row.runnable_reason || UNEXPLAINED;
+  return 'It has no table schema, and a fetcher source needs one';
 };
 
 const isBlocked = (row: TSourceCatalogueItem) =>
@@ -123,7 +136,10 @@ export const AddFromCatalogueTable = ({
   const selectionExceedsLimit = selectedEntries.length > MAX_CATALOGUE_ENTRIES;
   const nothingRunnable = rows.length > 0 && rows.every(isBlocked);
 
+  const refreshFailed = isError && rows.length > 0;
+
   const rowsSelectedOffset = selectedEntries?.length > 0 ? 60 : 0;
+  const refreshFailedOffset = refreshFailed ? 60 : 0;
   const selectionExceedsLimitOffset = selectionExceedsLimit ? 45 : 0;
   const catalogueTagsOffset = searchTags.length > 0 ? 45 : 0;
   const { componentHeight } = useSetComponentHeight({
@@ -131,6 +147,7 @@ export const AddFromCatalogueTable = ({
       300 +
       selectionExceedsLimitOffset +
       rowsSelectedOffset +
+      refreshFailedOffset +
       catalogueTagsOffset,
   });
 
@@ -144,15 +161,19 @@ export const AddFromCatalogueTable = ({
           width: '40%',
           fixed: 'start',
           render: (name: string, row) => {
+            const reason = blockedReason(row);
             const entry = (
               <Highlighter searchWords={[search]} textToHighlight={name} />
             );
-            return isBlocked(row) ? (
-              <Tooltip title={blockedReason(row)}>
-                <span className="opacity-50">{entry}</span>
-              </Tooltip>
-            ) : (
+            return reason === undefined ? (
               entry
+            ) : (
+              <div className="max-w-80 whitespace-normal">
+                <span className="opacity-50">{entry}</span>
+                <div className="text-foreground/60 dark:text-dark-foreground/60 text-sm">
+                  {reason}
+                </div>
+              </div>
             );
           },
         },
@@ -161,6 +182,27 @@ export const AddFromCatalogueTable = ({
           dataIndex: 'dataset',
           key: 'dataset',
           width: '40%',
+          render: (dataset: string, row) => {
+            const [first, ...rest] = row.datasets?.length
+              ? row.datasets
+              : [dataset];
+            if (rest.length === 0) return first;
+            const others = rest.join(', ');
+            return (
+              <span>
+                {first}
+                <Tooltip title={others} trigger={['hover', 'focus']}>
+                  <Button
+                    type="link"
+                    size="small"
+                    aria-label={`${rest.length} more datasets: ${others}`}
+                  >
+                    +{rest.length} more
+                  </Button>
+                </Tooltip>
+              </span>
+            );
+          },
         },
         {
           title: 'Arrives by',
@@ -235,6 +277,15 @@ export const AddFromCatalogueTable = ({
           type="info"
           title="This deployment cannot run any of the entries on this page"
           description={`For example: ${blockedReason(rows[0])}`}
+        />
+      )}
+
+      {refreshFailed && (
+        <NotificationCard
+          type="error"
+          title="The catalogue couldn't be refreshed"
+          description="These entries may be out of date."
+          action={<Button onClick={() => refetch()}>Try again</Button>}
         />
       )}
 

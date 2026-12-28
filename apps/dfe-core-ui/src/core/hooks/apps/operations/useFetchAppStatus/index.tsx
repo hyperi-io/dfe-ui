@@ -17,12 +17,15 @@ export const useFetchAppStatus = ({
   process,
   queryEnabled = true,
   refetchInterval = false,
+  startPollInterval,
 }: {
   service: string;
   instance: string;
   process?: string;
   queryEnabled?: boolean;
   refetchInterval?: number | false;
+  /** Used in place of `refetchInterval` while the answer holds a start command. */
+  startPollInterval?: number;
 }) => {
   const { data, isLoading, error } = useQuery({
     queryKey: QUERY_KEYS.apps.status({ service, instance, process }),
@@ -32,7 +35,8 @@ export const useFetchAppStatus = ({
         ...(process ? { queryParams: { process } } : {}),
       }),
     enabled: !!service && !!instance && queryEnabled,
-    refetchInterval,
+    refetchInterval: (query) =>
+      (query.state.data?.start_command && startPollInterval) || refetchInterval,
     retry: false,
   });
 

@@ -91,6 +91,24 @@ describe('flowStages', () => {
     expect(stages[1].href).toBe(processing);
   });
 
+  it('keeps the source version and the list filters on the link', () => {
+    const { stages } = flowStages(
+      { ...busFlow, origin: 'fetcher' },
+      undefined,
+      'search=au&status=enabled&source_name=auth&source_version=1.0.0',
+    );
+
+    const href = new URL(stages[0].href ?? '', 'http://console');
+    expect(href.pathname).toBe('/sources');
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      search: 'au',
+      status: 'enabled',
+      source_name: 'auth',
+      source_version: '1.0.0',
+      tab: 'processing',
+    });
+  });
+
   it('says whether the raw record is kept', () => {
     expect(flowStages(busFlow).stages[2].details).toContainEqual({
       label: 'Archive',

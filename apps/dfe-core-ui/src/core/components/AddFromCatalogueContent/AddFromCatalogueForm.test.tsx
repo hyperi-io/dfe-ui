@@ -208,18 +208,23 @@ describe('AddFromCatalogueForm', () => {
     },
   );
 
-  it('refuses an intake the console has no label for', async () => {
+  it('uploads an intake the console has no label for, shown by its name', async () => {
     const user = userEvent.setup();
     const onFinish = vi.fn();
+    const row = {
+      entry: 'okta',
+      name: 'okta',
+      intake: 'carrier' as 'beats',
+      transport: 'bus' as const,
+      archive: false,
+    };
     render(
       <AddFromCatalogueForm
         initialValues={[
           {
-            entry: 'okta',
-            name: 'okta',
-            intake: 'carrier' as 'beats',
-            transport: 'bus',
-            archive: false,
+            ...row,
+            intakes: ['fetcher', 'carrier'],
+            intakeOptions: ['carrier'],
           },
         ]}
         onFinish={onFinish}
@@ -227,10 +232,86 @@ describe('AddFromCatalogueForm', () => {
       { wrapper },
     );
 
+    expect(screen.getByText('carrier')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
 
-    expect(await screen.findByText('Select an intake')).toBeInTheDocument();
-    expect(onFinish).not.toHaveBeenCalled();
+    await waitFor(() => expect(onFinish).toHaveBeenCalledWith([row]));
+  });
+
+  it.each([
+    {
+      why: 'the engine would then take a fetcher it refuses',
+      intakes: ['fetcher', 'beats', 'receiver'],
+      intakeOptions: ['beats', 'receiver'],
+      clears: 0,
+    },
+    {
+      why: 'the engine can run the fetcher it then takes',
+      intakes: ['fetcher', 'beats'],
+      intakeOptions: ['fetcher', 'beats'],
+      clears: 1,
+    },
+    {
+      why: 'no fetcher is listed',
+      intakes: ['beats', 'receiver'],
+      intakeOptions: ['beats', 'receiver'],
+      clears: 1,
+    },
+  ])(
+    'offers $clears clear buttons where $why',
+    async ({ intakes, intakeOptions, clears }) => {
+      const user = userEvent.setup();
+      render(
+        <AddFromCatalogueForm
+          initialValues={[
+            {
+              entry: 'okta',
+              name: 'okta',
+              intake: 'beats',
+              transport: 'bus',
+              archive: false,
+              intakes,
+              intakeOptions,
+            },
+          ]}
+        />,
+        { wrapper },
+      );
+      const cell = screen.getByText('Beats').closest('td') as HTMLElement;
+
+      await user.click(within(cell).getByRole('button', { name: 'Edit' }));
+
+      expect(cell.querySelectorAll('.ant-select-clear')).toHaveLength(clears);
+    },
+  );
+
+  it('offers every intake again after one was picked by search', async () => {
+    const user = userEvent.setup();
+    render(
+      <AddFromCatalogueForm
+        initialValues={[
+          {
+            entry: 'okta',
+            name: 'okta',
+            transport: 'bus',
+            archive: false,
+            intakeOptions: ['beats', 'fetcher'],
+          },
+        ]}
+      />,
+      { wrapper },
+    );
+    const cell = screen
+      .getByText('Pulled by a fetcher')
+      .closest('td') as HTMLElement;
+    await user.click(within(cell).getByRole('button', { name: 'Edit' }));
+    await user.type(within(cell).getByRole('combobox'), 'fetch');
+    await user.click(await screen.findByTitle('Pulled by a fetcher'));
+
+    await user.click(within(cell).getByRole('button', { name: 'Edit' }));
+    await user.click(within(cell).getByRole('combobox'));
+
+    expect(await screen.findByTitle('Beats')).toBeInTheDocument();
   });
 
   it('uploads entries that satisfy the schema', async () => {
