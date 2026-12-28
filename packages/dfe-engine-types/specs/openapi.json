@@ -8458,10 +8458,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Only entries that arrive this way (beats, receiver, fetcher)",
+              "description": "Only entries that arrive this way (fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event, receiver)",
               "title": "Intake"
             },
-            "description": "Only entries that arrive this way (beats, receiver, fetcher)"
+            "description": "Only entries that arrive this way (fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event, receiver)"
           },
           {
             "name": "search",
@@ -9095,7 +9095,7 @@
           "Sources"
         ],
         "summary": "Create Sources From Catalogue",
-        "description": "Create a source for each catalogue entry, on the intake it arrives by.\n\nEach entry's file is the write body for its default intake, and another intake\nswaps in the match rule that intake derives. A variant the deployed transform's\ncontract does not list is refused for that entry, and one whose contract is not\nmounted is allowed. The source records the catalogue entry and the intake that\nwas selected, and a later edit leaves both in place.\n\nAt most 50 entries. A longer or empty selection is refused before anything is\nstored, as ``{code, message}``. Entries are stored in the order given. One\nentry's refusal is recorded in ``failed`` and the rest continue. The response\nis 200 when any entry was refused for a reason other than a conflict, including\nwhen nothing was stored. Nothing stored is 409 when every refusal is a conflict\nor a missing variant. The apps are reconciled once, after the entries that\ncould be stored.",
+        "description": "Create a source for each catalogue entry, on the intake named or on every one it lists.\n\nThe match rule comes from the intake. With none named it takes the records of\nevery intake the entry lists, or the entry's fetcher alone where it has one. A\nvariant the deployed transform's contract does not list is refused for that\nentry, and one whose contract is not mounted is allowed. The source records the\ncatalogue entry and its intake where it has just one, and a later edit leaves\nboth in place.\n\nAt most 50 entries. A longer or empty selection is refused before anything is\nstored, as ``{code, message}``. Entries are stored in the order given. One\nentry's refusal is recorded in ``failed`` and the rest continue. The response\nis 200 when any entry was refused for a reason other than a conflict, including\nwhen nothing was stored. Nothing stored is 409 when every refusal is a conflict\nor a missing variant. The apps are reconciled once, after the entries that\ncould be stored.",
         "operationId": "sources.from-catalogue",
         "requestBody": {
           "content": {
@@ -16220,7 +16220,7 @@
           "Alerts"
         ],
         "summary": "List Destinations",
-        "description": "List alert destinations.",
+        "description": "List alert destinations.\n\nWith ``hunt``, those it notifies and those a waiting review would add to it, each\nwaiting one marked by ``pending_change`` with its review branch and pull request.",
         "operationId": "alerts.destinations",
         "parameters": [
           {
@@ -16430,7 +16430,7 @@
           "Alerts"
         ],
         "summary": "Create Destination",
-        "description": "Create an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A URL whose scheme\nApprise has no service for is 422 ``unsupported_url_scheme``, and one naming a\nloopback, link-local or cloud metadata host is 422 ``host_blocked``.",
+        "description": "Create an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A URL whose scheme\nApprise has no service for is 422 ``unsupported_url_scheme``, and one naming a\nloopback, link-local or cloud metadata host is 422 ``host_blocked``. A caller held\nto some orgs is 403 ``org_not_granted`` where a hunt using it reads another.",
         "operationId": "alerts.create-destination",
         "requestBody": {
           "required": true,
@@ -16614,7 +16614,7 @@
           "Alerts"
         ],
         "summary": "Update Destination",
-        "description": "Update an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A changed URL is\nchecked as a create checks it.",
+        "description": "Update an alert destination.\n\nLinking it to a hunt writes the hunt YAML, so in production+team that link is\nrouted to a review branch and ``X-DFE-Review-Required`` says so. A changed URL is\nchecked as a create checks it. A caller held to some orgs is 403 ``org_not_granted``\nwhere a hunt using it reads another.",
         "operationId": "alerts.destinations.apply",
         "parameters": [
           {
@@ -16716,7 +16716,7 @@
           "Alerts"
         ],
         "summary": "Delete Destination",
-        "description": "Delete an alert destination.",
+        "description": "Delete an alert destination, and take it out of every hunt that names it.\n\nThe hunts change in one commit, then the destination goes. In production+team\nthat commit waits on a review branch (``X-DFE-Review-Required``) while the\ndestination goes at once. A caller held to some orgs is 403 ``org_not_granted``\nwhere a hunt using it reads another.",
         "operationId": "alerts.destinations.delete",
         "parameters": [
           {
@@ -19105,6 +19105,220 @@
             "positional": []
           },
           "action": "hunt:delete"
+        }
+      }
+    },
+    "/api/v1/hunts/{name}/alert-destinations/{destination}": {
+      "put": {
+        "tags": [
+          "hunts"
+        ],
+        "summary": "Link Alert Destination",
+        "description": "Add a stored alert destination to a hunt, which then notifies it.\n\nRepeating it changes nothing. A production+team write is routed to a review branch,\nso the hunt notifies the destination once that merges, and ``X-DFE-Review-Required``\nsays so. 404 where the hunt or the destination isn't stored, 403 ``org_not_granted``\nwhere the hunt reads an org the caller may not change.",
+        "operationId": "hunts.alert-destinations.apply",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "destination",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Destination"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate and report the change without committing it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Validate and report the change without committing it"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-scalo": {
+          "group": "hunts",
+          "resource": "alert-destinations",
+          "hierarchy": [
+            "hunts",
+            "alert-destinations"
+          ],
+          "verb": "apply",
+          "read_only": false,
+          "cli": {
+            "hidden": false,
+            "aliases": [],
+            "positional": []
+          },
+          "action": "hunt:write"
+        }
+      },
+      "delete": {
+        "tags": [
+          "hunts"
+        ],
+        "summary": "Unlink Alert Destination",
+        "description": "Take an alert destination off one hunt. The destination itself stays.\n\nA production+team write is routed to a review branch, so the hunt keeps notifying\nthe destination until that merges, and ``X-DFE-Review-Required`` says so. 404 where\nthe hunt isn't stored or doesn't name the destination, 403 ``org_not_granted`` where\nit reads an org the caller may not change.",
+        "operationId": "hunts.alert-destinations.delete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "destination",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Destination"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate and report the change without committing it",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Validate and report the change without committing it"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "x-scalo": {
+          "group": "hunts",
+          "resource": "alert-destinations",
+          "hierarchy": [
+            "hunts",
+            "alert-destinations"
+          ],
+          "verb": "delete",
+          "read_only": false,
+          "cli": {
+            "hidden": false,
+            "aliases": [],
+            "positional": []
+          },
+          "action": "hunt:write"
         }
       }
     },
@@ -39739,6 +39953,36 @@
       },
       "AlertDestinationSummary": {
         "properties": {
+          "review_required": {
+            "type": "boolean",
+            "title": "Review Required",
+            "description": "True when production+team sent the write to a review branch: main is unchanged and the apps follow once the branch is merged",
+            "default": false
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Url",
+            "description": "The review PR, where a forge is configured to open one"
+          },
+          "review_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Branch",
+            "description": "The branch carrying the write, while it awaits review"
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -39758,6 +40002,30 @@
             "title": "Url Scheme",
             "description": "URL scheme (slack, mailto, etc.)",
             "default": ""
+          },
+          "hunts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hunts",
+            "description": "The hunts that notify it"
+          },
+          "pending_change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "add",
+                  "remove"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Change",
+            "description": "With `hunt` set, what a waiting review would do to this hunt's use of the destination. One deleted since is listed by its name alone"
           }
         },
         "type": "object",
@@ -41468,7 +41736,15 @@
           "dataset": {
             "type": "string",
             "title": "Dataset",
-            "description": "package.data_stream, the dataset a Beats event carries in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat)"
+            "description": "package.data_stream"
+          },
+          "datasets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Datasets",
+            "description": "Every dataset the source takes, dataset alone unless the entry lists some. A Beats event carries it in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent in _tags.hyperi.dataset, the hyperi_dataset OTLP attribute or the syslog msgid"
           },
           "intakes": {
             "items": {
@@ -41483,10 +41759,14 @@
             "enum": [
               "beats",
               "receiver",
-              "fetcher"
+              "fetcher",
+              "hyperi_agent",
+              "edge_integration_linux",
+              "edge_integration_macos",
+              "windows_event"
             ],
             "title": "Default Intake",
-            "description": "The intake a create takes when it names none: the first of fetcher, beats and receiver the entry lists"
+            "description": "The first of fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event, receiver the entry lists, and the one runnable is about. A create that names no intake takes every one the entry lists, or fetcher alone where it is one"
           },
           "has_schema": {
             "type": "boolean",
@@ -41565,6 +41845,7 @@
           "package",
           "data_stream",
           "dataset",
+          "datasets",
           "intakes",
           "default_intake",
           "has_schema",
@@ -41622,7 +41903,11 @@
                 "enum": [
                   "beats",
                   "receiver",
-                  "fetcher"
+                  "fetcher",
+                  "hyperi_agent",
+                  "edge_integration_linux",
+                  "edge_integration_macos",
+                  "windows_event"
                 ]
               },
               {
@@ -41630,7 +41915,7 @@
               }
             ],
             "title": "Intake",
-            "description": "How this source's data arrives, the entry's default intake when omitted"
+            "description": "The one way this source's data arrives. Omit it to take every intake the entry lists, or fetcher alone where it is one"
           },
           "name": {
             "anyOf": [
@@ -45107,12 +45392,12 @@
               }
             ],
             "title": "Tags",
-            "description": "Extra tags merged into events (refused for a pack whose tags is a keyword list)"
+            "description": "Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)"
           },
           "mark_synthetic": {
             "type": "boolean",
             "title": "Mark Synthetic",
-            "description": "Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags",
+            "description": "Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced",
             "default": true
           }
         },
@@ -48409,12 +48694,12 @@
               }
             ],
             "title": "Tags",
-            "description": "Extra tags merged into events (refused for a pack whose tags is a keyword list)"
+            "description": "Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)"
           },
           "mark_synthetic": {
             "type": "boolean",
             "title": "Mark Synthetic",
-            "description": "Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags",
+            "description": "Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced",
             "default": true
           }
         },
@@ -58621,7 +58906,11 @@
                 "enum": [
                   "beats",
                   "receiver",
-                  "fetcher"
+                  "fetcher",
+                  "hyperi_agent",
+                  "edge_integration_linux",
+                  "edge_integration_macos",
+                  "windows_event"
                 ]
               },
               {
@@ -58629,7 +58918,7 @@
               }
             ],
             "title": "From Catalogue Intake",
-            "description": "Intake selected for that catalogue entry: beats, receiver or fetcher"
+            "description": "The one intake selected for that catalogue entry, null when the source takes every intake the entry lists. One of beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event"
           },
           "state": {
             "type": "string",
@@ -60606,7 +60895,11 @@
                 "enum": [
                   "beats",
                   "receiver",
-                  "fetcher"
+                  "fetcher",
+                  "hyperi_agent",
+                  "edge_integration_linux",
+                  "edge_integration_macos",
+                  "windows_event"
                 ]
               },
               {
@@ -60614,7 +60907,7 @@
               }
             ],
             "title": "From Catalogue Intake",
-            "description": "Intake selected for that catalogue entry: beats, receiver or fetcher"
+            "description": "The one intake selected for that catalogue entry, null when the source takes every intake the entry lists. One of beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event"
           },
           "views": {
             "anyOf": [
@@ -60796,6 +61089,18 @@
             ],
             "title": "Reporting",
             "description": "Whether the instance is reporting. Null when its state is unknown rather than not reporting: the app emits no scalo telemetry (telemetry: none in the app manifest), or the telemetry tables could not be read (telemetry_unavailable)."
+          },
+          "start_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Command",
+            "description": "The command an operator runs to start the instance's container, while the instance isn't reporting. Null once it reports, when its state is unknown, and where the deployment starts containers itself, as on Kubernetes."
           },
           "telemetry_unavailable": {
             "anyOf": [
@@ -61017,12 +61322,12 @@
               }
             ],
             "title": "Tags",
-            "description": "Extra tags merged into events (refused for a pack whose tags is a keyword list)"
+            "description": "Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)"
           },
           "mark_synthetic": {
             "type": "boolean",
             "title": "Mark Synthetic",
-            "description": "Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags",
+            "description": "Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced",
             "default": true
           },
           "wait": {

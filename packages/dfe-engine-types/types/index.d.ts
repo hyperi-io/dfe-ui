@@ -1465,13 +1465,14 @@ export interface paths {
         put?: never;
         /**
          * Create Sources From Catalogue
-         * @description Create a source for each catalogue entry, on the intake it arrives by.
+         * @description Create a source for each catalogue entry, on the intake named or on every one it lists.
          *
-         *     Each entry's file is the write body for its default intake, and another intake
-         *     swaps in the match rule that intake derives. A variant the deployed transform's
-         *     contract does not list is refused for that entry, and one whose contract is not
-         *     mounted is allowed. The source records the catalogue entry and the intake that
-         *     was selected, and a later edit leaves both in place.
+         *     The match rule comes from the intake. With none named it takes the records of
+         *     every intake the entry lists, or the entry's fetcher alone where it has one. A
+         *     variant the deployed transform's contract does not list is refused for that
+         *     entry, and one whose contract is not mounted is allowed. The source records the
+         *     catalogue entry and its intake where it has just one, and a later edit leaves
+         *     both in place.
          *
          *     At most 50 entries. A longer or empty selection is refused before anything is
          *     stored, as ``{code, message}``. Entries are stored in the order given. One
@@ -2802,6 +2803,9 @@ export interface paths {
         /**
          * List Destinations
          * @description List alert destinations.
+         *
+         *     With ``hunt``, those it notifies and those a waiting review would add to it, each
+         *     waiting one marked by ``pending_change`` with its review branch and pull request.
          */
         get: operations["alerts.destinations"];
         put?: never;
@@ -2812,7 +2816,8 @@ export interface paths {
          *     Linking it to a hunt writes the hunt YAML, so in production+team that link is
          *     routed to a review branch and ``X-DFE-Review-Required`` says so. A URL whose scheme
          *     Apprise has no service for is 422 ``unsupported_url_scheme``, and one naming a
-         *     loopback, link-local or cloud metadata host is 422 ``host_blocked``.
+         *     loopback, link-local or cloud metadata host is 422 ``host_blocked``. A caller held
+         *     to some orgs is 403 ``org_not_granted`` where a hunt using it reads another.
          */
         post: operations["alerts.create-destination"];
         delete?: never;
@@ -2839,13 +2844,19 @@ export interface paths {
          *
          *     Linking it to a hunt writes the hunt YAML, so in production+team that link is
          *     routed to a review branch and ``X-DFE-Review-Required`` says so. A changed URL is
-         *     checked as a create checks it.
+         *     checked as a create checks it. A caller held to some orgs is 403 ``org_not_granted``
+         *     where a hunt using it reads another.
          */
         put: operations["alerts.destinations.apply"];
         post?: never;
         /**
          * Delete Destination
-         * @description Delete an alert destination.
+         * @description Delete an alert destination, and take it out of every hunt that names it.
+         *
+         *     The hunts change in one commit, then the destination goes. In production+team
+         *     that commit waits on a review branch (``X-DFE-Review-Required``) while the
+         *     destination goes at once. A caller held to some orgs is 403 ``org_not_granted``
+         *     where a hunt using it reads another.
          */
         delete: operations["alerts.destinations.delete"];
         options?: never;
@@ -3328,6 +3339,40 @@ export interface paths {
          *     ``DELETE /alerts/destinations/{name}``.
          */
         delete: operations["hunts.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hunts/{name}/alert-destinations/{destination}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link Alert Destination
+         * @description Add a stored alert destination to a hunt, which then notifies it.
+         *
+         *     Repeating it changes nothing. A production+team write is routed to a review branch,
+         *     so the hunt notifies the destination once that merges, and ``X-DFE-Review-Required``
+         *     says so. 404 where the hunt or the destination isn't stored, 403 ``org_not_granted``
+         *     where the hunt reads an org the caller may not change.
+         */
+        put: operations["hunts.alert-destinations.apply"];
+        post?: never;
+        /**
+         * Unlink Alert Destination
+         * @description Take an alert destination off one hunt. The destination itself stays.
+         *
+         *     A production+team write is routed to a review branch, so the hunt keeps notifying
+         *     the destination until that merges, and ``X-DFE-Review-Required`` says so. 404 where
+         *     the hunt isn't stored or doesn't name the destination, 403 ``org_not_granted`` where
+         *     it reads an org the caller may not change.
+         */
+        delete: operations["hunts.alert-destinations.delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7000,6 +7045,22 @@ export interface components {
          * @description An alert destination in a listing, without its URL.
          */
         AlertDestinationSummary: {
+            /**
+             * Review Required
+             * @description True when production+team sent the write to a review branch: main is unchanged and the apps follow once the branch is merged
+             * @default false
+             */
+            review_required: boolean;
+            /**
+             * Pr Url
+             * @description The review PR, where a forge is configured to open one
+             */
+            pr_url?: string | null;
+            /**
+             * Review Branch
+             * @description The branch carrying the write, while it awaits review
+             */
+            review_branch?: string | null;
             /** Name */
             name: string;
             /**
@@ -7018,6 +7079,16 @@ export interface components {
              * @default
              */
             url_scheme: string;
+            /**
+             * Hunts
+             * @description The hunts that notify it
+             */
+            hunts?: string[];
+            /**
+             * Pending Change
+             * @description With `hunt` set, what a waiting review would do to this hunt's use of the destination. One deleted since is listed by its name alone
+             */
+            pending_change?: ("add" | "remove") | null;
         };
         /**
          * AlertsDestinationsOrderBy
@@ -7995,9 +8066,14 @@ export interface components {
             data_stream: string;
             /**
              * Dataset
-             * @description package.data_stream, the dataset a Beats event carries in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat)
+             * @description package.data_stream
              */
             dataset: string;
+            /**
+             * Datasets
+             * @description Every dataset the source takes, dataset alone unless the entry lists some. A Beats event carries it in data_stream.dataset (Elastic Agent) or event.dataset (plain Filebeat), and hyperi-agent in _tags.hyperi.dataset, the hyperi_dataset OTLP attribute or the syslog msgid
+             */
+            datasets: string[];
             /**
              * Intakes
              * @description Ways this source's data can reach the platform
@@ -8005,10 +8081,10 @@ export interface components {
             intakes: string[];
             /**
              * Default Intake
-             * @description The intake a create takes when it names none: the first of fetcher, beats and receiver the entry lists
+             * @description The first of fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event, receiver the entry lists, and the one runnable is about. A create that names no intake takes every one the entry lists, or fetcher alone where it is one
              * @enum {string}
              */
-            default_intake: "beats" | "receiver" | "fetcher";
+            default_intake: "beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event";
             /**
              * Has Schema
              * @description Whether the entry binds a table schema. A fetcher intake without one is refused on create (422), because a fetcher on its own topic needs one
@@ -8086,9 +8162,9 @@ export interface components {
             entry: string;
             /**
              * Intake
-             * @description How this source's data arrives, the entry's default intake when omitted
+             * @description The one way this source's data arrives. Omit it to take every intake the entry lists, or fetcher alone where it is one
              */
-            intake?: ("beats" | "receiver" | "fetcher") | null;
+            intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event") | null;
             /**
              * Name
              * @description Source name, the entry's own name when omitted
@@ -10164,14 +10240,14 @@ export interface components {
             rate_eps?: number | null;
             /**
              * Tags
-             * @description Extra tags merged into events (refused for a pack whose tags is a keyword list)
+             * @description Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)
              */
             tags?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Mark Synthetic
-             * @description Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags
+             * @description Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced
              * @default true
              */
             mark_synthetic: boolean;
@@ -11997,14 +12073,14 @@ export interface components {
             rate_eps?: number | null;
             /**
              * Tags
-             * @description Extra tags merged into events (refused for a pack whose tags is a keyword list)
+             * @description Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)
              */
             tags?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Mark Synthetic
-             * @description Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags
+             * @description Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced
              * @default true
              */
             mark_synthetic: boolean;
@@ -16898,9 +16974,9 @@ export interface components {
             from_catalogue_item?: string | null;
             /**
              * From Catalogue Intake
-             * @description Intake selected for that catalogue entry: beats, receiver or fetcher
+             * @description The one intake selected for that catalogue entry, null when the source takes every intake the entry lists. One of beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event
              */
-            from_catalogue_intake?: ("beats" | "receiver" | "fetcher") | null;
+            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event") | null;
             /**
              * State
              * @description Lifecycle state: active (all on), dormant (schema pre-positioned, routing/transform off), disabled (all off, table retained)
@@ -17893,9 +17969,9 @@ export interface components {
             from_catalogue_item?: string | null;
             /**
              * From Catalogue Intake
-             * @description Intake selected for that catalogue entry: beats, receiver or fetcher
+             * @description The one intake selected for that catalogue entry, null when the source takes every intake the entry lists. One of beats, receiver, fetcher, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event
              */
-            from_catalogue_intake?: ("beats" | "receiver" | "fetcher") | null;
+            from_catalogue_intake?: ("beats" | "receiver" | "fetcher" | "hyperi_agent" | "edge_integration_linux" | "edge_integration_macos" | "windows_event") | null;
             /**
              * Views
              * @description Naming-standard views for this revision (sigma, ecs, cim, ocsf)
@@ -17980,6 +18056,11 @@ export interface components {
              * @description Whether the instance is reporting. Null when its state is unknown rather than not reporting: the app emits no scalo telemetry (telemetry: none in the app manifest), or the telemetry tables could not be read (telemetry_unavailable).
              */
             reporting: boolean | null;
+            /**
+             * Start Command
+             * @description The command an operator runs to start the instance's container, while the instance isn't reporting. Null once it reports, when its state is unknown, and where the deployment starts containers itself, as on Kubernetes.
+             */
+            start_command?: string | null;
             /**
              * Telemetry Unavailable
              * @description Why the telemetry tables could not be read, or null when they were not asked or answered.
@@ -18075,14 +18156,14 @@ export interface components {
             batch_max: number;
             /**
              * Tags
-             * @description Extra tags merged into events (refused for a pack whose tags is a keyword list)
+             * @description Extra tags merged into the event's _tags, or its tags when it has no _tags (refused where that field is a keyword list)
              */
             tags?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Mark Synthetic
-             * @description Mark events synthetic: tags.synthetic=true for an object tags, or a 'synthetic' keyword in the list for an ECS keyword-array tags
+             * @description Mark events synthetic in _tags and in tags, whichever of them the event has, or in tags when it has neither: synthetic=true in an object, or a 'synthetic' keyword in a list. A sampled synthetic value is replaced
              * @default true
              */
             mark_synthetic: boolean;
@@ -24498,7 +24579,7 @@ export interface operations {
     "sources.catalogue": {
         parameters: {
             query?: {
-                /** @description Only entries that arrive this way (beats, receiver, fetcher) */
+                /** @description Only entries that arrive this way (fetcher, beats, hyperi_agent, edge_integration_linux, edge_integration_macos, windows_event, receiver) */
                 intake?: string | null;
                 /** @description Search the entry name, package and data stream */
                 search?: string | null;
@@ -30278,6 +30359,126 @@ export interface operations {
             header?: never;
             path: {
                 name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "hunts.alert-destinations.apply": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+                destination: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "hunts.alert-destinations.delete": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+                destination: string;
             };
             cookie?: never;
         };
