@@ -5,6 +5,7 @@ import { useFetchAppResourceSeries } from '@/core/hooks/apps/operations/useFetch
 import { TAppResourceBucket } from '@/core/hooks/apps/operations/useFetchAppResourceSeries/types';
 import { useFetchAppStatus } from '@/core/hooks/apps/operations/useFetchAppStatus';
 import { useFetchAppTotals } from '@/core/hooks/apps/operations/useFetchAppTotals';
+import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { SectionCard } from '@/core/components/SectionCard';
@@ -404,6 +405,15 @@ export const AppOperationalCard = ({
           )}
         </div>
         <ArgoSyncStatus sync={status?.sync} />
+        {status?.start_command && (
+          <NotificationCard
+            type="info"
+            title="Nothing is reporting from this instance yet"
+            description="Its config is written. If its container isn't running, start it with this command where your Compose stack is installed. It shows as reporting about a minute after it starts."
+          >
+            <CopyCodeBlock code={status.start_command} />
+          </NotificationCard>
+        )}
       </SectionCard>
 
       <SectionCard title="Metrics">

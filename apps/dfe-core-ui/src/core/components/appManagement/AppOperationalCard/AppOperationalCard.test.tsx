@@ -17,6 +17,7 @@ const statusOf = (
   reporting: boolean | null,
   sync?: TArgoSync | null,
   telemetryUnavailable: string | null = null,
+  startCommand: string | null = null,
 ) =>
   API_CONFIG_MOCKS.apps.status.get.success({
     ...COMPONENT,
@@ -24,12 +25,31 @@ const statusOf = (
       telemetry_name: 'dfe-ui',
       reporting,
       telemetry_unavailable: telemetryUnavailable,
+      start_command: startCommand,
       last_seen_epoch: null,
       started_epoch: null,
       uptime_seconds: null,
       ...(sync === undefined ? {} : { sync }),
     },
   });
+
+describe('AppOperationalCard start command', () => {
+  it.each([
+    { command: 'make apply SERVICES=dfe-fetcher-edge', shown: true },
+    { command: null, shown: false },
+  ])('shows the command $command: $shown', async ({ command, shown }) => {
+    server.use(statusOf(false, undefined, null, command));
+
+    render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+
+    expect(await screen.findByText('not reporting')).toBeInTheDocument();
+    const title = 'Nothing is reporting from this instance yet';
+    expect(screen.queryAllByText(title)).toHaveLength(shown ? 1 : 0);
+    // CopyCodeBlock renders each word in its own element.
+    const code = document.querySelector('pre code');
+    expect(code?.textContent ?? null).toBe(command);
+  });
+});
 
 const UNREADABLE = 'the telemetry tables could not be read';
 
