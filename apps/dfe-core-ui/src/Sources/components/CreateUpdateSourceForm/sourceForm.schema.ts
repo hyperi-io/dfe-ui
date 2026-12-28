@@ -4,6 +4,7 @@ import {
 } from '@repo/dfe-engine-types/limits';
 
 import { SOURCE_TRANSPORTS } from '@/core/constants/source.constants';
+import { TFieldTarget } from '@/core/utils/fieldTarget';
 import { sourceNameValidator } from '@/core/validationSchemas/source.validation';
 import { MAX_VIEWS } from '@/Sources/components/CreateUpdateSourceForm/ViewsTabContent/constants';
 import { TCreateSourceRequestBody } from '@/Sources/hooks/useCreateSource/types';
@@ -304,7 +305,14 @@ export const customMappingsFormSchema = z
   .array(
     z.object({
       key: z.string().min(1, { message: 'Key is required' }),
-      value: z.string().min(1, { message: 'Value is required' }),
+      // A column name, or the target object a mapping set through the API holds.
+      value: z.custom<string | TFieldTarget>(
+        (value) =>
+          typeof value === 'string'
+            ? value.length > 0
+            : typeof value === 'object' && value !== null,
+        { message: 'Value is required' },
+      ),
     }),
   )
   .optional();
@@ -313,12 +321,19 @@ const viewsTabSchema = {
   views: z
     .array(
       z.object({
-        standard: z.string().min(1, { message: 'Standard is required' }),
+        // Unset on a stored view follows the deployment's default standard.
+        standard: z
+          .string()
+          .min(1, { message: 'Standard is required' })
+          .nullish(),
         field_map: z.string().optional().nullable(),
         custom_mappings: customMappingsFormSchema,
         taxonomy: z.string().optional().nullable(),
         category: z.string().optional().nullable(),
         service: z.string().optional().nullable(),
+        // No control on the form: held so a save returns what the engine sent.
+        rule_standard: z.string().optional().nullable(),
+        include_source_columns: z.boolean().optional(),
       }),
     )
     .max(MAX_VIEWS, {

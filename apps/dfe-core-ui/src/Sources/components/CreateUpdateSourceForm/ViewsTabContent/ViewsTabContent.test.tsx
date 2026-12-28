@@ -280,3 +280,33 @@ describe('ViewsTabContent logsource fields', () => {
     ]);
   });
 });
+
+describe('ViewsTabContent with what only the API writes', () => {
+  it('shows a target mapping read only and saves the view as it was', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const stored = {
+      custom_mappings: [
+        {
+          key: 'event.code',
+          value: { column: 'event_code', json_path: 'EventID' },
+        },
+      ],
+      rule_standard: 'sigma',
+      include_source_columns: false,
+    };
+    render(<Harness views={[stored]} onFinish={onFinish} />, { wrapper });
+
+    expect(
+      await screen.findByText('Deployment default standard'),
+    ).toBeInTheDocument();
+    const value = screen.getByDisplayValue('event_code, else _json.EventID');
+    expect(value).toHaveAttribute('readonly');
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    const values = onFinish.mock.calls[0]?.[0] as CreateUpdateSourceFormData;
+    expect(values.views).toEqual([stored]);
+  });
+});
