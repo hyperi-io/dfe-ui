@@ -11682,6 +11682,41 @@ export interface components {
             path: string;
             /** Link */
             link: string;
+            /**
+             * Runs
+             * @description Each source and org it was tried for. One not here has no trial yet
+             */
+            runs: components["schemas"]["ItemRun"][];
+        };
+        /**
+         * ItemRun
+         * @description What one org does with an item on one source, as main has it.
+         */
+        ItemRun: {
+            /** Source */
+            source: string;
+            /** Org */
+            org: string;
+            /**
+             * State
+             * @description running, noisy, unmeasured or stopped
+             */
+            state: string;
+            /**
+             * Matches
+             * @description The most it matched in a day, over the feed's limit
+             */
+            matches: number | null;
+            /**
+             * Limit
+             * @description The most matches a day the org accepts from it
+             */
+            limit: number;
+            /**
+             * Detail
+             * @description Why it couldn't be measured
+             */
+            detail: string;
         };
         /**
          * ItemSummary
@@ -15124,6 +15159,18 @@ export interface components {
             /** Item */
             item: string;
             /**
+             * Title
+             * @description The item's title
+             * @default
+             */
+            title: string;
+            /**
+             * Level
+             * @description The item's severity
+             * @default
+             */
+            level: string;
+            /**
              * Source
              * @default
              */
@@ -15138,6 +15185,11 @@ export interface components {
              * @description The most it matched in a day
              */
             matches?: number | null;
+            /**
+             * Limit
+             * @description The most matches a day the org accepts from it
+             */
+            limit?: number | null;
             /**
              * Detail
              * @default
@@ -15299,6 +15351,32 @@ export interface components {
             orgs?: string[];
         };
         /**
+         * RuleGroupCounts
+         * @description How many of a group's items run, as main has them.
+         */
+        RuleGroupCounts: {
+            /**
+             * Items
+             * @description The items it asks for
+             */
+            items: number;
+            /**
+             * Running
+             * @description Those that run for one of its orgs or more
+             */
+            running: number;
+            /**
+             * Held
+             * @description Those tried, that none of its orgs runs
+             */
+            held: number;
+            /**
+             * Idle
+             * @description Those no source takes, or not tried yet
+             */
+            idle: number;
+        };
+        /**
          * RuleGroupItem
          * @description One item a group asks for.
          */
@@ -15357,6 +15435,8 @@ export interface components {
             /** Name */
             name: string;
             group: components["schemas"]["RuleGroup"];
+            /** @description Given on a read alone */
+            counts?: components["schemas"]["RuleGroupCounts"] | null;
             /**
              * Dry Run
              * @default false
@@ -40180,9 +40260,11 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Accepted: poll the operation at Location until done */
             202: {
                 headers: {
+                    /** @description The operation to poll */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
