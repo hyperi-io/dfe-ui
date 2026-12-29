@@ -1,0 +1,252 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { useAuthStore } from '@/core/stores/authStore';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { pageOf } from '@/core/utils/test-utils/pageOf';
+import { problem } from '@/core/utils/test-utils/problem';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App, ConfigProvider } from 'antd';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { ItemDrawer } from './ItemDrawer';
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterEach(() => {
+  server.resetHandlers();
+  useAuthStore.getState().reset();
+});
+afterAll(() => server.close());
+
+const ANALYST = ['rule_groups:read', 'rule_groups:write'];
+const as = (permissions: string[]) =>
+  API_CONFIG_MOCKS.auth.me.get.success({
+    mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
+  });
+
+const RUN = {
+  source: 'wef',
+  org: 'acme',
+  state: 'noisy',
+  matches: 4210,
+  limit: 100,
+  detail: '',
+};
+const ITEM = {
+  id: 'r1',
+  title: 'Encoded PowerShell',
+  level: 'high',
+  tags: ['attack.execution'],
+  labels: { product: 'windows' },
+  dropped: false,
+  groups: ['windows'],
+  off: false,
+  edited: false,
+  author: 'A. Author',
+  body: 'title: Encoded PowerShell',
+  path: 'rules/windows/encoded.yml',
+  link: 'https://example.com/r1',
+  runs: [RUN],
+};
+const URL = '/api/v1/feeds/sigmahq/items/r1';
+const CHOICE = `${URL}/choice`;
+
+const read = ({
+  item = {},
+  choice = null as object | null,
+  decisions = [] as object[],
+} = {}) => [
+  http.get(URL, () => HttpResponse.json({ ...ITEM, ...item })),
+  http.get(CHOICE, () =>
+    choice
+      ? HttpResponse.json({ choice }, { headers: { ETag: '"one"' } })
+      : HttpResponse.json(problem(404, 'not_found', 'none'), { status: 404 }),
+  ),
+  http.get('/api/v1/rule-decisions', ({ request }) =>
+    HttpResponse.json(pageOf(decisions, request)),
+  ),
+];
+
+const renderDrawer = () => {
+  const { wrapper: Wrapper } = buildTestWrapper().withTheme().withReactQuery();
+  render(
+    <Wrapper>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <ItemDrawer
+            open={{ feed: 'sigmahq', item: 'r1' }}
+            onClose={() => {}}
+          />
+        </App>
+      </ConfigProvider>
+    </Wrapper>,
+  );
+  return userEvent.setup();
+};
+
+describe('ItemDrawer', () => {
+  it('shows the rule, its source page and its text', async () => {
+    server.use(as(ANALYST), ...read());
+    renderDrawer();
+
+    expect(await screen.findByText('A. Author')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'https://example.com/r1' }),
+    ).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText('product: windows')).toBeInTheDocument();
+    expect(screen.getByText('Encoded PowerShell', { selector: 'div' }));
+  });
+
+  it('does not link an address that is not http or https', async () => {
+    server.use(as(ANALYST), ...read({ item: { link: 'javascript:alert(1)' } }));
+    renderDrawer();
+
+    expect(await screen.findByText('javascript:alert(1)')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it.each([
+    [{ state: 'running' }, 'Runs'],
+    [{}, 'Held: 4,210 matches a day, over the limit of 100'],
+    [
+      { state: 'unmeasured', matches: null, detail: 'timed out' },
+      "Held: couldn't be measured: timed out",
+    ],
+    [
+      { state: 'paused', detail: "the source's hunt is turned off" },
+      "Not running: the source's hunt is turned off",
+    ],
+    [{ state: 'stopped' }, 'Stopped by a person'],
+  ])('says how it stands for an organisation (%#)', async (run, words) => {
+    server.use(as(ANALYST), ...read({ item: { runs: [{ ...RUN, ...run }] } }));
+    renderDrawer();
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      { state: 'rejected', detail: 'no field CommandLine' },
+      'Not usable here: no field CommandLine',
+    ],
+    [
+      { state: 'waiting', detail: 'no source has these events' },
+      'Waiting: no source has these events',
+    ],
+  ])('says why no source runs it (%#)', async (decision, words) => {
+    server.use(
+      as(ANALYST),
+      ...read({
+        item: { runs: [] },
+        decisions: [{ feed: 'sigmahq', item: 'r1', ...decision }],
+      }),
+    );
+    renderDrawer();
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByText(/No trial result yet/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'allows more matches',
+      null,
+      'Allow for acme on wef',
+      'Allow',
+      { off: false, sources: { wef: { acme: { limit: 4300, stop: false } } } },
+    ],
+    [
+      'stops it for one organisation, keeping the others',
+      { sources: { wef: { beta: { limit: 5 } } } },
+      'Stop for acme on wef',
+      'Stop',
+      {
+        off: false,
+        sources: { wef: { beta: { limit: 5 }, acme: { stop: true } } },
+      },
+    ],
+    [
+      'turns it off',
+      null,
+      'Turn off rule',
+      'Turn off',
+      { off: true, sources: {} },
+    ],
+  ])('%s', async (_, choice, open, confirm, body) => {
+    const sent: unknown[] = [];
+    server.use(
+      as(ANALYST),
+      ...read({ choice }),
+      http.put(CHOICE, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ feed: 'sigmahq', item: 'r1', choice: {} });
+      }),
+    );
+    const user = renderDrawer();
+
+    await user.click(await screen.findByRole('button', { name: open }));
+    const button = await screen.findByRole('button', { name: confirm });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+
+    await waitFor(() => expect(sent).toEqual([{ edit: null, ...body }]));
+  });
+
+  it('removes the last override with its ETag', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      as(ANALYST),
+      ...read({ choice: { sources: { wef: { acme: { limit: 5000 } } } } }),
+      http.delete(CHOICE, ({ request }) => {
+        sent.push(request.headers.get('If-Match'));
+        return HttpResponse.json({ feed: 'sigmahq', item: 'r1', choice: {} });
+      }),
+    );
+    const user = renderDrawer();
+
+    expect(
+      await screen.findByText('Up to 5,000 matches a day'),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove the override for acme on wef',
+      }),
+    );
+    const confirm = await screen.findByRole('button', {
+      name: 'Remove the override',
+    });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+
+    await waitFor(() => expect(sent).toEqual(['"one"']));
+  });
+
+  it('disables the actions for a reader', async () => {
+    server.use(as(['rule_groups:read']), ...read());
+    renderDrawer();
+
+    for (const name of [
+      'Turn off rule',
+      'Allow for acme on wef',
+      'Stop for acme on wef',
+    ]) {
+      expect(await screen.findByRole('button', { name })).toBeDisabled();
+    }
+  });
+
+  it('says why the rule could not be read', async () => {
+    server.use(as(ANALYST), ...read());
+    server.use(
+      http.get(URL, () =>
+        HttpResponse.json(problem(404, 'not_found', 'There is no item r1'), {
+          status: 404,
+        }),
+      ),
+    );
+    renderDrawer();
+
+    expect(await screen.findByText('There is no item r1')).toBeInTheDocument();
+  });
+});

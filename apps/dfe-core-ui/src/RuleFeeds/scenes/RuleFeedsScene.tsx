@@ -3,6 +3,7 @@
 import { MainContentCard } from '@/core/components/ContentCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Groups } from '@/RuleFeeds/components/Groups';
+import { ItemDrawer } from '@/RuleFeeds/components/ItemDrawer';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { ToDecide } from '@/RuleFeeds/components/ToDecide';
 import { useDecisions } from '@/RuleFeeds/hooks/decisions';
@@ -12,7 +13,7 @@ import { Spin, Tabs } from 'antd';
 import { useState } from 'react';
 
 const Base = () => {
-  const { tab, setTab } = useRuleFeedsUrl();
+  const { tab, setTab, open, closeItem } = useRuleFeedsUrl();
   const decisions = useDecisions();
   const waiting = (decisions.data ?? []).filter(({ state }) =>
     TO_DECIDE.includes(state),
@@ -40,11 +41,14 @@ const Base = () => {
     { key: 'groups', label: 'Groups', children: <Groups /> },
   ];
   return (
-    <Tabs
-      activeKey={tab ?? landing ?? 'decide'}
-      onChange={setTab}
-      items={items}
-    />
+    <>
+      <Tabs
+        activeKey={tab ?? landing ?? 'decide'}
+        onChange={setTab}
+        items={items}
+      />
+      <ItemDrawer open={open} onClose={closeItem} />
+    </>
   );
 };
 

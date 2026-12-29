@@ -1,6 +1,7 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
+import { ItemLink } from '@/RuleFeeds/components/ItemLink';
 import {
   OverruleModal,
   type OverruleTarget,
@@ -42,7 +43,9 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
           columns={[
             {
               title: 'Rule',
-              render: (_, row) => row.title || row.item,
+              render: (_, row) => (
+                <ItemLink feed={row.feed} item={row.item} title={row.title} />
+              ),
             },
             { title: 'Severity', dataIndex: 'level' },
             { title: 'Organisation', dataIndex: 'org' },
