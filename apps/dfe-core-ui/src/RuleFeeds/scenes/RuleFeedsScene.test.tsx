@@ -267,3 +267,42 @@ describe('To decide', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('tabs', () => {
+  const feeds = http.get('/api/v1/feeds', ({ request }) =>
+    HttpResponse.json(pageOf([], request)),
+  );
+  const groups = http.get('/api/v1/rule-groups', ({ request }) =>
+    HttpResponse.json(pageOf([], request)),
+  );
+
+  it.each([
+    [
+      'an analyst with nothing waiting',
+      ANALYST,
+      ['To decide (0)', 'Groups'],
+      'Groups',
+    ],
+    ['a caller with feeds alone', ['feeds:read'], ['Feeds'], 'Feeds'],
+    [
+      'an admin',
+      [...ANALYST, 'feeds:read'],
+      ['To decide (0)', 'Groups', 'Feeds'],
+      'Groups',
+    ],
+  ])('gives %s the tabs they may use', async (_, permissions, tabs, open) => {
+    server.use(as(permissions), decisions([]), feeds, groups);
+    renderScene();
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
+        tabs,
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(
+        open,
+      ),
+    );
+  });
+});

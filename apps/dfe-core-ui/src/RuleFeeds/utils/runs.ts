@@ -81,7 +81,7 @@ export const runRows = (
         .map(([org, set]): RunRow => ({
           source,
           org,
-          words: ['Not tried yet'],
+          words: ['No trial result'],
           override: set,
         })),
   );

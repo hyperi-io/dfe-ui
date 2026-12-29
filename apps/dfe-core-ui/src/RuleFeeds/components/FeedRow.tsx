@@ -1,0 +1,214 @@
+import { Modal } from '@/core/components/Modal';
+import { RbacProtected } from '@/core/components/RbacProtected';
+import { Table } from '@/core/components/Table';
+import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
+import { formatDateToString } from '@/core/helpers/date.helpers';
+import { ItemLink } from '@/RuleFeeds/components/ItemLink';
+import { LoadError } from '@/RuleFeeds/components/LoadError';
+import { Unreachable } from '@/RuleFeeds/components/Unreachable';
+import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
+import { ITEM_PAGE, useFeedItems, useSyncFeed } from '@/RuleFeeds/hooks/feeds';
+import { syncOutcome } from '@/RuleFeeds/utils/fetch';
+import { count, isWebLink } from '@/RuleFeeds/utils/words';
+import type { components } from '@repo/dfe-engine-types';
+import { Button, Spin } from 'antd';
+import { useState } from 'react';
+
+export type FeedRecord = components['schemas']['FeedResponse'];
+
+export const RuleCount = ({ name }: { name: string }) => {
+  const found = useFeedItems(name, 1, 1);
+
+  if (found.error) return <span title={found.error.message}>Unknown</span>;
+  if (!found.data) return <Spin size="small" />;
+  return count(found.data.total_size ?? found.data.items.length);
+};
+
+/** Fetch now, and the confirmation a held fetch needs. */
+export const FetchNow = ({ record }: { record: FeedRecord }) => {
+  const { name, feed, last_fetch } = record;
+  const sync = useSyncFeed(name);
+  const [confirming, setConfirming] = useState(false);
+  const administered = useAdministeredOrg();
+  const canWrite =
+    RbacProtected.useRbac({ action: RbacProtected.rbacActions.feeds_write })
+      .isAuthorized && !administered;
+  const blocked = !canWrite || feed.enabled === false;
+  const held = last_fetch?.state === 'held' ? last_fetch : null;
+  const outcome = sync.done && syncOutcome(sync.done);
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        size="small"
+        disabled={blocked}
+        loading={sync.running}
+        aria-label={`Fetch ${name} now`}
+        onClick={() => sync.start(undefined)}
+      >
+        Fetch now
+      </Button>
+      {held?.stops_hash && (
+        <Button
+          size="small"
+          type="primary"
+          disabled={blocked || sync.running}
+          aria-label={`Review the held fetch of ${name}`}
+          onClick={() => setConfirming(true)}
+        >
+          Review held fetch
+        </Button>
+      )}
+      <WriteProblem error={sync.error} />
+      {outcome && (
+        <p role={outcome.failed ? 'alert' : 'status'} className="m-0">
+          {outcome.words}
+        </p>
+      )}
+      <Modal
+        title={`Confirm the fetch of ${name}`}
+        open={confirming}
+        onCancel={() => setConfirming(false)}
+        footer={null}
+        destroyOnHidden
+      >
+        <p>
+          This fetch would stop {count(held?.stops?.length ?? 0)} running rules:
+        </p>
+        <ul className="max-h-60 overflow-auto">
+          {held?.stops?.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
+        <div className="flex justify-end gap-2">
+          <Button onClick={() => setConfirming(false)}>Cancel</Button>
+          <Button
+            type="primary"
+            danger
+            onClick={() => {
+              sync.start(held?.stops_hash);
+              setConfirming(false);
+            }}
+          >
+            Fetch and stop them
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+};
+
+const Items = ({ name }: { name: string }) => {
+  const [page, setPage] = useState(1);
+  const found = useFeedItems(name, page);
+
+  if (found.error) {
+    return <LoadError what={`the rules of ${name}`} error={found.error} />;
+  }
+  if (!found.data) return <Spin />;
+  const { items, total_size, unreachable } = found.data;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Unreachable files={unreachable} />
+      {items.length === 0 && page === 1 ? (
+        !unreachable?.length && (
+          <p className="m-0">No rules yet. Fetch the feed to bring them in.</p>
+        )
+      ) : (
+        <Table
+          dataSource={items}
+          pagination={{
+            current: page,
+            pageSize: ITEM_PAGE,
+            total: total_size ?? items.length,
+            showSizeChanger: false,
+            hideOnSinglePage: true,
+            onChange: setPage,
+          }}
+          columns={[
+            {
+              title: 'Rule',
+              render: (_, row) => (
+                <ItemLink feed={name} item={row.id} title={row.title} />
+              ),
+            },
+            { title: 'Severity', dataIndex: 'level' },
+            { title: 'Groups', render: (_, row) => row.groups.join(', ') },
+            {
+              title: 'Notes',
+              render: (_, row) =>
+                [
+                  row.off && 'Turned off',
+                  row.edited && 'Edited',
+                  row.dropped && 'No longer in the feed',
+                ]
+                  .filter(Boolean)
+                  .join(', '),
+            },
+          ]}
+        />
+      )}
+    </div>
+  );
+};
+
+/** What the last fetch left behind, and the feed's rules. */
+export const FeedRow = ({ record }: { record: FeedRecord }) => {
+  const {
+    name,
+    feed,
+    revision,
+    problems = [],
+    waiting_branch,
+    waiting_since,
+    sources_without_rules,
+    last_fetch,
+  } = record;
+  const without = Object.entries(sources_without_rules ?? {});
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="m-0">
+        From {feed.location}
+        {feed.branch && `, branch ${feed.branch}`}
+        {feed.subdir && `, directory ${feed.subdir}`}
+        {revision && `, revision ${revision}`}
+      </p>
+      {waiting_branch && (
+        <p className="m-0">
+          The next fetch waits for the review on branch {waiting_branch}
+          {waiting_since && ` (since ${formatDateToString(waiting_since)})`}.
+        </p>
+      )}
+      {last_fetch?.pr_url && isWebLink(last_fetch.pr_url) && (
+        <a href={last_fetch.pr_url} target="_blank" rel="noopener noreferrer">
+          Open the review request
+        </a>
+      )}
+      {problems.length > 0 && (
+        <div>
+          <p className="m-0 font-medium">The last fetch could not take</p>
+          <ul className="m-0">
+            {problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {without.length > 0 && (
+        <div>
+          <p className="m-0 font-medium">Sources that get no rules</p>
+          <ul className="m-0">
+            {without.map(([source, why]) => (
+              <li key={source}>
+                {source}: {why}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Items name={name} />
+    </div>
+  );
+};

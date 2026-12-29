@@ -1,0 +1,259 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { useAuthStore } from '@/core/stores/authStore';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { pageOf } from '@/core/utils/test-utils/pageOf';
+import { problem } from '@/core/utils/test-utils/problem';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App, ConfigProvider } from 'antd';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { Feeds } from './Feeds';
+
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/rule-feeds',
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterEach(() => {
+  server.resetHandlers();
+  useAuthStore.getState().reset();
+});
+afterAll(() => server.close());
+
+const ADMIN = ['feeds:read', 'feeds:write'];
+const as = (permissions: string[]) =>
+  API_CONFIG_MOCKS.auth.me.get.success({
+    mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
+  });
+
+const FEED = {
+  name: 'sigmahq',
+  feed: {
+    type: 'sigma',
+    from: 'git',
+    location: 'https://example.com/rules',
+    every: '1d',
+    enabled: true,
+  },
+  last_fetch: { state: 'fetched', at: '2026-12-01T10:30:00Z' },
+};
+const ITEMS = Array.from({ length: 12 }, (_, index) => ({
+  id: `r${index + 1}`,
+  title: `Rule ${index + 1}`,
+  level: 'high',
+  tags: [],
+  labels: {},
+  dropped: false,
+  groups: [],
+  off: false,
+  edited: false,
+}));
+
+const listed = (items: object[], unreachable: string[] = []) =>
+  http.get('/api/v1/feeds', ({ request }) =>
+    HttpResponse.json(pageOf(items, request, { unreachable })),
+  );
+const catalogue = http.get('/api/v1/feeds/sigmahq/items', ({ request }) =>
+  HttpResponse.json(pageOf(ITEMS, request)),
+);
+const SYNC = '/api/v1/feeds/sigmahq/sync';
+const operation = (fields: object = {}) => ({
+  name: 'operations/op1',
+  done: false,
+  ...fields,
+});
+const accepted = (sent: unknown[]) =>
+  http.post(SYNC, async ({ request }) => {
+    sent.push(await request.text());
+    return HttpResponse.json(operation(), { status: 202 });
+  });
+const finished = (fields: object) =>
+  http.get('/api/v1/operations/op1', () =>
+    HttpResponse.json(operation({ done: true, ...fields })),
+  );
+
+const renderFeeds = () => {
+  const { wrapper: Wrapper } = buildTestWrapper().withTheme().withReactQuery();
+  render(
+    <Wrapper>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <Feeds />
+        </App>
+      </ConfigProvider>
+    </Wrapper>,
+  );
+  return userEvent.setup();
+};
+
+const fetchNow = () =>
+  screen.findByRole('button', { name: 'Fetch sigmahq now' });
+
+describe('Feeds', () => {
+  it('shows each feed, its last fetch and how many rules it holds', async () => {
+    server.use(as(ADMIN), listed([FEED]), catalogue);
+    renderFeeds();
+
+    expect(await screen.findByText('Every 1d')).toBeInTheDocument();
+    expect(screen.getByText('Fetched')).toBeInTheDocument();
+    expect(screen.getByText('01 Dec 2026, 10:30')).toBeInTheDocument();
+    expect(await screen.findByText('12')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['no feed', [], 'No feed yet'],
+    ['an unreadable file', ['feeds/bad.yaml'], 'feeds/bad.yaml'],
+  ])('with %s says so', async (_, unreachable, words) => {
+    server.use(as(ADMIN), listed([], unreachable));
+    renderFeeds();
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.queryByText('No feed yet') !== null).toBe(
+      unreachable.length === 0,
+    );
+  });
+
+  it('opens a feed with its problems and its rules a page at a time', async () => {
+    server.use(
+      as(ADMIN),
+      listed([
+        {
+          ...FEED,
+          problems: ['bad.yml does not parse'],
+          sources_without_rules: { syslog: 'it has no schema' },
+        },
+      ]),
+      catalogue,
+    );
+    const user = renderFeeds();
+
+    await user.click(await screen.findByRole('button', { name: 'Expand row' }));
+
+    expect(
+      await screen.findByText('bad.yml does not parse'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('syslog: it has no schema')).toBeInTheDocument();
+    expect(await screen.findByText('Rule 10')).toBeInTheDocument();
+    expect(screen.queryByText('Rule 11')).toBeNull();
+    await user.click(screen.getByTitle('2'));
+    expect(await screen.findByText('Rule 11')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ response: { state: 'fetched' } }, 'status', 'Fetched'],
+    [
+      { error: { title: 'Error', status: 500, detail: 'no such branch' } },
+      'alert',
+      'no such branch',
+    ],
+  ])(
+    'polls a fetch until it is done (%#)',
+    async (result, role, words) => {
+      let polls = 0;
+      server.use(
+        as(ADMIN),
+        listed([{ ...FEED, last_fetch: null }]),
+        catalogue,
+        accepted([]),
+        http.get('/api/v1/operations/op1', () => {
+          polls += 1;
+          return HttpResponse.json(
+            operation(polls > 1 ? { done: true, ...result } : {}),
+          );
+        }),
+      );
+      const user = renderFeeds();
+
+      await user.click(await fetchNow());
+
+      await waitFor(
+        () => expect(screen.getByRole(role)).toHaveTextContent(words),
+        { timeout: 4000 },
+      );
+      expect(polls).toBe(2);
+    },
+    10_000,
+  );
+
+  it('lets a held fetch through only with the hash that was shown', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      as(ADMIN),
+      listed([
+        {
+          ...FEED,
+          last_fetch: {
+            state: 'held',
+            at: '2026-12-01T10:30:00Z',
+            stops: ['wef_one', 'wef_two'],
+            stops_hash: 'abc',
+          },
+        },
+      ]),
+      catalogue,
+      accepted(sent),
+      finished({ response: { state: 'fetched' } }),
+    );
+    const user = renderFeeds();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Review the held fetch of sigmahq',
+      }),
+    );
+    expect(await screen.findByText('wef_two')).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await user.click(
+      screen.getByRole('button', { name: 'Fetch and stop them' }),
+    );
+
+    await waitFor(() => expect(sent).toEqual(['{"confirm":"abc"}']));
+  });
+
+  it.each([
+    [409, 'feed_off', "Feed 'sigmahq' is switched off"],
+    [503, 'not_configured', 'This engine runs no fetches'],
+  ])('says why a fetch got %s', async (status, code, detail) => {
+    server.use(
+      as(ADMIN),
+      listed([FEED]),
+      catalogue,
+      http.post(SYNC, () =>
+        HttpResponse.json(problem(status, code, detail), { status }),
+      ),
+    );
+    const user = renderFeeds();
+
+    await user.click(await fetchNow());
+
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a reader', ['feeds:read'], true],
+    ['a feed switched off', ADMIN, false],
+  ])('offers no fetch to %s', async (_, permissions, enabled) => {
+    server.use(
+      as(permissions),
+      listed([{ ...FEED, feed: { ...FEED.feed, enabled } }]),
+      catalogue,
+    );
+    renderFeeds();
+
+    expect(await fetchNow()).toBeDisabled();
+  });
+});

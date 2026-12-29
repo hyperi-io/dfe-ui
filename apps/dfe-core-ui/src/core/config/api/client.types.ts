@@ -44,16 +44,18 @@ export type DfeClientReviewableBody<Body> = [Body] extends [never]
 /** The item type of a list response: `{items: T[], next_page_token}`. */
 export type DfeClientPageItem<R> = R extends { items: (infer T)[] } ? T : never;
 
-/** Request body when present (JSON or multipart; prefer FormData for multipart endpoints). */
-export type DfeClientRequestBody<Op> = Op extends {
-  requestBody: { content: { 'application/json': infer B } };
-}
-  ? B
-  : Op extends {
-        requestBody: { content: { 'multipart/form-data': infer B } };
-      }
-    ? B | FormData
-    : undefined;
+type DfeClientBodyContent<R> = [R] extends [never]
+  ? undefined
+  : R extends { content: { 'application/json': infer B } }
+    ? B
+    : R extends { content: { 'multipart/form-data': infer B } }
+      ? B | FormData
+      : undefined;
+
+/** Request body when present, optional or not (JSON or multipart; prefer FormData for multipart endpoints). */
+export type DfeClientRequestBody<Op> = Op extends { requestBody?: infer R }
+  ? DfeClientBodyContent<NonNullable<R>>
+  : undefined;
 
 /** Path parameters when present. */
 type DfeClientPathParams<Op> = Op extends { parameters: { path: infer P } }

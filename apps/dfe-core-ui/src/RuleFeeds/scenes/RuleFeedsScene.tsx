@@ -2,6 +2,7 @@
 
 import { MainContentCard } from '@/core/components/ContentCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { Feeds } from '@/RuleFeeds/components/Feeds';
 import { Groups } from '@/RuleFeeds/components/Groups';
 import { ItemDrawer } from '@/RuleFeeds/components/ItemDrawer';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
@@ -12,9 +13,15 @@ import { count, TO_DECIDE } from '@/RuleFeeds/utils/words';
 import { Spin, Tabs } from 'antd';
 import { useState } from 'react';
 
+const { rule_groups_read, feeds_read } = RbacProtected.rbacActions;
+
 const Base = () => {
   const { tab, setTab, open, closeItem } = useRuleFeedsUrl();
-  const decisions = useDecisions();
+  const canGroups = RbacProtected.useRbac({
+    action: rule_groups_read,
+  }).isAuthorized;
+  const canFeeds = RbacProtected.useRbac({ action: feeds_read }).isAuthorized;
+  const decisions = useDecisions({ enabled: canGroups });
   const waiting = (decisions.data ?? []).filter(({ state }) =>
     TO_DECIDE.includes(state),
   );
@@ -24,7 +31,7 @@ const Base = () => {
     setLanding(waiting.length ? 'decide' : 'groups');
   }
 
-  const items = [
+  const groupTabs = [
     {
       key: 'decide',
       label: decisions.data
@@ -40,10 +47,18 @@ const Base = () => {
     },
     { key: 'groups', label: 'Groups', children: <Groups /> },
   ];
+  const items = [
+    ...(canGroups ? groupTabs : []),
+    ...(canFeeds
+      ? [{ key: 'feeds', label: 'Feeds', children: <Feeds /> }]
+      : []),
+  ];
+  const usual = canGroups ? (landing ?? 'decide') : 'feeds';
+
   return (
     <>
       <Tabs
-        activeKey={tab ?? landing ?? 'decide'}
+        activeKey={items.some(({ key }) => key === tab) && tab ? tab : usual}
         onChange={setTab}
         items={items}
       />
@@ -54,7 +69,7 @@ const Base = () => {
 
 export const RuleFeedsScene = () => (
   <MainContentCard>
-    <RbacProtected action={RbacProtected.rbacActions.rule_groups_read}>
+    <RbacProtected action={[rule_groups_read, feeds_read]}>
       <RbacProtected.Unrestricted>
         <Base />
       </RbacProtected.Unrestricted>
