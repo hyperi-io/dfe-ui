@@ -307,6 +307,23 @@ describe('Feeds', () => {
     expect(screen.queryByText(/another engine/i)).toBeNull();
   });
 
+  it.each([
+    ['git', true],
+    ['files', false],
+  ])('names the branch of a %s feed: %s', async (from, named) => {
+    server.use(
+      as(ADMIN),
+      listed([{ ...FEED, feed: { ...FEED.feed, from, branch: 'main' } }]),
+      catalogue,
+    );
+    const user = renderFeeds();
+
+    await user.click(await screen.findByRole('button', { name: 'Expand row' }));
+
+    const source = await screen.findByText(/^From https/);
+    expect(source.textContent?.includes('branch main')).toBe(named);
+  });
+
   it('lets a held fetch through only with the hash that was shown', async () => {
     const sent: unknown[] = [];
     server.use(
