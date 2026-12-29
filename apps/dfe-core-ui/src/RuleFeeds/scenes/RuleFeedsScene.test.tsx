@@ -282,6 +282,33 @@ describe('To decide', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the list and an open dialog when a re-read fails', async () => {
+    server.use(as(ANALYST), decisions([NOISY]), noChoice);
+    const client = createTestClient();
+    const user = renderScene({ client });
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Stop Encoded PowerShell for acme',
+      }),
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    server.use(
+      http.get('/api/v1/rule-decisions', () =>
+        HttpResponse.json(problem(500, 'internal', 'The engine fell over'), {
+          status: 500,
+        }),
+      ),
+    );
+    await act(async () => client.invalidateQueries());
+
+    expect(
+      await screen.findByText('Could not read what waits on you'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('To decide (1)')).toBeInTheDocument();
+  });
+
   it('says a write is waiting for review', async () => {
     server.use(
       as(ANALYST),

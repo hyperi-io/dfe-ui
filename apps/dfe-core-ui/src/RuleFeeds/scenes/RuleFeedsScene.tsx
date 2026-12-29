@@ -32,22 +32,26 @@ const Base = () => {
     setLanding(waiting.length ? 'decide' : 'groups');
   }
 
+  const failed = decisions.error && (
+    <LoadError
+      what="what waits on you"
+      error={decisions.error}
+      onRetry={() => void decisions.refetch()}
+    />
+  );
   const groupTabs = [
     {
       key: 'decide',
       label: decisions.data
         ? `To decide (${count(waiting.length)})`
         : 'To decide',
-      children: decisions.error ? (
-        <LoadError
-          what="what waits on you"
-          error={decisions.error}
-          onRetry={() => void decisions.refetch()}
-        />
-      ) : decisions.isLoading ? (
-        <Reading failure={decisions.failureReason} />
+      children: decisions.data ? (
+        <div className="flex flex-col gap-2">
+          {failed}
+          <ToDecide decisions={waiting} />
+        </div>
       ) : (
-        <ToDecide decisions={waiting} />
+        failed || <Reading failure={decisions.failureReason} />
       ),
     },
     { key: 'groups', label: 'Groups', children: <Groups /> },
