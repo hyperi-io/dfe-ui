@@ -197,6 +197,28 @@ describe('Groups', () => {
     ).toBe(status === 412);
   });
 
+  it('says a save is waiting for review', async () => {
+    server.use(
+      as(ANALYST),
+      listed([ROW]),
+      stored,
+      ...lookups,
+      http.put(GROUP_URL, () =>
+        HttpResponse.json({ ...ROW, review_required: true }, { status: 202 }),
+      ),
+    );
+    const user = renderGroups();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit windows' }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('windows is waiting for review'),
+    ).toBeInTheDocument();
+  });
+
   it('previews what the form picks', async () => {
     server.use(
       as(ANALYST),

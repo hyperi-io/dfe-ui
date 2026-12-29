@@ -51,6 +51,8 @@ export const Groups = () => {
   }
   if (!groups.data) return <Spin />;
   const { items, total_size, unreachable } = groups.data;
+  // Removing the last entry of a later page would leave nothing to page from.
+  if (items.length === 0 && page > 1) setPage(page - 1);
 
   return (
     <div className="flex flex-col gap-2">
