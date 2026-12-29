@@ -365,6 +365,37 @@ describe('Groups', () => {
     },
   );
 
+  it("keeps an opened group's rules when their re-read fails", async () => {
+    let down = false;
+    server.use(
+      as(ANALYST),
+      listed([ROW]),
+      ...lookups,
+      http.post('/api/v1/rule-groups/preview', () =>
+        down
+          ? refusal(503, 'not_configured')
+          : HttpResponse.json({
+              items: [
+                { id: 'r1', title: 'Rule 1', level: 'high', also_in: [] },
+              ],
+              not_fetched: [],
+              unreachable: [],
+            }),
+      ),
+    );
+    const user = renderGroups();
+    await user.click(await screen.findByRole('button', { name: 'Expand row' }));
+    expect(await screen.findByText('Rule 1')).toBeInTheDocument();
+
+    down = true;
+    await act(async () => queryClient?.invalidateQueries());
+
+    expect(
+      await screen.findByText('Could not read the rules of windows'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Rule 1')).toBeInTheDocument();
+  });
+
   it('says a save went through when the group reads back changed', async () => {
     const group = movingGroup();
     let saved = false;

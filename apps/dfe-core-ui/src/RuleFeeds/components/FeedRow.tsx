@@ -1,6 +1,7 @@
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
+import { Tooltip } from '@/core/components/Tooltip';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { formatDateToString } from '@/core/helpers/date.helpers';
 import { ItemLink } from '@/RuleFeeds/components/ItemLink';
@@ -207,7 +208,14 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
         From {feed.location}
         {feed.branch && `, branch ${feed.branch}`}
         {feed.subdir && `, directory ${feed.subdir}`}
-        {revision && `, revision ${revision}`}
+        {revision && (
+          <>
+            , revision{' '}
+            <Tooltip title={revision}>
+              <span>{revision.slice(0, 12)}</span>
+            </Tooltip>
+          </>
+        )}
       </p>
       {waiting_branch && (
         <p className="m-0">

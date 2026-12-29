@@ -46,16 +46,14 @@ const Body = ({
       action: RbacProtected.rbacActions.rule_groups_write,
     }).isAuthorized && !administered;
 
-  if (detail.error) {
-    return (
-      <LoadError
-        what={`the rule ${item}`}
-        error={detail.error}
-        onRetry={() => void detail.refetch()}
-      />
-    );
-  }
-  if (!detail.data) return <Spin />;
+  const failed = detail.error && (
+    <LoadError
+      what={`the rule ${item}`}
+      error={detail.error}
+      onRetry={() => void detail.refetch()}
+    />
+  );
+  if (!detail.data) return failed || <Spin />;
   const rule = detail.data;
   const name = rule.title || item;
   const mine = (decisions.data ?? []).filter(
@@ -67,6 +65,7 @@ const Body = ({
 
   return (
     <div className="flex flex-col gap-3">
+      {failed}
       <div className="flex justify-end">
         <Button
           danger={!rule.off}

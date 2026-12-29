@@ -139,6 +139,7 @@ describe('Feeds', () => {
       listed([
         {
           ...FEED,
+          revision: '0123456789abcdef0123456789abcdef01234567',
           problems: ['bad.yml does not parse'],
           sources_without_rules: { syslog: 'it has no schema' },
         },
@@ -153,6 +154,10 @@ describe('Feeds', () => {
       await screen.findByText('bad.yml does not parse'),
     ).toBeInTheDocument();
     expect(screen.getByText('syslog: it has no schema')).toBeInTheDocument();
+    await user.hover(screen.getByText('0123456789ab'));
+    expect(
+      await screen.findByText('0123456789abcdef0123456789abcdef01234567'),
+    ).toBeInTheDocument();
     expect(await screen.findByText('Rule 10')).toBeInTheDocument();
     expect(screen.queryByText('Rule 11')).toBeNull();
     expect(screen.getAllByText('High')).toHaveLength(10);

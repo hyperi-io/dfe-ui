@@ -28,17 +28,20 @@ const COUNTS = [
 const Rules = ({ name, group }: { name: string; group: RuleGroup }) => {
   const found = useGroupItems(name, group);
 
-  if (found.error) {
-    return (
-      <LoadError
-        what={`the rules of ${name}`}
-        error={found.error}
-        onRetry={() => void found.refetch()}
-      />
-    );
-  }
-  if (!found.data) return <Spin />;
-  return <PreviewItems feed={group.feed} preview={found.data} />;
+  const failed = found.error && (
+    <LoadError
+      what={`the rules of ${name}`}
+      error={found.error}
+      onRetry={() => void found.refetch()}
+    />
+  );
+  if (!found.data) return failed || <Spin />;
+  return (
+    <div className="flex flex-col gap-2">
+      {failed}
+      <PreviewItems feed={group.feed} preview={found.data} />
+    </div>
+  );
 };
 
 export const Groups = () => {

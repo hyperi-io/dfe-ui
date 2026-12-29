@@ -4,7 +4,8 @@ import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
-import { render, screen, waitFor } from '@testing-library/react';
+import type { QueryClient } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -69,8 +70,11 @@ const read = ({
   ),
 ];
 
+let queryClient: QueryClient | null = null;
+
 const renderDrawer = () => {
-  const { wrapper: Wrapper } = buildTestWrapper().withTheme().withReactQuery();
+  const builder = buildTestWrapper().withTheme().withReactQuery();
+  const { wrapper: Wrapper } = builder;
   render(
     <Wrapper>
       <ConfigProvider theme={{ token: { motion: false } }}>
@@ -83,6 +87,7 @@ const renderDrawer = () => {
       </ConfigProvider>
     </Wrapper>,
   );
+  queryClient = builder.queryClient;
   return userEvent.setup();
 };
 
@@ -235,6 +240,24 @@ describe('ItemDrawer', () => {
     ]) {
       expect(await screen.findByRole('button', { name })).toBeDisabled();
     }
+  });
+
+  it('keeps the rule when its re-read fails', async () => {
+    server.use(as(ANALYST), ...read());
+    renderDrawer();
+    expect(await screen.findByText('A. Author')).toBeInTheDocument();
+
+    server.use(
+      http.get(URL, () =>
+        HttpResponse.json(problem(500, 'broken', 'gone'), { status: 500 }),
+      ),
+    );
+    await act(async () => queryClient?.invalidateQueries());
+
+    expect(
+      await screen.findByText('Could not read the rule r1'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('A. Author')).toBeInTheDocument();
   });
 
   it('says why the rule could not be read', async () => {
