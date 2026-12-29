@@ -1,9 +1,10 @@
+import { TagsBox } from '@/core/components/TagsBox';
 import { useCRONBuilderContext } from '@/Hunts/components/CRONBuilderDrawer/CRONBuilder.context';
 import {
   parseCronExpression,
   resetCronExpression,
 } from '@/Hunts/components/CRONBuilderDrawer/CRONBuilder.helpers';
-import { InputNumber, Radio, Select } from 'antd';
+import { InputNumber, Radio } from 'antd';
 import { useState } from 'react';
 
 type MonthlyType = 'day' | 'last' | 'lastweekday' | 'before' | 'custom';
@@ -106,8 +107,7 @@ export const Monthly = () => {
       )}
 
       {monthlyType === 'custom' && (
-        <Select
-          mode="tags"
+        <TagsBox
           options={Array.from({ length: 31 }, (_, i) => ({
             label: (i + 1).toString(),
             value: (i + 1).toString(),
@@ -129,7 +129,6 @@ export const Monthly = () => {
               raw: resetCronExpression('monthly'),
             });
           }}
-          tokenSeparators={[',']}
           placeholder="e.g. 1,15,28"
         />
       )}

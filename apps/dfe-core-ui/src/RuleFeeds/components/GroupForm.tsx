@@ -8,12 +8,12 @@ import { Form } from '@/core/components/Form';
 import { FormNotification } from '@/core/components/FormNotification';
 import { OrganisationSelect } from '@/core/components/OrganisationSelect';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { TagsBox } from '@/core/components/TagsBox';
 import { apiClient } from '@/core/config/api';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
-import { TagsBox } from '@/RuleFeeds/components/TagsBox';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import {
   useFeedOptions,

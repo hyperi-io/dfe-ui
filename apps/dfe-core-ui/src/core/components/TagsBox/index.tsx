@@ -5,6 +5,8 @@ import uniq from 'lodash/uniq';
 export const TagsBox = ({
   options,
   onChange,
+  onInputKeyDown,
+  tokenSeparators = [',', '\n'],
   ...props
 }: SelectProps<string[]>) => (
   <Select<string[]>
@@ -12,7 +14,7 @@ export const TagsBox = ({
     {...(!options?.length && { open: false, suffixIcon: null })}
     mode="tags"
     options={options}
-    tokenSeparators={[',', '\n']}
+    tokenSeparators={tokenSeparators}
     // A split list keeps the space after each comma.
     onChange={(values, option) =>
       onChange?.(
@@ -23,6 +25,7 @@ export const TagsBox = ({
     // The open list toggles its highlighted option on Tab.
     onInputKeyDown={(event) => {
       if (event.key === 'Tab') event.stopPropagation();
+      onInputKeyDown?.(event);
     }}
   />
 );

@@ -1,11 +1,12 @@
 import { Form } from '@/core/components/Form';
+import { TagsBox } from '@/core/components/TagsBox';
 import { CompatBindingsInput } from '@/Sources/components/CompatBindingsInput';
 import { CreateUpdateSourceFormData } from '@/Sources/components/CreateUpdateSourceForm';
 import { useFetchCompat } from '@/Sources/hooks/useFetchCompat';
 import { TCompatBinding } from '@/Sources/hooks/useFetchCompat/types';
 import { useFetchCompatProfiles } from '@/Sources/hooks/useFetchCompatProfiles';
 import { TAliasConflict } from '@/Sources/utils/ingestErrors';
-import { FormInstance, FormRule, Radio, Select } from 'antd';
+import { FormInstance, FormRule, Radio } from 'antd';
 import { useEffect } from 'react';
 
 /** A label's `for` cannot name a radio group, so the group carries the same text itself. */
@@ -122,13 +123,7 @@ export const SourceCompatibility = ({
                 : 'This source does not bind the profile, so these are kept but unused.'
             }
           >
-            <Select
-              mode="tags"
-              tokenSeparators={[',']}
-              placeholder="Add a value"
-              open={false}
-              suffixIcon={null}
-            />
+            <TagsBox placeholder="Add a value" />
           </Form.Item>
         );
       })}
