@@ -205,6 +205,12 @@ describe('To decide', () => {
     ],
     [403, 'forbidden', 'Your role does not allow this. refused', false],
     [422, 'unknown_org', 'refused', false],
+    [
+      409,
+      'name_taken',
+      'A change to this is already there, or is waiting for review.',
+      false,
+    ],
   ])('says why a write got %s', async (status, code, words, reload) => {
     server.use(
       as(ANALYST),

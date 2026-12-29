@@ -16,7 +16,7 @@ export const writeProblem = (error: Error): string => {
     return 'The engine is busy writing another change. Try again.';
   }
   if (code === 'name_taken') {
-    return 'That name is taken, or is waiting for review.';
+    return 'A change to this is already there, or is waiting for review.';
   }
   if (error instanceof ApiError && error.status === 403) {
     return `Your role does not allow this. ${error.message}`;
