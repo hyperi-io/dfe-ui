@@ -19,6 +19,7 @@ const huntDetail: THuntDetailResponse = {
   rules: [
     {
       rule_name: 'rule_one',
+      fault: '',
       target_table_name: '',
       source: '',
       initial_checkpoint_lookback_minutes: 0,
