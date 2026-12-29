@@ -2,11 +2,13 @@ import { apiClient } from '@/core/config/api';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { invalidateRuleFeeds } from '@/RuleFeeds/hooks/invalidate';
+import { runningElsewhere } from '@/RuleFeeds/utils/fetch';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const FEED_PAGE = 20;
 export const ITEM_PAGE = 10;
 const POLL_MS = 2000;
+const BUSY_POLL_MS = 10_000;
 
 export const useFeeds = (page: number) =>
   useQuery({
@@ -16,12 +18,23 @@ export const useFeeds = (page: number) =>
         queryParams: { page_size: FEED_PAGE, skip: (page - 1) * FEED_PAGE },
         signal,
       }),
+    // A fetch the page didn't start says nothing when it ends.
+    refetchInterval: ({ state }) =>
+      state.data?.items.some(({ last_fetch }) =>
+        runningElsewhere(last_fetch?.detail),
+      )
+        ? BUSY_POLL_MS
+        : false,
   });
 
-/** One page of a feed's items, as the engine cuts it. */
-export const useFeedItems = (name: string, page: number, size = ITEM_PAGE) =>
+/** One page of a feed's items, as the engine cuts it, read again when `revision` moves. */
+export const useFeedItems = (
+  name: string,
+  page: number,
+  { size = ITEM_PAGE, revision = '' } = {},
+) =>
   useQuery({
-    queryKey: [...QUERY_KEYS.ruleFeeds.items(name, page), size],
+    queryKey: [...QUERY_KEYS.ruleFeeds.items(name, page), size, revision],
     queryFn: ({ signal }) =>
       apiClient.get(API_CONFIG.ruleFeeds.items, {
         pathParams: { name },

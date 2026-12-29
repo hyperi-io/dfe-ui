@@ -8,7 +8,12 @@ import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import { ITEM_PAGE, useFeedItems, useSyncFeed } from '@/RuleFeeds/hooks/feeds';
-import { signInAdvice, syncOutcome } from '@/RuleFeeds/utils/fetch';
+import {
+  ALREADY_RUNNING,
+  runningElsewhere,
+  signInAdvice,
+  syncOutcome,
+} from '@/RuleFeeds/utils/fetch';
 import { count, isWebLink, severity } from '@/RuleFeeds/utils/words';
 import type { components } from '@repo/dfe-engine-types';
 import { Button, Spin } from 'antd';
@@ -16,12 +21,23 @@ import { useState } from 'react';
 
 export type FeedRecord = components['schemas']['FeedResponse'];
 
-export const RuleCount = ({ name }: { name: string }) => {
-  const found = useFeedItems(name, 1, 1);
+export const RuleCount = ({
+  name,
+  revision,
+}: {
+  name: string;
+  revision?: string | null;
+}) => {
+  const found = useFeedItems(name, 1, {
+    size: 1,
+    revision: revision ?? undefined,
+  });
 
+  if (found.data) {
+    return count(found.data.total_size ?? found.data.items.length);
+  }
   if (found.error) return <span title={found.error.message}>Unknown</span>;
-  if (!found.data) return <Spin size="small" />;
-  return count(found.data.total_size ?? found.data.items.length);
+  return <Spin size="small" />;
 };
 
 /** Fetch now, and the confirmation a held fetch needs. */
@@ -35,7 +51,12 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
       .isAuthorized && !administered;
   const blocked = !canWrite || feed.enabled === false;
   const held = last_fetch?.state === 'held' ? last_fetch : null;
-  const outcome = sync.done && syncOutcome(sync.done);
+  const came = sync.done && syncOutcome(sync.done);
+  // A fetch that was busy elsewhere is old news once the feed reads otherwise.
+  const outcome =
+    came?.words === ALREADY_RUNNING && !runningElsewhere(last_fetch?.detail)
+      ? undefined
+      : came;
   const advice = outcome && signInAdvice(feed.from, outcome.detail);
 
   return (
@@ -100,24 +121,29 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
   );
 };
 
-const Items = ({ name }: { name: string }) => {
+const Items = ({
+  name,
+  revision,
+}: {
+  name: string;
+  revision?: string | null;
+}) => {
   const [page, setPage] = useState(1);
-  const found = useFeedItems(name, page);
+  const found = useFeedItems(name, page, { revision: revision ?? undefined });
 
-  if (found.error) {
-    return (
-      <LoadError
-        what={`the rules of ${name}`}
-        error={found.error}
-        onRetry={() => void found.refetch()}
-      />
-    );
-  }
-  if (!found.data) return <Spin />;
+  const failed = found.error && (
+    <LoadError
+      what={`the rules of ${name}`}
+      error={found.error}
+      onRetry={() => void found.refetch()}
+    />
+  );
+  if (!found.data) return failed || <Spin />;
   const { items, total_size, unreachable } = found.data;
 
   return (
     <div className="flex flex-col gap-2">
+      {failed}
       <Unreachable files={unreachable} />
       {items.length === 0 && page === 1 ? (
         !unreachable?.length && (
@@ -216,7 +242,7 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
           </ul>
         </div>
       )}
-      <Items name={name} />
+      <Items name={name} revision={revision} />
     </div>
   );
 };

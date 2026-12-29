@@ -4,7 +4,7 @@ import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -63,6 +63,12 @@ const ITEMS = Array.from({ length: 12 }, (_, index) => ({
   edited: false,
 }));
 
+const BUSY = {
+  state: 'busy',
+  at: '2026-12-01T10:30:00Z',
+  detail: 'another engine is fetching it',
+};
+
 const listed = (items: object[], unreachable: string[] = []) =>
   http.get('/api/v1/feeds', ({ request }) =>
     HttpResponse.json(pageOf(items, request, { unreachable })),
@@ -108,7 +114,7 @@ describe('Feeds', () => {
     server.use(as(ADMIN), listed([FEED]), catalogue);
     renderFeeds();
 
-    expect(await screen.findByText('Every 1d')).toBeInTheDocument();
+    expect(await screen.findByText('Every day')).toBeInTheDocument();
     expect(screen.getByText('Fetched')).toBeInTheDocument();
     expect(screen.getByText('01 Dec 2026, 10:30')).toBeInTheDocument();
     expect(await screen.findByText('12')).toBeInTheDocument();
@@ -155,6 +161,47 @@ describe('Feeds', () => {
   });
 
   it.each([
+    [
+      'the new fetch',
+      (request: Request) => HttpResponse.json(pageOf([FEED], request)),
+      'Fetched',
+    ],
+    [
+      'the fault above the list',
+      () => HttpResponse.json(problem(500, 'broken', 'gone'), { status: 500 }),
+      'Could not read the feeds',
+    ],
+  ])(
+    'reads a feed busy elsewhere again, and shows %s',
+    async (_, next, words) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let reads = 0;
+      server.use(
+        as(ADMIN),
+        http.get('/api/v1/feeds', ({ request }) => {
+          reads += 1;
+          return reads === 1
+            ? HttpResponse.json(
+                pageOf([{ ...FEED, last_fetch: BUSY }], request),
+              )
+            : next(request);
+        }),
+        catalogue,
+      );
+      renderFeeds();
+      expect(
+        await screen.findByText('A fetch is already running'),
+      ).toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(12_000));
+
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      expect(screen.getByText('sigmahq')).toBeInTheDocument();
+      vi.useRealTimers();
+    },
+  );
+
+  it.each([
     [{ response: { state: 'fetched' } }, 'status', 'Fetched'],
     [
       { error: { title: 'Error', status: 500, detail: 'no such branch' } },
@@ -183,9 +230,11 @@ describe('Feeds', () => {
     'polls a fetch until it is done (%#)',
     async (result, role, words) => {
       let polls = 0;
+      // The engine records a busy fetch on the feed itself.
+      const busy = words === 'A fetch is already running';
       server.use(
         as(ADMIN),
-        listed([{ ...FEED, last_fetch: null }]),
+        listed([{ ...FEED, last_fetch: busy ? BUSY : null }]),
         catalogue,
         accepted([]),
         http.get('/api/v1/operations/op1', () => {

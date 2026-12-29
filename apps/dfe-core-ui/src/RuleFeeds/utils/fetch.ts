@@ -12,6 +12,29 @@ const STATES: Record<string, string> = {
 
 export const fetchWords = (state: string) => STATES[state] ?? state;
 
+const UNITS: Record<string, string> = {
+  s: 'second',
+  m: 'minute',
+  h: 'hour',
+  d: 'day',
+};
+
+/** A feed's interval, such as 24h or 1h30m, in words. */
+export const scheduleWords = (every: string) => {
+  const parts = [...every.replace(/\s/g, '').matchAll(/(\d+)([smhd])/gi)].map(
+    ([, amount = '', unit = '']) => ({
+      amount: Number(amount),
+      unit: UNITS[unit.toLowerCase()],
+    }),
+  );
+  const [first, ...rest] = parts;
+  if (!first) return `Every ${every}`;
+  if (!rest.length && first.amount === 1) return `Every ${first.unit}`;
+  return `Every ${parts
+    .map(({ amount, unit }) => `${amount} ${unit}${amount === 1 ? '' : 's'}`)
+    .join(' ')}`;
+};
+
 const REFUSED = /No valid credentials|401 Unauthorized|403 Forbidden/i;
 
 /** What to check where the source refused the sign-in, else null. */

@@ -15,6 +15,7 @@ import {
   ALREADY_RUNNING,
   fetchWords,
   runningElsewhere,
+  scheduleWords,
   signInAdvice,
 } from '@/RuleFeeds/utils/fetch';
 import { useState } from 'react';
@@ -24,7 +25,8 @@ const LastFetch = ({
 }: {
   record: FeedRecord;
 }) => {
-  if (!last_fetch) return 'No fetch run by this engine yet';
+  // The engine forgets each fetch when it restarts.
+  if (!last_fetch) return 'Not fetched since the engine started';
   const { state, at, detail } = last_fetch;
   const elsewhere = runningElsewhere(detail);
   const advice = signInAdvice(feed.from, detail);
@@ -43,22 +45,23 @@ export const Feeds = () => {
   const [page, setPage] = useState(1);
   const feeds = useFeeds(page);
 
-  if (feeds.error) {
-    return (
-      <LoadError
-        what="the feeds"
-        error={feeds.error}
-        onRetry={() => void feeds.refetch()}
-      />
-    );
+  const failed = feeds.error && (
+    <LoadError
+      what="the feeds"
+      error={feeds.error}
+      onRetry={() => void feeds.refetch()}
+    />
+  );
+  if (!feeds.data) {
+    return failed || <Reading failure={feeds.failureReason} />;
   }
-  if (!feeds.data) return <Reading failure={feeds.failureReason} />;
   const { items, total_size, unreachable } = feeds.data;
   // Removing the last entry of a later page would leave nothing to page from.
   if (items.length === 0 && page > 1) setPage(page - 1);
 
   return (
     <div className="flex flex-col gap-2">
+      {failed}
       <Unreachable files={unreachable} />
       {items.length === 0 && page === 1 ? (
         !unreachable?.length && (
@@ -91,7 +94,7 @@ export const Feeds = () => {
               render: (_, { feed }) =>
                 feed.enabled === false
                   ? 'Switched off'
-                  : `Every ${feed.every ?? '24h'}`,
+                  : scheduleWords(feed.every ?? '24h'),
             },
             {
               title: 'Last fetch',
@@ -100,7 +103,9 @@ export const Feeds = () => {
             {
               title: 'Rules',
               align: 'right',
-              render: (_, record) => <RuleCount name={record.name} />,
+              render: (_, record) => (
+                <RuleCount name={record.name} revision={record.revision} />
+              ),
             },
             {
               title: 'Actions',
