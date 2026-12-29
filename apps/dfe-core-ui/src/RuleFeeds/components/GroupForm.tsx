@@ -74,11 +74,14 @@ const useLabelSuggestions = (feed: string, type?: string) => {
 /** An AutoComplete that stays shut where its suggestions arrive after it is left. */
 const SuggestBox = ({ onFocus, onBlur, ...props }: AutoCompleteProps) => {
   const [focused, setFocused] = useState(false);
+  // Held here because a click asks to open before the box reads as focused.
+  const [wanted, setWanted] = useState(false);
 
   return (
     <AutoComplete
       {...props}
-      {...(!focused && { open: false })}
+      open={focused && wanted}
+      onOpenChange={setWanted}
       onFocus={(event) => {
         setFocused(true);
         onFocus?.(event);

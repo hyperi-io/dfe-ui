@@ -539,6 +539,28 @@ describe('Groups', () => {
     expect(feed).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('opens the feed suggestions on the first click', async () => {
+    let answered = false;
+    server.use(
+      as(ANALYST),
+      listed([]),
+      http.get('/api/v1/rule-decisions', ({ request }) => {
+        answered = true;
+        return HttpResponse.json(pageOf([{ feed: 'sigmahq' }], request));
+      }),
+      ...lookups,
+    );
+    const user = renderGroups();
+
+    await user.click(await screen.findByRole('button', { name: /New group/ }));
+    const feed = await screen.findByRole('combobox', { name: 'Feed' });
+    await waitFor(() => expect(answered).toBe(true));
+    await act(() => delay(100));
+    await user.click(feed);
+
+    expect(feed).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('names the group it could not read before deleting it', async () => {
     server.use(
       as(ANALYST),

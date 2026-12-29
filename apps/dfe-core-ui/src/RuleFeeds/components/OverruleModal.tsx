@@ -47,7 +47,7 @@ const explain = (action: Overrule, limit: number | null) => {
     case 'clear':
       return `The engine decides again for ${action.org} on ${action.source}.`;
     case 'off':
-      return 'This rule runs nowhere, for every organisation and source.';
+      return 'This rule will not run for any organisation or source until it is turned on again.';
     case 'on':
       return 'The engine may run this rule again wherever a group asks for it.';
   }

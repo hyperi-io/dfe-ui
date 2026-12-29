@@ -231,7 +231,7 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
       {problems.length > 0 && (
         <div>
           <p className="m-0 font-medium">The last fetch could not take</p>
-          <ul className="m-0 max-w-3xl break-words whitespace-normal">
+          <ul className="m-0 max-w-[48rem] break-words whitespace-normal">
             {problems.map((problem) => (
               <li key={problem}>{problem}</li>
             ))}
@@ -241,7 +241,7 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
       {without.length > 0 && (
         <div>
           <p className="m-0 font-medium">Sources that get no rules</p>
-          <ul className="m-0 max-w-3xl break-words whitespace-normal">
+          <ul className="m-0 max-w-[48rem] break-words whitespace-normal">
             {without.map(([source, why]) => (
               <li key={source}>
                 {source}: {why}
