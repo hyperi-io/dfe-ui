@@ -31,6 +31,14 @@ const overrideWords = ({ override }: RunRow) => {
   return '';
 };
 
+const scope = ({ org, source }: { org?: string; source?: string }) => {
+  const named = [
+    org && `organisation ${org}`,
+    source && `source ${source}`,
+  ].filter(Boolean);
+  return named.length > 0 ? ` (${named.join(', ')})` : '';
+};
+
 const Body = ({
   feed,
   item,
@@ -60,7 +68,13 @@ const Body = ({
     (decision) => decision.feed === feed && decision.item === item,
   );
   const reasons = otherReasons(mine);
-  const rows = runRows(rule.runs, choice.data?.choice ?? null, mine);
+  // The engine lists a turned off rule's runs until it next reconciles.
+  const runs = rule.off ? [] : rule.runs;
+  const rows = runRows(runs, choice.data?.choice ?? null, mine);
+  let nowhere =
+    'No trial result yet: either it has not been tried or no source takes it.';
+  if (reasons.length > 0) nowhere = 'It runs nowhere yet.';
+  if (rule.off) nowhere = 'It is turned off for every organisation.';
   const act = (action: Overrule) => ask({ feed, item, title: name, action });
 
   return (
@@ -118,14 +132,24 @@ const Body = ({
           {
             key: 'labels',
             label: 'Labels',
-            children: Object.entries(rule.labels).map(([label, value]) => (
-              <Tag key={label}>{`${label}: ${value}`}</Tag>
-            )),
+            children: (
+              <div className="flex flex-wrap gap-1">
+                {Object.entries(rule.labels).map(([label, value]) => (
+                  <Tag key={label}>{`${label}: ${value}`}</Tag>
+                ))}
+              </div>
+            ),
           },
           {
             key: 'tags',
             label: 'Tags',
-            children: rule.tags.map((tag) => <Tag key={tag}>{tag}</Tag>),
+            children: (
+              <div className="flex flex-wrap gap-1">
+                {rule.tags.map((tag) => (
+                  <Tag key={tag}>{tag}</Tag>
+                ))}
+              </div>
+            ),
           },
         ]}
       />
@@ -136,16 +160,6 @@ const Body = ({
           onRetry={() => void decisions.refetch()}
         />
       )}
-      {reasons.map((reason) => (
-        <p
-          key={[reason.state, reason.source, reason.org].join('|')}
-          className="m-0"
-        >
-          {decisionReason(reason)}
-          {reason.source && ` (source ${reason.source})`}
-          {reason.org && ` (organisation ${reason.org})`}
-        </p>
-      ))}
       {choice.error && (
         <LoadError
           what="the overrides"
@@ -154,12 +168,19 @@ const Body = ({
         />
       )}
       <h3 className="m-0 text-sm font-medium">Where it runs</h3>
-      {rows.length === 0 ? (
-        <p className="m-0">
-          {rule.off
-            ? 'It is turned off for every organisation.'
-            : 'No trial result yet: either it has not been tried or no source takes it.'}
+      {reasons.map((reason) => (
+        <p
+          key={[reason.state, reason.source, reason.org].join('|')}
+          className="m-0"
+        >
+          {decisionReason(reason)}
+          {scope(reason)}
         </p>
+      ))}
+      {decisions.isLoading ? (
+        <Spin size="small" />
+      ) : rows.length === 0 ? (
+        <p className="m-0">{nowhere}</p>
       ) : (
         <Table<RunRow>
           dataSource={rows}

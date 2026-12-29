@@ -8,7 +8,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ItemDrawer } from './ItemDrawer';
@@ -138,8 +138,13 @@ describe('ItemDrawer', () => {
       'Not usable here: no field CommandLine',
     ],
     [
-      { state: 'waiting', detail: 'no source has these events' },
-      'Waiting: no source has these events',
+      {
+        state: 'waiting',
+        detail: 'no source has these events',
+        source: 'wef',
+        org: 'acme',
+      },
+      'Waiting: no source has these events (organisation acme, source wef)',
     ],
   ])('says why no source runs it (%#)', async (decision, words) => {
     server.use(
@@ -152,7 +157,36 @@ describe('ItemDrawer', () => {
     renderDrawer();
 
     expect(await screen.findByText(words)).toBeInTheDocument();
-    expect(screen.getByText(/No trial result yet/)).toBeInTheDocument();
+    expect(screen.getByText('It runs nowhere yet.')).toBeInTheDocument();
+  });
+
+  it('claims no result only once the reasons are in', async () => {
+    server.use(
+      as(ANALYST),
+      http.get('/api/v1/rule-decisions', async ({ request }) => {
+        await delay(200);
+        return HttpResponse.json(pageOf([], request));
+      }),
+      ...read({ item: { runs: [] } }),
+    );
+    renderDrawer();
+
+    expect(await screen.findByText('Where it runs')).toBeInTheDocument();
+    expect(screen.queryByText(/No trial result yet/)).toBeNull();
+    expect(await screen.findByText(/No trial result yet/)).toBeInTheDocument();
+  });
+
+  it('shows no run of a rule that is turned off', async () => {
+    server.use(
+      as(ANALYST),
+      ...read({ item: { off: true, runs: [{ ...RUN, state: 'running' }] } }),
+    );
+    renderDrawer();
+
+    expect(
+      await screen.findByText('It is turned off for every organisation.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Runs')).toBeNull();
   });
 
   it.each([

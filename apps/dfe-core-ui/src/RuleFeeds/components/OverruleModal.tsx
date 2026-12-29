@@ -39,7 +39,7 @@ const explain = (action: Overrule, limit: number | null) => {
           : ' The limit applies once the engine can count the matches.'
       }`;
     case 'stop':
-      return `This rule is held for ${action.org} on ${action.source}.${
+      return `This rule will not run for ${action.org} on ${action.source} until the override is removed.${
         action.state === 'version_waiting'
           ? ' The version running now stops too.'
           : ''

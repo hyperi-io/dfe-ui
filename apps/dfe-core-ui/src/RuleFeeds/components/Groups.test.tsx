@@ -556,6 +556,38 @@ describe('Groups', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not read a deleted group as a fault', async () => {
+    let gone = false;
+    server.use(
+      as(ANALYST),
+      http.get('/api/v1/rule-groups', async ({ request }) => {
+        if (gone) await delay(500);
+        return HttpResponse.json(pageOf([ROW], request));
+      }),
+      http.get(GROUP_URL, () =>
+        gone
+          ? refusal(404, 'not_found')
+          : HttpResponse.json(ROW, { headers: { ETag: '"one"' } }),
+      ),
+      http.delete(GROUP_URL, () => {
+        gone = true;
+        return HttpResponse.json(ROW);
+      }),
+    );
+    const user = renderGroups();
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete windows' }),
+    );
+    const confirm = await screen.findByRole('button', { name: 'Delete' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+
+    await user.click(confirm);
+    await act(() => delay(200));
+
+    expect(screen.queryByText('Could not read the group windows')).toBeNull();
+    expect(await screen.findByText('Deleted windows')).toBeInTheDocument();
+  });
+
   it.each([
     ['at once', 200, 'Deleted windows'],
     ['for review', 202, 'windows is waiting for review'],

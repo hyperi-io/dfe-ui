@@ -41,7 +41,8 @@ const Body = ({ name, onClose }: { name: string; onClose: () => void }) => {
         another group asks for them.
       </p>
       {current.isLoading && <Spin size="small" />}
-      {current.error && (
+      {/* The delete itself re-reads the group, which is then gone. */}
+      {current.error && !remove.isPending && !remove.isSuccess && (
         <LoadError
           what={`the group ${name}`}
           error={current.error}

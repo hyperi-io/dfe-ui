@@ -119,7 +119,14 @@ export const Groups = () => {
           columns={[
             { title: 'Name', dataIndex: 'name' },
             { title: 'Feed', render: (_, row) => row.group.feed },
-            { title: 'Picks', render: (_, row) => picks(row.group) },
+            {
+              title: 'Picks',
+              render: (_, row) => (
+                <div className="max-w-80 whitespace-normal">
+                  {picks(row.group)}
+                </div>
+              ),
+            },
             {
               title: 'Organisations',
               render: (_, row) => row.group.orgs?.join(', '),
