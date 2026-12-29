@@ -28,7 +28,6 @@ const withDetail = (text: string, detail?: string) =>
 export const decisionReason = ({
   state,
   detail,
-  org,
   matches,
   limit,
 }: Decision): string => {
@@ -38,9 +37,9 @@ export const decisionReason = ({
     case 'unmeasured':
       return withDetail("Held: couldn't be measured", detail);
     case 'version_waiting':
-      return org
+      return typeof matches === 'number'
         ? `New version is noisier: ${overLimit(matches, limit)}. The old version still runs.`
-        : withDetail('New version is waiting', detail);
+        : `${withDetail("New version couldn't be counted", detail)}. The old version still runs.`;
     case 'name_taken':
       return withDetail('Not running: another rule has its name', detail);
     case 'waiting':

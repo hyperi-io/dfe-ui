@@ -100,6 +100,15 @@ describe('To decide', () => {
       { ...NOISY, state: 'version_waiting' },
       'New version is noisier: 4,210 matches a day, over the limit of 100. The old version still runs.',
     ],
+    [
+      {
+        ...NOISY,
+        state: 'version_waiting',
+        matches: null,
+        detail: 'timed out',
+      },
+      "New version couldn't be counted: timed out. The old version still runs.",
+    ],
   ])('says why in plain words (%#)', async (row, reason) => {
     server.use(as(ANALYST), decisions([row]));
     renderScene();

@@ -11684,7 +11684,7 @@ export interface components {
             link: string;
             /**
              * Runs
-             * @description Each source and org it was tried for. One not here has no trial yet
+             * @description Each source and org it was tried for. One not here has no trial yet, or the item is off
              */
             runs: components["schemas"]["ItemRun"][];
         };
@@ -11699,7 +11699,7 @@ export interface components {
             org: string;
             /**
              * State
-             * @description running, noisy, unmeasured or stopped
+             * @description running, paused, noisy, unmeasured or stopped
              */
             state: string;
             /**
@@ -15372,7 +15372,7 @@ export interface components {
             held: number;
             /**
              * Idle
-             * @description Those no source takes, or not tried yet
+             * @description Those turned off, not tried yet or taken by no source
              */
             idle: number;
         };
