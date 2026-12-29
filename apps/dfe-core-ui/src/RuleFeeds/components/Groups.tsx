@@ -1,0 +1,146 @@
+import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
+import { Table } from '@/core/components/Table';
+import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
+import { DeleteGroupModal } from '@/RuleFeeds/components/DeleteGroupModal';
+import { GroupDrawer } from '@/RuleFeeds/components/GroupDrawer';
+import { LoadError } from '@/RuleFeeds/components/LoadError';
+import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
+import { Unreachable } from '@/RuleFeeds/components/Unreachable';
+import { GROUP_PAGE, useGroupItems, useGroups } from '@/RuleFeeds/hooks/groups';
+import { picks, type RuleGroup } from '@/RuleFeeds/utils/group';
+import { count } from '@/RuleFeeds/utils/words';
+import type { components } from '@repo/dfe-engine-types';
+import { IconPencil, IconPlus, IconTrash } from '@repo/dfe-icons';
+import { Button, Spin } from 'antd';
+import { useState } from 'react';
+
+type Row = components['schemas']['RuleGroupResponse'];
+
+const COUNTS = [
+  ['items', 'Rules'],
+  ['running', 'Running'],
+  ['held', 'Held'],
+  ['idle', 'Idle'],
+] as const;
+
+const Rules = ({ name, group }: { name: string; group: RuleGroup }) => {
+  const found = useGroupItems(name, group);
+
+  if (found.error) {
+    return <LoadError what={`the rules of ${name}`} error={found.error} />;
+  }
+  if (!found.data) return <Spin />;
+  return <PreviewItems feed={group.feed} preview={found.data} />;
+};
+
+export const Groups = () => {
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const groups = useGroups(page);
+  const administered = useAdministeredOrg();
+  // The engine takes group writes and previews from a platform account alone.
+  const canWrite =
+    RbacProtected.useRbac({
+      action: RbacProtected.rbacActions.rule_groups_write,
+    }).isAuthorized && !administered;
+
+  if (groups.error) {
+    return <LoadError what="the rule groups" error={groups.error} />;
+  }
+  if (!groups.data) return <Spin />;
+  const { items, total_size, unreachable } = groups.data;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Unreachable files={unreachable} />
+      <Button
+        type="primary"
+        className="self-end"
+        icon={<IconPlus />}
+        disabled={!canWrite}
+        onClick={() => setEditing('')}
+      >
+        New group
+      </Button>
+      {items.length === 0 && page === 1 ? (
+        !unreachable?.length && (
+          <NotificationCard
+            type="info"
+            title="No group yet"
+            description={
+              canWrite
+                ? 'Create a group to say which rules of a feed run, and for which organisations.'
+                : 'Rules run once an administrator or analyst creates a group for your organisation.'
+            }
+          />
+        )
+      ) : (
+        <Table<Row>
+          dataSource={items}
+          rowKey="name"
+          pagination={{
+            current: page,
+            pageSize: GROUP_PAGE,
+            total: total_size ?? items.length,
+            showSizeChanger: false,
+            hideOnSinglePage: true,
+            onChange: setPage,
+          }}
+          expandable={
+            administered
+              ? undefined
+              : {
+                  expandedRowRender: (row) => (
+                    <Rules name={row.name} group={row.group} />
+                  ),
+                }
+          }
+          columns={[
+            { title: 'Name', dataIndex: 'name' },
+            { title: 'Feed', render: (_, row) => row.group.feed },
+            { title: 'Picks', render: (_, row) => picks(row.group) },
+            {
+              title: 'Organisations',
+              render: (_, row) => row.group.orgs?.join(', '),
+            },
+            ...COUNTS.map(([key, title]) => ({
+              title,
+              key,
+              align: 'right' as const,
+              render: (_: unknown, row: Row) =>
+                row.counts ? count(row.counts[key]) : '',
+            })),
+            {
+              title: 'Actions',
+              render: (_, row) => (
+                <div className="flex gap-2">
+                  <Button
+                    size="small"
+                    shape="circle"
+                    aria-label={`Edit ${row.name}`}
+                    icon={<IconPencil />}
+                    disabled={!canWrite}
+                    onClick={() => setEditing(row.name)}
+                  />
+                  <Button
+                    size="small"
+                    shape="circle"
+                    danger
+                    aria-label={`Delete ${row.name}`}
+                    icon={<IconTrash />}
+                    disabled={!canWrite}
+                    onClick={() => setDeleting(row.name)}
+                  />
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
+      <GroupDrawer target={editing} onClose={() => setEditing(null)} />
+      <DeleteGroupModal name={deleting} onClose={() => setDeleting(null)} />
+    </div>
+  );
+};

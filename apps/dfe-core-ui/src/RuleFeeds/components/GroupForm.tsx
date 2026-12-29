@@ -1,0 +1,270 @@
+import {
+  announceAwaitingReview,
+  awaitsReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
+import { Form } from '@/core/components/Form';
+import { OrganisationSelect } from '@/core/components/OrganisationSelect';
+import { RbacProtected } from '@/core/components/RbacProtected';
+import { apiClient } from '@/core/config/api';
+import { getApiErrorResponseBody } from '@/core/config/api/client';
+import { API_CONFIG } from '@/core/config/api/endpoints';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
+import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
+import {
+  useFeedOptions,
+  usePreviewGroup,
+  useSaveGroup,
+} from '@/RuleFeeds/hooks/groups';
+import {
+  labelValues,
+  SIGMA_LABELS,
+  toGroup,
+  type GroupValues,
+} from '@/RuleFeeds/utils/group';
+import { count } from '@/RuleFeeds/utils/words';
+import { IconPlus, IconTrash } from '@repo/dfe-icons';
+import { useQuery } from '@tanstack/react-query';
+import { App, AutoComplete, Button, Input, Radio, Select } from 'antd';
+
+const SUGGESTED_FROM = 1000;
+
+const isNameRefusal = (error: unknown) =>
+  ['name_taken', 'resource_exists'].includes(
+    getApiErrorResponseBody(error)?.code ?? '',
+  );
+
+/** The labels to offer for a feed, from its type and a page of its items. */
+const useLabelSuggestions = (feed: string, type?: string) => {
+  const page = useQuery({
+    queryKey: [...QUERY_KEYS.ruleFeeds.items(feed), 'labels'],
+    queryFn: ({ signal }) =>
+      apiClient.get(API_CONFIG.ruleFeeds.items, {
+        pathParams: { name: feed },
+        queryParams: { page_size: SUGGESTED_FROM },
+        signal,
+      }),
+    // A type is known only to a caller who may list the feeds and their items.
+    enabled: Boolean(type),
+  });
+  const items = page.data?.items ?? [];
+  const partial = (page.data?.total_size ?? 0) > items.length;
+
+  return {
+    labels: labelValues(type === 'sigma' ? SIGMA_LABELS : {}, items),
+    note: partial
+      ? `Suggestions come from the first ${count(items.length)} rules of the feed. Any other value can be typed.`
+      : null,
+  };
+};
+
+const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
+  <Form.List name="labels">
+    {(rows, { add, remove }) => (
+      <div className="flex flex-col gap-2">
+        {rows.map(({ key, name }) => (
+          <div key={key} className="flex items-start gap-2">
+            <Form.Item
+              name={[name, 'label']}
+              rules={[{ required: true, message: 'Name the label' }]}
+              className="w-40"
+            >
+              <AutoComplete
+                aria-label={`Label ${name + 1}`}
+                placeholder="Label"
+                options={Object.keys(labels).map((value) => ({ value }))}
+              />
+            </Form.Item>
+            <Form.Item noStyle dependencies={[['labels', name, 'label']]}>
+              {({ getFieldValue }) => (
+                <Form.Item
+                  name={[name, 'values']}
+                  rules={[{ required: true, message: 'Give a value' }]}
+                  className="flex-1"
+                >
+                  <Select
+                    mode="tags"
+                    aria-label={`Values ${name + 1}`}
+                    placeholder="Any of these values"
+                    options={(
+                      labels[getFieldValue(['labels', name, 'label'])] ?? []
+                    ).map((value) => ({ value, label: value }))}
+                  />
+                </Form.Item>
+              )}
+            </Form.Item>
+            <Button
+              aria-label={`Remove label ${name + 1}`}
+              icon={<IconTrash />}
+              onClick={() => remove(name)}
+            />
+          </div>
+        ))}
+        <Button
+          className="self-start"
+          icon={<IconPlus />}
+          onClick={() => add()}
+        >
+          Add a label
+        </Button>
+      </div>
+    )}
+  </Form.List>
+);
+
+export const GroupForm = ({
+  initial,
+  etag,
+  onClose,
+  onReload,
+}: {
+  initial: GroupValues;
+  /** Null for a new group. */
+  etag: string | null;
+  onClose: () => void;
+  onReload?: () => void;
+}) => {
+  const [form] = Form.useForm<GroupValues>();
+  const { notification } = App.useApp();
+  const canReadFeeds = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.feeds_read,
+  }).isAuthorized;
+  const options = useFeedOptions(canReadFeeds);
+  const feed = Form.useWatch('feed', form) ?? initial.feed;
+  const mode = Form.useWatch('mode', form) ?? initial.mode;
+  const type = options.feeds.find(({ name }) => name === feed)?.feed.type;
+  const suggested = useLabelSuggestions(feed, type);
+  const save = useSaveGroup();
+  const preview = usePreviewGroup();
+  // A new name the engine refused is said on the name field alone.
+  const nameRefused = !etag && isNameRefusal(save.error);
+
+  const submit = (values: GroupValues) => {
+    const name = etag ? initial.name : values.name;
+    save.mutate(
+      { name, group: toGroup(values), etag },
+      {
+        onSuccess: (response) => {
+          if (response && awaitsReview(response)) {
+            announceAwaitingReview(notification, reviewTitle(name), {
+              detail: REVIEW_DETAIL.ruleGroupWrite,
+              review: response,
+            });
+          } else {
+            notification.success({ title: `Saved ${name}` });
+          }
+          onClose();
+        },
+        onError: (error) => {
+          if (etag || !isNameRefusal(error)) return;
+          form.setFields([
+            {
+              name: 'name',
+              errors: [
+                'A group of this name is already there, or is waiting for review.',
+              ],
+            },
+          ]);
+        },
+      },
+    );
+  };
+
+  const runPreview = async () => {
+    try {
+      await form.validateFields(['feed', 'labels', 'include']);
+    } catch {
+      return;
+    }
+    preview.mutate(toGroup(form.getFieldsValue(true)));
+  };
+
+  return (
+    <Form<GroupValues>
+      form={form}
+      initialValues={initial}
+      onFinish={submit}
+      onValuesChange={() => preview.reset()}
+      className="flex flex-col gap-3"
+    >
+      <Form.Item
+        name="name"
+        label="Name"
+        rules={[
+          { required: true, message: 'Name the group' },
+          {
+            pattern: /^[A-Za-z0-9_-]+$/,
+            message: 'Use letters, digits, - and _ only',
+          },
+        ]}
+      >
+        <Input disabled={etag !== null} />
+      </Form.Item>
+      <Form.Item
+        name="feed"
+        label="Feed"
+        rules={[{ required: true, message: 'Name the feed' }]}
+      >
+        <AutoComplete
+          placeholder="The feed to pick rules from"
+          options={options.names.map((value) => ({ value }))}
+        />
+      </Form.Item>
+      <Form.Item name="mode" label="Pick rules">
+        <Radio.Group
+          options={[
+            { value: 'labels', label: 'By their labels' },
+            { value: 'listed', label: 'Only the ones listed by id' },
+          ]}
+        />
+      </Form.Item>
+      {mode === 'labels' && (
+        <>
+          <p className="m-0">
+            A rule must have every label given here. With none, every rule of
+            the feed is picked.
+          </p>
+          <LabelRows labels={suggested.labels} />
+          {suggested.note && <p className="m-0">{suggested.note}</p>}
+        </>
+      )}
+      <Form.Item
+        name="include"
+        label={mode === 'labels' ? 'Also these rule ids' : 'Rule ids'}
+        rules={
+          mode === 'listed'
+            ? [{ required: true, message: 'List at least one rule id' }]
+            : []
+        }
+      >
+        <Select mode="tags" placeholder="Type an id and press Enter" />
+      </Form.Item>
+      <Form.Item name="exclude" label="Never these rule ids">
+        <Select mode="tags" placeholder="Type an id and press Enter" />
+      </Form.Item>
+      <Form.Item
+        name="orgs"
+        label="Organisations"
+        rules={[{ required: true, message: 'Pick an organisation' }]}
+      >
+        <OrganisationSelect mode="multiple" />
+      </Form.Item>
+      <WriteProblem error={preview.error} />
+      {preview.data && <PreviewItems feed={feed} preview={preview.data} />}
+      <WriteProblem
+        error={nameRefused ? null : save.error}
+        onReload={onReload}
+      />
+      <div className="flex justify-end gap-2">
+        <Button onClick={() => void runPreview()} loading={preview.isPending}>
+          Preview
+        </Button>
+        <Button type="primary" htmlType="submit" loading={save.isPending}>
+          {etag ? 'Save' : 'Create'}
+        </Button>
+      </div>
+    </Form>
+  );
+};
