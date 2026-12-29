@@ -483,6 +483,31 @@ describe('Groups', () => {
     ).toBeInTheDocument();
   });
 
+  it('leaves the feed suggestions shut when they arrive after the box is left', async () => {
+    let answered = false;
+    server.use(
+      as(ANALYST),
+      listed([]),
+      http.get('/api/v1/rule-decisions', async ({ request }) => {
+        await delay(400);
+        answered = true;
+        return HttpResponse.json(pageOf([{ feed: 'sigmahq' }], request));
+      }),
+      ...lookups,
+    );
+    const user = renderGroups();
+
+    await user.click(await screen.findByRole('button', { name: /New group/ }));
+    const feed = await screen.findByRole('combobox', { name: 'Feed' });
+    await user.click(feed);
+    await user.keyboard('sigmahq');
+    await user.tab();
+    await waitFor(() => expect(answered).toBe(true));
+    await act(() => delay(100));
+
+    expect(feed).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('names the group it could not read before deleting it', async () => {
     server.use(
       as(ANALYST),

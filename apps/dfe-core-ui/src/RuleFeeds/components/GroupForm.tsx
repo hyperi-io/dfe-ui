@@ -30,7 +30,15 @@ import { count } from '@/RuleFeeds/utils/words';
 import { isStale } from '@/RuleFeeds/utils/writeProblem';
 import { IconPlus, IconTrash } from '@repo/dfe-icons';
 import { useQuery } from '@tanstack/react-query';
-import { App, AutoComplete, Button, Input, Radio } from 'antd';
+import {
+  App,
+  AutoComplete,
+  Button,
+  Input,
+  Radio,
+  type AutoCompleteProps,
+} from 'antd';
+import { useState } from 'react';
 
 const SUGGESTED_FROM = 1000;
 
@@ -63,6 +71,26 @@ const useLabelSuggestions = (feed: string, type?: string) => {
   };
 };
 
+/** An AutoComplete that stays shut where its suggestions arrive after it is left. */
+const SuggestBox = ({ onFocus, onBlur, ...props }: AutoCompleteProps) => {
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <AutoComplete
+      {...props}
+      {...(!focused && { open: false })}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+    />
+  );
+};
+
 const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
   <Form.List name="labels">
     {(rows, { add, remove }) => (
@@ -74,7 +102,7 @@ const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
               rules={[{ required: true, message: 'Name the label' }]}
               className="w-40"
             >
-              <AutoComplete
+              <SuggestBox
                 aria-label={`Label ${name + 1}`}
                 placeholder="Label"
                 options={Object.keys(labels).map((value) => ({ value }))}
@@ -215,7 +243,7 @@ export const GroupForm = ({
         label="Feed"
         rules={[{ required: true, message: 'Name the feed' }]}
       >
-        <AutoComplete
+        <SuggestBox
           placeholder="The feed to pick rules from"
           options={options.names.map((value) => ({ value }))}
         />
