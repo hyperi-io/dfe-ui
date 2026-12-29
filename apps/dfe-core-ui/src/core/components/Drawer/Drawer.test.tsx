@@ -35,6 +35,9 @@ const edit = () =>
 const pressEscape = () =>
   fireEvent.keyDown(document, { key: 'Escape', keyCode: 27 });
 
+const pressX = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
 describe('Drawer', () => {
   // The close control lives in `extra`, so antd's own onClose has to be wired
   // or Escape reaches nothing.
@@ -58,12 +61,16 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('warns on Escape after an edit', async () => {
+  it.each([
+    { how: 'mask', close: clickMask },
+    { how: 'Escape', close: pressEscape },
+    { how: 'the X', close: pressX },
+  ])('warns on $how after an edit', async ({ close }) => {
     const onClose = vi.fn();
-    renderDrawer(onClose);
+    const { baseElement } = renderDrawer(onClose);
 
     edit();
-    pressEscape();
+    close(baseElement);
 
     expect(onClose).not.toHaveBeenCalled();
     expect(await screen.findByText(WARNING)).toBeInTheDocument();
@@ -72,6 +79,7 @@ describe('Drawer', () => {
   it.each([
     { how: 'mask', close: clickMask },
     { how: 'Escape', close: pressEscape },
+    { how: 'the X', close: pressX },
   ])('closes on $how with nothing edited', ({ close }) => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);
@@ -162,29 +170,6 @@ describe('Drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it('closes on the X when clickaway protection is on', () => {
-    const onClose = vi.fn();
-    renderDrawer(onClose);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-
-    expect(onClose).toHaveBeenCalled();
-    expect(
-      screen.queryByText('Closing now may discard unsaved data.'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('warns about data loss when the mask is clicked after an edit', async () => {
-    const onClose = vi.fn();
-    const { baseElement } = renderDrawer(onClose);
-
-    edit();
-    clickMask(baseElement);
-
-    expect(onClose).not.toHaveBeenCalled();
-    expect(await screen.findByText(WARNING)).toBeInTheDocument();
   });
 
   it('closes after confirming a mask click', async () => {

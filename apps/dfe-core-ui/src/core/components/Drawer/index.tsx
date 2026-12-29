@@ -167,11 +167,7 @@ export const Drawer = ({
             icon={<IconX />}
             onClick={(event) => {
               event.stopPropagation();
-              if (preventClickaway.enabled && preventClickaway.explicit) {
-                requestClose('button');
-                return;
-              }
-              closeDrawer();
+              requestClose('button');
             }}
           />
         }
