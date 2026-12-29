@@ -16,9 +16,6 @@ const Base = () => {
     TO_DECIDE.includes(state),
   );
 
-  // The first tab depends on the count, so nothing is chosen before it is read.
-  if (decisions.isLoading && !tab) return <Spin />;
-
   const items = [
     {
       key: 'decide',
@@ -38,16 +35,7 @@ const Base = () => {
       ),
     },
   ];
-  const first = waiting.length > 0 || decisions.error ? 'decide' : 'groups';
-  const active = tab ?? first;
-
-  return (
-    <Tabs
-      activeKey={items.some(({ key }) => key === active) ? active : 'decide'}
-      onChange={setTab}
-      items={items}
-    />
-  );
+  return <Tabs activeKey={tab ?? 'decide'} onChange={setTab} items={items} />;
 };
 
 export const RuleFeedsScene = () => (

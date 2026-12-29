@@ -5,14 +5,12 @@ import {
   OverruleModal,
   type OverruleTarget,
 } from '@/RuleFeeds/components/OverruleModal';
-import { useRuleFeedsUrl } from '@/RuleFeeds/hooks/url';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
 import { decisionReason, type Decision } from '@/RuleFeeds/utils/words';
 import { Button } from 'antd';
 import { useState } from 'react';
 
 export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
-  const { showItem } = useRuleFeedsUrl();
   const [target, setTarget] = useState<OverruleTarget | null>(null);
   const canWrite = RbacProtected.useRbac({
     action: RbacProtected.rbacActions.rule_groups_write,
@@ -32,7 +30,7 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
         <NotificationCard
           type="info"
           title="Nothing to decide"
-          description="Rules that are too noisy, couldn't be measured or have a noisier new version show here. See Groups for what runs."
+          description="Rules that are too noisy, couldn't be measured or have a noisier new version show here. Nothing needs you until one does."
         />
       ) : (
         <Table<Decision>
@@ -44,14 +42,7 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
           columns={[
             {
               title: 'Rule',
-              render: (_, row) => (
-                <Button
-                  type="link"
-                  onClick={() => showItem(row.feed, row.item)}
-                >
-                  {row.title || row.item}
-                </Button>
-              ),
+              render: (_, row) => row.title || row.item,
             },
             { title: 'Severity', dataIndex: 'level' },
             { title: 'Organisation', dataIndex: 'org' },
