@@ -240,7 +240,12 @@ export function createApiClient(config: ApiClientConfig) {
         }
       }
 
-      const error = new ApiError(res.status, res.statusText, detail);
+      const error = new ApiError(
+        res.status,
+        res.statusText,
+        detail,
+        Number(res.headers.get('Retry-After')) || undefined,
+      );
       if (
         res.status === 403 &&
         getApiErrorResponseBody(error)?.code === PASSWORD_CHANGE_REQUIRED_CODE
@@ -449,6 +454,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly statusText: string,
     public readonly detail: unknown,
+    /** The answer's `Retry-After`, in seconds. */
+    public readonly retryAfter?: number,
   ) {
     const message = getErrorMessage(detail) || statusText;
     super(message);

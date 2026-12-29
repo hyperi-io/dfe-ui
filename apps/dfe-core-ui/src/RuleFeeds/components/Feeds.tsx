@@ -8,6 +8,7 @@ import {
   type FeedRecord,
 } from '@/RuleFeeds/components/FeedRow';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
+import { Reading } from '@/RuleFeeds/components/Reading';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { FEED_PAGE, useFeeds } from '@/RuleFeeds/hooks/feeds';
 import {
@@ -16,7 +17,6 @@ import {
   runningElsewhere,
   signInAdvice,
 } from '@/RuleFeeds/utils/fetch';
-import { Spin } from 'antd';
 import { useState } from 'react';
 
 const LastFetch = ({
@@ -52,7 +52,7 @@ export const Feeds = () => {
       />
     );
   }
-  if (!feeds.data) return <Spin />;
+  if (!feeds.data) return <Reading failure={feeds.failureReason} />;
   const { items, total_size, unreachable } = feeds.data;
   // Removing the last entry of a later page would leave nothing to page from.
   if (items.length === 0 && page > 1) setPage(page - 1);

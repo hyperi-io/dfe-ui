@@ -1,10 +1,12 @@
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { createQueryClient } from '@/core/config/api/queryClient';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
-import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -64,8 +66,15 @@ const noChoice = http.get(CHOICE, () =>
   }),
 );
 
-const renderScene = () => {
-  const { wrapper: Wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const createTestClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+const renderScene = ({ client = createTestClient() } = {}) => {
+  const { wrapper: Wrapper } = buildTestWrapper()
+    .withTheme()
+    .withWrapper(({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ));
   render(
     <Wrapper>
       <ConfigProvider theme={{ token: { motion: false } }}>
@@ -332,4 +341,44 @@ describe('tabs', () => {
       ),
     );
   });
+});
+
+describe('After an engine restart', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['decide', '/api/v1/rule-decisions', 'Nothing to decide'],
+    ['groups', '/api/v1/rule-groups', 'No group yet'],
+    ['feeds', '/api/v1/feeds', 'No feed yet'],
+  ])(
+    'the %s tab says the rules are loading, then asks again when told',
+    async (tab, url, loaded) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let asks = 0;
+      server.use(
+        as([...ANALYST, 'feeds:read']),
+        http.get(url, ({ request }) => {
+          asks += 1;
+          if (asks > 1) return HttpResponse.json(pageOf([], request));
+          return HttpResponse.json(problem(503, 'feeds_loading', 'loading'), {
+            status: 503,
+            headers: { 'Retry-After': '30' },
+          });
+        }),
+        ...(tab === 'decide' ? [] : [decisions([])]),
+      );
+      search.value = `tab=${tab}`;
+      renderScene({ client: createQueryClient() });
+
+      expect(
+        await screen.findByText('The rules are still loading'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/could not read/i)).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(asks).toBe(1);
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(await screen.findByText(loaded)).toBeInTheDocument();
+      expect(asks).toBe(2);
+    },
+  );
 });

@@ -1,5 +1,6 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { ApiError, ApiTimeoutError } from '@/core/config/api/client';
+import { isFeedsLoading } from '@/core/config/api/queryClient';
 import { Button } from 'antd';
 
 export const LoadError = ({
@@ -24,7 +25,7 @@ export const LoadError = ({
       title={title}
       description={error.message}
       action={
-        slow && (
+        (slow || isFeedsLoading(error)) && (
           <Button size="small" onClick={onRetry}>
             Try again
           </Button>

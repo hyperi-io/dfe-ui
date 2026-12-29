@@ -724,6 +724,24 @@ describe('getWithEtag', () => {
       client.getWithEtag('/api/v1/ingest/rules'),
     ).rejects.toMatchObject({ status: 503, message: 'no deploy repo' });
   });
+
+  test.each<[Record<string, string>, number | undefined]>([
+    [{ 'Retry-After': '30' }, 30],
+    [{}, undefined],
+    [{ 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' }, undefined],
+  ])('a refusal with %o says to wait %s seconds', async (headers, wait) => {
+    server.use(
+      http.get(RULES_URL, () =>
+        HttpResponse.json({ title: 'Error' }, { status: 503, headers }),
+      ),
+    );
+
+    const client = createApiClient({ baseUrl: BASE_URL });
+
+    await expect(
+      client.getWithEtag('/api/v1/ingest/rules'),
+    ).rejects.toMatchObject({ retryAfter: wait });
+  });
 });
 
 describe('getApiWriteConflict', () => {

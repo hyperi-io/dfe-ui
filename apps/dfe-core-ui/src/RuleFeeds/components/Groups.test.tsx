@@ -4,8 +4,14 @@ import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
-import { onlineManager } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { delay, http, HttpResponse } from 'msw';
@@ -74,8 +80,11 @@ const stored = http.get(GROUP_URL, () =>
 const refusal = (status: number, code: string) =>
   HttpResponse.json(problem(status, code, 'refused'), { status });
 
+let queryClient: QueryClient | null = null;
+
 const renderGroups = () => {
-  const { wrapper: Wrapper } = buildTestWrapper().withTheme().withReactQuery();
+  const builder = buildTestWrapper().withTheme().withReactQuery();
+  const { wrapper: Wrapper } = builder;
   render(
     <Wrapper>
       <ConfigProvider theme={{ token: { motion: false } }}>
@@ -85,6 +94,7 @@ const renderGroups = () => {
       </ConfigProvider>
     </Wrapper>,
   );
+  queryClient = builder.queryClient;
   return userEvent.setup();
 };
 
@@ -324,6 +334,36 @@ describe('Groups', () => {
       screen.queryByText('This group changed since you opened it.'),
     ).toBeNull();
   });
+
+  it.each([
+    ['the group', GROUP_URL, 'Could not read the group windows'],
+    ['the list', '/api/v1/rule-groups', 'Could not read the rule groups'],
+  ])(
+    'keeps what is typed when a re-read of %s fails',
+    async (_, url, words) => {
+      let down = false;
+      server.use(
+        as(ANALYST),
+        http.get(url, () =>
+          down ? refusal(503, 'not_configured') : undefined,
+        ),
+        listed([ROW]),
+        stored,
+        ...lookups,
+      );
+      const user = renderGroups();
+      const feed = await openEdit(user);
+      await user.clear(feed);
+      await user.type(feed, 'mine');
+
+      down = true;
+      await act(async () => queryClient?.invalidateQueries());
+
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Feed' })).toBe(feed);
+      expect(feed).toHaveValue('mine');
+    },
+  );
 
   it('says a save went through when the group reads back changed', async () => {
     const group = movingGroup();

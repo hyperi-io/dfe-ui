@@ -76,22 +76,25 @@ describe('LoadError', () => {
     expect(await screen.findByText('No group yet')).toBeInTheDocument();
   });
 
-  it('offers no retry for a refusal', async () => {
-    server.use(
-      me,
-      http.get('/api/v1/rule-groups', () =>
-        HttpResponse.json(problem(403, 'forbidden', 'refused'), {
-          status: 403,
-        }),
-      ),
-    );
-    renderGroups();
+  it.each([
+    [403, 'forbidden', 'Your role does not allow reading the rule groups', 0],
+    [503, 'not_configured', 'Could not read the rule groups', 0],
+    [503, 'feeds_loading', 'Could not read the rule groups', 1],
+  ])(
+    'offers a retry only where one helps: %s %s',
+    async (status, code, title, retries) => {
+      server.use(
+        me,
+        http.get('/api/v1/rule-groups', () =>
+          HttpResponse.json(problem(status, code, 'refused'), { status }),
+        ),
+      );
+      renderGroups();
 
-    expect(
-      await screen.findByText(
-        'Your role does not allow reading the rule groups',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-  });
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(
+        screen.queryAllByRole('button', { name: 'Try again' }),
+      ).toHaveLength(retries);
+    },
+  );
 });

@@ -6,6 +6,7 @@ import { DeleteGroupModal } from '@/RuleFeeds/components/DeleteGroupModal';
 import { GroupDrawer } from '@/RuleFeeds/components/GroupDrawer';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
+import { Reading } from '@/RuleFeeds/components/Reading';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { GROUP_PAGE, useGroupItems, useGroups } from '@/RuleFeeds/hooks/groups';
 import { picks, type RuleGroup } from '@/RuleFeeds/utils/group';
@@ -52,22 +53,23 @@ export const Groups = () => {
       action: RbacProtected.rbacActions.rule_groups_write,
     }).isAuthorized && !administered;
 
-  if (groups.error) {
-    return (
-      <LoadError
-        what="the rule groups"
-        error={groups.error}
-        onRetry={() => void groups.refetch()}
-      />
-    );
+  const failed = groups.error && (
+    <LoadError
+      what="the rule groups"
+      error={groups.error}
+      onRetry={() => void groups.refetch()}
+    />
+  );
+  if (!groups.data) {
+    return failed || <Reading failure={groups.failureReason} />;
   }
-  if (!groups.data) return <Spin />;
   const { items, total_size, unreachable } = groups.data;
   // Removing the last entry of a later page would leave nothing to page from.
   if (items.length === 0 && page > 1) setPage(page - 1);
 
   return (
     <div className="flex flex-col gap-2">
+      {failed}
       <Unreachable files={unreachable} />
       <Button
         type="primary"

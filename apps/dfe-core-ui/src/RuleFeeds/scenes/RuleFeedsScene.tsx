@@ -6,11 +6,12 @@ import { Feeds } from '@/RuleFeeds/components/Feeds';
 import { Groups } from '@/RuleFeeds/components/Groups';
 import { ItemDrawer } from '@/RuleFeeds/components/ItemDrawer';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
+import { Reading } from '@/RuleFeeds/components/Reading';
 import { ToDecide } from '@/RuleFeeds/components/ToDecide';
 import { useDecisions } from '@/RuleFeeds/hooks/decisions';
 import { useRuleFeedsUrl } from '@/RuleFeeds/hooks/url';
 import { count, TO_DECIDE } from '@/RuleFeeds/utils/words';
-import { Spin, Tabs } from 'antd';
+import { Tabs } from 'antd';
 import { useState } from 'react';
 
 const { rule_groups_read, feeds_read } = RbacProtected.rbacActions;
@@ -44,7 +45,7 @@ const Base = () => {
           onRetry={() => void decisions.refetch()}
         />
       ) : decisions.isLoading ? (
-        <Spin />
+        <Reading failure={decisions.failureReason} />
       ) : (
         <ToDecide decisions={waiting} />
       ),
