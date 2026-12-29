@@ -88,6 +88,12 @@ export const REVIEW_DETAIL = {
     'The delete is saved for review. It stays listed until a reviewer accepts it.',
   ingestWrite:
     'The change is saved for review. The receiver keeps the rules it had until a reviewer accepts it.',
+  ruleChoice:
+    'The change is saved for review. The rule runs as before until a reviewer accepts it.',
+  ruleGroupWrite:
+    'The change is saved for review. The group stays as it was until a reviewer accepts it.',
+  ruleGroupDelete:
+    'The delete is saved for review. The group stays listed until a reviewer accepts it.',
   defaultsApply:
     'Saved for review. Each source keeps the settings it had until a reviewer accepts it.',
 } as const;

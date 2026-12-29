@@ -1,0 +1,62 @@
+import { formatDecimal } from '@/core/helpers/format.helpers';
+import type { components } from '@repo/dfe-engine-types';
+
+export type Decision = components['schemas']['RuleDecision'];
+
+export const count = (value: number) => formatDecimal(value, 0);
+
+/** The states a person can act on. */
+export const TO_DECIDE = [
+  'noisy',
+  'unmeasured',
+  'version_waiting',
+  'name_taken',
+];
+
+export const overLimit = (matches?: number | null, limit?: number | null) => {
+  const found =
+    typeof matches === 'number' ? `${count(matches)} matches a day` : 'matches';
+  return typeof limit === 'number'
+    ? `${found}, over the limit of ${count(limit)}`
+    : `${found}, over its limit`;
+};
+
+const withDetail = (text: string, detail?: string) =>
+  detail ? `${text}: ${detail}` : text;
+
+/** Why a rule isn't running as asked, in plain words. */
+export const decisionReason = ({
+  state,
+  detail,
+  org,
+  matches,
+  limit,
+}: Decision): string => {
+  switch (state) {
+    case 'noisy':
+      return `Held: ${overLimit(matches, limit)}`;
+    case 'unmeasured':
+      return withDetail("Held: couldn't be measured", detail);
+    case 'version_waiting':
+      return org
+        ? `New version is noisier: ${overLimit(matches, limit)}. The old version still runs.`
+        : withDetail('New version is waiting', detail);
+    case 'name_taken':
+      return withDetail('Not running: another rule has its name', detail);
+    case 'waiting':
+      return withDetail('Waiting', detail);
+    case 'rejected':
+      return withDetail('Not usable here', detail);
+    default:
+      return withDetail('Not running', detail);
+  }
+};
+
+/** A measured count rounded up to two significant figures. */
+export const roundedLimit = (matches: number) => {
+  if (matches < 100) return matches;
+  const step = 10 ** (String(Math.floor(matches)).length - 2);
+  return Math.ceil(matches / step) * step;
+};
+
+export const isWebLink = (link: string) => /^https?:\/\//i.test(link);

@@ -1,0 +1,254 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { useAuthStore } from '@/core/stores/authStore';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { pageOf } from '@/core/utils/test-utils/pageOf';
+import { problem } from '@/core/utils/test-utils/problem';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App, ConfigProvider } from 'antd';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { RuleFeedsScene } from './RuleFeedsScene';
+
+const search = vi.hoisted(() => ({ value: '' }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(search.value),
+  usePathname: () => '/rule-feeds',
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterEach(() => {
+  server.resetHandlers();
+  search.value = '';
+  useAuthStore.getState().reset();
+});
+afterAll(() => server.close());
+
+const as = (permissions: string[]) =>
+  API_CONFIG_MOCKS.auth.me.get.success({
+    mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
+  });
+const ANALYST = ['rule_groups:read', 'rule_groups:write'];
+
+const NOISY = {
+  state: 'noisy',
+  feed: 'sigmahq',
+  item: 'r1',
+  title: 'Encoded PowerShell',
+  level: 'high',
+  source: 'wef',
+  org: 'acme',
+  matches: 4210,
+  limit: 100,
+};
+const decisions = (items: object[]) =>
+  http.get('/api/v1/rule-decisions', ({ request }) =>
+    HttpResponse.json(pageOf(items, request)),
+  );
+const CHOICE = '/api/v1/feeds/sigmahq/items/r1/choice';
+const noChoice = http.get(CHOICE, () =>
+  HttpResponse.json(problem(404, 'not_found', 'Nothing overrules this item'), {
+    status: 404,
+  }),
+);
+
+const renderScene = () => {
+  const { wrapper: Wrapper } = buildTestWrapper().withTheme().withReactQuery();
+  render(
+    <Wrapper>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <RuleFeedsScene />
+        </App>
+      </ConfigProvider>
+    </Wrapper>,
+  );
+  return userEvent.setup();
+};
+
+const press = async (
+  user: ReturnType<typeof userEvent.setup>,
+  row: string,
+  confirm: string,
+) => {
+  await user.click(await screen.findByRole('button', { name: row }));
+  const button = await screen.findByRole('button', { name: confirm });
+  await waitFor(() => expect(button).toBeEnabled());
+  await user.click(button);
+};
+
+describe('To decide', () => {
+  it.each([
+    [NOISY, 'Held: 4,210 matches a day, over the limit of 100'],
+    [
+      { ...NOISY, state: 'unmeasured', detail: 'timed out' },
+      "Held: couldn't be measured: timed out",
+    ],
+    [
+      { ...NOISY, state: 'version_waiting' },
+      'New version is noisier: 4,210 matches a day, over the limit of 100. The old version still runs.',
+    ],
+  ])('says why in plain words (%#)', async (row, reason) => {
+    server.use(as(ANALYST), decisions([row]));
+    renderScene();
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.getByText('To decide (1)')).toBeInTheDocument();
+  });
+
+  it('counts only what a person can act on', async () => {
+    server.use(
+      as(ANALYST),
+      decisions([{ ...NOISY, state: 'rejected', org: '', source: '' }]),
+    );
+    search.value = 'tab=decide';
+    renderScene();
+
+    expect(await screen.findByText('Nothing to decide')).toBeInTheDocument();
+    expect(screen.getByText('To decide (0)')).toBeInTheDocument();
+  });
+
+  it('disables the actions for a reader', async () => {
+    server.use(as(['rule_groups:read']), decisions([NOISY]));
+    renderScene();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Allow Encoded PowerShell for acme',
+      }),
+    ).toBeDisabled();
+  });
+
+  it('never asks the engine without the right to read', async () => {
+    server.use(as(['source:read']));
+    renderScene();
+
+    expect(
+      await screen.findByText('You do not have sufficient permissions'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows why the decisions could not be read', async () => {
+    server.use(
+      as(ANALYST),
+      http.get('/api/v1/rule-decisions', () =>
+        HttpResponse.json(problem(503, 'not_configured', 'No feeds pass'), {
+          status: 503,
+        }),
+      ),
+    );
+    renderScene();
+
+    expect(await screen.findByText('No feeds pass')).toBeInTheDocument();
+  });
+
+  it('allows the measured count rounded up, creating the choice', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      as(ANALYST),
+      decisions([NOISY]),
+      noChoice,
+      http.put(CHOICE, async ({ request }) => {
+        sent.push([request.headers.get('If-None-Match'), await request.json()]);
+        return HttpResponse.json({ feed: 'sigmahq', item: 'r1', choice: {} });
+      }),
+    );
+    const user = renderScene();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Allow Encoded PowerShell for acme',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'This rule may match up to 4,300 events a day for acme on wef.',
+      ),
+    ).toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Allow' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        [
+          '*',
+          {
+            off: false,
+            edit: null,
+            sources: { wef: { acme: { limit: 4300, stop: false } } },
+          },
+        ],
+      ]),
+    );
+  });
+
+  it.each([
+    [412, 'etag_mismatch', 'Somebody else changed this first.', true],
+    [
+      503,
+      'deploy_repo_busy',
+      'The engine is busy writing another change. Try again.',
+      false,
+    ],
+    [403, 'forbidden', 'Your role does not allow this. refused', false],
+    [422, 'unknown_org', 'refused', false],
+  ])('says why a write got %s', async (status, code, words, reload) => {
+    server.use(
+      as(ANALYST),
+      decisions([NOISY]),
+      http.get(CHOICE, () =>
+        HttpResponse.json(
+          { choice: { sources: { wef: { b: { stop: true } } } } },
+          { headers: { ETag: '"one"' } },
+        ),
+      ),
+      http.put(CHOICE, ({ request }) =>
+        request.headers.get('If-Match') === '"one"'
+          ? HttpResponse.json(problem(status, code, 'refused'), { status })
+          : new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    const user = renderScene();
+
+    await press(user, 'Stop Encoded PowerShell for acme', 'Stop');
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Load the new one' }) !== null,
+    ).toBe(reload);
+  });
+
+  it('says a write is waiting for review', async () => {
+    server.use(
+      as(ANALYST),
+      decisions([NOISY]),
+      noChoice,
+      http.put(CHOICE, () =>
+        HttpResponse.json(
+          { feed: 'sigmahq', item: 'r1', choice: {}, review_required: true },
+          { status: 202 },
+        ),
+      ),
+    );
+    const user = renderScene();
+
+    await press(user, 'Turn off Encoded PowerShell', 'Turn off');
+
+    expect(
+      await screen.findByText('Encoded PowerShell is waiting for review'),
+    ).toBeInTheDocument();
+  });
+});

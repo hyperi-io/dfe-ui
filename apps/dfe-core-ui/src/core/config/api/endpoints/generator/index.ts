@@ -22,6 +22,7 @@ import { orgs } from './mocks/orgs';
 import { recovery } from './mocks/recovery';
 import { repository } from './mocks/repository';
 import { roles } from './mocks/roles';
+import { ruleFeeds } from './mocks/ruleFeeds';
 import { rules } from './mocks/rules';
 import { rulesV2 } from './mocks/rulesv2';
 import { schemas } from './mocks/schemas';
@@ -54,6 +55,7 @@ export const API_CONFIG_MOCKS = Object.freeze({
   recovery,
   repository,
   roles,
+  ruleFeeds,
   rules,
   rulesV2,
   schemas,
