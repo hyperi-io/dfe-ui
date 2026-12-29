@@ -5,6 +5,7 @@ import {
   reviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Modal } from '@/core/components/Modal';
+import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import { useChoice, useSaveChoice } from '@/RuleFeeds/hooks/choice';
 import { nextChoice, type Overrule } from '@/RuleFeeds/utils/choice';
@@ -97,7 +98,13 @@ const Body = ({
   return (
     <>
       {current.isLoading && <Spin size="small" />}
-      <WriteProblem error={current.error} />
+      {current.error && (
+        <LoadError
+          what="the overrides"
+          error={current.error}
+          onRetry={() => void current.refetch()}
+        />
+      )}
       {action.kind === 'allow' && (
         <label className="flex items-center gap-2">
           Matches a day

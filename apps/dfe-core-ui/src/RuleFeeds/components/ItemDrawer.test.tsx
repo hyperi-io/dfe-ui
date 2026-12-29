@@ -96,6 +96,7 @@ describe('ItemDrawer', () => {
       screen.getByRole('link', { name: 'https://example.com/r1' }),
     ).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByText('product: windows')).toBeInTheDocument();
+    expect(screen.getByText('High')).toBeInTheDocument();
     expect(screen.getByText('Encoded PowerShell', { selector: 'div' }));
   });
 

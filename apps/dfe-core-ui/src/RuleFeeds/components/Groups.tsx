@@ -28,7 +28,13 @@ const Rules = ({ name, group }: { name: string; group: RuleGroup }) => {
   const found = useGroupItems(name, group);
 
   if (found.error) {
-    return <LoadError what={`the rules of ${name}`} error={found.error} />;
+    return (
+      <LoadError
+        what={`the rules of ${name}`}
+        error={found.error}
+        onRetry={() => void found.refetch()}
+      />
+    );
   }
   if (!found.data) return <Spin />;
   return <PreviewItems feed={group.feed} preview={found.data} />;
@@ -47,7 +53,13 @@ export const Groups = () => {
     }).isAuthorized && !administered;
 
   if (groups.error) {
-    return <LoadError what="the rule groups" error={groups.error} />;
+    return (
+      <LoadError
+        what="the rule groups"
+        error={groups.error}
+        onRetry={() => void groups.refetch()}
+      />
+    );
   }
   if (!groups.data) return <Spin />;
   const { items, total_size, unreachable } = groups.data;

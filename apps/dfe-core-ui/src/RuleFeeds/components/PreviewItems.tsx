@@ -1,7 +1,7 @@
 import { Table } from '@/core/components/Table';
 import { ItemLink } from '@/RuleFeeds/components/ItemLink';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
-import { count } from '@/RuleFeeds/utils/words';
+import { count, severity } from '@/RuleFeeds/utils/words';
 import type { components } from '@repo/dfe-engine-types';
 
 type Preview = components['schemas']['RuleGroupPreview'];
@@ -34,7 +34,7 @@ export const PreviewItems = ({
               <ItemLink feed={feed} item={row.id} title={row.title} />
             ),
           },
-          { title: 'Severity', dataIndex: 'level' },
+          { title: 'Severity', render: (_, row) => severity(row.level) },
           {
             title: 'Also in',
             render: (_, row) => row.also_in.join(', '),

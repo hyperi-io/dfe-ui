@@ -1,21 +1,29 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
+import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { ItemLink } from '@/RuleFeeds/components/ItemLink';
 import {
   OverruleModal,
   type OverruleTarget,
 } from '@/RuleFeeds/components/OverruleModal';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
-import { decisionReason, type Decision } from '@/RuleFeeds/utils/words';
+import {
+  decisionReason,
+  severity,
+  type Decision,
+} from '@/RuleFeeds/utils/words';
 import { Button } from 'antd';
 import { useState } from 'react';
 
 export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
   const [target, setTarget] = useState<OverruleTarget | null>(null);
-  const canWrite = RbacProtected.useRbac({
-    action: RbacProtected.rbacActions.rule_groups_write,
-  }).isAuthorized;
+  const administered = useAdministeredOrg();
+  // The engine takes a choice from a platform account alone.
+  const canWrite =
+    RbacProtected.useRbac({
+      action: RbacProtected.rbacActions.rule_groups_write,
+    }).isAuthorized && !administered;
 
   const ask = (row: Decision, action: Overrule) =>
     setTarget({
@@ -47,7 +55,7 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
                 <ItemLink feed={row.feed} item={row.item} title={row.title} />
               ),
             },
-            { title: 'Severity', dataIndex: 'level' },
+            { title: 'Severity', render: (_, row) => severity(row.level) },
             { title: 'Organisation', dataIndex: 'org' },
             { title: 'Source', dataIndex: 'source' },
             { title: 'Why', render: (_, row) => decisionReason(row) },

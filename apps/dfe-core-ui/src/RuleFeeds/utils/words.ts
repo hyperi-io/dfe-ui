@@ -1,9 +1,12 @@
 import { formatDecimal } from '@/core/helpers/format.helpers';
 import type { components } from '@repo/dfe-engine-types';
+import upperFirst from 'lodash/upperFirst';
 
 export type Decision = components['schemas']['RuleDecision'];
 
 export const count = (value: number) => formatDecimal(value, 0);
+
+export const severity = (level?: string | null) => upperFirst(level ?? '');
 
 /** The states a person can act on. */
 export const TO_DECIDE = [

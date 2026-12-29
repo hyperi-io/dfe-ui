@@ -5,6 +5,7 @@ import {
   reviewTitle,
 } from '@/core/components/AwaitingReview';
 import { Form } from '@/core/components/Form';
+import { FormNotification } from '@/core/components/FormNotification';
 import { OrganisationSelect } from '@/core/components/OrganisationSelect';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { apiClient } from '@/core/config/api';
@@ -12,6 +13,7 @@ import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
+import { TagsBox } from '@/RuleFeeds/components/TagsBox';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import {
   useFeedOptions,
@@ -25,9 +27,10 @@ import {
   type GroupValues,
 } from '@/RuleFeeds/utils/group';
 import { count } from '@/RuleFeeds/utils/words';
+import { isStale } from '@/RuleFeeds/utils/writeProblem';
 import { IconPlus, IconTrash } from '@repo/dfe-icons';
 import { useQuery } from '@tanstack/react-query';
-import { App, AutoComplete, Button, Input, Radio, Select } from 'antd';
+import { App, AutoComplete, Button, Input, Radio } from 'antd';
 
 const SUGGESTED_FROM = 1000;
 
@@ -84,8 +87,7 @@ const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
                   rules={[{ required: true, message: 'Give a value' }]}
                   className="flex-1"
                 >
-                  <Select
-                    mode="tags"
+                  <TagsBox
                     aria-label={`Values ${name + 1}`}
                     placeholder="Any of these values"
                     options={(
@@ -117,12 +119,15 @@ const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
 export const GroupForm = ({
   initial,
   etag,
+  changed,
   onClose,
   onReload,
 }: {
   initial: GroupValues;
   /** Null for a new group. */
   etag: string | null;
+  /** The stored group has moved on from the one in this form. */
+  changed?: boolean;
   onClose: () => void;
   onReload?: () => void;
 }) => {
@@ -140,6 +145,9 @@ export const GroupForm = ({
   const preview = usePreviewGroup();
   // A new name the engine refused is said on the name field alone.
   const nameRefused = !etag && isNameRefusal(save.error);
+  // A save of this form moves the group too, and a stale one says so itself.
+  const sayChanged =
+    changed && !save.isPending && !save.isSuccess && !isStale(save.error);
 
   const submit = (values: GroupValues) => {
     const name = etag ? initial.name : values.name;
@@ -239,10 +247,10 @@ export const GroupForm = ({
             : []
         }
       >
-        <Select mode="tags" placeholder="Type an id and press Enter" />
+        <TagsBox placeholder="Type an id and press Enter" />
       </Form.Item>
       <Form.Item name="exclude" label="Never these rule ids">
-        <Select mode="tags" placeholder="Type an id and press Enter" />
+        <TagsBox placeholder="Type an id and press Enter" />
       </Form.Item>
       <Form.Item
         name="orgs"
@@ -257,6 +265,17 @@ export const GroupForm = ({
         error={nameRefused ? null : save.error}
         onReload={onReload}
       />
+      {sayChanged && (
+        <div className="flex flex-col items-start gap-2">
+          <FormNotification
+            text="This group changed since you opened it."
+            type="warning"
+          />
+          <Button size="small" onClick={onReload}>
+            Load the new one
+          </Button>
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <Button onClick={() => void runPreview()} loading={preview.isPending}>
           Preview

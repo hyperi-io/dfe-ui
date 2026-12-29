@@ -8,8 +8,8 @@ import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import { ITEM_PAGE, useFeedItems, useSyncFeed } from '@/RuleFeeds/hooks/feeds';
-import { syncOutcome } from '@/RuleFeeds/utils/fetch';
-import { count, isWebLink } from '@/RuleFeeds/utils/words';
+import { signInAdvice, syncOutcome } from '@/RuleFeeds/utils/fetch';
+import { count, isWebLink, severity } from '@/RuleFeeds/utils/words';
 import type { components } from '@repo/dfe-engine-types';
 import { Button, Spin } from 'antd';
 import { useState } from 'react';
@@ -36,6 +36,7 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
   const blocked = !canWrite || feed.enabled === false;
   const held = last_fetch?.state === 'held' ? last_fetch : null;
   const outcome = sync.done && syncOutcome(sync.done);
+  const advice = outcome && signInAdvice(feed.from, outcome.detail);
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -61,9 +62,10 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
       )}
       <WriteProblem error={sync.error} />
       {outcome && (
-        <p role={outcome.failed ? 'alert' : 'status'} className="m-0">
-          {outcome.words}
-        </p>
+        <div role={outcome.failed ? 'alert' : 'status'}>
+          <p className="m-0">{outcome.words}</p>
+          {advice && <p className="m-0">{advice}</p>}
+        </div>
       )}
       <Modal
         title={`Confirm the fetch of ${name}`}
@@ -103,7 +105,13 @@ const Items = ({ name }: { name: string }) => {
   const found = useFeedItems(name, page);
 
   if (found.error) {
-    return <LoadError what={`the rules of ${name}`} error={found.error} />;
+    return (
+      <LoadError
+        what={`the rules of ${name}`}
+        error={found.error}
+        onRetry={() => void found.refetch()}
+      />
+    );
   }
   if (!found.data) return <Spin />;
   const { items, total_size, unreachable } = found.data;
@@ -133,7 +141,7 @@ const Items = ({ name }: { name: string }) => {
                 <ItemLink feed={name} item={row.id} title={row.title} />
               ),
             },
-            { title: 'Severity', dataIndex: 'level' },
+            { title: 'Severity', render: (_, row) => severity(row.level) },
             { title: 'Groups', render: (_, row) => row.groups.join(', ') },
             {
               title: 'Notes',

@@ -14,7 +14,12 @@ import { useItem } from '@/RuleFeeds/hooks/item';
 import type { ItemRef } from '@/RuleFeeds/hooks/url';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
 import { otherReasons, runRows, type RunRow } from '@/RuleFeeds/utils/runs';
-import { count, decisionReason, isWebLink } from '@/RuleFeeds/utils/words';
+import {
+  count,
+  decisionReason,
+  isWebLink,
+  severity,
+} from '@/RuleFeeds/utils/words';
 import { Button, Descriptions, Spin, Tag } from 'antd';
 import { useState } from 'react';
 
@@ -42,7 +47,13 @@ const Body = ({
     }).isAuthorized && !administered;
 
   if (detail.error) {
-    return <LoadError what={`the rule ${item}`} error={detail.error} />;
+    return (
+      <LoadError
+        what={`the rule ${item}`}
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+      />
+    );
   }
   if (!detail.data) return <Spin />;
   const rule = detail.data;
@@ -82,7 +93,11 @@ const Body = ({
         column={1}
         size="small"
         items={[
-          { key: 'level', label: 'Severity', children: rule.level },
+          {
+            key: 'level',
+            label: 'Severity',
+            children: severity(rule.level),
+          },
           { key: 'author', label: 'Author', children: rule.author },
           {
             key: 'link',
@@ -116,7 +131,11 @@ const Body = ({
         ]}
       />
       {decisions.error && (
-        <LoadError what="what waits on this rule" error={decisions.error} />
+        <LoadError
+          what="what waits on this rule"
+          error={decisions.error}
+          onRetry={() => void decisions.refetch()}
+        />
       )}
       {reasons.map((reason) => (
         <p
@@ -128,7 +147,13 @@ const Body = ({
           {reason.org && ` (organisation ${reason.org})`}
         </p>
       ))}
-      {choice.error && <LoadError what="the overrides" error={choice.error} />}
+      {choice.error && (
+        <LoadError
+          what="the overrides"
+          error={choice.error}
+          onRetry={() => void choice.refetch()}
+        />
+      )}
       <h3 className="m-0 text-sm font-medium">Where it runs</h3>
       {rows.length === 0 ? (
         <p className="m-0">

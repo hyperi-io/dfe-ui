@@ -10,27 +10,47 @@ import {
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { FEED_PAGE, useFeeds } from '@/RuleFeeds/hooks/feeds';
-import { fetchWords } from '@/RuleFeeds/utils/fetch';
+import {
+  ALREADY_RUNNING,
+  fetchWords,
+  runningElsewhere,
+  signInAdvice,
+} from '@/RuleFeeds/utils/fetch';
 import { Spin } from 'antd';
 import { useState } from 'react';
 
-const LastFetch = ({ record: { last_fetch } }: { record: FeedRecord }) =>
-  last_fetch ? (
+const LastFetch = ({
+  record: { feed, last_fetch },
+}: {
+  record: FeedRecord;
+}) => {
+  if (!last_fetch) return 'No fetch run by this engine yet';
+  const { state, at, detail } = last_fetch;
+  const elsewhere = runningElsewhere(detail);
+  const advice = signInAdvice(feed.from, detail);
+
+  return (
     <>
-      <p className="m-0">{fetchWords(last_fetch.state)}</p>
-      <p className="m-0">{formatDateToString(last_fetch.at)}</p>
-      {last_fetch.detail && <p className="m-0">{last_fetch.detail}</p>}
+      <p className="m-0">{elsewhere ? ALREADY_RUNNING : fetchWords(state)}</p>
+      <p className="m-0">{formatDateToString(at)}</p>
+      {detail && !elsewhere && <p className="m-0">{detail}</p>}
+      {advice && <p className="m-0">{advice}</p>}
     </>
-  ) : (
-    'No fetch run by this engine yet'
   );
+};
 
 export const Feeds = () => {
   const [page, setPage] = useState(1);
   const feeds = useFeeds(page);
 
   if (feeds.error) {
-    return <LoadError what="the feeds" error={feeds.error} />;
+    return (
+      <LoadError
+        what="the feeds"
+        error={feeds.error}
+        onRetry={() => void feeds.refetch()}
+      />
+    );
   }
   if (!feeds.data) return <Spin />;
   const { items, total_size, unreachable } = feeds.data;

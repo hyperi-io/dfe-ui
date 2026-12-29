@@ -38,7 +38,11 @@ const Base = () => {
         ? `To decide (${count(waiting.length)})`
         : 'To decide',
       children: decisions.error ? (
-        <LoadError what="what waits on you" error={decisions.error} />
+        <LoadError
+          what="what waits on you"
+          error={decisions.error}
+          onRetry={() => void decisions.refetch()}
+        />
       ) : decisions.isLoading ? (
         <Spin />
       ) : (

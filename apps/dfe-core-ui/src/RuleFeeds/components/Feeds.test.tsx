@@ -149,6 +149,7 @@ describe('Feeds', () => {
     expect(screen.getByText('syslog: it has no schema')).toBeInTheDocument();
     expect(await screen.findByText('Rule 10')).toBeInTheDocument();
     expect(screen.queryByText('Rule 11')).toBeNull();
+    expect(screen.getAllByText('High')).toHaveLength(10);
     await user.click(screen.getByTitle('2'));
     expect(await screen.findByText('Rule 11')).toBeInTheDocument();
   });
@@ -159,6 +160,24 @@ describe('Feeds', () => {
       { error: { title: 'Error', status: 500, detail: 'no such branch' } },
       'alert',
       'no such branch',
+    ],
+    [
+      {
+        error: {
+          title: 'Error',
+          status: 500,
+          detail: 'No valid credentials provided',
+        },
+      },
+      'alert',
+      "Sign-in was refused: check the feed's secret path and username.",
+    ],
+    [
+      {
+        response: { state: 'busy', detail: 'another engine is fetching it' },
+      },
+      'status',
+      'A fetch is already running',
     ],
   ])(
     'polls a fetch until it is done (%#)',
@@ -188,6 +207,51 @@ describe('Feeds', () => {
     },
     10_000,
   );
+
+  it.each([
+    [
+      'a refused git sign-in',
+      'git',
+      { state: 'failed', detail: 'No valid credentials provided' },
+      [
+        'No valid credentials provided',
+        "Sign-in was refused: check the feed's secret path and username.",
+      ],
+    ],
+    [
+      'a refused API key',
+      'valhalla',
+      { state: 'failed', detail: "Client error '401 Unauthorized'" },
+      [
+        "Client error '401 Unauthorized'",
+        "Sign-in was refused: check the feed's secret path.",
+      ],
+    ],
+    [
+      'a fetch running elsewhere',
+      'git',
+      { state: 'busy', detail: 'another engine is fetching it' },
+      ['A fetch is already running'],
+    ],
+  ])('words %s for a person', async (_, from, last, words) => {
+    server.use(
+      as(ADMIN),
+      listed([
+        {
+          ...FEED,
+          feed: { ...FEED.feed, from },
+          last_fetch: { ...last, at: '2026-12-01T10:30:00Z' },
+        },
+      ]),
+      catalogue,
+    );
+    renderFeeds();
+
+    for (const line of words) {
+      expect(await screen.findByText(line)).toBeInTheDocument();
+    }
+    expect(screen.queryByText(/another engine/i)).toBeNull();
+  });
 
   it('lets a held fetch through only with the hash that was shown', async () => {
     const sent: unknown[] = [];

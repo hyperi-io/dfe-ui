@@ -4,6 +4,7 @@ import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { useGroup } from '@/RuleFeeds/hooks/groups';
 import { toValues, type GroupValues } from '@/RuleFeeds/utils/group';
 import { Spin } from 'antd';
+import { useState } from 'react';
 
 export const ORG_BOUND =
   'Your account is bound to an organisation, so it can read groups and not change them.';
@@ -20,21 +21,33 @@ const BLANK: GroupValues = {
 
 const Edit = ({ name, onClose }: { name: string; onClose: () => void }) => {
   const current = useGroup(name);
+  // A later read must not replace what the person is typing.
+  const [opened, setOpened] = useState(current.data);
+  if (!opened && current.data) setOpened(current.data);
 
-  if (current.error) {
-    return <LoadError what={`the group ${name}`} error={current.error} />;
+  if (!opened) {
+    return current.error ? (
+      <LoadError
+        what={`the group ${name}`}
+        error={current.error}
+        onRetry={() => void current.refetch()}
+      />
+    ) : (
+      <Spin />
+    );
   }
-  if (!current.data) return <Spin />;
-  if (!current.data.etag) return <p>{ORG_BOUND}</p>;
+  if (!opened.etag) return <p>{ORG_BOUND}</p>;
 
   return (
     <GroupForm
-      // A newer read starts the form again from what is stored.
-      key={current.data.etag}
-      initial={toValues(name, current.data.data.group)}
-      etag={current.data.etag}
+      key={opened.etag}
+      initial={toValues(name, opened.data.group)}
+      etag={opened.etag}
+      changed={current.data?.etag !== opened.etag}
       onClose={onClose}
-      onReload={() => void current.refetch()}
+      onReload={() =>
+        void current.refetch().then(({ data }) => data && setOpened(data))
+      }
     />
   );
 };
@@ -55,6 +68,6 @@ export const GroupDrawer = ({
     {target === '' && (
       <GroupForm initial={BLANK} etag={null} onClose={onClose} />
     )}
-    {target && <Edit name={target} onClose={onClose} />}
+    {target && <Edit key={target} name={target} onClose={onClose} />}
   </Drawer>
 );

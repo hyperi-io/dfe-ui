@@ -4,10 +4,11 @@ import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
-import { render, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -87,6 +88,58 @@ const renderGroups = () => {
   return userEvent.setup();
 };
 
+/** Keys go by `keyCode`, which user-event leaves unset. */
+const press = (box: HTMLElement, key: 'Enter' | 'Tab') => {
+  const keyCode = key === 'Enter' ? 13 : 9;
+  fireEvent.keyDown(box, { key, keyCode });
+  fireEvent.keyUp(box, { key, keyCode });
+};
+
+const addAll = async (
+  user: ReturnType<typeof userEvent.setup>,
+  box: HTMLElement,
+  values: string[],
+) => {
+  await user.click(box);
+  for (const value of values) {
+    await user.keyboard(value);
+    press(box, 'Enter');
+  }
+  press(box, 'Tab');
+  await user.tab();
+};
+
+/** A browser pastes each line break into an input as a space; jsdom drops it. */
+const paste = (box: HTMLElement, value: string) => {
+  fireEvent.paste(box, { clipboardData: { getData: () => value } });
+  fireEvent.change(box, { target: { value: value.replace(/\n/g, ' ') } });
+};
+
+const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'Edit windows' }));
+  return screen.findByRole('combobox', { name: 'Feed' });
+};
+
+/** A group that moves on, read again as the console does on reconnect. */
+const movingGroup = () => {
+  const held = { etag: '"one"', feed: GROUP.feed };
+  const read = http.get(GROUP_URL, () =>
+    HttpResponse.json(
+      { ...ROW, group: { ...GROUP, feed: held.feed } },
+      { headers: { ETag: held.etag } },
+    ),
+  );
+  const move = () => {
+    held.etag = '"two"';
+    held.feed = 'theirs';
+  };
+  const reread = () => {
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+  };
+  return { read, move, reread };
+};
+
 describe('Groups', () => {
   it('shows what each group picks and how its rules stand', async () => {
     server.use(as(ANALYST), listed([ROW]));
@@ -160,6 +213,142 @@ describe('Groups', () => {
       ),
     ).toBeInTheDocument();
     expect(sent).toEqual([['*', { ...GROUP, match: {} }]]);
+  });
+
+  it('keeps every value typed or pasted into a tags box', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      as([...ANALYST, 'feeds:read']),
+      listed([]),
+      ...lookups,
+      http.get('/api/v1/feeds', ({ request }) =>
+        HttpResponse.json(
+          pageOf([{ name: 'sigmahq', feed: { type: 'sigma' } }], request),
+        ),
+      ),
+      http.get('/api/v1/feeds/sigmahq/items', ({ request }) =>
+        HttpResponse.json(pageOf([], request)),
+      ),
+      http.put('/api/v1/rule-groups/linux', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ ...ROW, name: 'linux' });
+      }),
+    );
+    const user = renderGroups();
+
+    await user.click(await screen.findByRole('button', { name: /New group/ }));
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Name' }),
+      'linux',
+    );
+    await user.type(screen.getByRole('combobox', { name: 'Feed' }), 'sigmahq');
+    await user.click(screen.getByRole('button', { name: /Add a label/ }));
+    await user.type(
+      screen.getByRole('combobox', { name: 'Label 1' }),
+      'product',
+    );
+    const values = screen.getByRole('combobox', { name: 'Values 1' });
+    await user.click(values);
+    expect(await screen.findByTitle('windows')).toBeInTheDocument();
+    // One Tab only: a second would undo a toggled suggestion.
+    await addAll(user, values, ['linux', 'macos']);
+    const include = screen.getByRole('combobox', {
+      name: 'Also these rule ids',
+    });
+    await addAll(user, include, ['r1']);
+    // Typed and left by Tab, with no Enter.
+    await user.click(include);
+    await user.keyboard('r2');
+    press(include, 'Tab');
+    await user.tab();
+    await user.click(include);
+    press(include, 'Enter');
+    const exclude = screen.getByRole('combobox', {
+      name: 'Never these rule ids',
+    });
+    await user.click(exclude);
+    paste(exclude, 'x1, x2\nx3');
+    await user.click(screen.getByRole('combobox', { name: 'Organisations' }));
+    await user.click(await screen.findByTitle('Acme'));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          ...GROUP,
+          match: { product: ['linux', 'macos'] },
+          include: ['r1', 'r2'],
+          exclude: ['x1', 'x2', 'x3'],
+        },
+      ]),
+    );
+  });
+
+  it('keeps what is typed when the group changes, until asked', async () => {
+    const sent: unknown[] = [];
+    const group = movingGroup();
+    server.use(
+      as(ANALYST),
+      listed([ROW]),
+      group.read,
+      ...lookups,
+      http.put(GROUP_URL, ({ request }) => {
+        sent.push(request.headers.get('If-Match'));
+        return refusal(412, 'etag_mismatch');
+      }),
+    );
+    const user = renderGroups();
+    const feed = await openEdit(user);
+    await user.clear(feed);
+    await user.type(feed, 'mine');
+
+    group.move();
+    group.reread();
+
+    expect(
+      await screen.findByText('This group changed since you opened it.'),
+    ).toBeInTheDocument();
+    expect(feed).toHaveValue('mine');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('Somebody else changed this first.'),
+    ).toBeInTheDocument();
+    expect(sent).toEqual(['"one"']);
+    await user.click(screen.getByRole('button', { name: 'Load the new one' }));
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Feed' })).toHaveValue(
+        'theirs',
+      ),
+    );
+    expect(
+      screen.queryByText('This group changed since you opened it.'),
+    ).toBeNull();
+  });
+
+  it('says a save went through when the group reads back changed', async () => {
+    const group = movingGroup();
+    let saved = false;
+    server.use(
+      as(ANALYST),
+      // The list answers last, so the group reads back before the save settles.
+      http.get('/api/v1/rule-groups', async ({ request }) => {
+        if (saved) await delay(200);
+        return HttpResponse.json(pageOf([ROW], request));
+      }),
+      group.read,
+      ...lookups,
+      http.put(GROUP_URL, () => {
+        group.move();
+        saved = true;
+        return HttpResponse.json(ROW);
+      }),
+    );
+    const user = renderGroups();
+    await openEdit(user);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved windows')).toBeInTheDocument();
   });
 
   it.each([
@@ -248,8 +437,26 @@ describe('Groups', () => {
 
     expect(await screen.findByText('1 rule matches.')).toBeInTheDocument();
     expect(screen.getByText('Not in the feed: gone')).toBeInTheDocument();
+    expect(screen.getByText('High')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Encoded PowerShell' }),
+    ).toBeInTheDocument();
+  });
+
+  it('names the group it could not read before deleting it', async () => {
+    server.use(
+      as(ANALYST),
+      listed([ROW]),
+      http.get(GROUP_URL, () => refusal(503, 'not_configured')),
+    );
+    const user = renderGroups();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete windows' }),
+    );
+
+    expect(
+      await screen.findByText('Could not read the group windows'),
     ).toBeInTheDocument();
   });
 

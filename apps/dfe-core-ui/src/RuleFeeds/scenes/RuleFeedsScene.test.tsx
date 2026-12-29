@@ -36,9 +36,9 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const as = (permissions: string[]) =>
+const as = (permissions: string[], roles = ['data_analyst']) =>
   API_CONFIG_MOCKS.auth.me.get.success({
-    mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
+    mockedResponse: { ...ADMIN_MOCKED_RESPONSE, roles, permissions },
   });
 const ANALYST = ['rule_groups:read', 'rule_groups:write'];
 
@@ -115,6 +115,7 @@ describe('To decide', () => {
 
     expect(await screen.findByText(reason)).toBeInTheDocument();
     expect(screen.getByText('To decide (1)')).toBeInTheDocument();
+    expect(screen.getByText('High')).toBeInTheDocument();
   });
 
   it('counts only what a person can act on', async () => {
@@ -129,8 +130,11 @@ describe('To decide', () => {
     expect(screen.getByText('To decide (0)')).toBeInTheDocument();
   });
 
-  it('disables the actions for a reader', async () => {
-    server.use(as(['rule_groups:read']), decisions([NOISY]));
+  it.each([
+    ['a reader', ['rule_groups:read'], ['data_analyst_viewer']],
+    ['an org admin', [...ANALYST, 'account:write'], ['org_admin']],
+  ])('disables the actions for %s', async (_, permissions, roles) => {
+    server.use(as(permissions, roles), decisions([NOISY]));
     renderScene();
 
     expect(
@@ -244,6 +248,29 @@ describe('To decide', () => {
     expect(
       screen.queryByRole('button', { name: 'Load the new one' }) !== null,
     ).toBe(reload);
+  });
+
+  it('says which read failed before a choice is written', async () => {
+    server.use(
+      as(ANALYST),
+      decisions([NOISY]),
+      http.get(CHOICE, () =>
+        HttpResponse.json(problem(503, 'not_configured', 'No feeds pass'), {
+          status: 503,
+        }),
+      ),
+    );
+    const user = renderScene();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Stop Encoded PowerShell for acme',
+      }),
+    );
+
+    expect(
+      await screen.findByText('Could not read the overrides'),
+    ).toBeInTheDocument();
   });
 
   it('says a write is waiting for review', async () => {
