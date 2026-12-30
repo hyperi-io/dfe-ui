@@ -48,7 +48,7 @@ const Base = () => {
       children: decisions.data ? (
         <div className="flex flex-col gap-2">
           {failed}
-          <ToDecide decisions={waiting} />
+          <ToDecide decisions={waiting} read={decisions} />
         </div>
       ) : (
         failed || <Reading failure={decisions.failureReason} />

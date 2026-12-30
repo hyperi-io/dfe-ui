@@ -43,7 +43,7 @@ const explain = (action: Overrule, limit: number | null) => {
         action.state === 'version_waiting'
           ? ' The version running now stops too.'
           : ''
-      }`;
+      } To undo it, open the rule from its group, then Remove override.`;
     case 'clear':
       return `The engine decides again for ${action.org} on ${action.source}.`;
     case 'off':
@@ -77,8 +77,12 @@ const Body = ({
       onClose();
       return;
     }
+    const scope =
+      action.kind === 'off' || action.kind === 'on'
+        ? {}
+        : { source: action.source, org: action.org };
     save.mutate(
-      { next, etag: current.data.etag },
+      { next, etag: current.data.etag, scope },
       {
         onSuccess: (response) => {
           if (response && awaitsReview(response)) {

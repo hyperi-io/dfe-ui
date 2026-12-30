@@ -68,14 +68,20 @@ export const runningElsewhere = (detail?: string | null) =>
 
 export const ALREADY_RUNNING = 'A fetch is already running';
 
+// The engine holds a confirmed fetch only where its hash no longer matches.
+const LIST_CHANGED = 'The list changed since you looked. Review it again.';
+
 /** How a finished fetch went, from its operation. */
-export const syncOutcome = ({
-  error,
-  response,
-}: {
-  error?: { detail?: string | null; title: string } | null;
-  response?: unknown;
-}): { failed: boolean; words: string; detail?: string } => {
+export const syncOutcome = (
+  {
+    error,
+    response,
+  }: {
+    error?: { detail?: string | null; title: string } | null;
+    response?: unknown;
+  },
+  confirmed = false,
+): { failed: boolean; words: string; detail?: string } => {
   if (error) {
     const words = error.detail || error.title;
     return { failed: true, words, detail: words };
@@ -89,5 +95,8 @@ export const syncOutcome = ({
     return { failed: false, words: ALREADY_RUNNING };
   }
   const state = 'state' in result ? String(result.state) : '';
+  if (confirmed && state === 'held') {
+    return { failed: false, words: LIST_CHANGED };
+  }
   return { failed: false, words: state ? fetchWords(state) : 'Done', detail };
 };

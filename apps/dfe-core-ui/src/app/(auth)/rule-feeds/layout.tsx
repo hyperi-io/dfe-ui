@@ -1,4 +1,4 @@
-import { Toolbar } from '@/core/components/Toolbar';
+import { RuleFeedsToolbar } from '@/RuleFeeds/components/RuleFeedsToolbar';
 
 export default async function Layout({
   children,
@@ -7,9 +7,7 @@ export default async function Layout({
 }) {
   return (
     <>
-      <Toolbar>
-        <span className="font-semibold text-tertiary">Rule feeds</span>
-      </Toolbar>
+      <RuleFeedsToolbar />
       {children}
     </>
   );

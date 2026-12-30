@@ -3,6 +3,7 @@ import { ApiError } from '@/core/config/api/client';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { invalidateRuleFeeds } from '@/RuleFeeds/hooks/invalidate';
+import { markSaved, type Saved } from '@/RuleFeeds/hooks/saved';
 import type { ChoiceWrite } from '@/RuleFeeds/utils/choice';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -40,6 +41,8 @@ export const useSaveChoice = (feed: string, item: string) => {
     }: {
       next: ChoiceWrite | null;
       etag: string | null;
+      /** The source and org the write is for, empty for the whole item. */
+      scope: Pick<Saved, 'source' | 'org'>;
     }) => {
       const pathParams = { name: feed, item };
       return next
@@ -55,6 +58,10 @@ export const useSaveChoice = (feed: string, item: string) => {
             headerParams: { 'If-Match': etag },
           });
     },
-    onSuccess: () => invalidateRuleFeeds(queryClient),
+    // Not awaited: the lists can take most of a minute.
+    onSuccess: (_, { scope }) => {
+      markSaved(queryClient, { feed, item, ...scope });
+      void invalidateRuleFeeds(queryClient);
+    },
   });
 };

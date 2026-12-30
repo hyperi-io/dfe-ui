@@ -26,6 +26,7 @@ import {
   vi,
 } from 'vitest';
 import { Groups } from './Groups';
+import { RuleFeedsToolbar } from './RuleFeedsToolbar';
 
 const replace = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
@@ -91,6 +92,7 @@ const renderGroups = () => {
     <Wrapper>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
+          <RuleFeedsToolbar />
           <Groups />
         </App>
       </ConfigProvider>
@@ -161,6 +163,9 @@ describe('Groups', () => {
     for (const value of ['1,200', '1,100', '60', '40']) {
       expect(screen.getByText(value)).toBeInTheDocument();
     }
+    expect(
+      screen.getByRole('columnheader', { name: 'Held for all' }),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -617,7 +622,7 @@ describe('Groups', () => {
     server.use(
       as(ANALYST),
       http.get('/api/v1/rule-groups', async ({ request }) => {
-        if (gone) await delay(500);
+        if (gone) await delay('infinite');
         return HttpResponse.json(pageOf([ROW], request));
       }),
       http.get(GROUP_URL, () =>
@@ -642,6 +647,42 @@ describe('Groups', () => {
 
     expect(screen.queryByText('Could not read the group windows')).toBeNull();
     expect(await screen.findByText('Deleted windows')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText('Deleted, waiting for the new list'),
+    ).toBeInTheDocument();
+    for (const name of ['Edit windows', 'Delete windows']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+  });
+
+  it('marks a saved group until the list is back', async () => {
+    let saved = false;
+    server.use(
+      as(ANALYST),
+      http.get('/api/v1/rule-groups', async ({ request }) => {
+        if (saved) await delay('infinite');
+        return HttpResponse.json(pageOf([ROW], request));
+      }),
+      stored,
+      ...lookups,
+      http.put(GROUP_URL, () => {
+        saved = true;
+        return HttpResponse.json(ROW);
+      }),
+    );
+    const user = renderGroups();
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit windows' }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Saved, waiting for the new list'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Edit windows' })).toBeDisabled();
   });
 
   it.each([

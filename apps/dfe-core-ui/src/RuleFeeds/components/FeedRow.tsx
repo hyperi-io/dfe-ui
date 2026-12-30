@@ -55,7 +55,7 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
       .isAuthorized && !administered;
   const blocked = !canWrite || feed.enabled === false;
   const held = last_fetch?.state === 'held' ? last_fetch : null;
-  const came = sync.done && syncOutcome(sync.done);
+  const came = sync.done && syncOutcome(sync.done, sync.confirmed);
   // A fetch that was busy elsewhere is old news once the feed reads otherwise.
   const outcome =
     came?.words === ALREADY_RUNNING && !runningElsewhere(last_fetch?.detail)

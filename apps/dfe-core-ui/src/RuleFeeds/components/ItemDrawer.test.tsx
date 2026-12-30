@@ -95,6 +95,9 @@ describe('ItemDrawer', () => {
   it('shows the rule, its source page and its text', async () => {
     server.use(as(ANALYST), ...read());
     renderDrawer();
+    // The title while the rule loads.
+    expect(screen.getByText('Rule', { selector: 'div' })).toBeInTheDocument();
+    expect(screen.queryByText('r1')).toBeNull();
 
     expect(await screen.findByText('A. Author')).toBeInTheDocument();
     expect(
@@ -237,6 +240,37 @@ describe('ItemDrawer', () => {
 
     await waitFor(() => expect(sent).toEqual([{ edit: null, ...body }]));
   });
+
+  it.each([
+    ['Turn off rule', 'Turn off', ['Turn off rule', 'Stop for acme on wef']],
+    ['Stop for acme on wef', 'Stop', ['Stop for acme on wef']],
+  ])(
+    'marks what %s changed while the rule is read again',
+    async (open, confirm, off) => {
+      server.use(
+        as(ANALYST),
+        ...read(),
+        http.put(CHOICE, () =>
+          HttpResponse.json({ feed: 'sigmahq', item: 'r1', choice: {} }),
+        ),
+      );
+      const user = renderDrawer();
+      await user.click(await screen.findByRole('button', { name: open }));
+      const button = await screen.findByRole('button', { name: confirm });
+      await waitFor(() => expect(button).toBeEnabled());
+      server.use(http.get(URL, () => delay('infinite')));
+      await user.click(button);
+
+      expect(
+        await screen.findByText('Saved, waiting for the new list'),
+      ).toBeInTheDocument();
+      for (const name of ['Turn off rule', 'Stop for acme on wef']) {
+        expect(
+          screen.getByRole('button', { name }).hasAttribute('disabled'),
+        ).toBe(off.includes(name));
+      }
+    },
+  );
 
   it('removes the last override with its ETag', async () => {
     const sent: unknown[] = [];

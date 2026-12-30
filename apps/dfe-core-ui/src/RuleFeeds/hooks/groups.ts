@@ -1,12 +1,24 @@
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { apiClient } from '@/core/config/api';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { useDecisions } from '@/RuleFeeds/hooks/decisions';
 import { invalidateRuleFeeds } from '@/RuleFeeds/hooks/invalidate';
+import { markSaved } from '@/RuleFeeds/hooks/saved';
 import type { RuleGroup, RuleGroupWrite } from '@/RuleFeeds/utils/group';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const GROUP_PAGE = 20;
+
+/** The engine takes group writes and previews from a platform account alone. */
+export const useCanWriteGroups = () => {
+  const administered = useAdministeredOrg();
+  const { isAuthorized } = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.rule_groups_write,
+  });
+  return isAuthorized && !administered;
+};
 
 export const useGroups = (page: number) =>
   useQuery({
@@ -51,7 +63,10 @@ export const useSaveGroup = () => {
         headerParams: etag ? { 'If-Match': etag } : { 'If-None-Match': '*' },
         body: group,
       }),
-    onSuccess: () => invalidateRuleFeeds(queryClient),
+    onSuccess: (_, { name }) => {
+      markSaved(queryClient, { group: name });
+      void invalidateRuleFeeds(queryClient);
+    },
   });
 };
 
@@ -64,7 +79,10 @@ export const useDeleteGroup = (name: string) => {
         pathParams: { name },
         headerParams: { 'If-Match': etag },
       }),
-    onSuccess: () => invalidateRuleFeeds(queryClient),
+    onSuccess: () => {
+      markSaved(queryClient, { group: name, deleted: true });
+      void invalidateRuleFeeds(queryClient);
+    },
   });
 };
 

@@ -69,12 +69,16 @@ export const Feeds = () => {
     <div className="flex flex-col gap-2">
       {failed}
       <Unreachable files={unreachable} />
+      <p className="m-0">
+        Feeds are added, changed and removed through the API or the dfe command
+        line.
+      </p>
       {items.length === 0 && page === 1 ? (
         !unreachable?.length && (
           <NotificationCard
             type="info"
             title="No feed yet"
-            description="Add a feed with the API or the dfe command line, then fetch it here."
+            description="Once one is added, fetch it here."
           />
         )
       ) : (

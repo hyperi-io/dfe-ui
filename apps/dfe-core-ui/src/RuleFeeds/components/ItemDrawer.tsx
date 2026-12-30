@@ -8,9 +8,11 @@ import {
   OverruleModal,
   type OverruleTarget,
 } from '@/RuleFeeds/components/OverruleModal';
+import { SavedNote } from '@/RuleFeeds/components/SavedNote';
 import { useChoice } from '@/RuleFeeds/hooks/choice';
 import { useDecisions } from '@/RuleFeeds/hooks/decisions';
 import { useItem } from '@/RuleFeeds/hooks/item';
+import { covers, useSavedSince } from '@/RuleFeeds/hooks/saved';
 import type { ItemRef } from '@/RuleFeeds/hooks/url';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
 import { otherReasons, runRows, type RunRow } from '@/RuleFeeds/utils/runs';
@@ -54,6 +56,8 @@ const Body = ({
     RbacProtected.useRbac({
       action: RbacProtected.rbacActions.rule_groups_write,
     }).isAuthorized && !administered;
+  const saved = useSavedSince(detail, choice, decisions);
+  const allWaiting = covers(saved, { feed, item });
 
   const failed = detail.error && (
     <LoadError
@@ -81,10 +85,11 @@ const Body = ({
   return (
     <div className="flex flex-col gap-3">
       {failed}
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-2">
+        {allWaiting && <SavedNote />}
         <Button
           danger={!rule.off}
-          disabled={!canWrite}
+          disabled={!canWrite || allWaiting}
           onClick={() => act({ kind: rule.off ? 'on' : 'off' })}
         >
           {rule.off ? 'Turn on rule' : 'Turn off rule'}
@@ -210,13 +215,16 @@ const Body = ({
               render: (_, row) => {
                 const { source, org, allow, state, override } = row;
                 const where = `${org} on ${source}`;
+                const waiting = covers(saved, { feed, item, source, org });
+                const off = !canWrite || waiting;
                 return (
                   <div className="flex flex-wrap gap-2">
+                    {waiting && !allWaiting && <SavedNote />}
                     {allow && (
                       <Button
                         size="small"
                         type="primary"
-                        disabled={!canWrite}
+                        disabled={off}
                         aria-label={`Allow for ${where}`}
                         onClick={() =>
                           act({ kind: 'allow', source, org, ...allow })
@@ -228,7 +236,7 @@ const Body = ({
                     {!override?.stop && state !== 'stopped' && (
                       <Button
                         size="small"
-                        disabled={!canWrite}
+                        disabled={off}
                         aria-label={`Stop for ${where}`}
                         onClick={() =>
                           act({ kind: 'stop', source, org, state })
@@ -240,7 +248,7 @@ const Body = ({
                     {override && (
                       <Button
                         size="small"
-                        disabled={!canWrite}
+                        disabled={off}
                         aria-label={`Remove the override for ${where}`}
                         onClick={() => act({ kind: 'clear', source, org })}
                       >
@@ -274,7 +282,7 @@ export const ItemDrawer = ({
   return (
     <>
       <Drawer
-        title={open ? detail.data?.title || open.item : ''}
+        title={detail.data ? detail.data.title || open?.item : 'Rule'}
         open={open !== null}
         onClose={onClose}
         size="max(50%, 35rem)"

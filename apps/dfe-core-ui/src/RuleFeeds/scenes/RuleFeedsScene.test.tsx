@@ -309,6 +309,94 @@ describe('To decide', () => {
     expect(screen.getByText('To decide (1)')).toBeInTheDocument();
   });
 
+  it.each([
+    ['arrives', () => HttpResponse.json({ items: [NOISY], total_size: 1 })],
+    [
+      'fails',
+      () =>
+        HttpResponse.json(problem(500, 'internal', 'The engine fell over'), {
+          status: 500,
+        }),
+    ],
+  ])(
+    'closes the dialog and marks the row until the new list %s',
+    async (_, answer) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        as(ANALYST),
+        decisions([NOISY]),
+        noChoice,
+        http.put(CHOICE, () =>
+          HttpResponse.json({ feed: 'sigmahq', item: 'r1', choice: {} }),
+        ),
+      );
+      const user = renderScene();
+      const stop = await screen.findByRole('button', {
+        name: 'Stop Encoded PowerShell for acme',
+      });
+      await user.hover(stop);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Stop for acme on wef',
+      );
+      await user.click(stop);
+      expect(
+        await screen.findByText(
+          /To undo it, open the rule from its group, then Remove override/,
+        ),
+      ).toBeInTheDocument();
+      server.use(
+        http.get('/api/v1/rule-decisions', async () => {
+          await held;
+          return answer();
+        }),
+      );
+      const confirm = screen.getByRole('button', { name: 'Stop' });
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await user.click(confirm);
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(
+        screen.getByText('Saved, waiting for the new list'),
+      ).toBeInTheDocument();
+      for (const name of [
+        'Allow Encoded PowerShell for acme',
+        'Stop Encoded PowerShell for acme',
+        'Turn off Encoded PowerShell',
+      ]) {
+        expect(screen.getByRole('button', { name })).toBeDisabled();
+      }
+
+      release();
+
+      await waitFor(() =>
+        expect(
+          screen.queryByText('Saved, waiting for the new list'),
+        ).toBeNull(),
+      );
+      expect(
+        screen.getByRole('button', { name: 'Turn off Encoded PowerShell' }),
+      ).toBeEnabled();
+    },
+  );
+
+  it('says who Turn off rule reaches', async () => {
+    server.use(as(ANALYST), decisions([NOISY]));
+    const user = renderScene();
+
+    await user.hover(
+      await screen.findByRole('button', {
+        name: 'Turn off Encoded PowerShell',
+      }),
+    );
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Turn off for every organisation',
+    );
+  });
+
   it('says a write is waiting for review', async () => {
     server.use(
       as(ANALYST),

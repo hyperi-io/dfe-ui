@@ -1,5 +1,4 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
@@ -9,15 +8,22 @@ import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
 import { Reading } from '@/RuleFeeds/components/Reading';
+import { SavedNote } from '@/RuleFeeds/components/SavedNote';
 import { TextLink } from '@/RuleFeeds/components/TextLink';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
-import { GROUP_PAGE, useGroupItems, useGroups } from '@/RuleFeeds/hooks/groups';
+import {
+  GROUP_PAGE,
+  useCanWriteGroups,
+  useGroupItems,
+  useGroups,
+} from '@/RuleFeeds/hooks/groups';
+import { useSavedSince } from '@/RuleFeeds/hooks/saved';
 import { useRuleFeedsUrl } from '@/RuleFeeds/hooks/url';
 import { picks, type RuleGroup } from '@/RuleFeeds/utils/group';
 import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { count } from '@/RuleFeeds/utils/words';
 import type { components } from '@repo/dfe-engine-types';
-import { IconPencil, IconPlus, IconTrash } from '@repo/dfe-icons';
+import { IconPencil, IconTrash } from '@repo/dfe-icons';
 import { Button, Spin } from 'antd';
 import { useState } from 'react';
 
@@ -26,7 +32,7 @@ type Row = components['schemas']['RuleGroupResponse'];
 const COUNTS = [
   ['items', 'Rules', 'Rules this group asks for'],
   ['running', 'Running', 'Run for at least one of its organisations'],
-  ['held', 'Held', 'Tried, but none of its organisations runs them'],
+  ['held', 'Held for all', 'Tried, but none of its organisations runs them'],
   ['idle', 'Idle', 'Turned off, not tried yet or taken by no source'],
 ] as const;
 
@@ -56,11 +62,10 @@ export const Groups = () => {
   const groups = useGroups(page);
   const { setTab } = useRuleFeedsUrl();
   const administered = useAdministeredOrg();
-  // The engine takes group writes and previews from a platform account alone.
-  const canWrite =
-    RbacProtected.useRbac({
-      action: RbacProtected.rbacActions.rule_groups_write,
-    }).isAuthorized && !administered;
+  const canWrite = useCanWriteGroups();
+  const saved = useSavedSince(groups);
+  const savedMark = (name: string) =>
+    saved.findLast(({ group }) => group === name);
 
   const failed = groups.error && (
     <LoadError
@@ -80,15 +85,6 @@ export const Groups = () => {
     <div className="flex flex-col gap-2">
       {failed}
       <Unreachable files={unreachable} />
-      <Button
-        type="primary"
-        className="self-end"
-        icon={<IconPlus />}
-        disabled={!canWrite}
-        onClick={() => setEditing('')}
-      >
-        New group
-      </Button>
       {items.length === 0 && page === 1 ? (
         !unreachable?.length && (
           <NotificationCard
@@ -129,6 +125,9 @@ export const Groups = () => {
               render: (_, row) => (
                 <>
                   {row.name}
+                  {savedMark(row.name) && (
+                    <SavedNote deleted={savedMark(row.name)?.deleted} />
+                  )}
                   {!!row.counts?.to_decide && (
                     <div>
                       <TextLink onClick={() => setTab('decide')}>
@@ -182,7 +181,7 @@ export const Groups = () => {
                     shape="circle"
                     aria-label={`Edit ${row.name}`}
                     icon={<IconPencil />}
-                    disabled={!canWrite}
+                    disabled={!canWrite || Boolean(savedMark(row.name))}
                     onClick={() => setEditing(row.name)}
                   />
                   <Button
@@ -191,7 +190,7 @@ export const Groups = () => {
                     danger
                     aria-label={`Delete ${row.name}`}
                     icon={<IconTrash />}
-                    disabled={!canWrite}
+                    disabled={!canWrite || Boolean(savedMark(row.name))}
                     onClick={() => setDeleting(row.name)}
                   />
                 </div>

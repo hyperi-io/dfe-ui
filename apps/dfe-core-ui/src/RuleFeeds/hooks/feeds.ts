@@ -78,5 +78,6 @@ export const useSyncFeed = (name: string) => {
       start.isPending || (Boolean(id) && !done && operation.error === null),
     error: start.error ?? operation.error,
     done,
+    confirmed: Boolean(start.variables),
   };
 };

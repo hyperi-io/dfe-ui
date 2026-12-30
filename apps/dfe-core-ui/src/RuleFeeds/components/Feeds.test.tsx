@@ -109,6 +109,9 @@ const renderFeeds = () => {
 const fetchNow = () =>
   screen.findByRole('button', { name: 'Fetch sigmahq now' });
 
+const HOW_TO_CHANGE =
+  'Feeds are added, changed and removed through the API or the dfe command line.';
+
 describe('Feeds', () => {
   it('shows each feed, its last fetch and how many rules it holds', async () => {
     server.use(as(ADMIN), listed([FEED]), catalogue);
@@ -118,6 +121,7 @@ describe('Feeds', () => {
     expect(screen.getByText('Fetched')).toBeInTheDocument();
     expect(screen.getByText('01 Dec 2026, 10:30')).toBeInTheDocument();
     expect(await screen.findByText('12')).toBeInTheDocument();
+    expect(screen.getByText(HOW_TO_CHANGE)).toBeInTheDocument();
   });
 
   it.each([
@@ -131,6 +135,7 @@ describe('Feeds', () => {
     expect(screen.queryByText('No feed yet') !== null).toBe(
       unreachable.length === 0,
     );
+    expect(screen.getByText(HOW_TO_CHANGE)).toBeInTheDocument();
   });
 
   it('opens a feed with its problems and its rules a page at a time', async () => {
@@ -420,43 +425,60 @@ describe('Feeds', () => {
     media.mockRestore();
   });
 
-  it('lets a held fetch through only with the hash that was shown', async () => {
-    const sent: unknown[] = [];
-    server.use(
-      as(ADMIN),
-      listed([
-        {
-          ...FEED,
-          last_fetch: {
-            state: 'held',
-            at: '2026-12-01T10:30:00Z',
-            stops: ['wef_one', 'wef_two'],
-            stops_titles: { wef_one: 'Encoded command' },
-            stops_hash: 'abc',
+  it.each([
+    ['fetched', 'Fetched', false],
+    ['held', 'The list changed since you looked. Review it again.', true],
+  ])(
+    'sends the hash that was shown and says when the fetch comes back %s',
+    async (state, words, again) => {
+      const sent: unknown[] = [];
+      server.use(
+        as(ADMIN),
+        listed([
+          {
+            ...FEED,
+            last_fetch: {
+              state: 'held',
+              at: '2026-12-01T10:30:00Z',
+              stops: ['wef_one', 'wef_two'],
+              stops_titles: { wef_one: 'Encoded command' },
+              stops_hash: 'abc',
+            },
           },
-        },
-      ]),
-      catalogue,
-      accepted(sent),
-      finished({ response: { state: 'fetched' } }),
-    );
-    const user = renderFeeds();
+        ]),
+        catalogue,
+        accepted(sent),
+        finished({ response: { state } }),
+      );
+      const user = renderFeeds();
 
-    await user.click(
-      await screen.findByRole('button', {
-        name: 'Review the held fetch of sigmahq',
-      }),
-    );
-    expect(await screen.findByText('wef_two')).toBeInTheDocument();
-    expect(screen.getByText('Encoded command')).toBeInTheDocument();
-    expect(screen.queryByText('wef_one')).toBeNull();
-    expect(sent).toEqual([]);
-    await user.click(
-      screen.getByRole('button', { name: 'Fetch and stop them' }),
-    );
+      await user.click(
+        await screen.findByRole('button', {
+          name: 'Review the held fetch of sigmahq',
+        }),
+      );
+      expect(await screen.findByText('wef_two')).toBeInTheDocument();
+      expect(
+        screen.getByText('This fetch would stop 2 running rules:'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Encoded command')).toBeInTheDocument();
+      expect(screen.queryByText('wef_one')).toBeNull();
+      expect(sent).toEqual([]);
+      await user.click(
+        screen.getByRole('button', { name: 'Fetch and stop them' }),
+      );
 
-    await waitFor(() => expect(sent).toEqual(['{"confirm":"abc"}']));
-  });
+      await waitFor(() => expect(sent).toEqual(['{"confirm":"abc"}']));
+      expect(await screen.findByRole('status')).toHaveTextContent(words);
+      if (again) {
+        expect(
+          screen.getByRole('button', {
+            name: 'Review the held fetch of sigmahq',
+          }),
+        ).toBeEnabled();
+      }
+    },
+  );
 
   it.each([
     [409, 'feed_off', "Feed 'sigmahq' is switched off"],

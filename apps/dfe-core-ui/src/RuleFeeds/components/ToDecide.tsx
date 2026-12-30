@@ -1,6 +1,7 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
+import { Tooltip } from '@/core/components/Tooltip';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { ItemLink } from '@/RuleFeeds/components/ItemLink';
 import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
@@ -8,6 +9,8 @@ import {
   OverruleModal,
   type OverruleTarget,
 } from '@/RuleFeeds/components/OverruleModal';
+import { SavedNote } from '@/RuleFeeds/components/SavedNote';
+import { covers, useSavedSince } from '@/RuleFeeds/hooks/saved';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
 import {
   decisionReason,
@@ -18,7 +21,15 @@ import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { Button } from 'antd';
 import { useState } from 'react';
 
-export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
+export const ToDecide = ({
+  decisions,
+  read,
+}: {
+  decisions: Decision[];
+  /** When the list last arrived or failed. */
+  read: { dataUpdatedAt: number; errorUpdatedAt: number };
+}) => {
+  const saved = useSavedSince(read);
   const [target, setTarget] = useState<OverruleTarget | null>(null);
   const administered = useAdministeredOrg();
   // The engine takes a choice from a platform account alone.
@@ -83,14 +94,17 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
               render: (_, row) => {
                 const { source, org } = row;
                 const name = row.title || row.item;
+                const waiting = covers(saved, row);
+                const off = !canWrite || waiting;
                 return (
                   <div className="flex flex-wrap gap-2">
+                    {waiting && <SavedNote />}
                     {source && org && row.state !== 'name_taken' && (
                       <>
                         <Button
                           size="small"
                           type="primary"
-                          disabled={!canWrite}
+                          disabled={off}
                           aria-label={`Allow ${name} for ${org}`}
                           onClick={() =>
                             ask(row, {
@@ -103,32 +117,36 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
                         >
                           Allow
                         </Button>
-                        <Button
-                          size="small"
-                          disabled={!canWrite}
-                          aria-label={`Stop ${name} for ${org}`}
-                          onClick={() =>
-                            ask(row, {
-                              kind: 'stop',
-                              source,
-                              org,
-                              state: row.state,
-                            })
-                          }
-                        >
-                          Stop
-                        </Button>
+                        <Tooltip title={`Stop for ${org} on ${source}`}>
+                          <Button
+                            size="small"
+                            disabled={off}
+                            aria-label={`Stop ${name} for ${org}`}
+                            onClick={() =>
+                              ask(row, {
+                                kind: 'stop',
+                                source,
+                                org,
+                                state: row.state,
+                              })
+                            }
+                          >
+                            Stop
+                          </Button>
+                        </Tooltip>
                       </>
                     )}
-                    <Button
-                      size="small"
-                      danger
-                      disabled={!canWrite}
-                      aria-label={`Turn off ${name}`}
-                      onClick={() => ask(row, { kind: 'off' })}
-                    >
-                      Turn off rule
-                    </Button>
+                    <Tooltip title="Turn off for every organisation">
+                      <Button
+                        size="small"
+                        danger
+                        disabled={off}
+                        aria-label={`Turn off ${name}`}
+                        onClick={() => ask(row, { kind: 'off' })}
+                      >
+                        Turn off rule
+                      </Button>
+                    </Tooltip>
                   </div>
                 );
               },
