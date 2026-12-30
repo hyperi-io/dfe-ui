@@ -63,7 +63,7 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
             {
               title: 'Why',
               render: (_, row) => (
-                <div className="max-w-80 whitespace-normal">
+                <div className="max-w-80 min-w-40 whitespace-normal">
                   {decisionReason(row)}
                 </div>
               ),
@@ -75,7 +75,7 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
                 const { source, org } = row;
                 const name = row.title || row.item;
                 return (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {source && org && row.state !== 'name_taken' && (
                       <>
                         <Button

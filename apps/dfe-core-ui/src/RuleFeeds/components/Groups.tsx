@@ -120,8 +120,23 @@ export const Groups = () => {
                 }
           }
           columns={[
-            { title: 'Name', dataIndex: 'name' },
-            { title: 'Feed', render: (_, row) => row.group.feed },
+            {
+              title: 'Name',
+              render: (_, row) => (
+                <>
+                  {row.name}
+                  {/* Stands in for the Feed column, which a narrow screen drops. */}
+                  <span className="block text-foreground/60 lg:hidden dark:text-dark-foreground/60">
+                    {row.group.feed}
+                  </span>
+                </>
+              ),
+            },
+            {
+              title: 'Feed',
+              responsive: ['lg'],
+              render: (_, row) => row.group.feed,
+            },
             {
               title: 'Picks',
               render: (_, row) => (
@@ -149,7 +164,7 @@ export const Groups = () => {
               title: 'Actions',
               fixed: 'end',
               render: (_, row) => (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     size="small"
                     shape="circle"

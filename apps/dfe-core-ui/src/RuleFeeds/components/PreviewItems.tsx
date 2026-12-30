@@ -1,6 +1,7 @@
 import { Table } from '@/core/components/Table';
 import { ItemLink } from '@/RuleFeeds/components/ItemLink';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
+import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { count, severity } from '@/RuleFeeds/utils/words';
 import type { components } from '@repo/dfe-engine-types';
 
@@ -25,6 +26,7 @@ export const PreviewItems = ({
     )}
     {items.length > 0 && (
       <Table
+        {...FIT_TABLE}
         dataSource={items}
         pagination={{ pageSize: 10, hideOnSinglePage: true }}
         columns={[

@@ -246,7 +246,7 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
             {problems.map((problem) => {
               const { words, detail } = problemWords(problem);
               return (
-                <li key={problem}>
+                <li key={problem} className="mb-1">
                   {words}
                   <EngineDetail text={detail} />
                 </li>

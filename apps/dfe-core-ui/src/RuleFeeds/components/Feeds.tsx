@@ -34,7 +34,7 @@ const LastFetch = ({
   const failed = state === 'failed';
 
   return (
-    <div className="max-w-80 min-w-40 wrap-anywhere whitespace-normal">
+    <div className="max-w-80 min-w-28 wrap-anywhere whitespace-normal">
       <p className="m-0">{elsewhere ? ALREADY_RUNNING : fetchWords(state)}</p>
       <p className="m-0">{formatDateToString(at)}</p>
       {failed && <p className="m-0">{failureAdvice(feed.from, detail)}</p>}
