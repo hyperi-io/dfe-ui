@@ -282,6 +282,15 @@ describe('Feeds', () => {
       ],
     ],
     [
+      'a source that was not reached',
+      'git',
+      { state: 'failed', detail: "Failed to resolve 'git.invalid'" },
+      [
+        "Failed to resolve 'git.invalid'",
+        "The source could not be reached: check the feed's location.",
+      ],
+    ],
+    [
       'a fetch running elsewhere',
       'git',
       { state: 'busy', detail: 'another engine is fetching it' },

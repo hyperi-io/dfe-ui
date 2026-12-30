@@ -12,7 +12,7 @@ import { ITEM_PAGE, useFeedItems, useSyncFeed } from '@/RuleFeeds/hooks/feeds';
 import {
   ALREADY_RUNNING,
   runningElsewhere,
-  signInAdvice,
+  fetchAdvice,
   syncOutcome,
 } from '@/RuleFeeds/utils/fetch';
 import { count, isWebLink, severity } from '@/RuleFeeds/utils/words';
@@ -58,7 +58,7 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
     came?.words === ALREADY_RUNNING && !runningElsewhere(last_fetch?.detail)
       ? undefined
       : came;
-  const advice = outcome && signInAdvice(feed.from, outcome.detail);
+  const advice = outcome && fetchAdvice(feed.from, outcome.detail);
 
   return (
     <div className="flex flex-col items-start gap-2">

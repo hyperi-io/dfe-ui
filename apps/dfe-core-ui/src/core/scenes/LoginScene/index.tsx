@@ -36,7 +36,7 @@ const Login = ({
         animation: 'gradient 20s ease infinite',
       }}
     >
-      <div className="bg-background dark:bg-dark-background rounded-lg p-4 shadow-lg text-foreground dark:text-dark-foreground min-w-[min(24rem,calc(100vw-1rem))] max-w-md flex flex-col items-center gap-4">
+      <div className="bg-background dark:bg-dark-background rounded-lg p-4 shadow-lg text-foreground dark:text-dark-foreground min-w-[min(24rem,calc(100vw-1rem))] max-w-[28rem] flex flex-col items-center gap-4">
         <IconPrimaryLogoFull
           className={cn('m-auto', 'text-brand-primary dark:text-white')}
           height={30}

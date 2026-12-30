@@ -16,7 +16,7 @@ import {
   fetchWords,
   runningElsewhere,
   scheduleWords,
-  signInAdvice,
+  fetchAdvice,
 } from '@/RuleFeeds/utils/fetch';
 import { useState } from 'react';
 
@@ -29,15 +29,15 @@ const LastFetch = ({
   if (!last_fetch) return 'Not fetched since the engine started';
   const { state, at, detail } = last_fetch;
   const elsewhere = runningElsewhere(detail);
-  const advice = signInAdvice(feed.from, detail);
+  const advice = fetchAdvice(feed.from, detail);
 
   return (
-    <>
+    <div className="max-w-80 break-words whitespace-normal">
       <p className="m-0">{elsewhere ? ALREADY_RUNNING : fetchWords(state)}</p>
       <p className="m-0">{formatDateToString(at)}</p>
       {detail && !elsewhere && <p className="m-0">{detail}</p>}
       {advice && <p className="m-0">{advice}</p>}
-    </>
+    </div>
   );
 };
 
@@ -109,6 +109,7 @@ export const Feeds = () => {
             },
             {
               title: 'Actions',
+              fixed: 'end',
               render: (_, record) => <FetchNow record={record} />,
             },
           ]}

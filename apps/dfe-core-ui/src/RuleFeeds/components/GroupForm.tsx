@@ -103,7 +103,7 @@ const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
             <Form.Item
               name={[name, 'label']}
               rules={[{ required: true, message: 'Name the label' }]}
-              className="w-40"
+              className="w-32"
             >
               <SuggestBox
                 aria-label={`Label ${name + 1}`}
@@ -120,7 +120,7 @@ const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
                 >
                   <TagsBox
                     aria-label={`Values ${name + 1}`}
-                    placeholder="Any of these values"
+                    placeholder="Values"
                     options={(
                       labels[getFieldValue(['labels', name, 'label'])] ?? []
                     ).map((value) => ({ value, label: value }))}
@@ -262,8 +262,8 @@ export const GroupForm = ({
       {mode === 'labels' && (
         <>
           <p className="m-0">
-            A rule must have every label given here. With none, every rule of
-            the feed is picked.
+            A rule must have every label given here, with any one of its values.
+            With no label, every rule of the feed is picked.
           </p>
           <LabelRows labels={suggested.labels} />
           {suggested.note && <p className="m-0">{suggested.note}</p>}

@@ -36,12 +36,18 @@ export const scheduleWords = (every: string) => {
 };
 
 const REFUSED = /No valid credentials|401 Unauthorized|403 Forbidden/i;
+const UNREACHED = /Failed to resolve|Connection refused/i;
 
-/** What to check where the source refused the sign-in, else null. */
-export const signInAdvice = (from?: string, detail?: string | null) =>
-  detail && REFUSED.test(detail)
-    ? `Sign-in was refused: check the feed's secret path${from === 'git' ? ' and username' : ''}.`
+/** What to check where the source refused the sign-in or wasn't reached. */
+export const fetchAdvice = (from?: string, detail?: string | null) => {
+  if (!detail) return null;
+  if (REFUSED.test(detail)) {
+    return `Sign-in was refused: check the feed's secret path${from === 'git' ? ' and username' : ''}.`;
+  }
+  return UNREACHED.test(detail)
+    ? "The source could not be reached: check the feed's location."
     : null;
+};
 
 /** A fetch turned away because another engine holds the feed. */
 export const runningElsewhere = (detail?: string | null) =>

@@ -36,7 +36,7 @@ export const PreviewItems = ({
           },
           { title: 'Severity', render: (_, row) => severity(row.level) },
           {
-            title: 'Also in',
+            title: 'Other feeds',
             render: (_, row) => row.also_in.join(', '),
           },
         ]}

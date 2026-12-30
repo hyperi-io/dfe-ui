@@ -58,9 +58,17 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
             { title: 'Severity', render: (_, row) => severity(row.level) },
             { title: 'Organisation', dataIndex: 'org' },
             { title: 'Source', dataIndex: 'source' },
-            { title: 'Why', render: (_, row) => decisionReason(row) },
+            {
+              title: 'Why',
+              render: (_, row) => (
+                <div className="max-w-80 whitespace-normal">
+                  {decisionReason(row)}
+                </div>
+              ),
+            },
             {
               title: 'Decide',
+              fixed: 'end',
               render: (_, row) => {
                 const { source, org } = row;
                 const name = row.title || row.item;

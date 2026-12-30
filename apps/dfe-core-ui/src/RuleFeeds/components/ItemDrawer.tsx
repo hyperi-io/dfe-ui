@@ -106,6 +106,7 @@ const Body = ({
         column={1}
         size="small"
         items={[
+          { key: 'id', label: 'Id', children: item },
           {
             key: 'level',
             label: 'Severity',
@@ -151,7 +152,7 @@ const Body = ({
               </div>
             ),
           },
-        ]}
+        ].filter(({ children }) => Boolean(children))}
       />
       {decisions.error && (
         <LoadError
@@ -190,16 +191,20 @@ const Body = ({
             { title: 'Source', dataIndex: 'source' },
             {
               title: 'State',
-              render: (_, row) =>
-                row.words.map((words) => (
-                  <p key={words} className="m-0">
-                    {words}
-                  </p>
-                )),
+              render: (_, row) => (
+                <div className="max-w-48 whitespace-normal">
+                  {row.words.map((words) => (
+                    <p key={words} className="m-0">
+                      {words}
+                    </p>
+                  ))}
+                </div>
+              ),
             },
             { title: 'Override', render: (_, row) => overrideWords(row) },
             {
               title: 'Decide',
+              fixed: 'end',
               render: (_, row) => {
                 const { source, org, allow, state, override } = row;
                 const where = `${org} on ${source}`;

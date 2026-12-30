@@ -1,6 +1,7 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
+import { Tooltip } from '@/core/components/Tooltip';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { DeleteGroupModal } from '@/RuleFeeds/components/DeleteGroupModal';
 import { GroupDrawer } from '@/RuleFeeds/components/GroupDrawer';
@@ -19,10 +20,10 @@ import { useState } from 'react';
 type Row = components['schemas']['RuleGroupResponse'];
 
 const COUNTS = [
-  ['items', 'Rules'],
-  ['running', 'Running'],
-  ['held', 'Held'],
-  ['idle', 'Idle'],
+  ['items', 'Rules', 'Rules this group asks for'],
+  ['running', 'Running', 'Run for at least one of its organisations'],
+  ['held', 'Held', 'Tried, but none of its organisations runs them'],
+  ['idle', 'Idle', 'Turned off, not tried yet or taken by no source'],
 ] as const;
 
 const Rules = ({ name, group }: { name: string; group: RuleGroup }) => {
@@ -131,8 +132,12 @@ export const Groups = () => {
               title: 'Organisations',
               render: (_, row) => row.group.orgs?.join(', '),
             },
-            ...COUNTS.map(([key, title]) => ({
-              title,
+            ...COUNTS.map(([key, title, meaning]) => ({
+              title: (
+                <Tooltip title={meaning}>
+                  <span>{title}</span>
+                </Tooltip>
+              ),
               key,
               align: 'right' as const,
               render: (_: unknown, row: Row) =>
@@ -140,6 +145,7 @@ export const Groups = () => {
             })),
             {
               title: 'Actions',
+              fixed: 'end',
               render: (_, row) => (
                 <div className="flex gap-2">
                   <Button
