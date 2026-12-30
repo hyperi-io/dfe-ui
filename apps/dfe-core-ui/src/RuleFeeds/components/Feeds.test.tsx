@@ -380,6 +380,46 @@ describe('Feeds', () => {
     expect(source.textContent?.includes('branch main')).toBe(named);
   });
 
+  it('keeps what a fetch came to when the screen widens', async () => {
+    let wide = false;
+    const listeners: ((event: { matches: boolean }) => void)[] = [];
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          get matches() {
+            return wide;
+          },
+          media: query,
+          addListener: (listener: (typeof listeners)[number]) =>
+            listeners.push(listener),
+          removeListener: () => undefined,
+          addEventListener: (_: string, listener: (typeof listeners)[number]) =>
+            listeners.push(listener),
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
+    server.use(
+      as(ADMIN),
+      listed([FEED]),
+      catalogue,
+      accepted([]),
+      finished({ response: { state: 'unchanged' } }),
+    );
+    const user = renderFeeds();
+    await user.click(await fetchNow());
+    expect(await screen.findByText('Nothing new')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Type' })).toBeNull();
+
+    wide = true;
+    act(() => listeners.forEach((listener) => listener({ matches: true })));
+
+    expect(
+      await screen.findByRole('columnheader', { name: 'Type' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Nothing new')).toBeInTheDocument();
+    media.mockRestore();
+  });
+
   it('lets a held fetch through only with the hash that was shown', async () => {
     const sent: unknown[] = [];
     server.use(

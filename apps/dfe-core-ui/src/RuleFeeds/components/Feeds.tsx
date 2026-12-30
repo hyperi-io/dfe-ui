@@ -93,9 +93,11 @@ export const Feeds = () => {
           expandable={{
             expandedRowRender: (record) => <FeedRow record={record} />,
           }}
+          // Keys keep each cell's state when a column is added or dropped.
           columns={[
             {
               title: 'Name',
+              key: 'name',
               render: (_, { name, feed }) => (
                 <>
                   {name}
@@ -105,11 +107,13 @@ export const Feeds = () => {
             },
             {
               title: 'Type',
+              key: 'type',
               responsive: ['lg'],
               render: (_, { feed }) => feed.type,
             },
             {
               title: 'Schedule',
+              key: 'schedule',
               render: (_, { feed }) =>
                 feed.enabled === false
                   ? 'Switched off'
@@ -117,10 +121,12 @@ export const Feeds = () => {
             },
             {
               title: 'Last fetch',
+              key: 'last_fetch',
               render: (_, record) => <LastFetch record={record} />,
             },
             {
               title: 'Rules',
+              key: 'rules',
               align: 'right',
               render: (_, record) => (
                 <RuleCount name={record.name} revision={record.revision} />
@@ -128,6 +134,7 @@ export const Feeds = () => {
             },
             {
               title: 'Actions',
+              key: 'actions',
               fixed: 'end',
               render: (_, record) => <FetchNow record={record} />,
             },
