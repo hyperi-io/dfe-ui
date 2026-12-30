@@ -561,6 +561,20 @@ describe('Groups', () => {
     expect(feed).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('says there are unsaved changes before closing a typed-in group', async () => {
+    server.use(as(ANALYST), listed([ROW]), ...lookups);
+    const user = renderGroups();
+
+    await user.click(await screen.findByRole('button', { name: /New group/ }));
+    await user.type(
+      await screen.findByRole('textbox', { name: /Name/ }),
+      'half',
+    );
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(await screen.findByText('Unsaved changes')).toBeInTheDocument();
+  });
+
   it('names the group it could not read before deleting it', async () => {
     server.use(
       as(ANALYST),

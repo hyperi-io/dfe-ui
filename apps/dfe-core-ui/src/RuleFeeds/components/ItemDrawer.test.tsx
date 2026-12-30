@@ -196,6 +196,7 @@ describe('ItemDrawer', () => {
       'Allow for acme on wef',
       'Allow',
       { off: false, sources: { wef: { acme: { limit: 4300, stop: false } } } },
+      false,
     ],
     [
       'stops it for one organisation, keeping the others',
@@ -206,6 +207,7 @@ describe('ItemDrawer', () => {
         off: false,
         sources: { wef: { beta: { limit: 5 }, acme: { stop: true } } },
       },
+      false,
     ],
     [
       'turns it off',
@@ -213,8 +215,9 @@ describe('ItemDrawer', () => {
       'Turn off rule',
       'Turn off',
       { off: true, sources: {} },
+      true,
     ],
-  ])('%s', async (_, choice, open, confirm, body) => {
+  ])('%s', async (_, choice, open, confirm, body, destructive) => {
     const sent: unknown[] = [];
     server.use(
       as(ANALYST),
@@ -229,6 +232,7 @@ describe('ItemDrawer', () => {
     await user.click(await screen.findByRole('button', { name: open }));
     const button = await screen.findByRole('button', { name: confirm });
     await waitFor(() => expect(button).toBeEnabled());
+    expect(button.classList.contains('ant-btn-dangerous')).toBe(destructive);
     await user.click(button);
 
     await waitFor(() => expect(sent).toEqual([{ edit: null, ...body }]));

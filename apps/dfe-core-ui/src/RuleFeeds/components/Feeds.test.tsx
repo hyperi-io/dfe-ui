@@ -211,7 +211,7 @@ describe('Feeds', () => {
     [
       { error: { title: 'Error', status: 500, detail: 'no such branch' } },
       'alert',
-      'no such branch',
+      "The feed was not fetched: check the feed's settings, then fetch it again.Details: no such branch",
     ],
     [
       {
@@ -268,7 +268,7 @@ describe('Feeds', () => {
       'git',
       { state: 'failed', detail: 'No valid credentials provided' },
       [
-        'No valid credentials provided',
+        'Details: No valid credentials provided',
         "Sign-in was refused: check the feed's secret path and username.",
       ],
     ],
@@ -277,7 +277,7 @@ describe('Feeds', () => {
       'valhalla',
       { state: 'failed', detail: "Client error '401 Unauthorized'" },
       [
-        "Client error '401 Unauthorized'",
+        "Details: Client error '401 Unauthorized'",
         "Sign-in was refused: check the feed's secret path.",
       ],
     ],
@@ -286,8 +286,17 @@ describe('Feeds', () => {
       'git',
       { state: 'failed', detail: "Failed to resolve 'git.invalid'" },
       [
-        "Failed to resolve 'git.invalid'",
+        "Details: Failed to resolve 'git.invalid'",
         "The source could not be reached: check the feed's location.",
+      ],
+    ],
+    [
+      'a failure of any other kind',
+      'git',
+      { state: 'failed', detail: "Kept(host='git.invalid'): TimeoutError" },
+      [
+        "Details: Kept(host='git.invalid'): TimeoutError",
+        "The feed was not fetched: check the feed's settings, then fetch it again.",
       ],
     ],
     [
@@ -314,6 +323,32 @@ describe('Feeds', () => {
       expect(await screen.findByText(line)).toBeInTheDocument();
     }
     expect(screen.queryByText(/another engine/i)).toBeNull();
+  });
+
+  it.each([
+    [
+      "broken.yml: ParserError: expected ',' or ']'",
+      [
+        'broken.yml could not be read: correct it at the source, then fetch again.',
+        "Details: ParserError: expected ',' or ']'",
+      ],
+    ],
+    [
+      'two.yml: a rule in it has no detection, so it may be cut short',
+      ['two.yml: a rule in it has no detection, so it may be cut short'],
+    ],
+  ])('words the file problem "%s"', async (problem, lines) => {
+    server.use(
+      as(ADMIN),
+      listed([{ ...FEED, problems: [problem] }]),
+      catalogue,
+    );
+    const user = renderFeeds();
+
+    await user.click(await screen.findByRole('button', { name: 'Expand row' }));
+
+    const item = (await screen.findByText(lines[0] ?? '')).closest('li');
+    expect(item?.textContent).toBe(lines.join(''));
   });
 
   it.each([

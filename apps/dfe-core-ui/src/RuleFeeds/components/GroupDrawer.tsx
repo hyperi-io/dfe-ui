@@ -64,6 +64,7 @@ export const GroupDrawer = ({
     title={target ? `Edit ${target}` : 'New group'}
     open={target !== null}
     onClose={onClose}
+    preventClickaway={{ enabled: true, title: 'Unsaved changes' }}
   >
     {target === '' && (
       <GroupForm initial={BLANK} etag={null} onClose={onClose} />

@@ -129,6 +129,7 @@ const Body = ({
         <Button onClick={onClose}>Cancel</Button>
         <Button
           type="primary"
+          danger={action.kind === 'off'}
           loading={save.isPending}
           disabled={
             !current.data ||

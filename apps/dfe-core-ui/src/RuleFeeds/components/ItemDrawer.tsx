@@ -14,6 +14,7 @@ import { useItem } from '@/RuleFeeds/hooks/item';
 import type { ItemRef } from '@/RuleFeeds/hooks/url';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
 import { otherReasons, runRows, type RunRow } from '@/RuleFeeds/utils/runs';
+import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import {
   count,
   decisionReason,
@@ -184,6 +185,7 @@ const Body = ({
         <p className="m-0">{nowhere}</p>
       ) : (
         <Table<RunRow>
+          {...FIT_TABLE}
           dataSource={rows}
           rowKey={(row) => `${row.source}|${row.org}`}
           columns={[

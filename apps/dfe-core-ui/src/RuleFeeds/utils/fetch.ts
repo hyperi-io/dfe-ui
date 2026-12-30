@@ -38,15 +38,28 @@ export const scheduleWords = (every: string) => {
 const REFUSED = /No valid credentials|401 Unauthorized|403 Forbidden/i;
 const UNREACHED = /Failed to resolve|Connection refused/i;
 
-/** What to check where the source refused the sign-in or wasn't reached. */
-export const fetchAdvice = (from?: string, detail?: string | null) => {
-  if (!detail) return null;
-  if (REFUSED.test(detail)) {
+/** What a person does about a failed fetch. */
+export const failureAdvice = (from?: string, detail?: string | null) => {
+  if (detail && REFUSED.test(detail)) {
     return `Sign-in was refused: check the feed's secret path${from === 'git' ? ' and username' : ''}.`;
   }
-  return UNREACHED.test(detail)
-    ? "The source could not be reached: check the feed's location."
-    : null;
+  if (detail && UNREACHED.test(detail)) {
+    return "The source could not be reached: check the feed's location.";
+  }
+  return "The feed was not fetched: check the feed's settings, then fetch it again.";
+};
+
+const CRASH = /^(.+?): (\w+(?:Error|Exception): [\s\S]*)$/;
+
+/** A file's problem as a sentence, with a parser's own text apart from it. */
+export const problemWords = (problem: string) => {
+  const [, file, detail] = CRASH.exec(problem) ?? [];
+  return file
+    ? {
+        words: `${file} could not be read: correct it at the source, then fetch again.`,
+        detail,
+      }
+    : { words: problem, detail: undefined };
 };
 
 /** A fetch turned away because another engine holds the feed. */

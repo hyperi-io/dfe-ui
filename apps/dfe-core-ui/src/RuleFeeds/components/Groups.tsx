@@ -11,6 +11,7 @@ import { Reading } from '@/RuleFeeds/components/Reading';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { GROUP_PAGE, useGroupItems, useGroups } from '@/RuleFeeds/hooks/groups';
 import { picks, type RuleGroup } from '@/RuleFeeds/utils/group';
+import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { count } from '@/RuleFeeds/utils/words';
 import type { components } from '@repo/dfe-engine-types';
 import { IconPencil, IconPlus, IconTrash } from '@repo/dfe-icons';
@@ -98,6 +99,7 @@ export const Groups = () => {
         )
       ) : (
         <Table<Row>
+          {...FIT_TABLE}
           dataSource={items}
           rowKey="name"
           pagination={{

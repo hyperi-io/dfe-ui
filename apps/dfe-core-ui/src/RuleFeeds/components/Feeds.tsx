@@ -1,6 +1,7 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { Table } from '@/core/components/Table';
 import { formatDateToString } from '@/core/helpers/date.helpers';
+import { EngineDetail } from '@/RuleFeeds/components/EngineDetail';
 import {
   FeedRow,
   FetchNow,
@@ -16,8 +17,9 @@ import {
   fetchWords,
   runningElsewhere,
   scheduleWords,
-  fetchAdvice,
+  failureAdvice,
 } from '@/RuleFeeds/utils/fetch';
+import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { useState } from 'react';
 
 const LastFetch = ({
@@ -29,14 +31,15 @@ const LastFetch = ({
   if (!last_fetch) return 'Not fetched since the engine started';
   const { state, at, detail } = last_fetch;
   const elsewhere = runningElsewhere(detail);
-  const advice = fetchAdvice(feed.from, detail);
+  const failed = state === 'failed';
 
   return (
-    <div className="max-w-80 break-words whitespace-normal">
+    <div className="max-w-80 min-w-40 wrap-anywhere whitespace-normal">
       <p className="m-0">{elsewhere ? ALREADY_RUNNING : fetchWords(state)}</p>
       <p className="m-0">{formatDateToString(at)}</p>
-      {detail && !elsewhere && <p className="m-0">{detail}</p>}
-      {advice && <p className="m-0">{advice}</p>}
+      {failed && <p className="m-0">{failureAdvice(feed.from, detail)}</p>}
+      {failed && <EngineDetail text={detail} />}
+      {!failed && detail && !elsewhere && <p className="m-0">{detail}</p>}
     </div>
   );
 };
@@ -73,6 +76,7 @@ export const Feeds = () => {
         )
       ) : (
         <Table<FeedRecord>
+          {...FIT_TABLE}
           dataSource={items}
           rowKey="name"
           pagination={{

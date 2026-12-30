@@ -13,6 +13,7 @@ import {
   severity,
   type Decision,
 } from '@/RuleFeeds/utils/words';
+import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { Button } from 'antd';
 import { useState } from 'react';
 
@@ -43,6 +44,7 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
         />
       ) : (
         <Table<Decision>
+          {...FIT_TABLE}
           dataSource={decisions}
           rowKey={(row) =>
             [row.feed, row.item, row.source, row.org, row.state].join('|')

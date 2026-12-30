@@ -5,6 +5,7 @@ import { Tooltip } from '@/core/components/Tooltip';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { formatDateToString } from '@/core/helpers/date.helpers';
 import { ItemLink } from '@/RuleFeeds/components/ItemLink';
+import { EngineDetail } from '@/RuleFeeds/components/EngineDetail';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
@@ -12,7 +13,8 @@ import { ITEM_PAGE, useFeedItems, useSyncFeed } from '@/RuleFeeds/hooks/feeds';
 import {
   ALREADY_RUNNING,
   runningElsewhere,
-  fetchAdvice,
+  failureAdvice,
+  problemWords,
   syncOutcome,
 } from '@/RuleFeeds/utils/fetch';
 import { count, isWebLink, severity } from '@/RuleFeeds/utils/words';
@@ -58,7 +60,6 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
     came?.words === ALREADY_RUNNING && !runningElsewhere(last_fetch?.detail)
       ? undefined
       : came;
-  const advice = outcome && fetchAdvice(feed.from, outcome.detail);
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -84,9 +85,19 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
       )}
       <WriteProblem error={sync.error} />
       {outcome && (
-        <div role={outcome.failed ? 'alert' : 'status'}>
-          <p className="m-0">{outcome.words}</p>
-          {advice && <p className="m-0">{advice}</p>}
+        <div
+          role={outcome.failed ? 'alert' : 'status'}
+          className="max-w-48 whitespace-normal"
+        >
+          <p className="m-0">
+            {outcome.failed
+              ? failureAdvice(feed.from, outcome.detail)
+              : outcome.words}
+          </p>
+          {/* The last fetch column already holds the feed's own record of it. */}
+          {outcome.failed && outcome.detail !== last_fetch?.detail && (
+            <EngineDetail text={outcome.detail} />
+          )}
         </div>
       )}
       <Modal
@@ -232,9 +243,15 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
         <div>
           <p className="m-0 font-medium">The last fetch could not take</p>
           <ul className="m-0 max-w-[48rem] break-words whitespace-normal">
-            {problems.map((problem) => (
-              <li key={problem}>{problem}</li>
-            ))}
+            {problems.map((problem) => {
+              const { words, detail } = problemWords(problem);
+              return (
+                <li key={problem}>
+                  {words}
+                  <EngineDetail text={detail} />
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
