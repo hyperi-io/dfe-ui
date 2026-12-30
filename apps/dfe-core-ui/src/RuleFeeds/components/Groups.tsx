@@ -9,8 +9,10 @@ import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
 import { Reading } from '@/RuleFeeds/components/Reading';
+import { TextLink } from '@/RuleFeeds/components/TextLink';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { GROUP_PAGE, useGroupItems, useGroups } from '@/RuleFeeds/hooks/groups';
+import { useRuleFeedsUrl } from '@/RuleFeeds/hooks/url';
 import { picks, type RuleGroup } from '@/RuleFeeds/utils/group';
 import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { count } from '@/RuleFeeds/utils/words';
@@ -52,6 +54,7 @@ export const Groups = () => {
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const groups = useGroups(page);
+  const { setTab } = useRuleFeedsUrl();
   const administered = useAdministeredOrg();
   // The engine takes group writes and previews from a platform account alone.
   const canWrite =
@@ -126,6 +129,13 @@ export const Groups = () => {
               render: (_, row) => (
                 <>
                   {row.name}
+                  {!!row.counts?.to_decide && (
+                    <div>
+                      <TextLink onClick={() => setTab('decide')}>
+                        {count(row.counts.to_decide)} to decide
+                      </TextLink>
+                    </div>
+                  )}
                   <NarrowOnly>{row.group.feed}</NarrowOnly>
                 </>
               ),

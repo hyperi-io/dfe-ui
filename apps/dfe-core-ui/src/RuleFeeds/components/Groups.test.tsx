@@ -27,10 +27,11 @@ import {
 } from 'vitest';
 import { Groups } from './Groups';
 
+const replace = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/rule-feeds',
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace }),
 }));
 
 const server = setupServer();
@@ -38,6 +39,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   server.resetHandlers();
   useAuthStore.getState().reset();
+  replace.mockClear();
 });
 afterAll(() => server.close());
 
@@ -57,7 +59,7 @@ const GROUP = {
 const ROW = {
   name: 'windows',
   group: GROUP,
-  counts: { items: 1200, running: 1100, held: 60, idle: 40 },
+  counts: { items: 1200, running: 1100, held: 60, idle: 40, to_decide: 0 },
 };
 const listed = (items: object[], unreachable: string[] = []) =>
   http.get('/api/v1/rule-groups', ({ request }) =>
@@ -159,6 +161,24 @@ describe('Groups', () => {
     for (const value of ['1,200', '1,100', '60', '40']) {
       expect(screen.getByText(value)).toBeInTheDocument();
     }
+  });
+
+  it.each([
+    [0, []],
+    [24, ['24 to decide']],
+  ])('links %s rules to decide on to To decide', async (to_decide, links) => {
+    const counts = { ...ROW.counts, to_decide };
+    server.use(as(ANALYST), listed([{ ...ROW, counts }]));
+    const user = renderGroups();
+    await screen.findByText('product: windows');
+
+    const found = screen.queryAllByRole('button', { name: /to decide$/ });
+    expect(found.map((link) => link.textContent)).toEqual(links);
+    for (const link of found) await user.click(link);
+
+    expect(replace.mock.calls).toEqual(
+      links.map(() => ['/rule-feeds?tab=decide', { scroll: false }]),
+    );
   });
 
   it.each([

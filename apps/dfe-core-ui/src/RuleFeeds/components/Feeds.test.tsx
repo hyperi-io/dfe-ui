@@ -431,6 +431,7 @@ describe('Feeds', () => {
             state: 'held',
             at: '2026-12-01T10:30:00Z',
             stops: ['wef_one', 'wef_two'],
+            stops_titles: { wef_one: 'Encoded command' },
             stops_hash: 'abc',
           },
         },
@@ -447,6 +448,8 @@ describe('Feeds', () => {
       }),
     );
     expect(await screen.findByText('wef_two')).toBeInTheDocument();
+    expect(screen.getByText('Encoded command')).toBeInTheDocument();
+    expect(screen.queryByText('wef_one')).toBeNull();
     expect(sent).toEqual([]);
     await user.click(
       screen.getByRole('button', { name: 'Fetch and stop them' }),

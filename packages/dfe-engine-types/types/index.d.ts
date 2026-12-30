@@ -1192,14 +1192,17 @@ export interface paths {
          *     An API key, account or sign-in provider file, or a file of the org's admin or viewer
          *     group, that does not load answers 503, changing nothing.
          *
-         *     Your org cannot be deleted, nor can an org another org's ingest credential binds
-         *     or a fetched source names: each answers 409. The listeners its ingest credentials
+         *     Your org cannot be deleted, nor can an org another org's ingest credential binds or
+         *     writes to, one owning a site another org's site forwards to, or one a fetched source
+         *     names: each answers 409. The listeners its ingest credentials
          *     list are closed first, and the delete answers 503, changing nothing, when the closed
          *     list cannot record them. A listener another write adds after that check is confirmed
          *     last, so a 503 there says what was already changed.
          *
          *     The org's tokens come off the receiver before anything is deleted, and a delete that
          *     cannot do that answers 503 with the org kept. Send it again to finish.
+         *
+         *     While it runs, an ingest credential write that depends on the org answers 409.
          *
          *     Its accounts, sign-in providers and API keys go with it, and its admin and viewer
          *     groups, by name and by provider id, come off every other key. A key that named no
@@ -1224,6 +1227,8 @@ export interface paths {
         /**
          * List Ingest Credentials
          * @description List the ingest credentials an org owns, by id. Takes no filter or order_by.
+         *
+         *     One with ``relay`` is listed only to a caller who reads every org.
          */
         get: operations["orgs.ingest-credentials.list"];
         put?: never;
@@ -1244,6 +1249,8 @@ export interface paths {
         /**
          * Get Ingest Credential
          * @description Get one ingest credential, never its token. Its ``ETag`` is an apply's ``If-Match``.
+         *
+         *     One with ``relay`` answers 404 to a caller who does not read every org.
          */
         get: operations["orgs.ingest-credentials.get"];
         /**
@@ -1258,7 +1265,9 @@ export interface paths {
          *     rewritten. A credential id is unique across every org, so creating one another org
          *     holds answers 409 ``credential_id_taken``, as does the engine's own
          *     ``dfe-engine-synthetic-data``. Below system scope, listing a listener that needs no
-         *     token yet answers 409 ``listener_open``. A binding the receiver could not
+         *     token yet answers 409 ``listener_open``. Changing one takes
+         *     ``org:ingest_credentials:write`` at every org it covers, and without it the request
+         *     answers as for an id the caller can't see. A binding the receiver could not
          *     hold answers 422 ``invalid_binding`` with a field error for each problem. A write
          *     another one got to first answers 412 where its precondition no longer holds, else
          *     409 ``conflict``, and changes nothing.
@@ -1268,6 +1277,20 @@ export interface paths {
          *     certificate it answers 409 ``wec_certificate_unset``. Hosts the receiver could not tell
          *     from another credential's answer 409 ``wec_hosts_taken``, naming that credential. A
          *     bookmark topic the broker does not hold answers 503 and stores nothing.
+         *
+         *     One with ``relay`` is a remote site's. Only a caller whose
+         *     ``org:ingest_credentials:write`` covers every org may write one, and anyone else's
+         *     request answers 404. ``relay`` with ``orgs``, ``default_org`` or ``wec``, an org or source
+         *     that is not there, or a forward that names no other site or leads back to this one,
+         *     answers 422 ``invalid_binding``. An edit is not refused for an org and source the stored
+         *     one already names. Adding a source answers 503 and stores nothing while the deploy repo's
+         *     remote does not answer. Where the deployed dfe-receiver's config schema has no
+         *     ``relay`` key it answers 409 ``relay_unsupported``. It opens ``http`` alone unless
+         *     ``listeners`` names ``otlp``. Creating one, or adding a listener to one, answers 409
+         *     ``relay_delivery_unsafe`` while a dfe-receiver or dfe-loader setting could lose a record the
+         *     site was told is stored, naming each setting to change, or a config the engine cannot read.
+         *     On Kubernetes it answers the same until the charts deploy the apps for remote sites.
+         *     One kind of credential never turns into another: that answers 409 ``conflict``.
          */
         put: operations["orgs.ingest-credentials.apply"];
         post?: never;
@@ -1285,6 +1308,10 @@ export interface paths {
          *
          *     One with ``wec`` needs ``org:ingest_credentials:write`` at system scope. Deleting the last
          *     that signs hosts in by one method closes that method's port on dfe-receiver.
+         *
+         *     Deleting one takes ``org:ingest_credentials:write`` at every org it covers, else it
+         *     answers 404. One with ``relay`` answers 404 to a caller whose grant does not cover every org, and 409
+         *     ``site_forwarded`` while another site forwards to it.
          */
         delete: operations["orgs.ingest-credentials.delete"];
         options?: never;
@@ -1311,10 +1338,45 @@ export interface paths {
          *     first answers 412 where its ``If-Match`` no longer holds, else 409 ``conflict``, and
          *     changes nothing. Once the record holds the new token the rotate answers 200 with it,
          *     and ``apps_sync_error`` says so where the bearer secrets were not rewritten. One that
-         *     signs Windows hosts in has no token to rotate and answers 409 ``no_token``.
+         *     signs Windows hosts in has no token to rotate and answers 409 ``no_token``. It takes
+         *     ``org:ingest_credentials:write`` at every org the credential covers, and one with
+         *     ``relay`` at every org, else it answers 404.
+         *
+         *     ``keep_previous`` leaves the old token working, so a remote site can change over with no
+         *     gap. It answers 422 on a credential with no ``relay``, and 409 ``previous_token_live``
+         *     while an earlier rotate's old token still works. A rotate without it ends both.
          */
         post: operations["orgs.ingest-credentials.rotate"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{org}/ingest-credentials/{credential}/previous-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Previous Ingest Credential Token
+         * @description End the old token a rotate with ``keep_previous`` left working. The new one stays.
+         *
+         *     ``previous_token_id`` names the token to end. One that is not the credential's old token
+         *     answers 404 ``not_found`` and ends nothing, so a request sent again never ends a later
+         *     one. The old token stops working once the receiver rereads its secret. A 503 leaves the
+         *     credential naming the old token, which may still work, so send the request again. ``If-Match`` is honoured when
+         *     sent, and one another write got to first answers 412 where it no longer holds, else 409
+         *     ``conflict``.
+         *
+         *     It needs ``org:ingest_credentials:write`` over every org, and answers 404 to anyone else.
+         */
+        delete: operations["orgs.ingest-credentials.previous-token.delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1811,6 +1873,10 @@ export interface paths {
          *     ``deploy`` submits one ``source:deploy`` background task per accepted source
          *     (poll ``GET /operations/{operation}``). Refused names land in ``failed``.
          *     Each action needs the permission its single call needs.
+         *
+         *     Where the action would stop a site writing a source, that source comes back in
+         *     ``failed[]`` with the code ``source_bound``, or ``setting_refused`` for a caller who may
+         *     not list every site.
          *
          *     An action that applies immediately reports the one reconcile it ends with, as
          *     a single-source write does.
@@ -3096,8 +3162,8 @@ export interface paths {
          * @description Pin the current TTL, common header and merge engine onto the named sources and their tables.
          *
          *     Sources that are not in the list are left alone. A source that already stores
-         *     these values is unchanged in the deploy repo. A missing or engine-owned name
-         *     fails the request before any source is written.
+         *     these values is unchanged in the deploy repo. A missing or engine-owned name,
+         *     or a source a save would refuse, fails the request before any source is written.
          *
          *     A draft takes the values in place. A deployed version is never rewritten: the
          *     values land on a new major version, which becomes ``current``. Either way the
@@ -4619,7 +4685,10 @@ export interface paths {
          * @description Set a helm var.
          *
          *     A direct commit in dev or solo, and routed to a review PR (or 409
-         *     'review_required') in production+team. 409 on a stale If-Match, 403 if protected.
+         *     'review_required') in production+team. 409 on a stale If-Match, 403 if protected. 409
+         *     ``setting_refused`` for dfe-fetcher's ``signed_files.sites`` or a mapping that holds it,
+         *     or for a ``deploy.service`` moved to or from dfe-fetcher, from a caller without
+         *     ``org:read`` over every org.
          */
         put: operations["helm.files.vars.apply"];
         post?: never;
@@ -4628,7 +4697,8 @@ export interface paths {
          * @description Revert a helm var to its chart default.
          *
          *     Routed like set_var (a PR in prod+team). 403 if protected, since reverting a
-         *     locked var changes it as surely as setting it.
+         *     locked var changes it as surely as setting it. 409 ``setting_refused`` as set_var
+         *     answers it.
          */
         delete: operations["helm.files.vars.delete"];
         options?: never;
@@ -4799,7 +4869,10 @@ export interface paths {
          *
          *     The overlay's presence is what the layer2-apps ApplicationSet turns into an Argo
          *     Application, so this is the whole deployment step. A new instance stores nothing,
-         *     so a masked value copied from another instance's read is a 400 ``masked_value``.
+         *     so a masked value copied from another instance's read is a 400 ``masked_value``. 409
+         *     ``setting_refused`` for dfe-fetcher's ``signed_files.sites`` or a mapping that holds it,
+         *     or for a ``deploy.service`` that names another app, from a caller without ``org:read``
+         *     over every org.
          */
         post: operations["apps.instances.create"];
         delete?: never;
@@ -4917,7 +4990,9 @@ export interface paths {
          *     409 where the deployment already decides the value: a config path the chart
          *     derives, or an `extraEnv` name the chart sets for this app. 409 `env_not_delivered`
          *     for an `extraEnv` value on a Docker deployment that names no app environment
-         *     directory, because nothing would carry it to the container.
+         *     directory, because nothing would carry it to the container. 409 `setting_refused`
+         *     for dfe-fetcher's `signed_files.sites` or a mapping that holds it, from a caller without
+         *     `org:read` over every org.
          */
         put: operations["apps.config.put"];
         post?: never;
@@ -4933,7 +5008,9 @@ export interface paths {
          *     A path the overlay does not hold is already clear and commits nothing. Clearing
          *     a field beside a stored credential in the same mapping is a 400
          *     ``credential_reentry_required``, as the PUT of a new value there is, unless the
-         *     request clears that credential too.
+         *     request clears that credential too. 409 ``setting_refused`` for dfe-fetcher's
+         *     ``signed_files.sites`` or a mapping that holds it, from a caller without ``org:read``
+         *     over every org.
          */
         delete: operations["apps.config.delete"];
         options?: never;
@@ -5526,6 +5603,9 @@ export interface paths {
         /**
          * Get Action
          * @description One defined action. A credential a legacy definition still carries comes back masked.
+         *
+         *     So do the path and value of each change that sets dfe-fetcher's ``signed_files.sites``,
+         *     for a caller without ``org:read`` over every org.
          */
         get: operations["governance.actions.get"];
         put?: never;
@@ -5592,7 +5672,9 @@ export interface paths {
          *     ``body.params`` supplies values for the action's declared params (422 on a
          *     constraint violation. Omitted params take their defaults). A hunt or rule
          *     document the action would leave invalid is 422 ``invalid_document``, with the
-         *     hunts API's own message. A change to the infra overlay meets the backing-services
+         *     hunts API's own message. So is an action that sets dfe-fetcher's ``signed_files.sites``
+         *     or a mapping that holds it, or moves a ``deploy.service`` to or from dfe-fetcher, from a
+         *     caller without ``org:read`` over every org. A change to the infra overlay meets the backing-services
          *     guards on what the action leaves, dry run included, whatever the caller holds:
          *     409 ``managed_by_provider`` for a read-only value of a service DFE does not run,
          *     then 400 ``scale_down_refused`` where it lowers or un-declares a node or broker
@@ -5655,7 +5737,10 @@ export interface paths {
          *     400 ``credential_in_action`` where a change targets a credential: the definition
          *     is committed to the deploy repo, so a credential in it is plaintext in history.
          *     403 where the caller lacks write on a class the action changes, and 403
-         *     ``action_forbidden`` where it changes the orgs a hunt reads.
+         *     ``action_forbidden`` where it changes the orgs a hunt reads. 409 ``setting_refused``
+         *     where it sets dfe-fetcher's ``signed_files.sites`` or a mapping that holds it, or moves
+         *     a ``deploy.service`` to or from dfe-fetcher, and the caller has no ``org:read`` over
+         *     every org.
          */
         post: operations["governance.admin.actions"];
         delete?: never;
@@ -6251,7 +6336,10 @@ export interface paths {
         };
         /**
          * List Rule Decisions
-         * @description What waits on a person, worked out from main. A caller bound to orgs sees theirs.
+         * @description List what isn't running as asked, worked out from main. A caller bound to orgs sees theirs.
+         *
+         *     ``total_size`` counts every row the caller sees, those in a ``state`` that needs no
+         *     decision included.
          */
         get: operations["rule-decisions.list"];
         put?: never;
@@ -9935,9 +10023,16 @@ export interface components {
             pr_url?: string | null;
             /**
              * Stops
-             * @description The running rules a held fetch would stop
+             * @description The names of the running rules a held fetch would stop
              */
             stops?: string[];
+            /**
+             * Stops Titles
+             * @description The title of each rule in stops, by its name
+             */
+            stops_titles?: {
+                [key: string]: string;
+            };
             /**
              * Stops Hash
              * @description What a sync sends back to let a held fetch stop them
@@ -11288,6 +11383,18 @@ export interface components {
             rotated_at: string | null;
             /** @description The Windows hosts it signs in. One with these has no token */
             wec?: components["schemas"]["WecIdentity"] | null;
+            /** @description What the remote site holding it may write. One with this has no orgs and an empty default_org */
+            relay?: components["schemas"]["RelayScope"] | null;
+            /**
+             * Previous Token Live Since
+             * @description When a rotate with keep_previous left the old token working beside the new one (ISO 8601), null when the credential names no old token. After a 503 from previous-token it can still name one that has stopped working
+             */
+            previous_token_live_since?: string | null;
+            /**
+             * Previous Token Id
+             * @description Names that old token for the DELETE of previous-token, null when the credential names none
+             */
+            previous_token_id?: string | null;
         };
         /**
          * IngestCredentialSpec
@@ -11306,11 +11413,13 @@ export interface components {
             default_org?: string | null;
             /**
              * Listeners
-             * @description The receiver listeners that accept its token. Unset is every one
+             * @description The receiver listeners that accept its token. Unset is every one, or http alone on one with relay, which takes http and otlp
              */
             listeners?: ("http" | "grpc" | "otlp" | "splunk_hec" | "prometheus_rw")[];
             /** @description The Windows hosts it signs in, in place of a token. Such a credential binds the owning org alone and takes no listeners */
             wec?: components["schemas"]["WecIdentity"] | null;
+            /** @description What the remote site holding it may write, in place of orgs and default_org. Only a caller at system scope may set it */
+            relay?: components["schemas"]["RelayScope"] | null;
         };
         /**
          * IngestCredentialWriteResponse
@@ -11354,6 +11463,18 @@ export interface components {
             rotated_at: string | null;
             /** @description The Windows hosts it signs in. One with these has no token */
             wec?: components["schemas"]["WecIdentity"] | null;
+            /** @description What the remote site holding it may write. One with this has no orgs and an empty default_org */
+            relay?: components["schemas"]["RelayScope"] | null;
+            /**
+             * Previous Token Live Since
+             * @description When a rotate with keep_previous left the old token working beside the new one (ISO 8601), null when the credential names no old token. After a 503 from previous-token it can still name one that has stopped working
+             */
+            previous_token_live_since?: string | null;
+            /**
+             * Previous Token Id
+             * @description Names that old token for the DELETE of previous-token, null when the credential names none
+             */
+            previous_token_id?: string | null;
             /**
              * Token
              * @description The bearer token a sender presents as `Authorization: Bearer <token>`. Returned once, by the request that mints it, and never again
@@ -12069,7 +12190,7 @@ export interface components {
             total_size?: number | null;
             /**
              * Unreachable
-             * @description Stored files that can't be read, so the list may be short. Empty for a caller bound to orgs
+             * @description Stored files that can't be read or whose name can't be used, and on the feed list each review branch whose name isn't UTF-8, so a list may be short. Empty for a caller bound to orgs
              */
             unreachable?: string[];
         };
@@ -12083,7 +12204,7 @@ export interface components {
             total_size?: number | null;
             /**
              * Unreachable
-             * @description Stored files that can't be read, so the list may be short. Empty for a caller bound to orgs
+             * @description Stored files that can't be read or whose name can't be used, and on the feed list each review branch whose name isn't UTF-8, so a list may be short. Empty for a caller bound to orgs
              */
             unreachable?: string[];
         };
@@ -12097,7 +12218,7 @@ export interface components {
             total_size?: number | null;
             /**
              * Unreachable
-             * @description Stored files that can't be read, so the list may be short. Empty for a caller bound to orgs
+             * @description Stored files that can't be read or whose name can't be used, and on the feed list each review branch whose name isn't UTF-8, so a list may be short. Empty for a caller bound to orgs
              */
             unreachable?: string[];
         };
@@ -14590,6 +14711,41 @@ export interface components {
             pending?: components["schemas"]["AccountGitPending"] | null;
         };
         /**
+         * RelayScope
+         * @description What a remote site may write here.
+         *
+         *     Attributes:
+         *         writes: The orgs it writes to, each with the sources it may write there.
+         *         forwards: The relay credentials of the sites whose records it passes on.
+         */
+        RelayScope: {
+            /** Writes */
+            writes?: components["schemas"]["RelayWrites"][];
+            /** Forwards */
+            forwards?: string[];
+        } | {
+            writes: unknown;
+        } | {
+            forwards: unknown;
+        };
+        /**
+         * RelayWrites
+         * @description One org a site writes to.
+         *
+         *     Attributes:
+         *         org: The org, by name.
+         *         sources: The sources it may write there.
+         */
+        RelayWrites: {
+            /** Org */
+            org: string;
+            /**
+             * Sources
+             * @description The sources it may write there, each once for the org
+             */
+            sources: string[];
+        };
+        /**
          * RelinkResult
          * @description The write result, with the links it moved.
          */
@@ -15151,7 +15307,7 @@ export interface components {
         RuleDecision: {
             /**
              * State
-             * @description noisy, unmeasured, version_waiting, waiting, rejected or name_taken
+             * @description noisy, unmeasured, version_waiting or name_taken, which a person decides on, or waiting or rejected, which need no decision
              */
             state: string;
             /** Feed */
@@ -15375,6 +15531,11 @@ export interface components {
              * @description Those turned off, not tried yet or taken by no source
              */
             idle: number;
+            /**
+             * To Decide
+             * @description Those a person has to decide on for one of its orgs or more: noisy, unmeasured, version_waiting or name_taken in /rule-decisions. Each is in running, held or idle as well
+             */
+            to_decide: number;
         };
         /**
          * RuleGroupItem
@@ -24899,6 +25060,15 @@ export interface operations {
                     "application/json": components["schemas"]["IngestCredentialWriteResponse"];
                 };
             };
+            /** @description The credential was created, and its token is returned this once */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestCredentialWriteResponse"];
+                };
+            };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
             401: {
                 headers: {
@@ -24908,7 +25078,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            /** @description The session lacks the action or must replace an issued password first, or it sent no live X-DFE-Reauth grant of kind credential for this id (code reauth_required). A dry run needs the grant too, and an API key needs none */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24977,7 +25147,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            /** @description The session lacks the action or must replace an issued password first, or it sent no live X-DFE-Reauth grant of kind credential for this id (code reauth_required). A dry run needs the grant too, and an API key needs none */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25009,6 +25179,8 @@ export interface operations {
     "orgs.ingest-credentials.rotate": {
         parameters: {
             query?: {
+                /** @description Leave the old token working beside the new one, until a DELETE of previous-token. Only on a credential with relay */
+                keep_previous?: boolean;
                 /** @description Validate and report the change without committing it */
                 dry_run?: boolean;
             };
@@ -25046,7 +25218,78 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            /** @description The session lacks the action or must replace an issued password first, or it sent no live X-DFE-Reauth grant of kind credential for this id (code reauth_required). A dry run needs the grant too, and an API key needs none */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "orgs.ingest-credentials.previous-token.delete": {
+        parameters: {
+            query: {
+                /** @description The old token to end, as previous_token_id on the credential names it */
+                previous_token_id: string;
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description The grant POST /auth/reauth returned for this change */
+                "X-DFE-Reauth"?: string;
+                /** @description The current ETag: the write fails with 412 if it has changed */
+                "If-Match"?: string | null;
+                /** @description `*` to create: the write fails with 412 if the resource exists */
+                "If-None-Match"?: string | null;
+            };
+            path: {
+                org: string;
+                credential: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestCredentialWriteResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The session lacks the action or must replace an issued password first, or it sent no live X-DFE-Reauth grant of kind credential for this id (code reauth_required). A dry run needs the grant too, and an API key needs none */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -25864,6 +26107,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The source is engine-owned and can't be deployed (code conflict), or a site writes the source and couldn't once this version is deployed (code source_bound, or setting_refused to a caller who may not list every site), which a dry run answers too */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -25993,7 +26245,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Receiver match duplicates another enabled source (code match_conflict), an alias is another source's under the same profile (code alias_conflict), or the source is engine-owned and no write path may change it (code conflict) */
+            /** @description Receiver match duplicates another enabled source (code match_conflict), an alias is another source's under the same profile (code alias_conflict), the source is engine-owned and no write path may change it (code conflict), or a site writes the source and couldn't after this change (code source_bound, or setting_refused to a caller who may not list every site) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26060,7 +26312,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The source is engine-owned and no write path may delete it */
+            /** @description The source is engine-owned and no write path may delete it (code conflict), or a site writes the source (code source_bound, or setting_refused to a caller who may not list every site) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26131,7 +26383,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Enabling would duplicate another enabled source's receiver match (code match_conflict) or alias (code alias_conflict), or the source is engine-owned and no write path may change it (code conflict) */
+            /** @description Enabling would duplicate another enabled source's receiver match (code match_conflict) or alias (code alias_conflict), the source is engine-owned and no write path may change it (code conflict), or the write would stop a site writing the source (code source_bound, or setting_refused to a caller who may not list every site) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30215,6 +30467,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description source_bound: a site writes a source that names no org to your org, so take it out of that site's writes first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description A precondition failed: your org changed, or one is already named */
             412: {
                 headers: {
@@ -30430,7 +30691,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description conflict: a named source is engine-owned and cannot be edited */
+            /** @description conflict: a named source is engine-owned and cannot be edited, or shares a match or an alias with another source */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30439,7 +30700,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The body is invalid, or a named source no longer passes the checks a save makes */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -41385,7 +41646,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No deploy repo, or this engine runs no feeds pass (code not_configured), or ClickHouse can't be reached to count (code clickhouse_unreachable) */
+            /** @description No deploy repo, or this engine runs no feeds pass (code not_configured), or ClickHouse can't be reached to count (code clickhouse_unreachable), or the rules are still loading after a restart (code feeds_loading, with Retry-After) */
             503: {
                 headers: {
                     [name: string]: unknown;

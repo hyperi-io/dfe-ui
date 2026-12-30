@@ -117,7 +117,7 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
         </p>
         <ul className="max-h-60 overflow-auto">
           {held?.stops?.map((rule) => (
-            <li key={rule}>{rule}</li>
+            <li key={rule}>{held.stops_titles?.[rule] || rule}</li>
           ))}
         </ul>
         <div className="flex justify-end gap-2">
