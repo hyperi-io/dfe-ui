@@ -110,15 +110,44 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper()
-  .withTheme()
-  .withReactQuery()
+const builder = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = builder
   .withListSourcesProvider({})
   .withWrapper(({ children }) => (
     <SourceDetailsProvider>{children}</SourceDetailsProvider>
   ));
 
 describe('EditSourceForm', () => {
+  it('keeps what was typed when a later read of the source fails', async () => {
+    const user = userEvent.setup();
+    render(<EditSourceForm />, { wrapper });
+    const description = await screen.findByLabelText(
+      /^Description/,
+      {},
+      { timeout: 15_000 },
+    );
+    await user.type(description, ' two');
+
+    server.use(
+      http.get('/api/v1/sources/shared-probe/versions/1.0.0', () =>
+        HttpResponse.json(
+          { title: 'Error', code: 'down', detail: 'the engine is down' },
+          { status: 503 },
+        ),
+      ),
+    );
+    await builder.queryClient?.refetchQueries();
+
+    expect(await screen.findByText('the engine is down')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Description/)).toHaveValue('probe two');
+    expect(
+      screen.getByRole('button', { name: 'Update Source' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+  });
+
   it('saves a shared-table source with the header and schema it stores', async () => {
     const user = userEvent.setup();
     render(<EditSourceForm />, { wrapper });

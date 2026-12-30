@@ -1,5 +1,6 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { GenericErrorCard } from '@/core/components/GenericError';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import {
@@ -35,6 +36,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
     sourceDetail: sourceDetailData,
     isLoadingSourceDetail,
     errorSourceDetail,
+    refetchSourceDetail,
   } = useSourceDetailsContext();
 
   const {
@@ -77,7 +79,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
         <Spin />
       </div>
     );
-  if (errorSourceDetail)
+  if (errorSourceDetail && !sourceDetailData)
     return (
       <GenericErrorCard
         title="Error fetching source detail"
@@ -88,6 +90,13 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
   const initialValues = transformSourceRequestBodyToFormData(sourceDetailData);
   return (
     <CustomScrollbar height={componentHeight} className="flex flex-col gap-4">
+      {errorSourceDetail && (
+        <ReadErrorNotice
+          title="Error fetching source detail"
+          error={errorSourceDetail}
+          onRetry={refetchSourceDetail}
+        />
+      )}
       <CreateUpdateSourceForm
         key={source_name ?? 'empty'}
         disabledFields={{
@@ -107,6 +116,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
         error={updateSourceError}
         buttonLabel="Update Source"
         hasReset={true}
+        submitDisabled={!!errorSourceDetail}
       />
     </CustomScrollbar>
   );

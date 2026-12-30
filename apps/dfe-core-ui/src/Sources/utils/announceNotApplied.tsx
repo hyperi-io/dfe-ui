@@ -1,0 +1,38 @@
+import type { components } from '@repo/dfe-engine-types';
+import type { NotificationInstance } from 'antd/es/notification/interface';
+
+type TSourceWrite = Pick<
+  components['schemas']['SourceResponse'],
+  'apps_sync_error' | 'restart_required'
+>;
+
+/** Warns that a stored source write has not reached the running apps. */
+export const announceNotApplied = (
+  api: NotificationInstance,
+  write: TSourceWrite,
+) => {
+  if (write.apps_sync_error) {
+    api.warning({
+      title: 'The apps did not follow this source',
+      description: write.apps_sync_error,
+      placement: 'bottomLeft',
+      duration: 0,
+    });
+  }
+  if (write.restart_required?.length) {
+    api.warning({
+      title: 'These apps need a restart to read this source',
+      description: (
+        <ul className="m-0 list-none p-0">
+          {write.restart_required.map((command) => (
+            <li key={command} className="font-mono text-xs wrap-anywhere">
+              {command}
+            </li>
+          ))}
+        </ul>
+      ),
+      placement: 'bottomLeft',
+      duration: 0,
+    });
+  }
+};

@@ -11,6 +11,7 @@ import {
   awaitsReview,
 } from '@/core/components/AwaitingReview';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import { IconPlus } from '@repo/dfe-icons';
 import { Button, notification } from 'antd';
 import { useState } from 'react';
@@ -56,14 +57,7 @@ export const CreateSourceDrawer = ({
         title: 'Source created successfully',
         placement: 'bottomLeft',
       });
-      // The source is saved either way; only the deploy-repo follow-up failed.
-      if (response.apps_sync_error) {
-        api.warning({
-          title: 'The apps did not follow this source',
-          description: response.apps_sync_error,
-          placement: 'bottomLeft',
-        });
-      }
+      announceNotApplied(api, response);
     },
   });
   const handleCreateSource = (values: CreateUpdateSourceFormData) => {

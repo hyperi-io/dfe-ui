@@ -4,11 +4,13 @@ import {
 } from '@/Sources/components/CreateUpdateSourceForm';
 import { useCreateSource } from '@/Sources/hooks/useCreateSource';
 import { TCreateSourceResponse } from '@/Sources/hooks/useCreateSource/types';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import {
   AwaitingReviewNote,
   awaitsReview,
 } from '@/core/components/AwaitingReview';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { Alert, App } from 'antd';
 import { useState } from 'react';
 
@@ -25,6 +27,7 @@ export const CreateSourceStep = ({
     mutate: createSourceMutation,
     isPending: isCreatingSource,
     error: createSourceError,
+    reset: resetCreateSource,
   } = useCreateSource({
     onSuccess: (response) => {
       // The source is not on main yet, so the wizard has no source to build or deploy.
@@ -36,6 +39,7 @@ export const CreateSourceStep = ({
         title: `${response.source} created successfully`,
         placement: 'bottomLeft',
       });
+      announceNotApplied(notification, response);
       onSuccess?.(response);
     },
   });
@@ -44,6 +48,19 @@ export const CreateSourceStep = ({
     const transformedValues = transformSourceFormDataToRequestBody(values);
     createSourceMutation(transformedValues);
   };
+  const { isAuthorized: canWriteSource } = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.source_write,
+  });
+  if (!canWriteSource) {
+    return (
+      <Alert
+        type="info"
+        showIcon
+        title="Your role cannot create a source"
+        description="The schema is saved. Ask someone who can write sources to add one on it."
+      />
+    );
+  }
   if (held) {
     return (
       <Alert
@@ -62,6 +79,7 @@ export const CreateSourceStep = ({
   return (
     <CreateUpdateSourceForm
       onFinish={handleCreateSource}
+      onValuesChange={resetCreateSource}
       isPending={isCreatingSource}
       error={createSourceError}
       initialValues={{

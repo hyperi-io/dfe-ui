@@ -5,6 +5,7 @@ import {
   announceAwaitingReview,
   awaitsReview,
 } from '@/core/components/AwaitingReview';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import { IconEdit } from '@repo/dfe-icons';
 import { Button, ButtonProps, notification } from 'antd';
 import { cloneElement, useState } from 'react';
@@ -51,14 +52,7 @@ export const EditSourceDrawer = ({
       title: `${response.source} updated successfully`,
       placement: 'bottomLeft',
     });
-    // The source is saved either way; only the deploy-repo follow-up failed.
-    if (response.apps_sync_error) {
-      api.warning({
-        title: 'The apps did not follow this source',
-        description: response.apps_sync_error,
-        placement: 'bottomLeft',
-      });
-    }
+    announceNotApplied(api, response);
   };
 
   return (

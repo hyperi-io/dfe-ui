@@ -1,8 +1,10 @@
 import { Popover } from '@/core/components/Popover';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { Tooltip } from '@/core/components/Tooltip';
 import { cn } from '@/core/utils/style';
 import { usePatchSource } from '@/Sources/hooks/usePatchSource';
 import { TSourcePatchResponse } from '@/Sources/hooks/usePatchSource/types';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import {
   AwaitingReviewNote,
   awaitsReview,
@@ -14,7 +16,7 @@ import {
   sourceState,
 } from '@/Sources/utils/sourceState';
 import { IconCapture, IconCaptureOff, IconPlayerPause } from '@repo/dfe-icons';
-import { Alert, Button } from 'antd';
+import { Alert, App, Button } from 'antd';
 import { type ReactNode, useState } from 'react';
 
 const CHIP_CLASS: Record<SourceState, string> = {
@@ -35,12 +37,15 @@ export const SourceEnabledTag = ({
   state,
   className,
   sourceName,
+  readOnly = false,
 }: {
   enabled: boolean;
   /** Absent on an engine that has no dormant state, where `enabled` decides. */
   state?: SourceState;
   className?: string;
   sourceName: string;
+  /** Shows the state and offers no change to it. */
+  readOnly?: boolean;
 }) => {
   const current = sourceState({ state, enabled });
   const chipClassName = cn(
@@ -55,6 +60,10 @@ export const SourceEnabledTag = ({
     </>
   );
   const [open, setOpen] = useState(false);
+  const { notification } = App.useApp();
+  const { isAuthorized: canWriteSource } = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.source_write,
+  });
   const [held, setHeld] = useState<{
     sourceName: string;
     enabled: boolean;
@@ -63,6 +72,7 @@ export const SourceEnabledTag = ({
 
   const { mutate: patchSource, error: errorUpdateSource } = usePatchSource({
     onSuccess: (response) => {
+      announceNotApplied(notification, response);
       // Main is unchanged until the review merges, so the tag stays as it was.
       if (awaitsReview(response)) {
         setHeld({ sourceName, enabled, review: response });
@@ -80,7 +90,8 @@ export const SourceEnabledTag = ({
       enabled: !enabled,
     });
   };
-  return sourceName === 'main' ? (
+  const stateOnly = sourceName === 'main' || readOnly || !canWriteSource;
+  return stateOnly ? (
     <div className={chipClassName}>{chipBody}</div>
   ) : (
     <Popover

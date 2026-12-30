@@ -1,9 +1,13 @@
 import { Modal } from '@/core/components/Modal';
+import { RbacProtected } from '@/core/components/RbacProtected';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button, ConfigProvider } from 'antd';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ActionsMenu } from '.';
 
 const DialogAction = () => {
@@ -21,7 +25,43 @@ const DialogAction = () => {
 const trigger = () =>
   screen.getByRole('button', { name: /^(Close a|A)ctions$/ });
 
+const server = setupServer(
+  http.get('/api/v1/auth/me', () =>
+    HttpResponse.json({ user_id: 'u', roles: [], permissions: [] }),
+  ),
+);
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
+
+const { wrapper } = buildTestWrapper().withReactQuery();
+
 describe('ActionsMenu', () => {
+  it('stays open to show why a locked action is locked', async () => {
+    const user = userEvent.setup();
+    render(
+      <ActionsMenu closeOnSelect>
+        <RbacProtected action={RbacProtected.rbacActions.source_write}>
+          <RbacProtected.Restricted tooltip={{ show: true }}>
+            <Button disabled>Edit</Button>
+          </RbacProtected.Restricted>
+        </RbacProtected>
+      </ActionsMenu>,
+      { wrapper },
+    );
+
+    await user.click(trigger());
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Insufficient role permissions',
+      }),
+    );
+
+    expect(trigger()).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Insufficient role permissions',
+    );
+  });
+
   it('closes when an action opens its dialog, and leaves the dialog open', async () => {
     const user = userEvent.setup();
     // Without motion the dialog finishes closing in jsdom, and only then moves focus back.

@@ -5,12 +5,19 @@ import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types
 import { RESOURCE_TYPES } from '@/core/components/CreateSchemaForm/fieldType.constants';
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
 import { useFetchSourceDetail } from '@/Sources/hooks/useFetchSourceDetail';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from 'react';
 
 export interface SourceDetailsContextValue {
   sourceDetail: TSourceVersionDetail | undefined;
   isLoadingSourceDetail: boolean;
   errorSourceDetail: Error | null | undefined;
+  refetchSourceDetail: () => void;
   isMetaSchemaDefined: boolean;
   isMainSource: boolean;
   originType: 'fetcher' | 'receiver' | 'external' | undefined | null;
@@ -39,6 +46,7 @@ export const SourceDetailsProvider = ({
     data: sourceDetail,
     isLoading: isFetchingSourceDetail,
     error: errorSourceDetail,
+    refetch,
   } = useFetchSourceDetail({
     source_name: selectedSourceName,
     source_version: selectedSourceVersion,
@@ -65,6 +73,10 @@ export const SourceDetailsProvider = ({
 
   const isDeployed = sourceDetail?.deployed_version !== null;
 
+  const refetchSourceDetail = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+
   const value = useMemo<SourceDetailsContextValue>(
     () => ({
       isDeployed,
@@ -73,6 +85,7 @@ export const SourceDetailsProvider = ({
       sourceDetail,
       isLoadingSourceDetail,
       errorSourceDetail,
+      refetchSourceDetail,
       isMetaSchemaDefined,
       isMainSource,
     }),
@@ -83,6 +96,7 @@ export const SourceDetailsProvider = ({
       sourceDetail,
       isLoadingSourceDetail,
       errorSourceDetail,
+      refetchSourceDetail,
       isMetaSchemaDefined,
       isMainSource,
     ],

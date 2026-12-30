@@ -72,6 +72,7 @@ type CreateUpdateSourceFormProps = FormProps<CreateUpdateSourceFormData> & {
   buttonLabel?: string;
   disabledFields?: DisabledFields;
   hasReset?: boolean;
+  submitDisabled?: boolean;
 };
 
 export const CreateUpdateSourceFormBase = ({
@@ -83,6 +84,7 @@ export const CreateUpdateSourceFormBase = ({
   resetFormFields,
   buttonLabel = 'Save',
   hasReset = false,
+  submitDisabled = false,
   onFinishFailed,
   onFieldsChange,
   ...props
@@ -351,7 +353,7 @@ export const CreateUpdateSourceFormBase = ({
         )}
         <Button
           loading={isPending}
-          disabled={isPending}
+          disabled={isPending || submitDisabled}
           type="primary"
           htmlType="submit"
         >
