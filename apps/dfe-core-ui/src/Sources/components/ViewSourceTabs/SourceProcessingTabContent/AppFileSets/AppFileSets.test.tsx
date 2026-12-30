@@ -177,14 +177,14 @@ describe('an app file write held for review', () => {
     {
       write: 'delete',
       presses: [/000_parse/, 'Delete'],
-      title: '000_parse.vrl is waiting for review',
+      title: 'syslog/000_parse.vrl is waiting for review',
       detail:
         'The delete is saved for review. The app keeps the file until a reviewer accepts it.',
     },
     {
       write: 'relink',
       presses: ['Relink all'],
-      title: 'transforms is waiting for review',
+      title: 'syslog/transforms is waiting for review',
       detail:
         'The relink is saved for review. The app keeps its files as they were until a reviewer accepts it.',
     },

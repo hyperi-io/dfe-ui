@@ -201,6 +201,8 @@ export const ViewSourceDetailTabs = ({
             <RbacProtected action={RbacProtected.rbacActions.schema_read}>
               <RbacProtected.Unrestricted>
                 <PromoteRowsProvider
+                  // Picked fields belong to one version of one source.
+                  key={`${selectedSourceName}@${selectedSourceVersion}`}
                   source_name={selectedSourceName}
                   version={selectedSourceVersion}
                 >

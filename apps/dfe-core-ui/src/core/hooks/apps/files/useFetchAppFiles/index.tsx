@@ -14,7 +14,7 @@ export const useFetchAppFiles = ({
   setName: string;
   queryEnabled?: boolean;
 }) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.apps.files({ service, instance, setName }),
     queryFn: () =>
       fetchAppFilesApi({
@@ -24,5 +24,5 @@ export const useFetchAppFiles = ({
     retry: false,
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

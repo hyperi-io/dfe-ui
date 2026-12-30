@@ -6,6 +6,7 @@ import { useSyncAppRouting } from '@/core/hooks/apps/routing/useSyncAppRouting';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { SectionCard } from '@/core/components/SectionCard';
+import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { IconAlertTriangle, IconRefresh } from '@repo/dfe-icons';
 import { Button, Spin, Tag } from 'antd';
 import {
@@ -130,6 +131,7 @@ export const SourceRoutingCard = ({
     data: syncResult,
     mutate: syncRouting,
     isPending,
+    error: syncError,
   } = useSyncAppRouting({ service, instance });
 
   // The manifest says whether this app has routing at all, so an app without it
@@ -188,6 +190,17 @@ export const SourceRoutingCard = ({
             than one of them and all of them are named here. */}
         {`Compiled by the ${routing.compiler} compiler into ${Object.values(routing.values_paths ?? {}).join(', ')}`}
       </p>
+
+      {syncError && (
+        <NotificationCard
+          type="error"
+          icon={<IconAlertTriangle />}
+          title="Could not sync the routing"
+          description={
+            getApiErrorResponseBody(syncError)?.detail ?? syncError.message
+          }
+        />
+      )}
 
       {routing.absent && (
         <NotificationCard
