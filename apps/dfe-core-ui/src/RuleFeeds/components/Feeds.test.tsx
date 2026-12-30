@@ -206,8 +206,20 @@ describe('Feeds', () => {
     },
   );
 
+  const onRecord = {
+    state: 'failed',
+    detail: 'no such branch',
+    at: '2026-12-01T10:30:00Z',
+  };
+
   it.each([
     [{ response: { state: 'fetched' } }, 'status', 'Fetched'],
+    [
+      { error: { title: 'Error', status: 500, detail: onRecord.detail } },
+      'alert',
+      'Failed',
+      onRecord,
+    ],
     [
       { error: { title: 'Error', status: 500, detail: 'no such branch' } },
       'alert',
@@ -233,13 +245,13 @@ describe('Feeds', () => {
     ],
   ])(
     'polls a fetch until it is done (%#)',
-    async (result, role, words) => {
+    async (result, role, words, last?) => {
       let polls = 0;
       // The engine records a busy fetch on the feed itself.
       const busy = words === 'A fetch is already running';
       server.use(
         as(ADMIN),
-        listed([{ ...FEED, last_fetch: busy ? BUSY : null }]),
+        listed([{ ...FEED, last_fetch: busy ? BUSY : (last ?? null) }]),
         catalogue,
         accepted([]),
         http.get('/api/v1/operations/op1', () => {

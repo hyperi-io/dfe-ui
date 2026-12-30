@@ -6,6 +6,7 @@ import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { DeleteGroupModal } from '@/RuleFeeds/components/DeleteGroupModal';
 import { GroupDrawer } from '@/RuleFeeds/components/GroupDrawer';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
+import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
 import { Reading } from '@/RuleFeeds/components/Reading';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
@@ -125,10 +126,7 @@ export const Groups = () => {
               render: (_, row) => (
                 <>
                   {row.name}
-                  {/* Stands in for the Feed column, which a narrow screen drops. */}
-                  <span className="block text-foreground/60 lg:hidden dark:text-dark-foreground/60">
-                    {row.group.feed}
-                  </span>
+                  <NarrowOnly>{row.group.feed}</NarrowOnly>
                 </>
               ),
             },
@@ -142,11 +140,15 @@ export const Groups = () => {
               render: (_, row) => (
                 <div className="max-w-80 whitespace-normal">
                   {picks(row.group)}
+                  {row.group.orgs && (
+                    <NarrowOnly>for {row.group.orgs.join(', ')}</NarrowOnly>
+                  )}
                 </div>
               ),
             },
             {
               title: 'Organisations',
+              responsive: ['lg'],
               render: (_, row) => row.group.orgs?.join(', '),
             },
             ...COUNTS.map(([key, title, meaning]) => ({

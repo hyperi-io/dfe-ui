@@ -3,6 +3,7 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { ItemLink } from '@/RuleFeeds/components/ItemLink';
+import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
 import {
   OverruleModal,
   type OverruleTarget,
@@ -58,8 +59,16 @@ export const ToDecide = ({ decisions }: { decisions: Decision[] }) => {
               ),
             },
             { title: 'Severity', render: (_, row) => severity(row.level) },
-            { title: 'Organisation', dataIndex: 'org' },
-            { title: 'Source', dataIndex: 'source' },
+            {
+              title: 'Organisation',
+              render: (_, row) => (
+                <>
+                  {row.org}
+                  {row.source && <NarrowOnly>on {row.source}</NarrowOnly>}
+                </>
+              ),
+            },
+            { title: 'Source', dataIndex: 'source', responsive: ['lg'] },
             {
               title: 'Why',
               render: (_, row) => (

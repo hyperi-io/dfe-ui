@@ -14,6 +14,7 @@ import {
   ALREADY_RUNNING,
   runningElsewhere,
   failureAdvice,
+  fetchWords,
   problemWords,
   syncOutcome,
 } from '@/RuleFeeds/utils/fetch';
@@ -60,6 +61,9 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
     came?.words === ALREADY_RUNNING && !runningElsewhere(last_fetch?.detail)
       ? undefined
       : came;
+  // The last fetch column already gives this failure's advice and detail.
+  const recorded =
+    last_fetch?.state === 'failed' && outcome?.detail === last_fetch.detail;
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -90,12 +94,13 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
           className="max-w-48 whitespace-normal"
         >
           <p className="m-0">
-            {outcome.failed
-              ? failureAdvice(feed.from, outcome.detail)
-              : outcome.words}
+            {!outcome.failed && outcome.words}
+            {outcome.failed &&
+              (recorded
+                ? fetchWords('failed')
+                : failureAdvice(feed.from, outcome.detail))}
           </p>
-          {/* The last fetch column already holds the feed's own record of it. */}
-          {outcome.failed && outcome.detail !== last_fetch?.detail && (
+          {outcome.failed && !recorded && (
             <EngineDetail text={outcome.detail} />
           )}
         </div>

@@ -9,6 +9,7 @@ import {
   type FeedRecord,
 } from '@/RuleFeeds/components/FeedRow';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
+import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
 import { Reading } from '@/RuleFeeds/components/Reading';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
 import { FEED_PAGE, useFeeds } from '@/RuleFeeds/hooks/feeds';
@@ -39,7 +40,9 @@ const LastFetch = ({
       <p className="m-0">{formatDateToString(at)}</p>
       {failed && <p className="m-0">{failureAdvice(feed.from, detail)}</p>}
       {failed && <EngineDetail text={detail} />}
-      {!failed && detail && !elsewhere && <p className="m-0">{detail}</p>}
+      {!failed && detail && !elsewhere && (
+        <p className="m-0 first-letter:uppercase">{detail}</p>
+      )}
     </div>
   );
 };
@@ -91,8 +94,20 @@ export const Feeds = () => {
             expandedRowRender: (record) => <FeedRow record={record} />,
           }}
           columns={[
-            { title: 'Name', dataIndex: 'name' },
-            { title: 'Type', render: (_, { feed }) => feed.type },
+            {
+              title: 'Name',
+              render: (_, { name, feed }) => (
+                <>
+                  {name}
+                  <NarrowOnly>{feed.type}</NarrowOnly>
+                </>
+              ),
+            },
+            {
+              title: 'Type',
+              responsive: ['lg'],
+              render: (_, { feed }) => feed.type,
+            },
             {
               title: 'Schedule',
               render: (_, { feed }) =>
