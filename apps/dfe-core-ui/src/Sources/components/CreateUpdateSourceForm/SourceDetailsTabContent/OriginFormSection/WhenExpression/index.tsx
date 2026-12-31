@@ -83,11 +83,18 @@ export const WhenExpression = ({
 }) => {
   const textAreaRef = useRef<TextAreaRef>(null);
   const expression = (Form.useWatch('when', form) as string | undefined) ?? '';
+  // The expression is saved trimmed, so the engine counts from its first character.
+  const sent = expression.trim();
+  const lead = expression.length - expression.trimStart().length;
   const refusals = ruleErrors
     .filter((error) => error.field === 'when')
     .map((error) => {
-      const plain = plainCelRefusal(error.message, expression);
-      return { message: plain.message, span: error.span ?? plain.span };
+      const plain = plainCelRefusal(error.message, sent);
+      const span = error.span ?? plain.span;
+      return {
+        message: plain.message,
+        span: span && { start: span.start + lead, end: span.end + lead },
+      };
     });
   const firstSpan = refusals.find((error) => error.span)?.span;
   // The errors are re-derived on every render, so the effects key on their values.

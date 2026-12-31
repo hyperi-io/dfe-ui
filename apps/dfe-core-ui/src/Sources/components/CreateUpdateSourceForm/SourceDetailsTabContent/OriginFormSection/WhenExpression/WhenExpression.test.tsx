@@ -49,6 +49,23 @@ describe('WhenExpression refusals', () => {
       shown: "CEL can't read the marked character.",
       marked: 'Refused at: =',
     },
+    {
+      // Saved trimmed, so the named span starts after the spaces typed
+      when: '  lower(a)',
+      message: 'regex is not allowed in the expression profile',
+      span: { start: 0, end: 5 },
+      shown: 'regex is not allowed in the expression profile',
+      marked: 'Refused at: lower',
+    },
+    {
+      // The two-byte letter moves the mark if bytes are counted with the spaces
+      when: "  a == '\u00e9'@",
+      message:
+        "The expression profile can't read this expression: a character cel's grammar has no token for at bytes 9..10",
+      span: null,
+      shown: "CEL can't read the marked character.",
+      marked: 'Refused at: @',
+    },
   ])('says "$shown" and marks the span', async ({ shown, marked, ...rest }) => {
     render(
       <Refused
