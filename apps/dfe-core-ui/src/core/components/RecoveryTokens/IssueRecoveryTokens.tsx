@@ -84,8 +84,14 @@ export const IssueRecoveryTokens = ({
       <DrawerChangeContext.Provider value={null}>
         <div className="contents" onInput={(event) => event.stopPropagation()}>
           {reauth.modal}
-          {data && (
-            <TokensModal issued={data} replaces={replaces} onClose={close} />
+          {/* Stays through a failed request, to give back the history entry it took. */}
+          {(isPending || data || error) && (
+            <TokensModal
+              issued={data}
+              pending={isPending}
+              replaces={replaces}
+              onClose={close}
+            />
           )}
         </div>
       </DrawerChangeContext.Provider>

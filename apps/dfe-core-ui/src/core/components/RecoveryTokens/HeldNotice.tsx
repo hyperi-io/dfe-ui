@@ -8,10 +8,13 @@ import { IconGitPullRequest } from '@repo/dfe-icons';
 export const HeldNotice = ({
   pending,
   replaces,
+  onCopy,
 }: {
   pending?: components['schemas']['AccountGitPending'] | null;
   /** The set in use still has a token, and keeps working until the review is accepted. */
   replaces: boolean;
+  /** Called once the review command takes over the clipboard. */
+  onCopy?: () => void;
 }) => (
   // Solid under the tint, so it reads on the setup wizard's gradient too.
   // The link colour is picked to reach 4.5:1 on the tint.
@@ -35,7 +38,7 @@ export const HeldNotice = ({
           }}
         >
           {!pending?.pr_url && pending?.command && (
-            <CopyCodeBlock code={pending.command} />
+            <CopyCodeBlock code={pending.command} onCopy={onCopy} />
           )}
         </AwaitingReviewNote>
       }

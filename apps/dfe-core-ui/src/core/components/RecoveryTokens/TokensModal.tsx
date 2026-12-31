@@ -38,15 +38,18 @@ const download = (issued: TIssuedRecoveryTokens, replaces: boolean) => {
 };
 
 /**
- * The one time a set can be read. Until it is copied, closing it, going back or
- * leaving the page asks first. Mount it with a new set only.
+ * The one time a set can be read. Until it is copied, going back or leaving the
+ * page is held, from the request on. Mount it with each request.
  */
 export const TokensModal = ({
   issued,
+  pending,
   replaces,
   onClose,
 }: {
-  issued: TIssuedRecoveryTokens;
+  issued?: TIssuedRecoveryTokens;
+  /** The set has been asked for and not yet answered. */
+  pending: boolean;
   replaces: boolean;
   onClose: () => void;
 }) => {
@@ -97,6 +100,8 @@ export const TokensModal = ({
 
   const wentBack = useEffectEvent(() => {
     window.history.pushState(window.history.state, '');
+    // Nothing to give up until the answer is here.
+    if (!issued) return;
     ask(() => {
       spare.current = false;
       onClose();
@@ -105,8 +110,10 @@ export const TokensModal = ({
     });
   });
 
+  const holding = !copied && (pending || !!issued);
+
   useEffect(() => {
-    if (copied) {
+    if (!holding) {
       dropSpare();
       return;
     }
@@ -122,7 +129,9 @@ export const TokensModal = ({
       window.removeEventListener('beforeunload', warn);
       window.removeEventListener('popstate', back);
     };
-  }, [copied]);
+  }, [holding]);
+
+  if (!issued) return null;
 
   return (
     <Modal
@@ -160,7 +169,11 @@ export const TokensModal = ({
         This is the only time they are shown.
       </p>
       {!issued.live && (
-        <HeldNotice pending={issued.git.pending} replaces={replaces} />
+        <HeldNotice
+          pending={issued.git.pending}
+          replaces={replaces}
+          onCopy={() => setCopied(false)}
+        />
       )}
       {issued.live && replaces && <p>The old set no longer works.</p>}
       <CopyCodeBlock

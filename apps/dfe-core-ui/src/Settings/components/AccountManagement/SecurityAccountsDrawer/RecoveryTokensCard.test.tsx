@@ -9,6 +9,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { useEffect, useState } from 'react';
 import {
   afterAll,
   afterEach,
@@ -112,6 +113,25 @@ const downloaded = async (user: UserEvent) => {
 /** Whether the browser would ask before leaving the page. */
 const leavingAsks = () =>
   !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+/** Stands in for the router: the card shows on its own address only. */
+const Routed = () => {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const follow = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
+  return path === '/settings' ? <RecoveryTokensCard /> : <p>Elsewhere</p>;
+};
+
+const goBack = async () => {
+  const popped = new Promise((resolve) =>
+    window.addEventListener('popstate', resolve, { once: true }),
+  );
+  window.history.back();
+  await popped;
+};
 
 describe('RecoveryTokensCard', () => {
   test('says when the set was issued, by whom and how many are left', async () => {
@@ -385,6 +405,73 @@ describe('RecoveryTokensCard', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect(grants).toEqual([]);
+  });
+
+  test.each([
+    ['a set', undefined],
+    ['a failure', HttpResponse.error()],
+  ])(
+    'Back and reload are held while the answer is awaited, then %s arrives',
+    async (_, failure) => {
+      window.history.pushState(null, '', '/other');
+      window.history.pushState(null, '', '/settings');
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.post(TOKENS.mockedUrl, async () => {
+          await answered;
+          // Nothing returned leaves the request to the handler that issues.
+          return failure;
+        }),
+      );
+      render(<Routed />, { wrapper });
+      const user = userEvent.setup();
+      await user.click(await issueButton());
+      await confirmReauth(user);
+      await waitFor(() => expect(grants).toHaveLength(1));
+
+      expect(leavingAsks()).toBe(true);
+      await goBack();
+      expect(window.location.pathname).toBe('/settings');
+
+      answer();
+      if (!failure) {
+        expect(
+          await screen.findByText(/dfe_rt_fake_one/, {}, BACKSTOP),
+        ).toBeInTheDocument();
+        return;
+      }
+      await waitFor(() => expect(leavingAsks()).toBe(false));
+      // One step is enough again, so no spare entry was left behind.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await goBack();
+      expect(await screen.findByText('Elsewhere')).toBeInTheDocument();
+    },
+  );
+
+  test('copying the review command after the tokens makes Done ask again', async () => {
+    server.use(
+      TOKENS.post.success({
+        ...HELD,
+        git: { ...HELD.git, pending: { command: 'accept b', branch: 'b' } },
+      }),
+    );
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = await issue();
+    const [command, tokens] = screen.getAllByRole('button', {
+      name: 'Copy to clipboard',
+    });
+    await user.click(tokens);
+    await screen.findByText('Copied to the clipboard.');
+
+    await user.click(command);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Keep them open' }),
+    ).toBeInTheDocument();
   });
 
   test('says what re-entering the password does in plain words', async () => {
