@@ -27,7 +27,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/rules',
 }));
-vi.mock('@/core/contexts/ListRulesContextV2', () => ({
+vi.mock('@/RulesV2/contexts/ListRulesContextV2', () => ({
   useListRulesContext: () => ({ setSelectedRuleName: nav.select }),
 }));
 // The form's editors need the app shell, and only what it submits matters here.

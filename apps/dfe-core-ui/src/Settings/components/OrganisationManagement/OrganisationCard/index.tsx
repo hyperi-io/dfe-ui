@@ -1,4 +1,4 @@
-import { CardTitle } from '@/core/components/CardTitle';
+import { CardTitle } from '@/Settings/components/CardTitle';
 import { DeleteOrganisationModal } from '@/Settings/components/OrganisationManagement/DeleteOrganisationModal';
 import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManagement/EditOrganisationDrawer';
 import { EnableDisableOrganisation } from '@/Settings/components/OrganisationManagement/EnableDisableOrganisation';

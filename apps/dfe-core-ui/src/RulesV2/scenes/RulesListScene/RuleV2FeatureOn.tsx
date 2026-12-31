@@ -4,7 +4,7 @@ import { Splitter } from '@/core/components/Splitter';
 import {
   ListRulesProvider,
   useListRulesContext,
-} from '@/core/contexts/ListRulesContextV2';
+} from '@/RulesV2/contexts/ListRulesContextV2';
 import { useSelectFirstItem } from '@/core/hooks/useSelectFirstItem';
 
 export const RuleV2FeatureBase = () => {

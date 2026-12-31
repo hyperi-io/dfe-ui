@@ -1,5 +1,5 @@
 import { awaitsReview } from '@/core/components/AwaitingReview';
-import { ConfirmTarget } from '@/core/components/ConfirmTarget';
+import { ConfirmTarget } from '@/Settings/components/ConfirmTarget';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';

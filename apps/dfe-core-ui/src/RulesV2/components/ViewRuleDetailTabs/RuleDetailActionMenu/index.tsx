@@ -1,5 +1,5 @@
 import { ActionsMenu } from '@/core/components/ActionsMenu';
-import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
+import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRuleV2/types';
 import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { CloneRuleModal } from '@/RulesV2/components/CloneRuleModal';

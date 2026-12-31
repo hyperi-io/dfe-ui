@@ -2,7 +2,7 @@
 
 import { EmptyDetail } from '@/core/components/EmptyDetail';
 import { GenericErrorCard } from '@/core/components/GenericError';
-import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
+import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { useFetchRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail';
 import { Spin, Tabs } from 'antd';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';

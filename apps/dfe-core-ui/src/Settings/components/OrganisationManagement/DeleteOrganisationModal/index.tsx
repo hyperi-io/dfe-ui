@@ -1,5 +1,5 @@
 import { awaitsReview } from '@/core/components/AwaitingReview';
-import { ConfirmTarget } from '@/core/components/ConfirmTarget';
+import { ConfirmTarget } from '@/Settings/components/ConfirmTarget';
 import { useDeleteOrganisation } from '@/Settings/hooks/organisations/useDeleteOrganisation';
 
 import { Modal } from '@/core/components/Modal';

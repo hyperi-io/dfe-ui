@@ -1,4 +1,4 @@
-import { ConfirmTarget } from '@/core/components/ConfirmTarget';
+import { ConfirmTarget } from '@/Settings/components/ConfirmTarget';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useDeleteGroup } from '@/Settings/hooks/groups/useDeleteGroup';

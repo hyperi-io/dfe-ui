@@ -1,4 +1,4 @@
-import { CardTitle } from '@/core/components/CardTitle';
+import { CardTitle } from '@/Settings/components/CardTitle';
 import { Drawer } from '@/core/components/Drawer';
 import { PopoverMenu } from '@/core/components/PopoverMenu';
 import { ProviderBadge } from '@/Settings/components/AccountManagement/ProviderBadge';

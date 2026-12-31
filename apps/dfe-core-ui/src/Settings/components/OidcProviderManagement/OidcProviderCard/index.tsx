@@ -1,4 +1,4 @@
-import { CardTitle } from '@/core/components/CardTitle';
+import { CardTitle } from '@/Settings/components/CardTitle';
 import { PopoverMenu } from '@/core/components/PopoverMenu';
 import { Tooltip } from '@/core/components/Tooltip';
 import { formatDateXAgo } from '@/core/helpers/date.helpers';

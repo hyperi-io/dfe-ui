@@ -1,5 +1,5 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
-import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
+import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { TRuleListItem } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
 import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';

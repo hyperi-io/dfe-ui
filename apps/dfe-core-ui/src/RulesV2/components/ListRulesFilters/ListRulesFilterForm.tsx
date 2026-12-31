@@ -4,7 +4,7 @@ import {
   RULE_SEVERITIES,
   RULE_SEVERITY_OPTIONS,
 } from '@/core/config/ruleSeverity';
-import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
+import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { Button, Input, Select } from 'antd';
 import { useEffect, useId } from 'react';

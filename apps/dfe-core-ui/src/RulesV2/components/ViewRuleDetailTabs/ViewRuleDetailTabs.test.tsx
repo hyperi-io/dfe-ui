@@ -17,7 +17,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/rules',
 }));
 
-vi.mock('@/core/contexts/ListRulesContextV2', () => ({
+vi.mock('@/RulesV2/contexts/ListRulesContextV2', () => ({
   useListRulesContext: () => ({ selectedRuleName: 'r_bravo' }),
 }));
 

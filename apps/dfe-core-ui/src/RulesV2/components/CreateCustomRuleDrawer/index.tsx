@@ -4,7 +4,7 @@ import { CreateUpdateRuleFormData } from '@/core/components/CreateUpdateRuleForm
 import { toApiRootMatch } from '@/RulesV2/utils/ruleMatch';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
+import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { useCreateRule } from '@/core/hooks/useCreateRuleV2';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRuleV2/types';
 import {
