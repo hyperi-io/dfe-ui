@@ -168,6 +168,7 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ session, token }) {
       if (session.user) {
+        session.user.id = token.sub ?? '';
         (session.user as { accessToken?: string }).accessToken =
           token.accessToken as string | undefined;
         (session.user as { roles?: string[] }).roles =
