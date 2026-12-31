@@ -41,11 +41,20 @@ export const ToDecide = ({
     }).isAuthorized && !administered;
 
   const nameOf = (row: Decision) => row.title || row.item;
+  const idStart = (row: Decision) => row.item.slice(0, 8);
   const shared = new Set(
     decisions
       .map(nameOf)
       .filter((name, index, names) => names.indexOf(name) !== index),
   );
+  // One rule carried by two feeds reads the same by name and by id start.
+  const inTwoFeeds = (row: Decision) =>
+    decisions.some(
+      (other) =>
+        other.feed !== row.feed &&
+        nameOf(other) === nameOf(row) &&
+        idStart(other) === idStart(row),
+    );
 
   const ask = (row: Decision, action: Overrule) =>
     setTarget({
@@ -75,15 +84,16 @@ export const ToDecide = ({
             {
               title: 'Rule',
               render: (_, row) => (
-                <>
+                <div className="min-w-43">
                   <ItemLink feed={row.feed} item={row.item} title={row.title} />
                   {shared.has(nameOf(row)) && (
-                    <span className="block text-foreground/60 dark:text-dark-foreground/60">
-                      Id {row.item.slice(0, 8)}
+                    <span className="block whitespace-nowrap text-foreground/60 dark:text-dark-foreground/60">
+                      Id {idStart(row)}
+                      {inTwoFeeds(row) && `, feed ${row.feed}`}
                     </span>
                   )}
                   <NarrowOnly>{severity(row.level)}</NarrowOnly>
-                </>
+                </div>
               ),
             },
             {
@@ -104,7 +114,7 @@ export const ToDecide = ({
             {
               title: 'Why',
               render: (_, row) => (
-                <div className="max-w-80 min-w-40 whitespace-normal">
+                <div className="max-w-80 min-w-28 whitespace-normal">
                   {decisionReason(row)}
                 </div>
               ),

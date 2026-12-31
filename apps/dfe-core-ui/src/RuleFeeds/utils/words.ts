@@ -19,9 +19,11 @@ export const TO_DECIDE = [
 export const overLimit = (matches?: number | null, limit?: number | null) => {
   const found =
     typeof matches === 'number' ? `${count(matches)} matches a day` : 'matches';
-  return typeof limit === 'number'
-    ? `${found}, over the limit of ${count(limit)}`
-    : `${found}, over its limit`;
+  if (typeof limit !== 'number') return `${found}, over its limit`;
+  // The engine reports a new limit before the pass that applies it.
+  return typeof matches === 'number' && matches <= limit
+    ? `${found}, within the limit of ${count(limit)}, not applied yet`
+    : `${found}, over the limit of ${count(limit)}`;
 };
 
 const withDetail = (text: string, detail?: string) =>

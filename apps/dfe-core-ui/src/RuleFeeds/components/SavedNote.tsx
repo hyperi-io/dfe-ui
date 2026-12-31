@@ -16,7 +16,7 @@ export const SavedNote = ({
 }) => (
   <div
     role="status"
-    className="flex max-w-48 flex-col items-start gap-1 whitespace-normal"
+    className="flex max-w-34 flex-col items-start gap-1 whitespace-normal"
   >
     <p className="m-0">
       {mark.deleted ? 'Deleted' : 'Saved'}

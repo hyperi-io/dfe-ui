@@ -33,12 +33,20 @@ const HEADINGS: Record<Overrule['kind'], string> = {
 const UNDO = ' To undo it, open the rule from its group, then Remove override.';
 
 /** A link to the rule from any page, since its notice stays until closed. */
-const UndoLink = ({ feed, item }: { feed: string; item: string }) => {
+const UndoLink = ({
+  feed,
+  item,
+  onFollow,
+}: {
+  feed: string;
+  item: string;
+  onFollow: () => void;
+}) => {
   const tab = useSearchParams().get('tab');
   const params = new URLSearchParams({ ...(tab && { tab }), feed, item });
 
   return (
-    <Link href={`/rule-feeds?${params}`} scroll={false}>
+    <Link href={`/rule-feeds?${params}`} scroll={false} onClick={onFollow}>
       Open the rule to undo this
     </Link>
   );
@@ -108,11 +116,21 @@ const Body = ({
             });
           } else {
             const undoable = ['allow', 'stop', 'off'].includes(action.kind);
+            const key = `rule-choice/${feed}/${item}`;
             notification.success({
               title: `Saved ${title}`,
+              // The rule drawer's close button and controls are along the top.
+              placement: 'bottomRight',
               ...(undoable && {
+                key,
                 duration: false,
-                description: <UndoLink feed={feed} item={item} />,
+                description: (
+                  <UndoLink
+                    feed={feed}
+                    item={item}
+                    onFollow={() => notification.destroy(key)}
+                  />
+                ),
               }),
             });
           }

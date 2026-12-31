@@ -290,7 +290,7 @@ export const ItemDrawer = ({
         title={detail.data ? detail.data.title || open?.item : 'Rule'}
         open={open !== null}
         onClose={onClose}
-        size="max(50%, 35rem)"
+        size="max(55%, 48rem)"
       >
         {open && <Body {...open} ask={setTarget} />}
       </Drawer>

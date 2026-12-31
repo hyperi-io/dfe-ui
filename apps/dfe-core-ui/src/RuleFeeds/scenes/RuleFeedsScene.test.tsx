@@ -127,6 +127,10 @@ describe('To decide', () => {
       },
       "New version couldn't be counted: timed out. The old version still runs.",
     ],
+    [
+      { ...NOISY, limit: 4500 },
+      'Held: 4,210 matches a day, within the limit of 4,500, not applied yet',
+    ],
   ])('says why in plain words (%#)', async (row, reason) => {
     server.use(as(ANALYST), decisions([row]));
     renderScene();
@@ -454,6 +458,14 @@ describe('To decide', () => {
       expect(
         screen.getByRole('link', { name: 'Open the rule to undo this' }),
       ).toHaveAttribute('href', '/rule-feeds?tab=decide&feed=sigmahq&item=r1');
+
+      await user.click(
+        screen.getByRole('link', { name: 'Open the rule to undo this' }),
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByText('Saved Encoded PowerShell')).toBeNull(),
+      );
       vi.useRealTimers();
     },
   );
@@ -465,6 +477,8 @@ describe('To decide', () => {
         { ...NOISY, item: '1a2b3c4d-0000' },
         { ...NOISY, item: '9f8e7d6c-0000' },
         { ...NOISY, item: '55555555-0000', title: 'Whoami' },
+        { ...NOISY, item: 'abcd1234-0001', title: 'Twin', feed: 'local' },
+        { ...NOISY, item: 'abcd1234-0002', title: 'Twin' },
       ]),
     );
     renderScene();
@@ -472,6 +486,8 @@ describe('To decide', () => {
     expect(await screen.findByText('Id 1a2b3c4d')).toBeInTheDocument();
     expect(screen.getByText('Id 9f8e7d6c')).toBeInTheDocument();
     expect(screen.queryByText('Id 55555555')).toBeNull();
+    expect(screen.getByText('Id abcd1234, feed local')).toBeInTheDocument();
+    expect(screen.getByText('Id abcd1234, feed sigmahq')).toBeInTheDocument();
   });
 
   it('says a write is waiting for review', async () => {
