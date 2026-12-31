@@ -212,3 +212,113 @@ describe('an app file write held for review', () => {
     expect(screen.getByText(detail)).toBeInTheDocument();
   });
 });
+
+describe('an app file write that is not safe to send or to lose', () => {
+  const FILES = '/api/v1/apps/dfe-transform-vrl/syslog/files/transforms';
+  const FILE = `${FILES}/000_parse.vrl`;
+  const RESTART = 'kubectl rollout restart deploy/vrl';
+  const failing = (detail: string) => () =>
+    HttpResponse.json(problem(500, 'internal', detail), { status: 500 });
+  const readable = http.get(FILE, () =>
+    HttpResponse.json({
+      name: '000_parse.vrl',
+      language: 'vrl',
+      size_bytes: 6,
+      content: '. = 1',
+    }),
+  );
+
+  type Step = string | RegExp | { into: string; text: string };
+
+  it.each<{
+    fault: string;
+    handlers: Parameters<typeof server.use>;
+    steps: Step[];
+    shows?: string;
+    disabled?: string[];
+  }>([
+    {
+      fault: 'a relink failed',
+      handlers: [
+        http.post(`${FILES}/relink`, failing('library is unreachable')),
+      ],
+      steps: ['Relink all'],
+      shows: 'library is unreachable',
+    },
+    {
+      fault: 'a delete needs a restart',
+      handlers: [
+        readable,
+        http.delete(FILE, () =>
+          HttpResponse.json({ changed: true, restart_required: [RESTART] }),
+        ),
+      ],
+      steps: [/000_parse/, 'Delete'],
+      shows: RESTART,
+    },
+    {
+      fault: 'the file was never read',
+      handlers: [http.get(FILE, failing('git is down'))],
+      steps: [/000_parse/],
+      shows: 'git is down',
+      disabled: ['Commit file', 'Delete'],
+    },
+    {
+      fault: 'the library links were not read',
+      handlers: [http.get(`${FILES}/links`, failing('no links'))],
+      steps: [],
+      shows: 'Could not read the library links, so none are marked',
+    },
+    {
+      fault: 'a commit is waiting for review',
+      handlers: [
+        readable,
+        http.put(FILE, () =>
+          HttpResponse.json({
+            changed: true,
+            restart_required: [],
+            review_required: true,
+          }),
+        ),
+      ],
+      steps: [/000_parse/, { into: 'editor', text: ' # a' }, 'Commit file'],
+      disabled: ['Commit file'],
+    },
+    {
+      fault: 'another file would replace an unsaved draft',
+      handlers: [readable],
+      steps: [/000_parse/, { into: 'editor', text: ' # a' }, /New file/],
+      shows: 'Discard unsaved changes?',
+    },
+    {
+      fault: 'a new file takes the name of another',
+      handlers: [],
+      steps: [/New file/, { into: 'New filename', text: '000_parse.vrl' }],
+      shows:
+        '000_parse.vrl already exists. Open it from the list to change it.',
+      disabled: ['Commit file'],
+    },
+  ])('holds back when $fault', async ({ handlers, steps, shows, disabled }) => {
+    server.use(...handlers);
+    const user = userEvent.setup();
+    renderSets([transforms]);
+    await screen.findByText('000_parse.vrl');
+
+    for (const step of steps) {
+      if (typeof step === 'string' || step instanceof RegExp) {
+        await user.click(await screen.findByRole('button', { name: step }));
+      } else {
+        await user.type(await screen.findByLabelText(step.into), step.text);
+      }
+    }
+
+    if (shows) {
+      expect((await screen.findAllByText(shows))[0]).toBeInTheDocument();
+    }
+    for (const name of disabled ?? []) {
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name })).toBeDisabled(),
+      );
+    }
+  });
+});
