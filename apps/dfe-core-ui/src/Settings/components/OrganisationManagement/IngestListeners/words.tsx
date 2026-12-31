@@ -1,4 +1,5 @@
 import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
+import { Button } from 'antd';
 import { useFetchYourOrganisation } from '@/core/hooks/useFetchYourOrganisation';
 import {
   TIngestListener,
@@ -75,13 +76,21 @@ export const OpenConsequence = ({
   listener: TIngestListener;
   label: string;
 }) => {
-  const { data: yours } = useFetchYourOrganisation();
+  const { data: yours, error, refetch } = useFetchYourOrganisation();
   return (
     <>
       <p>
         Anyone your network rules let reach this listener can send data without
         a token.
       </p>
+      {!yours && error && (
+        <p>
+          {`Your organisation couldn't be read, so where data sent without a token is stored isn't known. ${error.message} `}
+          <Button size="small" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </p>
+      )}
       {yours && (
         <p>
           {yours.name
@@ -172,8 +181,9 @@ export const Blocked = ({
         <>
           <p>{advice}</p>
           <p>
-            The console has no screen for credentials yet. Send a PUT with the
-            listeners to keep, or a DELETE, to
+            The console has no screen for credentials yet. GET the credential
+            first. Then send a PUT with its ETag in If-Match, keeping its orgs
+            and default_org and changing only listeners, or send a DELETE, to
           </p>
           {holders.map((held) => (
             <CopyCodeBlock

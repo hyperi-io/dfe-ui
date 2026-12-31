@@ -5,6 +5,7 @@ import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   TChangedListener,
+  TIngestListener,
   TIngestListenerName,
   TListenerChange,
 } from './types';
@@ -19,7 +20,6 @@ export const useFetchIngestListeners = ({
     queryKey: QUERY_KEYS.ingest.listeners(),
     queryFn: () => apiClient.get(API_CONFIG.ingest.listeners, {}),
     enabled: queryEnabled,
-    retry: false,
   });
 
 /** Reads the list again, and resolves once it has been read. */
@@ -41,6 +41,7 @@ export const useChangeIngestListener = ({
   reauth: () => string | undefined;
   onSuccess?: (changed: TChangedListener) => void;
 }) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshIngestListeners();
   return useMutation({
     mutationKey:
@@ -57,7 +58,20 @@ export const useChangeIngestListener = ({
           headerParams: { [REAUTH_HEADER]: reauth() },
         },
       ),
-    onSuccess: (changed) => onSuccess?.(changed),
+    onSuccess: (changed) => {
+      // The answer stands in for the list until it is read again, which may fail.
+      queryClient.setQueryData<{ items: TIngestListener[] }>(
+        QUERY_KEYS.ingest.listeners(),
+        (list) =>
+          list && {
+            ...list,
+            items: list.items.map((item) =>
+              item.name === listener ? { ...item, ...changed } : item,
+            ),
+          },
+      );
+      onSuccess?.(changed);
+    },
     // A refusal means the list on screen may be out of date too.
     onSettled: () => {
       void refresh();

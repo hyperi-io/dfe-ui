@@ -64,34 +64,26 @@ const howToOpen = (
 const ListenerRow = ({
   listener,
   unreadable,
+  stale,
 }: {
   listener: TIngestListener;
   unreadable: boolean;
+  stale: boolean;
 }) => {
   const { name, token_required, credential_count } = listener;
   const holders = listener.credentials ?? [];
   const row = useRef<HTMLLIElement>(null);
   const refresh = useRefreshIngestListeners();
-  const [written, setWritten] = useState<{
-    change: TListenerChange;
-    result: TChangedListener;
-  }>();
+  // The list says whether the receiver is in step, and only a write says why not.
+  const [reason, setReason] = useState<string | null>();
+  const noteReason = (result: TChangedListener) =>
+    setReason(result.apps_sync_error);
   // No credential covers a closed one, so no sender's token gets in.
   const closed = (token_required || unreadable) && credential_count === 0;
   const open = !token_required && !unreadable;
   const change: TListenerChange = open ? 'open' : 'close';
-  // What this session's write left behind, while the list still agrees with it.
-  const behind = written?.change === change ? written.result : undefined;
-  // The list keeps a restart the receiver has not taken across a reload.
-  const restarts = [
-    ...new Set([
-      ...(listener.restart_required ?? []),
-      ...(behind?.restart_required ?? []),
-    ]),
-  ];
-  const unapplied =
-    !unreadable &&
-    (listener.receiver_in_step === false || Boolean(behind?.apps_sync_error));
+  const restarts = listener.restart_required ?? [];
+  const unapplied = !unreadable && listener.receiver_in_step === false;
   const pending = unapplied || restarts.length > 0;
   const label = LABELS[name];
   const { verb, done } = CHANGES[change];
@@ -109,6 +101,7 @@ const ListenerRow = ({
     state = { text: 'Closed', color: 'orange' };
     why =
       'No credential covers it, so every sender is rejected until it is opened or a credential is added.';
+    if (name === 'http') why += " DFE's own synthetic data still gets in.";
   } else if (open) {
     state = { text: 'Open', color: 'blue' };
     why =
@@ -131,6 +124,8 @@ const ListenerRow = ({
     listener,
     label,
     onDone: () => row.current?.focus(),
+    onChanged: noteReason,
+    stale,
   };
 
   return (
@@ -158,21 +153,18 @@ const ListenerRow = ({
           change="open"
           keep={pending}
           offered={closed && !unreadable}
-          onChanged={(result) => setWritten({ change: 'open', result })}
         />
         <ChangeListener
           {...actions}
           change="close"
           keep={pending}
           offered={open}
-          onChanged={(result) => setWritten({ change: 'close', result })}
         />
         <ChangeListener
           {...actions}
           retry
           change={change}
           offered={unapplied}
-          onChanged={(result) => setWritten({ change, result })}
         />
       </div>
       {pending && (
@@ -182,7 +174,18 @@ const ListenerRow = ({
               type="warning"
               icon={<IconAlertTriangle />}
               title={`The receiver isn't confirmed ${done}.`}
-              description="Press Retry to write the receiver's settings. The engine doesn't retry by itself, but the next change to a source, organisation, ingest rule or credential writes them too. If Retry fails, the engine log says why."
+              description={
+                <>
+                  {reason && <p className="m-0 wrap-anywhere">{reason}</p>}
+                  <p className="m-0">
+                    Press Retry to write the receiver&apos;s settings. The
+                    engine doesn&apos;t retry by itself, but the next change to
+                    a source, organisation, ingest rule or credential writes
+                    them too.
+                    {!reason && ' If Retry fails, the engine log says why.'}
+                  </p>
+                </>
+              }
             />
           )}
           {restarts.length > 0 && (
@@ -218,6 +221,7 @@ export const IngestListeners = () => {
   const forbidden = error instanceof ApiError && error.status === 403;
   // The count outlives the error, which a retry in flight clears.
   const lost = !data && errorUpdateCount > 0;
+  const stale = Boolean(data && error);
   if (!isAuthorized || forbidden || (!data && !lost)) return null;
 
   const listeners = data?.items ?? [];
@@ -246,6 +250,14 @@ export const IngestListeners = () => {
           {readAgain}
         </GenericErrorCard>
       )}
+      {stale && (
+        <GenericErrorCard
+          title="Couldn't read the listeners again"
+          description={`This is the last state read, so nothing can be changed from it.${cause}`}
+        >
+          {readAgain}
+        </GenericErrorCard>
+      )}
       {unreadable && (
         <GenericErrorCard
           title="Open listeners will start rejecting senders"
@@ -263,6 +275,7 @@ export const IngestListeners = () => {
             key={listener.name}
             listener={listener}
             unreadable={Boolean(unreadable)}
+            stale={stale}
           />
         ))}
       </ul>
