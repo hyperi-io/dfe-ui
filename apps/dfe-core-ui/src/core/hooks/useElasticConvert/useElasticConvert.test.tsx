@@ -65,7 +65,10 @@ describe('.useElasticConvert', () => {
       });
 
       await waitFor(() => {
-        expect(onSuccess).toHaveBeenCalledWith(expectedResponse);
+        expect(onSuccess).toHaveBeenCalledWith(
+          expectedResponse,
+          expect.any(Blob),
+        );
       });
 
       await waitFor(() => {

@@ -53,6 +53,8 @@ const WHOLE_RETENTION = 0;
 const ONE_BUCKET = 0;
 // Fits "0.033 cores" and "805.31 MB" with room to spare
 const VALUE_COLUMN_WIDTH = 160;
+// Three value columns and a readable metric name
+const TABLE_MIN_WIDTH = 3 * VALUE_COLUMN_WIDTH + 160;
 // Apps report about once a minute, so faster gains nothing
 const LIVE_REFRESH_MS = 30_000;
 
@@ -557,8 +559,8 @@ export const AppOperationalCard = ({
               dataSource={resourceRows}
               // Fixed columns hold still as values and the range change
               tableLayout="fixed"
-              // A few rows never need the wrapper's scrolling body
-              scroll={undefined}
+              // A narrow pane scrolls sideways rather than cutting the values off
+              scroll={{ x: TABLE_MIN_WIDTH }}
             />
           </div>
         )}

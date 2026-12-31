@@ -107,6 +107,26 @@ describe('ComponentsScene', () => {
     expect(replace).toHaveBeenCalledWith('/?component=dfe-hyperdx');
   });
 
+  it('puts the first match in the URL when a search hides the open component', async () => {
+    const replace = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ ...useRouter(), replace });
+    server.use(twoPools());
+    const user = userEvent.setup();
+
+    render(<ComponentsScene />, { wrapper });
+    // The first tab, dfe-receiver, is open
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search components',
+    });
+    await user.type(search, 'rec');
+    expect(replace).not.toHaveBeenCalled();
+
+    await user.clear(search);
+    await user.type(search, 'disc');
+
+    expect(replace).toHaveBeenLastCalledWith('/?component=dfe-hyperdx');
+  });
+
   it('lists the fleet-wide pools and excludes the per-source apps', async () => {
     render(<ComponentsScene />, { wrapper });
 
