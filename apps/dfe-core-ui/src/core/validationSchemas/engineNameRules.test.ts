@@ -56,6 +56,8 @@ const ENGINE_CHOSEN: Record<string, string> = {
   'CompatBinding.profile': 'a profile id from the compat-profiles list',
   'CompatProfile.current': 'a profile document the console never authors',
   'CompatProfileVersion.date': 'a profile document the console never authors',
+  'RuleGroup.feed': 'a feed name from the rule feeds list',
+  'RuleGroupWrite.feed': 'a feed name from the rule feeds list',
 };
 
 const spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8')) as Spec;
