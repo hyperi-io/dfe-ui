@@ -184,6 +184,21 @@ describe('a deploy held for review', () => {
     expect(screen.queryByText(/Unable to apply/)).toBeNull();
     expect(screen.queryByText('DDL Executed')).toBeNull();
   });
+
+  it('titles the stored statements as still to apply', async () => {
+    render(
+      <DeployedSourceDetails
+        data={{ ...held, views: { okta_ecs: 'CREATE VIEW okta_ecs' } }}
+        isPending={false}
+        error={null}
+      />,
+      { wrapper },
+    );
+
+    expect(await screen.findByText('DDL to apply')).toBeInTheDocument();
+    expect(screen.getByText('Views to apply')).toBeInTheDocument();
+    expect(screen.queryByText(/Executed/)).toBeNull();
+  });
 });
 
 describe('confirming a plan', () => {

@@ -123,7 +123,8 @@ export const DeployedSourceDetails = ({
               className="px-0"
               title={
                 <span className="font-medium">
-                  {applied ? 'DDL Executed' : 'Generated DDL'}
+                  {held && 'DDL to apply'}
+                  {!held && (applied ? 'DDL Executed' : 'Generated DDL')}
                 </span>
               }
               defaultOpen={true}
@@ -150,7 +151,8 @@ export const DeployedSourceDetails = ({
               }}
               title={
                 <span className="font-medium">
-                  {applied ? 'Views Executed' : 'Generated Views'}
+                  {held && 'Views to apply'}
+                  {!held && (applied ? 'Views Executed' : 'Generated Views')}
                 </span>
               }
               defaultOpen={true}
