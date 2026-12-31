@@ -369,7 +369,7 @@ describe('UpdateHuntDrawer save', () => {
     log_buffer: 120,
     global_source_table_name: 'windows_audit',
     customers: ['acme'],
-    rules: [{ rule_name: 'brute_force' }],
+    rules: [{ rule_name: 'brute_force', fault: '' }],
     enabled: true,
     auto_disabled_reason: '',
     error: '',

@@ -39,7 +39,7 @@ const hunt: THuntDetailResponse = {
   global_target_table_name: 'alerts',
   global_source_table_name: 'windows_audit',
   customers: ['acme'],
-  rules: [{ rule_name: 'brute_force' }],
+  rules: [{ rule_name: 'brute_force', fault: '' }],
   enabled: true,
   auto_disabled_reason: '',
   error: '',
@@ -137,7 +137,7 @@ describe('CloneHuntModal', () => {
     await openClone({
       ...hunt,
       ...settings,
-      rules: [{ rule_name: 'brute_force', source: 'auth_events' }],
+      rules: [{ rule_name: 'brute_force', source: 'auth_events', fault: '' }],
     });
 
     expect(
