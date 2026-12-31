@@ -1,40 +1,18 @@
 import { Locator, Page, expect } from '@playwright/test';
+import {
+  adminPassword,
+  currentUser,
+  newAdminPassword,
+  passwordChanged,
+  passwordFor,
+  suiteUser,
+} from './account';
 import { BASE_URL } from './e2e.client';
 
-// The password the DEPLOYMENT under test actually has, never the product's own
-// constant: sharing that constant made the test type the same wrong value as the
-// wizard, so a rotated deployment failed both at once (dfe-ui#206).
-// No default -- every deployment mints its own, so a literal here would be wrong.
-export const adminPassword = (): string => {
-  // The engine's own name for it, so a deployment's env file feeds the suite as it stands.
-  const password =
-    process.env.E2E_ADMIN_PASSWORD ||
-    process.env.DFE_ENGINE_AUTH_LOCAL_ADMIN_PASSWORD;
-  if (!password) {
-    throw new Error(
-      'E2E_ADMIN_PASSWORD is not set: put the admin password this deployment ' +
-        'minted into .env.local before running the suite.',
-    );
-  }
-  return password;
-};
+export { adminPassword, newAdminPassword, suiteUser };
 
-/** The account the journeys and fixtures act as. A stack with no e2e seed names its own in E2E_USER. */
-export const suiteUser = (): string => process.env.E2E_USER || 'initial_user';
-
-// A fresh deployment's admin must replace its issued password at first login,
-// and every spec that signs the admin in after that uses this one.
-export const newAdminPassword = (): string => {
-  const password = process.env.E2E_ADMIN_NEW_PASSWORD;
-  if (!password) {
-    throw new Error(
-      'E2E_ADMIN_NEW_PASSWORD is not set: the console forces the admin to ' +
-        'change its issued password at first login, and the suite needs the ' +
-        'password to change it to, at least 12 characters, in .env.local.',
-    );
-  }
-  return password;
-};
+/** Who each page last signed in as. */
+const signedIn = new WeakMap<Page, string>();
 
 export const CHANGE_PASSWORD_PATH = '/change-password';
 
@@ -62,12 +40,14 @@ export const completeForcedPasswordChange = async (
   user = 'admin',
 ) => {
   const password = newAdminPassword();
-  await textbox(page, 'Current Password').fill(adminPassword());
+  await textbox(page, 'Current Password').fill(passwordFor(user));
   await textbox(page, 'New Password').fill(password);
   await textbox(page, 'Confirm Password').fill(password);
   await page.getByRole('button', { name: 'Set password', exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/login');
   await expect(page.getByText('Password changed')).toBeVisible();
+  passwordChanged(user);
+  signedIn.set(page, user);
 
   // An enabled provider offers OIDC first and keeps the local form on the other tab.
   const localTab = page.getByRole('tab', {
@@ -183,13 +163,14 @@ export const loginAs = async (
     exact: true,
   });
   const username = textbox(page, 'Username or Email');
-  await expect(username.or(localTab)).toBeVisible();
+  await expect(username.or(localTab).first()).toBeVisible();
   if (await localTab.isVisible()) {
     await localTab.click();
   }
 
   await username.fill(user);
-  await textbox(page, 'Password').fill(adminPassword());
+  await textbox(page, 'Password').fill(passwordFor(user));
+  signedIn.set(page, user);
   await page.getByRole('button', { name: 'Login', exact: true }).click();
   // Either the console lands, or the account is on an issued password and must change it first.
   // The first navigation compiles the landing page, which outlasts the default expect.
@@ -203,10 +184,12 @@ export const loginAs = async (
   await expectLanding(page, landing);
 };
 
-/** Re-enter the admin's password where a change to an account asks for it first. */
+/** Re-enter the signed-in account's password where a change asks for it first. */
 export const confirmItsYou = async (page: Page) => {
   const reauth = page.getByRole('dialog', { name: "Confirm it's you" });
-  await reauth.getByLabel('Your password').fill(adminPassword());
+  await reauth
+    .getByLabel('Your password')
+    .fill(passwordFor(signedIn.get(page) ?? currentUser()));
   await reauth.getByRole('button', { name: 'Confirm', exact: true }).click();
 };
 

@@ -1,9 +1,10 @@
 import { Browser, Locator, Page, expect } from '@playwright/test';
 
+import { currentUser, passwordFor } from '@e2e/config/account';
 import { BASE_URL } from '@e2e/config/e2e.client';
 import { engineToken } from '@e2e/config/engineApi.helpers';
 import { JOURNEY_USER, Reply, call, shot } from '@e2e/config/journey.helpers';
-import { adminPassword, loginAs, textbox } from '@e2e/config/login.helpers';
+import { loginAs, textbox } from '@e2e/config/login.helpers';
 
 export { call, shot };
 export type { Reply };
@@ -93,7 +94,7 @@ export const callerFor =
 
 /** The engine as the journey account, through the token the other e2e helpers hold. */
 export const adminApi = async (): Promise<Caller> =>
-  callerFor(await engineToken(), adminPassword());
+  callerFor(await engineToken(), passwordFor(currentUser()));
 
 /** Sign a user in through the login form of the given page. */
 export const formLogin = async (
