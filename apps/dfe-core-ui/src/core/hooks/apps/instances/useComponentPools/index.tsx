@@ -8,7 +8,7 @@ const PROCESS_PARAM = 'process';
 // Tab labels for service ids the console keeps off the page
 const POOL_LABELS: Record<string, string> = { 'dfe-hyperdx': 'discovery' };
 
-export type TComponentPool = {
+type TComponentPool = {
   defaultInstance: boolean;
   instance: string;
   key: string;

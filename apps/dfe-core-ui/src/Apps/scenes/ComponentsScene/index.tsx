@@ -7,10 +7,7 @@ import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NavigationTabLabel } from '@/core/components/NavigationTabLabel';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import {
-  TComponentPool,
-  useComponentPools,
-} from '@/core/hooks/apps/instances/useComponentPools';
+import { useComponentPools } from '@/core/hooks/apps/instances/useComponentPools';
 import { useFetchApps } from '@/core/hooks/apps/instances/useFetchApps';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
@@ -19,7 +16,9 @@ import { useState } from 'react';
 
 const SETTINGS_PATH = '/settings/platform/components';
 
-const poolsMatching = (pools: TComponentPool[], search: string) => {
+type Pools = ReturnType<typeof useComponentPools>['pools'];
+
+const poolsMatching = (pools: Pools, search: string) => {
   const needle = search.trim().toLowerCase();
   return needle
     ? pools.filter(
