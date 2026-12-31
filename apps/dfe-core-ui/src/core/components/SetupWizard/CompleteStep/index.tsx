@@ -1,6 +1,8 @@
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useFetchSetupStatus } from '@/core/hooks/useFetchSetupStatus';
 import { cn } from '@/core/utils/style';
 import { IconArrowLeft, IconArrowRight } from '@repo/dfe-icons';
+import { useIsMutating } from '@tanstack/react-query';
 import { Alert, Button } from 'antd';
 import { useRouter } from 'next/navigation';
 import { RecoveryTokensOffer } from './RecoveryTokensOffer';
@@ -13,6 +15,9 @@ export const CompleteStep = ({ goPrevious }: { goPrevious?: () => void }) => {
   const { data: status } = useFetchSetupStatus();
 
   const adminName = status?.admin_username || 'admin';
+  // Leaving while a set is being issued would lose the only copy of its tokens.
+  const issuing =
+    useIsMutating({ mutationKey: QUERY_KEYS.recovery.tokens() }) > 0;
 
   return (
     <div className="text-white flex flex-col w-full px-6 py-6 max-h-full overflow-y-auto md:w-2/5 md:px-0">
@@ -46,6 +51,7 @@ export const CompleteStep = ({ goPrevious }: { goPrevious?: () => void }) => {
           <Button
             type="text"
             className="text-white text-light p-0"
+            disabled={issuing}
             onClick={goPrevious}
           >
             <IconArrowLeft /> Back
@@ -55,6 +61,7 @@ export const CompleteStep = ({ goPrevious }: { goPrevious?: () => void }) => {
         <Button
           type="text"
           className="text-white text-light p-0 ml-auto"
+          disabled={issuing}
           onClick={() => router.push('/')}
         >
           Get started <IconArrowRight />

@@ -1,8 +1,10 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { confirmReauth } from '@/core/utils/test-utils/confirmReauth';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -152,6 +154,38 @@ describe('CompleteStep', () => {
       screen.getByText('The new recovery tokens are waiting for review'),
     ).toBeInTheDocument();
     expect(offer).not.toHaveClass('ant-btn-primary');
+  });
+
+  test('holds Back and Get started while a set is being issued', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.auth.me.get.success(),
+      API_CONFIG_MOCKS.auth.reauth.post.success(),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
+      http.post(API_CONFIG_MOCKS.recovery.tokens.mockedUrl, () =>
+        delay('infinite'),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<CompleteStep goPrevious={vi.fn()} />, { wrapper });
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Issue recovery tokens' },
+        BACKSTOP,
+      ),
+    );
+
+    await confirmReauth(user);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Get started/ }),
+      ).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: /Back/ })).toBeDisabled();
   });
 
   test('offers no tokens where the deployment cannot keep them', async () => {

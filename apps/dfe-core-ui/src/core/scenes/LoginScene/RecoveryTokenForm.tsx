@@ -52,7 +52,7 @@ export const RecoveryTokenForm = ({ onBack }: { onBack: () => void }) => {
   return (
     <div className="w-full flex flex-col gap-3">
       <p className="text-sm">
-        A recovery token works once, and only to create or reset a local admin.
+        A recovery token creates or resets one local admin, which spends it.
       </p>
       <Form
         className="w-full"

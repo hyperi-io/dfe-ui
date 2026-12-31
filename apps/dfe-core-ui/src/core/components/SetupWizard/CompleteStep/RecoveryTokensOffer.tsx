@@ -14,7 +14,7 @@ export const RecoveryTokensOffer = () => {
       <p className="text-lg font-extralight">
         {hasSet
           ? 'A set has been issued. Issuing a new one stops the old set working.'
-          : 'A way back in if no admin can sign in. Each token works once, and only to create or reset a local admin. You can skip this and issue them later from Security accounts in Settings.'}
+          : 'A way back in if no admin can sign in. Each token creates or resets one local admin, which spends it. You can skip this and issue them later from Security accounts in Settings.'}
       </p>
       <IssueRecoveryTokens hasSet={hasSet}>
         {({ issue, pending, waiting, outcome }) => (

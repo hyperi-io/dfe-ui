@@ -236,6 +236,21 @@ describe('RecoveryTokensCard', () => {
     expect(tokensShown()).toBeInTheDocument();
   });
 
+  test('after a download alone, Done asks whether the file is saved', async () => {
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = await issue();
+    await downloaded(user);
+    expect(leavingAsks()).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findAllByText('Is the file saved?')).not.toHaveLength(
+      0,
+    );
+    await user.click(screen.getByRole('button', { name: 'Yes, close' }));
+
+    await waitFor(() => expect(tokensShown()).toBeNull());
+  });
+
   test('asks before Back drops an unsaved set', async () => {
     render(<RecoveryTokensCard />, { wrapper });
     await issue();

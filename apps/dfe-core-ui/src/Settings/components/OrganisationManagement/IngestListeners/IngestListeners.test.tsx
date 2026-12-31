@@ -691,6 +691,13 @@ describe('IngestListeners', () => {
     await closeHttp(user);
 
     expect(await screen.findByText(shown)).toBeInTheDocument();
+
+    server.use(API_CONFIG_MOCKS.auth.reauth.post.error());
+    await user.type(screen.getByLabelText('Your password'), 'mistyped');
+    await user.click(screen.getByRole('button', { name: 'Close listener' }));
+
+    expect(await screen.findByText('Invalid password')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument();
   });
 
   test('counts the credentials it can not name, and offers no path for them', async () => {
@@ -726,9 +733,7 @@ describe('IngestListeners', () => {
     await openHttp(user);
 
     expect(await screen.findByText('Invalid password')).toBeInTheDocument();
-    expect(
-      screen.getByText('Nothing was changed. Enter your password again.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Nothing was changed.')).toBeInTheDocument();
     expect(sent).toEqual([]);
   });
 

@@ -16,6 +16,10 @@ const LOGIN_NOTICES = {
     title: 'Admin password reset',
     description: 'Sign in as that admin with the password you chose.',
   },
+  'recovery-ended': {
+    title: 'The recovery session has ended',
+    description: 'Sign in again if you still need to recover an admin.',
+  },
 } as const;
 
 type TLoginNotice = keyof typeof LOGIN_NOTICES;

@@ -46,5 +46,8 @@ export const loadSession = async (options?: {
   return loadInFlight;
 };
 
+/** The session requests are being sent with, without a fetch. */
+export const getCachedSession = (): Session | null => cachedSession;
+
 export const getAccessTokenFromCache = (): string | undefined =>
   cachedSession?.user?.accessToken;

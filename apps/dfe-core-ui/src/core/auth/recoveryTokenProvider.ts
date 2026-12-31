@@ -2,6 +2,7 @@ import { ApiTimeoutError } from '@/core/config/api/client';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { RECOVERY_TOKEN_PROVIDER_ID } from '@/core/config/authSession';
 import { ENGINE_WRITE_DEADLINE_MS } from '@/core/config/engineTimeout';
+import type { components } from '@repo/dfe-engine-types';
 import CredentialsProvider from 'next-auth/providers/credentials';
 
 /* import-scope-drift-disable - (exported for tests) */
@@ -17,6 +18,7 @@ export async function authorizeRecoveryToken(
 ) {
   if (!token) return null;
   let res: Response;
+  let answer: unknown;
   try {
     res = await fetchImpl(`${baseUrl}${API_CONFIG.recovery.login}`, {
       method: 'POST',
@@ -24,24 +26,32 @@ export async function authorizeRecoveryToken(
       body: JSON.stringify({ token }),
       signal: AbortSignal.timeout(ENGINE_WRITE_DEADLINE_MS),
     });
+    answer = await res.json().catch((error: unknown) => {
+      // A proxy's error page is not JSON; a deadline passing mid-body still throws.
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
   } catch (error) {
     if (error instanceof Error && error.name === 'TimeoutError') {
       throw new ApiTimeoutError(ENGINE_WRITE_DEADLINE_MS, { cause: error });
     }
     throw error;
   }
-  const body = (await res.json().catch(() => null)) as {
-    access_token?: string;
-    expires_in?: number;
-    user_id?: string;
-    detail?: unknown;
-  } | null;
-  if (!res.ok || !body?.access_token || !body.user_id) {
+  const body = answer as Partial<
+    components['schemas']['RecoveryLoginResponse'] &
+      components['schemas']['Problem']
+  > | null;
+  if (!res.ok) {
     throw new Error(
-      typeof body?.detail === 'string'
-        ? body.detail
-        : 'The engine did not accept the recovery token',
+      body?.detail ||
+        body?.title ||
+        (res.status >= 500
+          ? 'The engine is unavailable. Try again shortly.'
+          : 'The engine did not accept the recovery token'),
     );
+  }
+  if (!body?.access_token || !body.user_id || !body.expires_in) {
+    throw new Error('The engine answered without a session. Try again.');
   }
   return {
     id: body.user_id,

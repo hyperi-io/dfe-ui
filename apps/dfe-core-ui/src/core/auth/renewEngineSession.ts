@@ -73,12 +73,14 @@ export async function renewEngineSession(
 
   let roles = refreshed.roles ?? [];
   try {
-    const me = await readJson<{ roles?: string[] }>(
-      await fetchImpl(`${baseUrl}${API_CONFIG.auth.me}`, {
-        headers: { Authorization: `Bearer ${refreshed.access_token}` },
-        signal: AbortSignal.timeout(ENGINE_CALL_TIMEOUT_MS),
-      }),
-    );
+    const response = await fetchImpl(`${baseUrl}${API_CONFIG.auth.me}`, {
+      headers: { Authorization: `Bearer ${refreshed.access_token}` },
+      signal: AbortSignal.timeout(ENGINE_CALL_TIMEOUT_MS),
+    });
+    if (response.status === 401) {
+      return { ...token, error: 'AccessTokenExpired' };
+    }
+    const me = await readJson<{ roles?: string[] }>(response);
     if (me?.roles) {
       roles = me.roles;
     }

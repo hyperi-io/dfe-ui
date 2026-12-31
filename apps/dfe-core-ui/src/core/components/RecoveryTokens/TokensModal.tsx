@@ -38,8 +38,8 @@ const download = (issued: TIssuedRecoveryTokens, replaces: boolean) => {
 };
 
 /**
- * The one time a set can be read. Until it is copied or downloaded, closing it,
- * going back or leaving the page asks first. Mount it with a new set only.
+ * The one time a set can be read. Until it is copied, closing it, going back or
+ * leaving the page asks first. Mount it with a new set only.
  */
 export const TokensModal = ({
   issued,
@@ -51,7 +51,9 @@ export const TokensModal = ({
   onClose: () => void;
 }) => {
   const { modal } = App.useApp();
-  const [saved, setSaved] = useState('');
+  // A browser does not say whether a download was saved, so only a copy counts.
+  const [copied, setCopied] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   // A spare history entry, so Back stays on this page while the question is asked.
   const spare = useRef(false);
   const asking = useRef(false);
@@ -66,9 +68,11 @@ export const TokensModal = ({
     if (asking.current) return;
     asking.current = true;
     modal.confirm({
-      title: 'Close without saving the tokens?',
+      title: downloaded
+        ? 'Is the file saved?'
+        : 'Close without saving the tokens?',
       content: 'They cannot be shown again.',
-      okText: 'Close anyway',
+      okText: downloaded ? 'Yes, close' : 'Close anyway',
       okButtonProps: { danger: true },
       cancelText: 'Keep them open',
       // A second Enter keeps the set.
@@ -81,7 +85,7 @@ export const TokensModal = ({
   };
 
   const requestClose = () => {
-    if (saved) {
+    if (copied) {
       onClose();
       return;
     }
@@ -102,7 +106,7 @@ export const TokensModal = ({
   });
 
   useEffect(() => {
-    if (saved) {
+    if (copied) {
       dropSpare();
       return;
     }
@@ -118,7 +122,7 @@ export const TokensModal = ({
       window.removeEventListener('beforeunload', warn);
       window.removeEventListener('popstate', back);
     };
-  }, [saved]);
+  }, [copied]);
 
   return (
     <Modal
@@ -133,12 +137,13 @@ export const TokensModal = ({
             role="status"
             className="mr-auto text-sm text-foreground-muted dark:text-dark-foreground-muted"
           >
-            {saved}
+            {(copied && 'Copied to the clipboard.') ||
+              (downloaded && 'Downloaded.')}
           </span>
           <Button
             onClick={() => {
               download(issued, replaces);
-              setSaved('Downloaded.');
+              setDownloaded(true);
             }}
           >
             Download
@@ -161,7 +166,7 @@ export const TokensModal = ({
       <CopyCodeBlock
         code={issued.tokens.join('\n')}
         className="max-h-72 overflow-y-auto text-xs"
-        onCopy={() => setSaved('Copied to the clipboard.')}
+        onCopy={() => setCopied(true)}
         copyFailedText="Couldn't copy. Use Download."
       />
     </Modal>

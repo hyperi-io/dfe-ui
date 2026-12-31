@@ -105,7 +105,9 @@ export const ReauthPanel = ({
         >
           <Input.Password autoComplete="current-password" autoFocus />
         </Form.Item>
-        {password.error && passwordErrorNote && <p>{passwordErrorNote}</p>}
+        {password.error && !error && passwordErrorNote && (
+          <p>{passwordErrorNote}</p>
+        )}
         {password.error && <ApiErrorNotification error={password.error} />}
         {changeError}
         <Form.Item className="flex justify-end">

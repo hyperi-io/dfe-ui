@@ -191,7 +191,7 @@ export const ChangeListener = ({
         error={apply.error && failure(apply.error)}
         isPending={apply.isPending}
         kind="setting"
-        passwordErrorNote="Nothing was changed. Enter your password again."
+        passwordErrorNote="Nothing was changed."
         target={REAUTH_TARGET}
         onCancel={close}
         onGranted={(grant) => {
