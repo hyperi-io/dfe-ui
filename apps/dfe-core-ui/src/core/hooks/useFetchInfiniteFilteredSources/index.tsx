@@ -43,6 +43,7 @@ export const useFetchInfiniteFilteredSources = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    refetch,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.sources.default({
       search: debouncedSearch,
@@ -123,5 +124,6 @@ export const useFetchInfiniteFilteredSources = ({
     hasNextPage,
     loadMoreRef,
     isFetchingNextPage,
+    refetch,
   };
 };

@@ -212,6 +212,17 @@ describe('Drawer', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('warns on the X after an edit', async () => {
+    const onClose = vi.fn();
+    renderDrawer(onClose);
+
+    edit();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+  });
+
   it('warns about data loss when the mask is clicked after an edit', async () => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);

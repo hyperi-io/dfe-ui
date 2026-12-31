@@ -536,7 +536,12 @@ export function getApiErrorSummary(error: unknown): {
 } {
   const body = getApiErrorResponseBody(error);
   return {
-    message: body?.detail ?? 'An unexpected error occurred',
+    // A timeout or a network failure has no body, and a problem may carry only a title.
+    message:
+      body?.detail ||
+      body?.title ||
+      (error instanceof Error && error.message) ||
+      'An unexpected error occurred',
     errors: (body?.errors ?? []).map(({ detail }) => ({ message: detail })),
   };
 }

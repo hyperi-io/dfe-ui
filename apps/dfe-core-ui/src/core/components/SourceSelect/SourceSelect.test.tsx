@@ -89,3 +89,45 @@ describe('SourceSelect', () => {
     );
   });
 });
+
+describe('SourceSelect against the engine', () => {
+  const open = async () => {
+    const user = userEvent.setup();
+    render(<SourceSelect />, { wrapper });
+    await user.click(await screen.findByRole('combobox'));
+    return user;
+  };
+
+  it('says why no source is listed and reads again on request', async () => {
+    server.use(
+      http.get(
+        '/api/v1/sources',
+        () => HttpResponse.json({ detail: 'Git is down' }, { status: 503 }),
+        { once: true },
+      ),
+    );
+    const user = await open();
+
+    expect(await screen.findByText('Git is down')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByTitle('main')).toBeInTheDocument();
+  });
+
+  it('keeps a source the engine matched on something other than its name', async () => {
+    server.use(
+      http.get('/api/v1/sources', () =>
+        HttpResponse.json({
+          items: [source('fortinet', 'active', 'v1')],
+          objects: {},
+          next_page_token: null,
+        }),
+      ),
+    );
+    const user = await open();
+
+    await user.type(screen.getByRole('combobox'), 'Firewall');
+
+    expect(screen.getByTitle('fortinet')).toBeInTheDocument();
+  });
+});

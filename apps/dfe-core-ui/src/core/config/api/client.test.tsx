@@ -16,6 +16,7 @@ import {
   getApiErrorFieldMessages,
   getApiErrorFields,
   getApiErrorResponseBody,
+  getApiErrorSummary,
   getApiWriteConflict,
   getErrorMessage,
 } from './client';
@@ -1031,4 +1032,27 @@ describe('getApiErrorFields', () => {
     ).toEqual([]);
     expect(getApiErrorFields(new Error('offline'))).toEqual([]);
   });
+});
+
+test.each([
+  {
+    failure: 'a timeout',
+    error: new ApiTimeoutError(30_000),
+    message: 'The engine did not answer in 30 s',
+  },
+  {
+    failure: 'a problem with only a title',
+    error: new ApiError(422, 'Unprocessable Content', {
+      title: 'Unprocessable Content',
+      detail: '',
+    }),
+    message: 'Unprocessable Content',
+  },
+  {
+    failure: 'something that is no Error',
+    error: 'x',
+    message: 'An unexpected error occurred',
+  },
+])('getApiErrorSummary names $failure', ({ error, message }) => {
+  expect(getApiErrorSummary(error).message).toBe(message);
 });

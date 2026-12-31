@@ -125,6 +125,7 @@ const CreateSchemaDrawerBase = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isCreatingSchema}
       >
         <div className={isReviewing ? 'hidden' : undefined}>
           <CreateSchemaForm
@@ -148,6 +149,7 @@ const CreateSchemaDrawerBase = ({
             values={reviewValues}
             buttonLabel={buttonLabel}
             onFinish={handleSubmit}
+            isPending={isCreatingSchema}
           />
         )}
       </Drawer>

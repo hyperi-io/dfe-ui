@@ -103,7 +103,7 @@ export const ResetPasswordForm = ({
     >
       {askUsername && (
         <Form.Item name="username" label="Username" rules={[formValidation]}>
-          <Input autoComplete="username" autoFocus />
+          <Input autoComplete="username" autoFocus disabled={isPending} />
         </Form.Item>
       )}
       {askCurrentPassword && (
@@ -115,7 +115,10 @@ export const ResetPasswordForm = ({
             ? { validateStatus: 'error', help: CURRENT_PASSWORD_REFUSED }
             : {})}
         >
-          <Input.Password autoComplete="current-password" />
+          <Input.Password
+            autoComplete="current-password"
+            disabled={isPending}
+          />
         </Form.Item>
       )}
       <Form.Item
@@ -123,14 +126,14 @@ export const ResetPasswordForm = ({
         label="New Password"
         rules={[formValidation]}
       >
-        <Input.Password autoComplete="new-password" />
+        <Input.Password autoComplete="new-password" disabled={isPending} />
       </Form.Item>
       <Form.Item
         name="confirm_password"
         label="Confirm Password"
         rules={[formValidation]}
       >
-        <Input.Password autoComplete="new-password" />
+        <Input.Password autoComplete="new-password" disabled={isPending} />
       </Form.Item>
 
       <ApiErrorNotification error={currentRefused ? null : error} />

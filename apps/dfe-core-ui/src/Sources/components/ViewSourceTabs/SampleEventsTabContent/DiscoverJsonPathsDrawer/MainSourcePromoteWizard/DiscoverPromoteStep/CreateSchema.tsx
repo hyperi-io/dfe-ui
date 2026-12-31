@@ -138,6 +138,7 @@ export const CreateSchemaBase = ({
           values={reviewValues}
           buttonLabel={buttonLabel}
           onFinish={handleSubmit}
+          isPending={isCreatingSchema}
         />
       )}
     </div>

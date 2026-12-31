@@ -187,6 +187,7 @@ export const CreateSchemaVersionDrawerBase = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isCreatingSchemaVersion}
       >
         <div className={isReviewing ? 'hidden' : undefined}>
           {formReady ? (
@@ -235,6 +236,7 @@ export const CreateSchemaVersionDrawerBase = ({
             values={reviewValues}
             buttonLabel="Add Schema Version"
             onFinish={handleSubmit}
+            isPending={isCreatingSchemaVersion}
             transformToReview={transformFormDataToReviewRequestBody}
             hideFields={{
               version: true,
