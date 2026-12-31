@@ -100,6 +100,7 @@ describe('.useFetchSampleRows', () => {
           data: response,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
     });
