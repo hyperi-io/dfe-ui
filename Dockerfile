@@ -5,7 +5,7 @@
 # License:   BUSL-1.1
 # Copyright: (c) 2026 HYPERI PTY LIMITED
 #
-# docs/build-and-deploy.md covers the three stages.
+# docs/build-and-deploy.md covers the stages.
 
 # Trixie by name, so a new Debian release never moves under the build. Renovate moves both digests.
 ARG NODE_IMAGE=node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e

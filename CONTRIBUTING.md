@@ -123,7 +123,7 @@ flowchart LR
 
 _Figure 1. L4 Detail -- Workspace packages. dfe-core-ui is the app that ships._ Up: [L3 Components -- dfe-ui](docs/architecture.md).
 
-`dfe-engine-types` is generated from the engine's OpenAPI spec and `dfe-icons` from SVG source. The sixth package, `typescript-config`, is the tsconfig the four React and logging packages extend, and nothing of it reaches the bundle. `dfe-core-ui` alone ships, as Next standalone output in a three-stage Dockerfile ([docs/build-and-deploy.md](docs/build-and-deploy.md)). No package is published by itself.
+`dfe-engine-types` is generated from the engine's OpenAPI spec and `dfe-icons` from SVG source. The sixth package, `typescript-config`, is the tsconfig the four React and logging packages extend, and nothing of it reaches the bundle. `dfe-core-ui` alone ships, as Next standalone output in a multi-stage Dockerfile ([docs/build-and-deploy.md](docs/build-and-deploy.md)). No package is published by itself.
 
 ### Commands that prove a change
 
