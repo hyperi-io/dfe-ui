@@ -6,3 +6,7 @@ Third-party components
 dfe-json-viewer-cn, MIT
   Files: packages/dfe-json-viewer-cn/
   Licence: packages/dfe-json-viewer-cn/LICENSE
+
+tabler-icons, MIT
+  Files: packages/dfe-icons/svg/third-party/tabler
+  Licence: LICENSES/tabler-icons-MIT.txt
