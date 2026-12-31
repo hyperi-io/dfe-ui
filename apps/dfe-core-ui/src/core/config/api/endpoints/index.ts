@@ -113,6 +113,14 @@ export const API_CONFIG = Object.freeze({
     huntExecutions: '/api/v1/hunts/{name}/executions',
     alertDestination: '/api/v1/hunts/{name}/alert-destinations/{destination}',
   },
+  packs: {
+    list: '/api/v1/packs',
+    detail: '/api/v1/packs/{name}',
+    plan: '/api/v1/packs/{name}/plan',
+    install: '/api/v1/packs/{name}/install',
+    update: '/api/v1/packs/{name}/update',
+    remove: '/api/v1/packs/{name}/remove',
+  },
   ruleFeeds: {
     feeds: '/api/v1/feeds',
     sync: '/api/v1/feeds/{name}/sync',

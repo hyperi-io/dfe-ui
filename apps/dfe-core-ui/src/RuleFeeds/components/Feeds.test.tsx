@@ -116,7 +116,7 @@ const fetchNow = () =>
   screen.findByRole('button', { name: 'Fetch sigmahq now' });
 
 const HOW_TO_CHANGE =
-  'Feeds are added, changed and removed through the API or the dfe command line.';
+  'A feed comes with a pack, or is added, changed and removed through the API or the dfe command line.';
 
 describe('Feeds', () => {
   it('shows each feed, its last fetch and how many rules it holds', async () => {
@@ -141,6 +141,35 @@ describe('Feeds', () => {
       await screen.findByText(/From https:\/\/example.com\/rules/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/does not allow reading/)).toBeNull();
+  });
+
+  it.each([
+    ['may read packs', [...ADMIN, 'packs:read'], '/packs?pack=xdr'],
+    ['may not', ADMIN, null],
+  ])('says which pack a feed came from to one who %s', async (_, can, href) => {
+    let asked = 0;
+    server.use(
+      as(can),
+      listed([{ ...FEED, pack: 'xdr' }]),
+      catalogue,
+      http.get('/api/v1/packs', ({ request }) => {
+        asked += 1;
+        return HttpResponse.json(
+          pageOf([{ name: 'xdr', title: 'Endpoint detection' }], request),
+        );
+      }),
+    );
+    renderFeeds();
+
+    if (href) {
+      expect(
+        await screen.findByRole('link', { name: 'From Endpoint detection' }),
+      ).toHaveAttribute('href', href);
+    } else {
+      expect(await screen.findByText('From xdr')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /^From/ })).toBeNull();
+      expect(asked).toBe(0);
+    }
   });
 
   it.each([

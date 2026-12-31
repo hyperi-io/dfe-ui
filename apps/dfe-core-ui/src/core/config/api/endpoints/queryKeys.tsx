@@ -30,6 +30,14 @@ export const QUERY_KEYS = Object.freeze({
     permissions: () => ['auth', 'permissions'],
     reauth: () => ['auth', 'reauth'],
   },
+  packs: {
+    list: () => ['packs'],
+    detail: (name?: string) => ['packs', name ?? '{name}'],
+    plan: (name?: string) => ['packs', name ?? '{name}', 'plan'],
+    install: (name?: string) => ['packs', name ?? '{name}', 'install'],
+    update: (name?: string) => ['packs', name ?? '{name}', 'update'],
+    remove: (name?: string) => ['packs', name ?? '{name}', 'remove'],
+  },
   ruleFeeds: {
     feeds: () => ['feeds'],
     sync: (feed?: string) => ['feeds', feed ?? '{name}', 'sync'],

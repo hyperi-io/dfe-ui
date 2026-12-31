@@ -4,6 +4,7 @@ import { Table } from '@/core/components/Table';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
 import { DeleteGroupModal } from '@/RuleFeeds/components/DeleteGroupModal';
+import { FromPack } from '@/RuleFeeds/components/FromPack';
 import { GroupDrawer } from '@/RuleFeeds/components/GroupDrawer';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
@@ -75,7 +76,7 @@ export const Groups = () => {
     'Rules run once an administrator or analyst creates a group for your organisation.';
   if (canWrite) {
     firstStep = noFeed
-      ? 'Add a feed first, through the API or the dfe command line. Then create a group to say which of its rules run.'
+      ? 'Add a feed first, with a pack or through the API or the dfe command line. Then create a group to say which of its rules run.'
       : 'Create a group to say which rules of a feed run, and for which organisations.';
   }
   const saved = useSavedSince(groups);
@@ -138,6 +139,7 @@ export const Groups = () => {
                 return (
                   <div className="min-w-32 whitespace-normal">
                     {row.name}
+                    {row.pack && <FromPack pack={row.pack} />}
                     {mark && <SavedNote mark={mark} reads={[groups]} />}
                     {row.counts?.to_decide === null && (
                       <div>To decide: working it out</div>

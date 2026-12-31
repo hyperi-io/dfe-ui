@@ -173,6 +173,23 @@ describe('Groups', () => {
     ).toBeInTheDocument();
   });
 
+  it('links a group to the pack it came from', async () => {
+    server.use(
+      as([...ANALYST, 'packs:read']),
+      listed([{ ...ROW, pack: 'xdr' }]),
+      http.get('/api/v1/packs', ({ request }) =>
+        HttpResponse.json(
+          pageOf([{ name: 'xdr', title: 'Endpoint detection' }], request),
+        ),
+      ),
+    );
+    renderGroups();
+
+    expect(
+      await screen.findByRole('link', { name: 'From Endpoint detection' }),
+    ).toHaveAttribute('href', '/packs?pack=xdr');
+  });
+
   it.each([
     [0, []],
     [24, ['24 to decide']],
