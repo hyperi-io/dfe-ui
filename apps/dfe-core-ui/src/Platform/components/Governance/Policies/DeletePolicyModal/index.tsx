@@ -31,10 +31,14 @@ export const DeletePolicyModal = ({
       setOpen(false);
       // Main still carries it, so the caller has nothing to move off.
       if (response && awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(policy_name), {
-          detail: REVIEW_DETAIL.governanceDelete,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          reviewTitle(`Policy ${policy_name}`),
+          {
+            detail: REVIEW_DETAIL.governanceDelete,
+            review: response,
+          },
+        );
         return;
       }
       onSuccess?.();

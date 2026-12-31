@@ -31,10 +31,14 @@ export const DeleteActionModal = ({
       setOpen(false);
       // Main still carries it, so the caller has nothing to move off.
       if (response && awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(action_name), {
-          detail: REVIEW_DETAIL.governanceDelete,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          reviewTitle(`Action ${action_name}`),
+          {
+            detail: REVIEW_DETAIL.governanceDelete,
+            review: response,
+          },
+        );
         return;
       }
       onSuccess?.();

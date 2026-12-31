@@ -12,6 +12,7 @@ import { cn } from '@/core/utils/style';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { GITOPS_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { useCreateGovernanceAction } from '@/Platform/hooks/governance/useCreateGovernanceAction';
+import { useFetchGovernanceActions } from '@/Platform/hooks/governance/useFetchGovernanceActions';
 import { IconMinus, IconPlus } from '@repo/dfe-icons';
 import { App, Button, ButtonProps, Input } from 'antd';
 import { cloneElement, ReactElement, useState } from 'react';
@@ -46,11 +47,30 @@ const createActionSchema = z.object({
 
 type CreateActionSchema = z.infer<typeof createActionSchema>;
 
+/** A JSON object or list is sent as one, such as `{"$unset": true}`. */
+const structured = (value: string): unknown => {
+  if (!/^\s*[[{]/.test(value)) return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
 export const CreateActionDrawer = ({ trigger }: CreateActionDrawerProps) => {
   const [open, setOpen] = useState(false);
 
   const [form] = Form.useForm<CreateActionSchema>();
   const formValidation = useAntdZodResolver(createActionSchema);
+  const { data: taken } = useFetchGovernanceActions();
+  // A create under a name already in use replaces that action.
+  const unusedName = {
+    validator: async (_: unknown, name: string) => {
+      if (taken?.includes(name)) {
+        throw new Error(`An action named ${name} already exists`);
+      }
+    },
+  };
 
   const { notification } = App.useApp();
 
@@ -78,7 +98,13 @@ export const CreateActionDrawer = ({ trigger }: CreateActionDrawerProps) => {
   });
 
   const handleFinish = (values: CreateActionSchema) => {
-    createAction(values);
+    createAction({
+      ...values,
+      changes: values.changes.map((change) => ({
+        ...change,
+        value: structured(change.value),
+      })),
+    });
   };
 
   return (
@@ -109,9 +135,11 @@ export const CreateActionDrawer = ({ trigger }: CreateActionDrawerProps) => {
         destroyOnHidden
         title="Create Action"
         open={open}
+        closable={!isPending}
         onClose={() => setOpen(false)}
       >
         <Form
+          disabled={isPending}
           form={form}
           onFinish={handleFinish}
           initialValues={{
@@ -121,7 +149,11 @@ export const CreateActionDrawer = ({ trigger }: CreateActionDrawerProps) => {
             changes: [],
           }}
         >
-          <Form.Item label="Name" name="name" rules={[formValidation]}>
+          <Form.Item
+            label="Name"
+            name="name"
+            rules={[formValidation, unusedName]}
+          >
             <Input />
           </Form.Item>
           <Form.Item label="Description" name="description">
