@@ -1,3 +1,4 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -22,7 +23,13 @@ const step = (goNext = () => {}) => (
   <ConfigureSourceStep goPrevious={() => undefined} goNext={goNext} />
 );
 
+const signedInWith = (permissions: string[]) =>
+  API_CONFIG_MOCKS.auth.me.get.success({
+    mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
+  });
+
 const server = setupServer(
+  signedInWith(['*']),
   API_CONFIG_MOCKS.sources.catalogueTags.get.success(),
   API_CONFIG_MOCKS.sources.catalogue.get.success(),
 );
@@ -91,7 +98,9 @@ describe('ConfigureSourceStep', () => {
 
     await user.click(await screen.findByRole('button', { name: /string/ }));
     await user.click(await screen.findByLabelText('Select row 1'));
-    await user.click(screen.getByRole('button', { name: 'Review Catalogues' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Review Catalogues' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
     if (leave) view.unmount();
 
@@ -100,5 +109,39 @@ describe('ConfigureSourceStep', () => {
     expect(goNext).not.toHaveBeenCalled();
     expect(screen.queryByText(/sources created successfully/)).toBeNull();
     expect(screen.queryByText('okta: Name is taken') !== null).toBe(!leave);
+  });
+
+  const pick = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: /string/ }));
+    await user.click(await screen.findByLabelText('Select row 1'));
+  };
+
+  it('goes back to the picker once the last row is removed, and stays there', async () => {
+    const user = userEvent.setup();
+    render(step(), { wrapper });
+    await pick(user);
+    await user.click(
+      await screen.findByRole('button', { name: 'Review Catalogues' }),
+    );
+
+    await user.click(screen.getByRole('button', { name: /^Remove / }));
+    await user.click(await screen.findByLabelText('Select row 1'));
+
+    expect(screen.getByText(/1 entries selected/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Upload Catalogues' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no review to a role that cannot write sources', async () => {
+    server.use(signedInWith(['source:read']));
+    const user = userEvent.setup();
+    render(step(), { wrapper });
+    await pick(user);
+    await delay(100);
+
+    expect(
+      screen.queryByRole('button', { name: 'Review Catalogues' }),
+    ).not.toBeInTheDocument();
   });
 });

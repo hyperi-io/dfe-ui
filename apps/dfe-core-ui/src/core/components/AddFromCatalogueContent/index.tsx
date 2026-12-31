@@ -12,7 +12,10 @@ import {
   AddFromCatalogueForm,
   AddFromCatalogueFormValues,
 } from './AddFromCatalogueForm';
-import { AddFromCatalogueResponse } from './AddFromCatalogueResponse';
+import {
+  AddFromCatalogueResponse,
+  CatalogueNotApplied,
+} from './AddFromCatalogueResponse';
 import { AddFromCatalogueTable } from './AddFromCatalogueTable';
 
 export const AddFromCatalogueContent = ({
@@ -51,8 +54,16 @@ export const AddFromCatalogueContent = ({
         setShowResponse(true);
       }
       responseController?.setResponse(data);
-      // Without a response view, the notice is all that says a source is held.
+      // Without a response view, the notices are all that say a source is held or not running.
       if (!responseController?.displayEnabled) {
+        if (data.apps_sync_error || data.restart_required?.length) {
+          notification.warning({
+            title: 'Some changes are not running yet',
+            description: <CatalogueNotApplied write={data} />,
+            duration: 0,
+            placement: 'bottomLeft',
+          });
+        }
         data.awaiting_review?.forEach((name) =>
           announceAwaitingReview(notification, reviewTitle(name), {
             detail: REVIEW_DETAIL.catalogueCreate,
@@ -84,7 +95,11 @@ export const AddFromCatalogueContent = ({
         <AddFromCatalogueForm
           initialValues={selectedEntries}
           onFinish={handleFinish}
-          onSelectedEntriesChange={setSelectedEntries}
+          onSelectedEntriesChange={(entries) => {
+            setSelectedEntries(entries);
+            // With no row left, the next selection starts at the picker.
+            if (entries.length === 0) handleCancel();
+          }}
           onCancel={handleCancel}
           error={error}
           isPending={isPending}

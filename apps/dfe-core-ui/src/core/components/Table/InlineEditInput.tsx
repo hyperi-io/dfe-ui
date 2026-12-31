@@ -8,6 +8,8 @@ interface InlineEditInputProps extends InputProps {
   editable?: boolean;
   defaultEditing?: boolean;
   onEdit?: () => void;
+  /** Takes each keystroke, so a submit can't miss an unaccepted draft. */
+  acceptOnChange?: boolean;
   classNames?: {
     input?: string;
     editContainer?: string;
@@ -44,11 +46,13 @@ export const InlineEditInput = ({
   editable = true,
   defaultEditing = false,
   classNames,
+  acceptOnChange = false,
   ...props
 }: InlineEditInputProps) => {
   const resolved = (propValue ?? initialValue ?? '') as string;
   const [isEditing, setIsEditing] = useState(defaultEditing);
   const [draft, setDraft] = useState(resolved);
+  const beforeEditRef = useRef(resolved);
 
   const resolvedSigRef = useRef<string | null>(null);
   const resolvedSig = valueSignature(resolved);
@@ -62,21 +66,26 @@ export const InlineEditInput = ({
     }
     resolvedSigRef.current = resolvedSig;
     queueMicrotask(() => setDraft(resolved));
-    queueMicrotask(() => setIsEditing(false));
-  }, [resolved, resolvedSig]);
+    if (!acceptOnChange) queueMicrotask(() => setIsEditing(false));
+  }, [acceptOnChange, resolved, resolvedSig]);
+
+  const commit = (value: string) =>
+    onChange?.({ target: { value } } as ChangeEvent<HTMLInputElement>);
 
   const handleUpdateValue = () => {
-    onChange?.({ target: { value: draft } } as ChangeEvent<HTMLInputElement>);
+    commit(draft);
     setIsEditing(false);
   };
 
   const handleCancel = () => {
+    if (acceptOnChange) commit(beforeEditRef.current);
     setIsEditing(false);
   };
 
   const handleEdit = () => {
     if (!editable) return;
     setDraft(resolved);
+    beforeEditRef.current = resolved;
     setIsEditing(true);
     onEdit?.();
   };
@@ -88,11 +97,11 @@ export const InlineEditInput = ({
     if (hasError && !prevHadErrorRef.current) {
       queueMicrotask(() => setIsEditing(true));
     }
-    if (!hasError && prevHadErrorRef.current) {
+    if (!hasError && prevHadErrorRef.current && !acceptOnChange) {
       queueMicrotask(() => setIsEditing(false));
     }
     prevHadErrorRef.current = hasError;
-  }, [hasError]);
+  }, [acceptOnChange, hasError]);
 
   return (
     <>
@@ -104,7 +113,10 @@ export const InlineEditInput = ({
             {...props}
             className={cn('w-full', classNames?.input)}
             size="small"
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (acceptOnChange) commit(e.target.value);
+            }}
             value={draft}
             allowClear
           />

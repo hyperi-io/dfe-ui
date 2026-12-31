@@ -1,9 +1,21 @@
+import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { TSourceCatalogueItem } from '@/core/hooks/useFetchInfiniteSourceCatalogues/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { AddFromCatalogueTable } from './AddFromCatalogueTable';
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
+afterAll(() => server.close());
 
 const { catalogue } = vi.hoisted(() => ({ catalogue: vi.fn() }));
 
@@ -271,5 +283,75 @@ describe('AddFromCatalogueTable runnable', () => {
       .setup()
       .click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe('AddFromCatalogueTable against a changing catalogue', () => {
+  beforeEach(() => catalogue.mockReset());
+
+  const answer = (result: object) =>
+    catalogue.mockReturnValue({
+      data: { items: [entry('okta', true)], total_size: 1 },
+      isLoading: false,
+      isFetchingNextPage: false,
+      ...result,
+    });
+  const selected = [{ entry: 'okta', name: 'okta', archive: false }];
+
+  it('holds the selection while the previous rows are still shown', () => {
+    answer({ isPlaceholderData: true });
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(screen.getByLabelText('Select row 1')).toBeDisabled();
+  });
+
+  it('holds review on a selected entry the refreshed list refuses', async () => {
+    answer({ data: { items: [entry('okta', false)], total_size: 1 } });
+    const onSelectedEntriesChange = vi.fn();
+    render(
+      <AddFromCatalogueTable
+        selectedEntries={selected}
+        onSelectedEntriesChange={onSelectedEntriesChange}
+      />,
+      { wrapper },
+    );
+
+    expect(
+      screen.getByText('These selected entries can no longer be created: okta'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Review Catalogues' }),
+    ).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove them' }));
+    expect(onSelectedEntriesChange).toHaveBeenCalledWith([]);
+  });
+
+  it.each([
+    { shows: 'a failed load', items: [] },
+    { shows: 'a failed refresh', items: [entry('okta', true)] },
+  ])('says why, on $shows', ({ items }) => {
+    answer({
+      data: { items, total_size: items.length },
+      isError: true,
+      error: new Error('the catalogue is not readable'),
+    });
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(
+      screen.getByText(/the catalogue is not readable/),
+    ).toBeInTheDocument();
+  });
+
+  it('offers the next page where the engine sends no total', () => {
+    answer({
+      data: { items: [entry('okta', true)], next_page_token: 'more' },
+    });
+    render(<AddFromCatalogueTable selectedEntries={[]} />, { wrapper });
+
+    expect(screen.getByText('1 entries shown')).toBeInTheDocument();
+    expect(screen.getByTitle('Next Page')).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
   });
 });

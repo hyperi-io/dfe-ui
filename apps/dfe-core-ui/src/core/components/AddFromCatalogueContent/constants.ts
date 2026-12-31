@@ -27,17 +27,20 @@ export const intakeLabel = (intake: string) =>
  * the fetcher alone where it is one.
  */
 export const unpickedIntakeLabel = (intakes: readonly string[]) => {
-  const only = intakes.includes('fetcher') ? 'fetcher' : intakes[0];
+  const only = intakesWhenUnpicked(intakes)[0];
   return intakes.length === 1 || only === 'fetcher'
     ? intakeLabel(only)
     : 'All intakes';
 };
 
+/** The intakes a create takes when none is picked. */
+export const intakesWhenUnpicked = (listed: readonly string[]) =>
+  listed.includes('fetcher') ? ['fetcher'] : listed;
+
 /** The intakes an entry offers as select options, in the order it lists them. */
 export const intakeOptionsFor = (intakes: readonly string[]) =>
-  intakes.filter(isKnownIntake).map((value) => ({
-    value,
-    label: INTAKE_OPTIONS_MAP[value],
-  }));
+  intakes.map((value) => ({ value, label: intakeLabel(value) }));
 
-export const INTAKE_OPTIONS = intakeOptionsFor(Object.keys(INTAKE_OPTIONS_MAP));
+export const INTAKE_OPTIONS = Object.keys(INTAKE_OPTIONS_MAP)
+  .filter(isKnownIntake)
+  .map((value) => ({ value, label: INTAKE_OPTIONS_MAP[value] }));

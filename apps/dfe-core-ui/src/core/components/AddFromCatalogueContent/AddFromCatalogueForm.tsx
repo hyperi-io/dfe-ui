@@ -24,6 +24,7 @@ import {
   INTAKE_OPTIONS,
   intakeLabel,
   intakeOptionsFor,
+  intakesWhenUnpicked,
   unpickedIntakeLabel,
 } from './constants';
 
@@ -37,7 +38,8 @@ const formSchema = z.object({
       'Select an intake',
     )
     .optional(),
-  transport: z.enum(['bus', 'direct']),
+  // Omitted, the engine applies the deployment's default.
+  transport: z.enum(['bus', 'direct']).optional(),
   archive: z.boolean(),
 });
 
@@ -146,13 +148,19 @@ export const AddFromCatalogueForm = ({
   };
 
   const handleCancel = () => {
+    // The picker unmounts this form, so the selection keeps what was typed.
+    onSelectedEntriesChange?.(
+      rowsForParse(
+        form.getFieldsValue(true).entries,
+      ) as AddFromCatalogueFormValues[],
+    );
     onCancel?.();
-    form.resetFields();
   };
 
   return (
     <Form
       {...props}
+      disabled={isPending}
       className="flex flex-col gap-2"
       form={form}
       onFinish={handleFinish}
@@ -170,7 +178,6 @@ export const AddFromCatalogueForm = ({
               icon={<IconChevronLeft />}
               onClick={handleCancel}
               type="text"
-              disabled={isPending}
             >
               Back
             </Button>
@@ -178,12 +185,7 @@ export const AddFromCatalogueForm = ({
           </span>
         }
         action={
-          <Button
-            type="primary"
-            htmlType="submit"
-            loading={isPending}
-            disabled={isPending}
-          >
+          <Button type="primary" htmlType="submit" loading={isPending}>
             Upload Catalogues
           </Button>
         }
@@ -206,9 +208,12 @@ export const AddFromCatalogueForm = ({
                     shape="circle"
                     size="small"
                     onClick={() => {
+                      const kept = rowsForParse(
+                        form.getFieldsValue(true).entries,
+                      ).filter((_, index) => index !== rowIndex);
                       remove(rowIndex);
                       onSelectedEntriesChange?.(
-                        initialValues.filter((_, index) => index !== rowIndex),
+                        kept as AddFromCatalogueFormValues[],
                       );
                     }}
                   />
@@ -249,6 +254,7 @@ export const AddFromCatalogueForm = ({
                   >
                     <InlineEditInput
                       key={fieldEditing(rowIndex, 'name') ? 'editing' : 'view'}
+                      acceptOnChange
                       allowClear={false}
                       className="max-w-48"
                       defaultEditing={fieldEditing(rowIndex, 'name')}
@@ -269,12 +275,13 @@ export const AddFromCatalogueForm = ({
                   : INTAKE_OPTIONS;
                 const listed = initialValues[rowIndex]?.intakes ?? offered;
                 const unpicked = unpickedIntakeLabel(listed ?? []);
-                // Naming no intake takes a listed fetcher, so it can't be cleared where the engine would refuse that.
+                // Not clearable where naming none would take an intake the engine refuses.
                 const clearable =
                   !listed ||
                   (listed.length > 1 &&
-                    (!listed.includes('fetcher') ||
-                      !!offered?.includes('fetcher')));
+                    intakesWhenUnpicked(listed).every(
+                      (intake) => !offered || offered.includes(intake),
+                    ));
                 return (
                   <Form.Item
                     {...restField}
@@ -325,6 +332,9 @@ export const AddFromCatalogueForm = ({
                       defaultEditing={fieldEditing(rowIndex, 'transport')}
                       editable={available.length > 1}
                       component={TransportSelect}
+                      renderLabel={(transport) =>
+                        transport ?? 'Deployment default'
+                      }
                     />
                   </Form.Item>
                 );

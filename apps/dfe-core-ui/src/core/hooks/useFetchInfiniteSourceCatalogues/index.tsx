@@ -34,6 +34,7 @@ export const useFetchInfiniteSourceCatalogues = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isPlaceholderData,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.sources.catalogue({
       search,
@@ -113,5 +114,6 @@ export const useFetchInfiniteSourceCatalogues = ({
     hasNextPage,
     loadMoreRef,
     isFetchingNextPage,
+    isPlaceholderData,
   };
 };

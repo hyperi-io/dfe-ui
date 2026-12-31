@@ -23,6 +23,42 @@ import { useState } from 'react';
 const formatCountTitleMessage = (created: number) => {
   return `${created} source${created === 1 ? '' : 's'}`;
 };
+type TAppsWrite = Pick<
+  TCatalogueBulkSourceResponse,
+  'apps_sync_error' | 'restart_required'
+>;
+
+/** What the create left undone in the running apps, or nothing. */
+export const CatalogueNotApplied = ({ write }: { write: TAppsWrite }) => {
+  const restarts = write.restart_required ?? [];
+  return (
+    <>
+      {write.apps_sync_error && (
+        <NotificationCard
+          type="warning"
+          title="Sources saved, but the apps did not follow"
+          description={write.apps_sync_error}
+        />
+      )}
+      {restarts.length > 0 && (
+        <NotificationCard
+          type="warning"
+          title="Sources saved. These apps need a restart to read them"
+          description={
+            <ul className="m-0 list-none p-0">
+              {restarts.map((command) => (
+                <li key={command} className="font-mono text-xs wrap-anywhere">
+                  {command}
+                </li>
+              ))}
+            </ul>
+          }
+        />
+      )}
+    </>
+  );
+};
+
 export const AddFromCatalogueResponse = ({
   data,
   className,
@@ -54,15 +90,18 @@ export const AddFromCatalogueResponse = ({
     },
     {
       title: 'Deployed',
-      dataIndex: 'deployed',
+      dataIndex: 'deployed_version',
       width: 80,
       render: (deployed_version) => {
         return (
           <span className="flex items-center justify-center gap-1">
             {!!deployed_version ? (
-              <IconCircleCheck className="text-green-500" />
+              <IconCircleCheck
+                className="text-green-500"
+                aria-label="Deployed"
+              />
             ) : (
-              <IconCircleX className="text-red-500" />
+              <IconCircleX className="text-red-500" aria-label="Not deployed" />
             )}
           </span>
         );
@@ -132,6 +171,8 @@ export const AddFromCatalogueResponse = ({
           />
         </NotificationCard>
       )}
+
+      {data && <CatalogueNotApplied write={data} />}
 
       {data &&
         held.map((name) => (

@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AddFromCatalogueFormValues } from './AddFromCatalogueForm';
 import { AddFromCatalogueTable } from './AddFromCatalogueTable';
 
+let totalSize = 1064;
+
 vi.mock('@/core/hooks/useFetchInfiniteSourceCatalogues', () => ({
   useFetchInfiniteSourceCatalogues: ({
     page = 1,
@@ -19,7 +21,7 @@ vi.mock('@/core/hooks/useFetchInfiniteSourceCatalogues', () => ({
       items: Array.from({ length: page_size }, (_, index) =>
         catalogueItem((page - 1) * page_size + index),
       ),
-      total_size: 1064,
+      total_size: totalSize,
     },
     isLoading: false,
     isFetchingNextPage: false,
@@ -79,5 +81,18 @@ describe('AddFromCatalogueTable pagination', () => {
       ),
     ).not.toBeInTheDocument();
     expect(screen.getByText(/1 entries selected/)).toBeInTheDocument();
+  });
+
+  it('moves to the last page once the list shrinks past the one shown', async () => {
+    const user = userEvent.setup();
+    const view = render(<Harness />, { wrapper });
+    await user.click(
+      screen.getByText('3', { selector: '.ant-pagination-item a' }),
+    );
+
+    totalSize = 15;
+    view.rerender(<Harness />);
+
+    expect(screen.getByText('entry-10')).toBeInTheDocument();
   });
 });

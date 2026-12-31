@@ -489,3 +489,149 @@ describe('AddFromCatalogueForm reserved names', () => {
     await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('AddFromCatalogueForm typed values', () => {
+  const okta = {
+    entry: 'okta',
+    name: 'okta',
+    intake: 'beats' as const,
+    archive: false,
+  };
+  const cellAt = (column: number) =>
+    within(screen.getAllByRole('row')[1].querySelectorAll('td')[column]);
+  const retype = async (user: ReturnType<typeof userEvent.setup>) => {
+    const cell = cellAt(2);
+    await user.click(cell.getByRole('button', { name: 'Edit' }));
+    const input = cell.getByRole('textbox');
+    await user.clear(input);
+    await user.type(input, 'okta-prod');
+    return cell;
+  };
+
+  it.each(['Enter', 'the upload button'])(
+    'uploads a typed name not yet accepted, on %s',
+    async (how) => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      render(
+        <AddFromCatalogueForm initialValues={[okta]} onFinish={onFinish} />,
+        { wrapper },
+      );
+
+      await retype(user);
+      if (how === 'Enter') await user.keyboard('{Enter}');
+      else {
+        await user.click(
+          screen.getByRole('button', { name: 'Upload Catalogues' }),
+        );
+      }
+
+      await waitFor(() =>
+        expect(onFinish).toHaveBeenCalledWith([{ ...okta, name: 'okta-prod' }]),
+      );
+    },
+  );
+
+  it.each([
+    { leave: 'Back', kept: 'okta-prod' },
+    { leave: 'Cancel', kept: 'okta' },
+  ])('keeps $kept when the name is left by $leave', async ({ leave, kept }) => {
+    const user = userEvent.setup();
+    const onSelectedEntriesChange = vi.fn();
+    render(
+      <AddFromCatalogueForm
+        initialValues={[okta]}
+        onSelectedEntriesChange={onSelectedEntriesChange}
+      />,
+      { wrapper },
+    );
+
+    const cell = await retype(user);
+    if (leave === 'Cancel') {
+      await user.click(cell.getByRole('button', { name: 'Cancel' }));
+    }
+    await user.click(screen.getByRole('button', { name: /Back/ }));
+
+    expect(onSelectedEntriesChange).toHaveBeenCalledWith([
+      expect.objectContaining({ name: kept }),
+    ]);
+  });
+
+  it('holds every row while the upload is in flight', () => {
+    render(<AddFromCatalogueForm initialValues={[okta]} isPending />, {
+      wrapper,
+    });
+
+    expect(screen.getByRole('button', { name: 'Remove okta' })).toBeDisabled();
+    for (const edit of screen.getAllByRole('button', { name: 'Edit' })) {
+      expect(edit).toBeDisabled();
+    }
+  });
+
+  it.each([
+    {
+      offers: 'an intake the console has no label for',
+      listed: ['fetcher', 'carrier'],
+      typed: '',
+      option: 'carrier',
+    },
+    {
+      offers: 'an intake found by its label',
+      listed: ['beats', 'windows_event'],
+      typed: 'Fluent',
+      option: 'Sent by Fluent Bit, NXLog or OpenTelemetry',
+    },
+  ])('offers $offers', async ({ listed, typed, option }) => {
+    const user = userEvent.setup();
+    render(
+      <AddFromCatalogueForm
+        initialValues={[{ ...okta, intake: undefined, intakeOptions: listed }]}
+      />,
+      { wrapper },
+    );
+    const cell = cellAt(3);
+    await user.click(cell.getByRole('button', { name: 'Edit' }));
+    await user.click(cell.getByRole('combobox'));
+    if (typed) await user.type(cell.getByRole('combobox'), typed);
+
+    expect(await screen.findByTitle(option)).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      where: 'naming none takes a refused intake',
+      offered: ['receiver', 'fetcher'],
+      listed: ['beats', 'receiver'],
+      clearable: false,
+    },
+    {
+      where: 'every listed intake runs',
+      offered: ['beats', 'receiver'],
+      listed: ['beats', 'receiver'],
+      clearable: true,
+    },
+  ])(
+    'lets the intake be cleared: $clearable, where $where',
+    async ({ offered, listed, clearable }) => {
+      const user = userEvent.setup();
+      render(
+        <AddFromCatalogueForm
+          initialValues={[
+            {
+              ...okta,
+              intake: 'receiver',
+              intakes: listed,
+              intakeOptions: offered,
+            },
+          ]}
+        />,
+        { wrapper },
+      );
+      await user.click(cellAt(3).getByRole('button', { name: 'Edit' }));
+
+      expect(document.querySelector('.ant-select-clear') !== null).toBe(
+        clearable,
+      );
+    },
+  );
+});
