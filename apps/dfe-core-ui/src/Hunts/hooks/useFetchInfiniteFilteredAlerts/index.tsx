@@ -39,6 +39,7 @@ export const useFetchInfiniteFilteredAlerts = ({
     hasNextPage,
     isFetching,
     isFetchingNextPage,
+    isPending,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.alerts.destinations({
       search: debouncedSearch,
@@ -105,6 +106,7 @@ export const useFetchInfiniteFilteredAlerts = ({
 
   return {
     data: flattenedData,
+    isPending,
     isLoading,
     isError,
     isLoadingError,

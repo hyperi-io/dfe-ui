@@ -7,6 +7,7 @@ import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import type { ReviewFields } from '@/core/config/api/client.types';
 import { useFetchHuntSchedule } from '@/Hunts/hooks/useFetchHuntSchedule';
 import { useUpdateHuntSchedule } from '@/Hunts/hooks/useUpdateHuntSchedule';
+import { ReadErrorNotice } from '@/Hunts/components/ReadErrorNotice';
 import { IconAdjustmentsHorizontal } from '@repo/dfe-icons';
 import { Alert, Button, Segmented, Spin } from 'antd';
 import { useState } from 'react';
@@ -75,6 +76,20 @@ const HeldChange = ({
   />
 );
 
+const ScheduleReadError = ({
+  error,
+  onRetry,
+}: {
+  error: Error;
+  onRetry: () => void;
+}) => (
+  <ReadErrorNotice
+    title="Could not read the hunt schedule"
+    error={error}
+    onRetry={onRetry}
+  />
+);
+
 const useCanChange = () =>
   useRbac({ action: RbacProtected.rbacActions.governance_write }).isAuthorized;
 
@@ -83,23 +98,21 @@ const SchedulePanel = ({
 }: {
   write: ReturnType<typeof useUpdateHuntSchedule>;
 }) => {
-  const { data, isLoading, error } = useFetchHuntSchedule();
+  const { data, etag, isLoading, error, refetch } = useFetchHuntSchedule();
   const { mutate, isPending, error: saveError } = write;
   const canChange = useCanChange();
 
   if (isLoading) {
     return <Spin />;
   }
-  if (error || !data) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        title="Could not read the hunt schedule"
-        description={error?.message}
-      />
-    );
+  const readError = error && (
+    <ScheduleReadError error={error} onRetry={() => void refetch()} />
+  );
+  if (!data) {
+    return readError;
   }
+  // A save is refused without the revision it was read at.
+  const noRevision = canChange && !etag;
 
   const choose = (mode: TMode) => {
     if (mode !== data.mode) mutate({ mode });
@@ -107,14 +120,15 @@ const SchedulePanel = ({
 
   return (
     <div className="flex flex-col gap-3">
-      {canChange && !data.pending_mode ? (
+      {readError}
+      {canChange && !noRevision && !data.pending_mode ? (
         <>
           <Segmented<TMode>
             aria-label="Hunt schedule mode"
             block
             options={MODE_OPTIONS}
             value={data.mode}
-            disabled={isPending}
+            disabled={isPending || !!error}
             onChange={choose}
           />
           <p className={`m-0 ${mutedStyle}`}>
@@ -126,6 +140,12 @@ const SchedulePanel = ({
         // A greyed switch is hard to read, and what is in use is the point.
         <p className="m-0">
           Current schedule: <strong>{MODE_LABEL[data.mode]}</strong>
+        </p>
+      )}
+      {noRevision && (
+        <p className={`m-0 ${mutedStyle}`}>
+          It can&apos;t be changed here, as the browser was given no revision of
+          the setting to save against.
         </p>
       )}
       {!canChange && (
@@ -214,14 +234,18 @@ const ScheduleTrigger = () => {
 };
 
 const ScheduleBanner = () => {
-  const { data, etag } = useFetchHuntSchedule();
+  const { data, etag, error: readError, refetch } = useFetchHuntSchedule();
   const { mutate, isPending, error, reset } = useUpdateHuntSchedule(etag);
   const canRepair = useCanChange();
+  const unread = readError && (
+    <ScheduleReadError error={readError} onRetry={() => void refetch()} />
+  );
 
-  if (!data) return null;
+  if (!data) return unread;
   if (!data.mode_error) {
     return (
       <>
+        {unread}
         {/* A refused repair outlasts the fault it was for, until closed. */}
         {error && (
           <Alert
@@ -248,43 +272,49 @@ const ScheduleBanner = () => {
   let remedy = 'A platform administrator can repair it by saving a choice.';
   if (data.pending_mode) {
     remedy = `Saving ${MODE_LABEL[data.pending_mode]} is waiting for review.`;
-  } else if (canRepair) {
+  } else if (canRepair && etag) {
     remedy = 'Save a choice to repair it.';
+  } else if (canRepair) {
+    remedy = "It can't be saved from here, as no revision of it was given.";
   }
 
   return (
-    <Alert
-      banner
-      type="warning"
-      title={`The schedule setting can't be read, so hunts run on the simple schedule. ${remedy}`}
-      description={
-        (canRepair || data.pending_mode) && (
-          <div className="flex flex-col items-start gap-2">
-            {data.pending_mode && <ReviewRoute review={data} />}
-            {canRepair && (
-              <>
-                <p className="m-0">{plainFault(data.mode_error)}</p>
-                <details>
-                  <summary className="cursor-pointer">Details</summary>
-                  <code className="break-words">{data.mode_error}</code>
-                </details>
-              </>
-            )}
-            {error && <span>Not saved: {error.message}</span>}
-            {/* The control's selected choice sends nothing, so it is saved from here. */}
-            {canRepair && !data.pending_mode && (
-              <Button
-                size="small"
-                loading={isPending}
-                onClick={() => mutate({ mode: data.mode })}
-              >
-                Save {MODE_LABEL[data.mode]}
-              </Button>
-            )}
-          </div>
-        )
-      }
-    />
+    <>
+      {unread}
+      <Alert
+        banner
+        type="warning"
+        title={`The schedule setting can't be read, so hunts run on the simple schedule. ${remedy}`}
+        description={
+          (canRepair || data.pending_mode) && (
+            <div className="flex flex-col items-start gap-2">
+              {data.pending_mode && <ReviewRoute review={data} />}
+              {canRepair && (
+                <>
+                  <p className="m-0">{plainFault(data.mode_error)}</p>
+                  <details>
+                    <summary className="cursor-pointer">Details</summary>
+                    <code className="break-words">{data.mode_error}</code>
+                  </details>
+                </>
+              )}
+              {error && <span>Not saved: {error.message}</span>}
+              {/* The control's selected choice sends nothing, so it is saved from here. */}
+              {canRepair && etag && !data.pending_mode && (
+                <Button
+                  size="small"
+                  loading={isPending}
+                  disabled={!!readError}
+                  onClick={() => mutate({ mode: data.mode })}
+                >
+                  Save {MODE_LABEL[data.mode]}
+                </Button>
+              )}
+            </div>
+          )
+        }
+      />
+    </>
   );
 };
 

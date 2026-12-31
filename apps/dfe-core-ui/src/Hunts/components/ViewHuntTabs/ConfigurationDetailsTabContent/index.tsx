@@ -18,7 +18,14 @@ const EmptyData = ({ text = 'None' }: { text?: string }) => (
 );
 
 /** When the hunt last fired and next fires, what the last run wrote, and whether one is on its way. */
-const HuntRunRows = ({ name }: { name: string }) => {
+const HuntRunRows = ({
+  name,
+  fault,
+}: {
+  name: string;
+  /** Why the hunt can't fire, as the hunt's own detail has it. */
+  fault?: string;
+}) => {
   const { run, isLoading, error } = useFetchHuntRunState({ name });
   const now = useNow();
 
@@ -79,6 +86,12 @@ const HuntRunRows = ({ name }: { name: string }) => {
       <dd>{rows}</dd>
       <dt className={dataListTermStyle}>Run Status:</dt>
       <dd>{status}</dd>
+      {(run?.error || fault) && (
+        <>
+          <dt className={dataListTermStyle}>Error:</dt>
+          <dd className="text-error break-words">{run?.error || fault}</dd>
+        </>
+      )}
     </>
   );
 };
@@ -92,6 +105,7 @@ export const ConfigurationDetailsTabContent = ({
   global_source_table_name,
   customers,
   rules,
+  error,
 }: THuntDetailResponse) => {
   const rulesList = rules?.map((rule) => rule.rule_name);
   const cronText = Array.isArray(cron) ? cron.join(', ') : cron;
@@ -104,7 +118,7 @@ export const ConfigurationDetailsTabContent = ({
         <dd>{display_name ? display_name : <EmptyData />}</dd>
         <dt className={dataListTermStyle}>Cron:</dt>
         <dd>{cronText ? cronText : <EmptyData />}</dd>
-        <HuntRunRows name={name} />
+        <HuntRunRows name={name} fault={error} />
         <dt className={dataListTermStyle}>Log Buffer:</dt>
         <dd>{log_buffer ? log_buffer : <EmptyData />}</dd>
         <dt className={dataListTermStyle}>Global Target Table Name:</dt>
@@ -154,6 +168,7 @@ export const ConfigurationDetailsTabContent = ({
           ) : (
             <EmptyData />
           )}
+
         </dd>
       </dl>
     </div>

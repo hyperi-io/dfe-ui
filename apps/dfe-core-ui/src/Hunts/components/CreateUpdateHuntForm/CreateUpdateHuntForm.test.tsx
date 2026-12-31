@@ -1,4 +1,7 @@
-import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import {
+  ADMIN_MOCKED_RESPONSE,
+  server,
+} from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { ApiError } from '@/core/config/api/client';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import {
@@ -16,6 +19,10 @@ import { CreateUpdateHuntForm, UNKNOWN_ORG_CODE } from '.';
 // The pickers read organisations, sources and rules, and the name rule needs none of them.
 vi.mock('@/core/components/OrganisationSelect', () => ({
   OrganisationSelect: () => null,
+}));
+// Its editor needs a browser, and no case here opens it.
+vi.mock('@/core/components/CreateCustomRuleDrawer', () => ({
+  CreateCustomRuleDrawer: () => null,
 }));
 vi.mock('@/core/components/SourceSelect', () => ({
   SourceSelect: () => null,
@@ -422,5 +429,59 @@ describe('UpdateHuntDrawer save', () => {
       'Windows audit v2',
     );
     expect(puts).toHaveLength(0);
+  });
+});
+
+describe('the hunt rule picker', () => {
+  const rule = (name: string) => ({ name, display_name: `Rule ${name}` });
+
+  test('asks the engine for a rule beyond the first page', async () => {
+    const { RuleSelect } = await vi.importActual<
+      typeof import('@/Hunts/components/RuleSelectCreate')
+    >('@/Hunts/components/RuleSelectCreate');
+    const onChange = vi.fn();
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+      http.get('/api/v1/rules', ({ request }) => {
+        const search = new URL(request.url).searchParams.get('search');
+        const items = [rule(search ? 'r51' : 'r1')];
+        return HttpResponse.json({ items, total_size: 51 });
+      }),
+    );
+    render(
+      <RuleSelect mode="multiple" showCreate={false} onChange={onChange} />,
+      { wrapper },
+    );
+    const picker = await screen.findByRole('combobox');
+
+    await userEvent.click(picker);
+    await userEvent.type(picker, 'r51');
+    await userEvent.click(await screen.findByTitle('Rule r51'));
+
+    expect(onChange).toHaveBeenCalledWith(['r51']);
+  });
+
+  test('shows why the rules could not be read', async () => {
+    const { RuleSelect } = await vi.importActual<
+      typeof import('@/Hunts/components/RuleSelectCreate')
+    >('@/Hunts/components/RuleSelectCreate');
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+      http.get('/api/v1/rules', () =>
+        HttpResponse.json(
+          { title: 'Unavailable', detail: 'no rule store' },
+          { status: 503 },
+        ),
+      ),
+    );
+    render(<RuleSelect mode="multiple" showCreate={false} />, { wrapper });
+
+    expect(
+      await screen.findByText('no rule store', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
   });
 });

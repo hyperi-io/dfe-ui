@@ -28,6 +28,8 @@ vi.mock('@/core/hooks/useSetComponentHeight', () => ({
 
 const state = vi.hoisted(() => ({
   detail: undefined as unknown,
+  error: null as Error | null,
+  refetch: vi.fn(),
   listed: [] as Array<{ name: string; auto_disabled_at?: number | null }>,
 }));
 vi.mock('@/Hunts/contexts/ListHuntsContext', () => ({
@@ -40,7 +42,8 @@ vi.mock('@/Hunts/hooks/useFetchHuntDetail', () => ({
   useFetchHuntDetail: () => ({
     data: state.detail,
     isLoading: false,
-    error: null,
+    error: state.error,
+    refetch: state.refetch,
   }),
 }));
 
@@ -49,6 +52,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   server.resetHandlers();
   state.listed = [];
+  state.error = null;
 });
 afterAll(() => server.close());
 
@@ -149,5 +153,21 @@ describe('ViewHuntDetail re-enable', () => {
     rerender(<ViewHuntDetail />);
 
     await waitFor(() => expect(puts).toEqual(['windows_audit']));
+  });
+});
+
+describe('ViewHuntDetail after a failed refresh', () => {
+  it('keeps the hunt, says why, offers a retry and writes nothing', async () => {
+    state.detail = { ...hunt, auto_disabled_at: 1_763_300_000 };
+    state.error = new Error('Hunt not found');
+    render(<ViewHuntDetail />, { wrapper });
+
+    expect(screen.getByText('Hunt not found')).toBeInTheDocument();
+    expect(screen.getByText('Windows audit')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Re-enable Hunt' }),
+    ).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(state.refetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -4,7 +4,7 @@ import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
@@ -23,10 +23,11 @@ import {
 import { ViewHuntDetailTabs } from '..';
 import { AlertsConfigTab } from '.';
 
+const address = vi.hoisted(() => ({ query: '' }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/hunts',
   useRouter: () => ({ replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(address.query),
 }));
 
 class MockIntersectionObserver {
@@ -1217,5 +1218,44 @@ describe('the hunt tab for destinations', () => {
     expect(
       screen.queryAllByRole('tab', { name: 'Alert Destinations' }),
     ).toHaveLength(tabs);
+  });
+});
+
+describe('a destination read that has not answered', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('claims no empty list while the browser holds the read back', async () => {
+    serve(['*']);
+    onlineManager.setOnline(false);
+    show();
+
+    expect(
+      await screen.findByText('Loading alert destinations'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No destinations')).not.toBeInTheDocument();
+  });
+});
+
+describe('a link to the destinations tab', () => {
+  afterEach(() => {
+    address.query = '';
+  });
+
+  it('opens the configuration for a role that cannot read alerts', async () => {
+    serve(['hunt:read']);
+    address.query = 'tab=alerts';
+    render(
+      <>
+        <ViewHuntDetailTabs selectedHuntName="audit" {...HUNT} />
+        <SignedIn action={RbacProtected.rbacActions.hunt_read} />
+      </>,
+      { wrapper: mounted() },
+    );
+    await screen.findByTestId('signed-in');
+
+    expect(
+      screen.getByRole('tab', { name: 'Configuration Details' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('File Pathname:')).toBeVisible();
   });
 });

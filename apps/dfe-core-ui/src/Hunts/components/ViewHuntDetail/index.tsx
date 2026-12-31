@@ -10,6 +10,7 @@ import { useFetchHuntDetail } from '@/Hunts/hooks/useFetchHuntDetail';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { useHuntRunState } from '@/Hunts/hooks/useHuntRunState';
 import { useToggleHuntEnabled } from '@/Hunts/hooks/useToggleHuntEnabled';
+import { ReadErrorNotice } from '@/Hunts/components/ReadErrorNotice';
 import { autoDisableNotice } from '@/Hunts/utils/autoDisable';
 import { Alert, Button, Spin } from 'antd';
 import { HuntDetailActionMenu } from './HuntDetailActionMenu';
@@ -20,12 +21,23 @@ const HuntDetailStateTag = ({ hunt }: { hunt: THuntDetailResponse }) => {
 };
 
 /** The way back, in the alert itself rather than only behind the actions menu. */
-const ReenableHuntButton = ({ hunt }: { hunt: THuntDetailResponse }) => {
+const ReenableHuntButton = ({
+  hunt,
+  disabled,
+}: {
+  hunt: THuntDetailResponse;
+  disabled: boolean;
+}) => {
   const { label, loading, toggle } = useToggleHuntEnabled({ hunt });
   return (
     <RbacProtected action={RbacProtected.rbacActions.hunt_write}>
       <RbacProtected.Unrestricted>
-        <Button size="small" loading={loading} onClick={toggle}>
+        <Button
+          size="small"
+          loading={loading}
+          disabled={disabled}
+          onClick={toggle}
+        >
           {label}
         </Button>
       </RbacProtected.Unrestricted>
@@ -39,7 +51,13 @@ const ReenableHuntButton = ({ hunt }: { hunt: THuntDetailResponse }) => {
 };
 
 /** The auto-disable and the way back as text, because the tag's tooltip is hover only. */
-const HuntStopAlert = ({ hunt }: { hunt: THuntDetailResponse }) => {
+const HuntStopAlert = ({
+  hunt,
+  disabled,
+}: {
+  hunt: THuntDetailResponse;
+  disabled: boolean;
+}) => {
   const { autoDisabledAt, autoDisabledReason } = useHuntRunState(hunt);
   if (autoDisabledAt == null) {
     return null;
@@ -53,7 +71,7 @@ const HuntStopAlert = ({ hunt }: { hunt: THuntDetailResponse }) => {
       description={
         <div className="flex flex-col items-start gap-2">
           <span>It fires nothing until it is re-enabled.</span>
-          <ReenableHuntButton key={hunt.name} hunt={hunt} />
+          <ReenableHuntButton key={hunt.name} hunt={hunt} disabled={disabled} />
         </div>
       }
     />
@@ -66,6 +84,7 @@ export const ViewHuntDetail = () => {
     data: huntDetail,
     isLoading,
     error,
+    refetch,
   } = useFetchHuntDetail({
     name: selectedHuntName,
   });
@@ -101,8 +120,18 @@ export const ViewHuntDetail = () => {
     );
   }
 
+  // What shows may no longer be what is stored, so nothing writes from it.
+  const stale = !!error;
+
   return (
     <CustomScrollbar height={componentHeight} className="flex flex-col gap-4">
+      {error && (
+        <ReadErrorNotice
+          title="This hunt couldn't be read again, so it may be out of date"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      )}
       <div className="flex items-center justify-between">
         <h4 className="flex items-center w-full gap-2 text-lg font-medium">
           <span className="text-foreground/50 dark:text-dark-foreground/50">
@@ -112,11 +141,11 @@ export const ViewHuntDetail = () => {
           <HuntDetailStateTag hunt={huntDetail} />
         </h4>
         <div className="flex items-center gap-x-2">
-          <HuntDetailActionMenu hunt={huntDetail} />
+          <HuntDetailActionMenu hunt={huntDetail} disabled={stale} />
         </div>
       </div>
 
-      <HuntStopAlert hunt={huntDetail} />
+      <HuntStopAlert hunt={huntDetail} disabled={stale} />
 
       <ViewHuntDetailTabs selectedHuntName={selectedHuntName} {...huntDetail} />
     </CustomScrollbar>

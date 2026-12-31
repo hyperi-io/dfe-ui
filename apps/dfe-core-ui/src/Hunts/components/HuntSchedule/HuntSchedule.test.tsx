@@ -1,7 +1,8 @@
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { delay, http, HttpResponse } from 'msw';
@@ -384,5 +385,97 @@ describe('.HuntScheduleWarning', () => {
     await waitFor(() => expect(reads).toBe(1));
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+/** The reads of the schedule, answered by *answer* after the user's own. */
+const reading = (answer: () => Response) =>
+  server.use(
+    API_CONFIG_MOCKS.auth.me.get.success({
+      mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] },
+    }),
+    http.get(URL, answer),
+  );
+
+const broken503 = () =>
+  HttpResponse.json(
+    { title: 'Unavailable', detail: 'no schedule store' },
+    { status: 503 },
+  );
+
+describe('a hunt schedule that cannot be read', () => {
+  it('says so on the page and reads again on request', async () => {
+    let up = false;
+    reading(() =>
+      up
+        ? HttpResponse.json(state(), { headers: { ETag: ETAG } })
+        : broken503(),
+    );
+    render(<HuntScheduleWarning />, { wrapper });
+
+    expect(
+      await screen.findByText('Could not read the hunt schedule'),
+    ).toBeInTheDocument();
+    up = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Could not read the hunt schedule'),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the mode it read and turns the choice off', async () => {
+    let down = false;
+    reading(() =>
+      down
+        ? broken503()
+        : HttpResponse.json(state(), { headers: { ETag: ETAG } }),
+    );
+    const user = await open();
+    expect(await screen.findByRole('radio', { name: 'Simple' })).toBeEnabled();
+    down = true;
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    const dialog = screen.getByRole('dialog', { name: 'Hunt schedule' });
+    expect(
+      await within(dialog).findByText('Could not read the hunt schedule'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('radio', { name: 'Simple' }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('button', { name: 'Try again' }),
+    ).toBeEnabled();
+    await user.keyboard('{Escape}');
+    focusManager.setFocused(undefined);
+  });
+
+  it.each([
+    { case: 'a clean setting', read: state() },
+    { case: 'a broken setting', read: state({ mode_error: 'bad file' }) },
+  ])('offers no save for $case read with no revision', async ({ read }) => {
+    reading(() => HttpResponse.json(read));
+    render(
+      <>
+        <HuntScheduleWarning />
+        <HuntSchedule />
+      </>,
+      { wrapper },
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Schedule: Simple/ }),
+    );
+
+    expect(
+      await screen.findByText(/no revision of the setting/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Save Simple' }),
+    ).not.toBeInTheDocument();
   });
 });

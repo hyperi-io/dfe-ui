@@ -23,14 +23,18 @@ import { App, Button } from 'antd';
 interface HuntDetailActionMenuProps {
   onEditSuccess?: (hunt: THuntUpdateResponse) => void;
   hunt: THuntDetailResponse;
+  /** Turns off every action, while the hunt on screen can't be trusted. */
+  disabled?: boolean;
 }
 
 const ToggleHuntEnabled = ({
   hunt,
   onSuccess,
+  disabled,
 }: {
   hunt: THuntDetailResponse;
   onSuccess: (hunt: THuntUpdateResponse) => void;
+  disabled?: boolean;
 }) => {
   const { label, turnOn, loading, toggle } = useToggleHuntEnabled({
     hunt,
@@ -47,6 +51,7 @@ const ToggleHuntEnabled = ({
           icon={<Icon />}
           aria-label={label}
           loading={loading}
+          disabled={disabled}
           onClick={toggle}
         >
           {label}
@@ -73,6 +78,7 @@ const ToggleHuntEnabled = ({
 const HuntActions = ({
   hunt,
   onEditSuccess: onEditSuccessProp,
+  disabled,
 }: HuntDetailActionMenuProps) => {
   const { notification } = App.useApp();
   const { data, setSelectedHuntName } = useListHuntsContext();
@@ -123,6 +129,7 @@ const HuntActions = ({
             type="text"
             icon={<IconEdit />}
             aria-label="Edit Hunt"
+            disabled={disabled}
           >
             Edit Hunt
           </Button>
@@ -133,6 +140,7 @@ const HuntActions = ({
         key="toggle-hunt-enabled"
         hunt={hunt}
         onSuccess={onEditSuccess}
+        disabled={disabled}
       />
       <CloneHuntModal
         key="clone-hunt"
@@ -143,6 +151,7 @@ const HuntActions = ({
             type="text"
             icon={<IconCopy />}
             aria-label="Clone Hunt"
+            disabled={disabled}
           >
             Clone Hunt
           </Button>
@@ -159,6 +168,7 @@ const HuntActions = ({
             type="text"
             icon={<IconTrash />}
             aria-label="Delete Hunt"
+            disabled={disabled}
           >
             Delete Hunt
           </Button>

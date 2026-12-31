@@ -26,7 +26,7 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
   const [held, setHeld] = useState<TDestinationHeld>();
   const {
     data: { items: alerts },
-    isLoading,
+    isPending,
     isLoadingError,
     error,
     refetch,
@@ -49,7 +49,8 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
     .filter((alert) => alert.pending_change)
     .map((alert) => alert.name);
 
-  if (isLoading) {
+  // Pending covers a read the browser holds back while offline.
+  if (isPending) {
     return (
       <>
         <Spin />{' '}

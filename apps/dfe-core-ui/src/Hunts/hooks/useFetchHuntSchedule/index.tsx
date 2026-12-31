@@ -9,7 +9,7 @@ export type THeldReview = { branch?: string | null; prUrl?: string | null };
 export const heldReviewKey = ['hunt-schedule-review'];
 
 export const useFetchHuntSchedule = () => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.governance.huntSchedule(),
     queryFn: () => fetchHuntSchedule(),
   });
@@ -31,5 +31,6 @@ export const useFetchHuntSchedule = () => {
     etag: data?.etag,
     isLoading,
     error,
+    refetch,
   };
 };

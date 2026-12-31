@@ -35,7 +35,10 @@ export const DeleteHuntModal = ({
         announceAwaitingReview(
           notification,
           reviewTitle(hunt.display_name || hunt.name),
-          { detail: REVIEW_DETAIL.huntDelete, review: response },
+          {
+            detail: `${REVIEW_DETAIL.huntDelete} Its alert destinations stay, so delete any that no other hunt uses once the hunt is gone.`,
+            review: response,
+          },
         );
         return;
       }
@@ -140,6 +143,12 @@ export const DeleteHuntModal = ({
         }
       >
         <p>Are you sure you want to delete this hunt?</p>
+        <p>
+          Alert destinations that no other hunt uses are deleted with it, and so
+          are their stored URLs. A delete that waits for review leaves them in
+          place.
+        </p>
+
         {error && <FormNotification text={error.message} type="error" />}
       </Modal>
     </>

@@ -26,6 +26,28 @@ export const runPollInterval = (
   return pollSeconds ? Math.max(1000, pollSeconds * 1000) : RUN_POLL_MS;
 };
 
+/** The longest wait before an idle hunt is read again, and the wait once its run is overdue. */
+const IDLE_MAX_POLL_MS = 3_600_000;
+export const OVERDUE_POLL_MS = 30_000;
+
+/** Milliseconds to the read that replaces an idle hunt's next run time. */
+export const duePollInterval = (
+  run?: {
+    next_due?: number | null;
+    enabled?: boolean;
+    auto_disabled_at?: number | null;
+  } | null,
+  now = Date.now(),
+) => {
+  if (!run?.next_due || run.enabled === false || run.auto_disabled_at != null) {
+    return false;
+  }
+  const wait = run.next_due * 1000 - now;
+  return wait > 0
+    ? Math.min(wait + RUN_POLL_MS, IDLE_MAX_POLL_MS)
+    : OVERDUE_POLL_MS;
+};
+
 /**
  * The hunt's run state, which the engine reports on the hunts list and not on
  * the hunt's own detail. The list is searched for the hunt's name, so a hunt
@@ -54,7 +76,7 @@ export const useFetchHuntRunState = ({ name }: { name?: string | null }) => {
         : runPollInterval(
             query.state.data,
             queryClient.getQueryData<number>(huntPollSecondsKey(name)),
-          ),
+          ) || duePollInterval(query.state.data),
   });
 
   return { run: data, isLoading, error };

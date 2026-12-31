@@ -233,3 +233,20 @@ describe('ConfigurationDetailsTabContent next run', () => {
     await waitFor(() => expect(valueOf('Next Run:').textContent).toBe(next));
   });
 });
+
+describe('ConfigurationDetailsTabContent error', () => {
+  const missing = 'No stored rule file for: brute_force';
+
+  it.each([
+    { case: 'as the run state has it', listed: missing, detail: '' },
+    { case: 'as the detail has it', listed: '', detail: missing },
+  ])('says why the hunt cannot fire $case', async ({ listed, detail }) => {
+    listing([listItem({ error: listed })]);
+    render(
+      <ConfigurationDetailsTabContent {...hunt('0 * * * *')} error={detail} />,
+      { wrapper },
+    );
+
+    await waitFor(() => expect(valueOf('Error:')).toHaveTextContent(missing));
+  });
+});

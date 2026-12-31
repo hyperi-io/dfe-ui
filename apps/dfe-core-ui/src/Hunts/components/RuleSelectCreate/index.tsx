@@ -5,6 +5,8 @@ import { useFetchInfiniteFilteredRules } from '@/core/hooks/useFetchInfiniteFilt
 import { Select, SelectProps } from 'antd';
 import { useMemo, useState } from 'react';
 
+const SCROLL_LOAD_THRESHOLD = 50;
+
 interface RuleSelectProps extends SelectProps {
   showCreate?: boolean;
 }
@@ -15,11 +17,15 @@ export const RuleSelect = ({
   ...props
 }: RuleSelectProps) => {
   const [ruleValue, setRuleValue] = useState<string[] | null>(value ?? null);
+  const [search, setSearch] = useState('');
   const {
     data: { items: rules = [] } = {},
     isLoading,
     error,
-  } = useFetchInfiniteFilteredRules();
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useFetchInfiniteFilteredRules({ search });
   const options = useMemo(() => {
     const fromApi =
       rules?.map((rule) => ({
@@ -39,7 +45,19 @@ export const RuleSelect = ({
     return [...fromInitialValues, ...fromApi];
   }, [rules, value]);
 
+  const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const { scrollTop, scrollHeight, clientHeight } =
+      event.target as HTMLDivElement;
+    const isNearBottom =
+      scrollTop + clientHeight >= scrollHeight - SCROLL_LOAD_THRESHOLD;
+
+    if (isNearBottom && hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  };
+
   const handleChange = (value: string[]) => {
+    setSearch('');
     setRuleValue(value);
     props.onChange?.(value);
   };
@@ -53,8 +71,13 @@ export const RuleSelect = ({
             value={ruleValue}
             options={options}
             loading={isLoading}
-            // Left undefined so a disabled form still disables it.
-            disabled={isLoading || !!error || undefined}
+            // The engine searches every rule, not only the pages read so far.
+            showSearch={{
+              searchValue: search,
+              onSearch: setSearch,
+              filterOption: false,
+            }}
+            onPopupScroll={handlePopupScroll}
             onChange={handleChange}
           />
           {showCreate && (
@@ -70,6 +93,7 @@ export const RuleSelect = ({
             </ListRulesProvider>
           )}
         </div>
+        {error && <div className="text-error text-sm">{error.message}</div>}
       </RbacProtected.Unrestricted>
       <RbacProtected.Restricted tooltip={{ show: true }}>
         <Select disabled {...props} />

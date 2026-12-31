@@ -1,4 +1,7 @@
-import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import {
+  ADMIN_MOCKED_RESPONSE,
+  server,
+} from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { HuntStateTag } from '@/Hunts/components/HuntStateTag';
 import { useFetchHuntDetail } from '@/Hunts/hooks/useFetchHuntDetail';
@@ -283,5 +286,26 @@ describe('HuntDetailActionMenu enable action', () => {
       await screen.findByText('Hunt Windows audit was not disabled'),
     ).toBeInTheDocument();
     expect(putSent).toBe(false);
+  });
+});
+
+describe('HuntDetailActionMenu on a hunt that cannot be trusted', () => {
+  it('turns off every action', async () => {
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+    );
+    render(<HuntDetailActionMenu hunt={hunt} disabled />, { wrapper });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+
+    for (const name of [
+      'Edit Hunt',
+      'Disable Hunt',
+      'Clone Hunt',
+      'Delete Hunt',
+    ]) {
+      expect(await screen.findByRole('button', { name })).toBeDisabled();
+    }
   });
 });
