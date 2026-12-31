@@ -8,11 +8,17 @@ export type THeldReview = { branch?: string | null; prUrl?: string | null };
 // Not in QUERY_KEYS, which lists endpoints: nothing fetches this one.
 export const heldReviewKey = ['hunt-schedule-review'];
 
+/** How often a change waiting for review is read, so its notice goes once merged. */
+export const HELD_POLL_MS = 60_000;
+
 export const useFetchHuntSchedule = () => {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.governance.huntSchedule(),
     queryFn: () => fetchHuntSchedule(),
+    refetchInterval: (query) =>
+      query.state.data?.data.pending_mode ? HELD_POLL_MS : false,
   });
+
   const { data: held } = useQuery<THeldReview>({
     queryKey: heldReviewKey,
     queryFn: skipToken,

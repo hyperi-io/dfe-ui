@@ -18,7 +18,8 @@ export const useUpdateHunt = ({
   name: string;
   /** The hunt an edit was opened on: the write is refused once it has changed. */
   openedOn?: THuntDetailResponse;
-  onSuccess?: (data: THuntUpdateResponse) => void;
+  /** A promise returned here keeps the write pending until it settles. */
+  onSuccess?: (data: THuntUpdateResponse) => void | Promise<void>;
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
@@ -34,7 +35,7 @@ export const useUpdateHunt = ({
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.hunts.default(),
       });
-      onSuccess?.(data);
+      return onSuccess?.(data);
     },
     onError: (error) => {
       onError?.(error);

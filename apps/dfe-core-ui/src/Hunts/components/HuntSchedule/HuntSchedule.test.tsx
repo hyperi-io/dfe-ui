@@ -8,7 +8,16 @@ import { App, ConfigProvider } from 'antd';
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { HELD_POLL_MS } from '@/Hunts/hooks/useFetchHuntSchedule';
 import { HuntSchedule, HuntScheduleWarning } from '.';
 
 const URL = API_CONFIG_MOCKS.governance.huntSchedule.mockedUrl;
@@ -452,6 +461,53 @@ describe('a hunt schedule that cannot be read', () => {
     ).toBeEnabled();
     await user.keyboard('{Escape}');
     focusManager.setFocused(undefined);
+  });
+
+  it('shows the mode just saved when the read after it fails', async () => {
+    let saved = false;
+    reading(() =>
+      saved
+        ? broken503()
+        : HttpResponse.json(state(), { headers: { ETag: ETAG } }),
+    );
+    server.use(
+      http.put(URL, () => {
+        saved = true;
+        return HttpResponse.json(state({ mode: 'auto_level' }));
+      }),
+    );
+    const user = await open();
+
+    await user.click(
+      await screen.findByRole('radio', { name: 'Auto leveller (beta)' }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: /Schedule: Auto leveller/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('drops a held change once a later read shows it merged', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let merged = false;
+    reading(() =>
+      HttpResponse.json(
+        merged
+          ? state({ mode: 'auto_level' })
+          : state({ pending_mode: 'auto_level', review_required: true }),
+      ),
+    );
+    render(<HuntScheduleWarning />, { wrapper });
+    const notice = 'Saving Auto leveller (beta) is waiting for review';
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+
+    merged = true;
+    await act(() => vi.advanceTimersByTimeAsync(HELD_POLL_MS));
+
+    await waitFor(() =>
+      expect(screen.queryByText(notice)).not.toBeInTheDocument(),
+    );
+    vi.useRealTimers();
   });
 
   it.each([

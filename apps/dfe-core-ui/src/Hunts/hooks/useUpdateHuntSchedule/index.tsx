@@ -11,7 +11,10 @@ import {
   reviewTitle,
 } from '@/core/components/AwaitingReview';
 import { heldReviewKey } from '@/Hunts/hooks/useFetchHuntSchedule';
-import { huntSchedulePath } from '@/Hunts/hooks/useFetchHuntSchedule/api';
+import {
+  fetchHuntSchedule,
+  huntSchedulePath,
+} from '@/Hunts/hooks/useFetchHuntSchedule/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 
@@ -36,9 +39,18 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
         queryKey: QUERY_KEYS.governance.huntSchedule(),
       }),
     onSuccess: (state) => {
+      // The answer shows at once, so a failed read after it can't show the old mode.
+      queryClient.setQueryData<Awaited<ReturnType<typeof fetchHuntSchedule>>>(
+        QUERY_KEYS.governance.huntSchedule(),
+        (read) => read && { ...read, data: state },
+      );
       // Every hunt's next run follows the mode.
-      queryClient.invalidateQueries({ queryKey: ['hunts'] });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gitops.log() });
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.hunts.default(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.gitops.log(),
+      });
       if (awaitsReview(state)) {
         queryClient.setQueryData(heldReviewKey, {
           branch: state.review_branch,

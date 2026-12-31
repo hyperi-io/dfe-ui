@@ -111,6 +111,14 @@ describe('HuntDetailActionMenu enable action', () => {
       sent: true,
       notice: 'Hunt Windows audit enabled',
     },
+    {
+      case: 'a stop the detail leaves out',
+      enabled: true,
+      autoDisabledAt: 1_763_300_000,
+      label: 'Re-enable Hunt',
+      sent: true,
+      notice: 'Hunt Windows audit enabled',
+    },
   ])(
     'offers $label for $case and sends enabled: $sent',
     async ({ enabled, autoDisabledAt, label, sent: expected, notice }) => {
@@ -164,7 +172,7 @@ describe('HuntDetailActionMenu enable action', () => {
     });
   });
 
-  it('sends the direction the server state calls for, not the one on the page', async () => {
+  it('sends the direction pressed when another has already made the change', async () => {
     let body: Record<string, unknown> | undefined;
     server.use(
       http.get('/api/v1/hunts/windows_audit', () =>
@@ -182,9 +190,9 @@ describe('HuntDetailActionMenu enable action', () => {
     );
 
     await waitFor(() => expect(body).toBeDefined());
-    expect(body).toMatchObject({ enabled: true });
+    expect(body).toMatchObject({ enabled: false });
     expect(
-      await screen.findByText('Hunt Windows audit enabled'),
+      await screen.findByText('Hunt Windows audit disabled'),
     ).toBeInTheDocument();
   });
 
@@ -224,6 +232,12 @@ describe('HuntDetailActionMenu enable action', () => {
 
     await userEvent.click(
       await screen.findByRole('button', { name: 'Re-enable Hunt' }),
+    );
+    await waitFor(() => expect(stopped).toBe(false));
+    await delay(50);
+    // Still held while the read that shows the change is out.
+    expect(screen.getByRole('button', { name: 'Re-enable Hunt' })).toHaveClass(
+      'ant-btn-loading',
     );
 
     expect(
