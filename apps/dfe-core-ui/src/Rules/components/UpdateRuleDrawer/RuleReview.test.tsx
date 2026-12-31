@@ -6,9 +6,9 @@ import { CloneRuleModal } from '@/Rules/components/CloneRuleModal';
 import { DeleteRuleModal } from '@/Rules/components/DeleteRuleModal';
 import { TRuleDetail } from '@/Rules/hooks/useFetchRuleDetail/types';
 import { CreateRuleScene } from '@/Rules/scenes/CreateRule';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
+import { App, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
 import {
   afterAll,
@@ -66,6 +66,16 @@ const rule: TRuleDetail = {
   original_sql: '1',
   hunt_name: '',
   created_at: '2026-01-01T00:00:00Z',
+};
+
+const built: TRuleDetail = {
+  ...rule,
+  condition: {
+    negate: false,
+    field: 'action',
+    operator: 'equals',
+    value: 'login',
+  },
 };
 
 const collection = API_CONFIG_MOCKS.rules.default.mockedUrl;
@@ -163,6 +173,112 @@ describe('a rule write held for review, on the first Rules pages', () => {
       if (dialog) return;
       rerender(<></>);
       expect(screen.getByText(title)).toBeInTheDocument();
+    },
+  );
+});
+
+describe('the rule dialogs, on the first Rules pages', () => {
+  it('forgets a refused delete once the dialog opens again', async () => {
+    server.use(
+      http.delete(member, () =>
+        HttpResponse.json(
+          { title: 'Conflict', status: 409, detail: 'A hunt uses this rule' },
+          { status: 409 },
+        ),
+      ),
+    );
+    render(<DeleteRuleModal rule={rule} />, { wrapper });
+    await press('Delete Brute force');
+    await press('Delete');
+    expect(
+      await screen.findByText('A hunt uses this rule'),
+    ).toBeInTheDocument();
+
+    await press('Cancel');
+    await press('Delete Brute force');
+
+    expect(screen.queryByText('A hunt uses this rule')).not.toBeInTheDocument();
+  });
+
+  it('stays open while a delete runs', async () => {
+    let finish = () => {};
+    const held = new Promise<void>((resolve) => (finish = resolve));
+    server.use(
+      http.delete(member, async () => {
+        await held;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    render(<DeleteRuleModal rule={rule} onSuccess={onSuccess} />, { wrapper });
+    await press('Delete Brute force');
+    expect(
+      await screen.findByRole('button', { name: 'Close' }),
+    ).toBeInTheDocument();
+
+    await press('Delete');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Close' }),
+      ).not.toBeInTheDocument(),
+    );
+
+    finish();
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  });
+
+  it("opens a clone on this rule's name, not one typed before", async () => {
+    // A closed dialog drops its form once its animation ends, which jsdom never does.
+    render(
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <CloneRuleModal rule={rule} />
+      </ConfigProvider>,
+      { wrapper },
+    );
+    await press('Clone Brute force');
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    const suggested = (name as HTMLInputElement).value;
+    await userEvent.clear(name);
+    await userEvent.type(name, 'typed_before');
+    await press('Cancel');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await press('Clone Brute force');
+
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue(
+      suggested,
+    );
+  });
+
+  it.each([
+    [
+      'a clone',
+      () => <CloneRuleModal rule={built} />,
+      'Clone Brute force',
+      'Clone',
+    ],
+    [
+      'an edit',
+      () => <UpdateRuleDrawer rule={built} />,
+      'Edit Rule',
+      'Save rule',
+    ],
+  ])(
+    '%s keeps the condition of a rule the builder wrote',
+    async (_, ui, open, save) => {
+      const sent: Record<string, unknown>[] = [];
+      const keep = async ({ request }: { request: Request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ rule });
+      };
+      server.use(http.post(collection, keep), http.put(member, keep));
+      render(ui(), { wrapper });
+      await press(open);
+      await press(save);
+
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]).toMatchObject({ condition: built.condition });
+      expect(sent[0]).not.toHaveProperty('user_sql');
     },
   );
 });

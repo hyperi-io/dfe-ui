@@ -13,10 +13,16 @@ import { useQueryClient } from '@tanstack/react-query';
 
 interface UpdateRuleFormProps {
   rule: TRuleDetail;
+  /** Called with true as a save starts and false once it ends. */
+  onSavingChange?: (saving: boolean) => void;
   onSuccess?: (response: TRuleUpdateResponse) => void;
 }
 
-export const UpdateRuleForm = ({ rule, onSuccess }: UpdateRuleFormProps) => {
+export const UpdateRuleForm = ({
+  rule,
+  onSavingChange,
+  onSuccess,
+}: UpdateRuleFormProps) => {
   const queryClient = useQueryClient();
 
   const { componentHeight } = useSetComponentHeight({
@@ -30,17 +36,27 @@ export const UpdateRuleForm = ({ rule, onSuccess }: UpdateRuleFormProps) => {
     reset: resetUpdateRule,
   } = useUpdateRule({
     onSuccess: (response) => {
+      onSavingChange?.(false);
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.rules.rule({ name: rule.name }),
       });
       onSuccess?.(response);
     },
+    onError: () => onSavingChange?.(false),
     name: rule.name,
   });
 
-  const handleUpdateRule = (values: CreateUpdateRuleFormData) => {
+  const handleUpdateRule = ({
+    user_sql,
+    ...values
+  }: CreateUpdateRuleFormData) => {
+    onSavingChange?.(true);
     updateRule({
       ...values,
+      // With its SQL unedited, a rule the builder wrote keeps its condition
+      ...(rule.condition && user_sql === rule.original_sql
+        ? { condition: rule.condition }
+        : { user_sql }),
       estimate_cost: values.estimate_cost ?? DEFAULT_ESTIMATE_COST,
       cost_window_minutes: values.cost_window_minutes
         ? Number(values.cost_window_minutes)

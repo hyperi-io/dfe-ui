@@ -980,6 +980,22 @@ describe('a refusal that is not JSON', () => {
 });
 
 describe('getApiErrorFieldMessages', () => {
+  test("lists what is wrong with a rule's SQL, without the summary again", () => {
+    const lines = getApiErrorFieldMessages(
+      apiError(422, {
+        title: 'Error',
+        code: 'invalid_sql',
+        detail: 'The SQL is not valid',
+        sql_errors: [
+          { message: 'The SQL is not valid' },
+          { message: 'Unknown column usr' },
+        ],
+      }),
+    );
+
+    expect(lines).toEqual(['Unknown column usr']);
+  });
+
   test('names the field each line belongs to', () => {
     const lines = getApiErrorFieldMessages(
       apiError(422, {

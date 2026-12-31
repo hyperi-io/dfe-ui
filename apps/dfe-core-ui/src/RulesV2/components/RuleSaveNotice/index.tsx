@@ -34,7 +34,7 @@ export const RuleSaveSummary = ({
 /** The notice for a saved rule, a warning that stays until closed while the engine has warnings for it. */
 export const ruleSaveNotice = (
   response: TRuleCreateResponse,
-  saved: 'created' | 'updated',
+  saved: 'cloned' | 'created' | 'updated',
 ): NotificationArgsProps & { type: 'success' | 'warning' } => {
   const name = response.rule.display_name || response.rule.name;
   const warned = ruleSaveWarnings(response).length > 0;

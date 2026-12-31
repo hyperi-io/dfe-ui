@@ -9,6 +9,7 @@ import { UpdateRuleDrawer } from '@/RulesV2/components/UpdateRuleDrawer';
 import { TRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail/types';
 import { TRuleUpdateResponse } from '@/RulesV2/hooks/useUpdateRule/types';
 import { IconCopy, IconEdit, IconPlayerPlay, IconTrash } from '@repo/dfe-icons';
+import { ruleSaveNotice } from '@/RulesV2/components/RuleSaveNotice';
 import { App, Button } from 'antd';
 
 interface RuleDetailActionMenuProps {
@@ -25,10 +26,7 @@ export const RuleDetailActionMenu = ({
 
   const onCloneSuccess = (response: TRuleCreateResponse) => {
     setSelectedRuleName(response.rule.name);
-    notification.success({
-      title: `Rule ${response.rule.display_name ?? response.rule.name} cloned successfully`,
-      placement: 'bottomLeft',
-    });
+    notification.open(ruleSaveNotice(response, 'cloned'));
   };
 
   const onDeleteSuccess = () => {

@@ -540,12 +540,27 @@ export function getApiErrorResponseBody(
  * refused.
  */
 export function getApiErrorFieldMessages(error: unknown): string[] {
-  const errors = getApiErrorResponseBody(error)?.errors;
+  const body = getApiErrorResponseBody(error);
+  const errors = Array.isArray(body?.errors) ? body.errors : [];
+  return [
+    ...errors
+      .filter((detail) => typeof detail?.detail === 'string' && detail.detail)
+      .map((detail) =>
+        detail.field ? `${detail.field}: ${detail.detail}` : detail.detail,
+      ),
+    ...sqlErrorMessages(body),
+  ];
+}
+
+/** What is wrong with a rule's SQL, which the engine gives beside the summary. */
+function sqlErrorMessages(body: ApiErrorResponseBody | null): string[] {
+  const errors: unknown = body?.sql_errors;
   if (!Array.isArray(errors)) return [];
   return errors
-    .filter((detail) => typeof detail?.detail === 'string' && detail.detail)
-    .map((detail) =>
-      detail.field ? `${detail.field}: ${detail.detail}` : detail.detail,
+    .map((error) => (error as { message?: unknown } | null)?.message)
+    .filter(
+      (message): message is string =>
+        typeof message === 'string' && !!message && message !== body?.detail,
     );
 }
 

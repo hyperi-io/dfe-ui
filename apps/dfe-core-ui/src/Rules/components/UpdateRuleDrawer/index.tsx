@@ -31,6 +31,7 @@ export const UpdateRuleDrawer = ({
   const title = 'Edit Rule';
   const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -40,7 +41,6 @@ export const UpdateRuleDrawer = ({
   const handleOnSuccess = (response: TRuleUpdateResponse) => {
     setIsDrawerVisible(false);
     onClose?.();
-    onSuccess?.(response);
     if (awaitsReview(response)) {
       announceRuleAwaitingReview(notification, 'update', {
         rule: response.rule,
@@ -49,6 +49,7 @@ export const UpdateRuleDrawer = ({
       });
       return;
     }
+    onSuccess?.(response);
     notification.open(ruleSaveNotice(response, 'updated'));
   };
 
@@ -107,8 +108,13 @@ export const UpdateRuleDrawer = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isSaving}
       >
-        <UpdateRuleForm rule={rule} onSuccess={handleOnSuccess} />
+        <UpdateRuleForm
+          rule={rule}
+          onSavingChange={setIsSaving}
+          onSuccess={handleOnSuccess}
+        />
       </Drawer>
     </>
   );

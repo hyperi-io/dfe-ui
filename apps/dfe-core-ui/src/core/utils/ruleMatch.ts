@@ -9,25 +9,88 @@ const ruleOperator = (
 ): TRuleCondition['operator'] =>
   operator && operator !== 'always' ? operator : 'equals';
 
-/** The form tree as the rule API's match. `negate` is always a boolean. */
-export const toApiMatch = (node: TMatchFormNode): TRuleCondition => {
+const matchValue = (value: TRuleCondition['value']): string => {
+  if (value == null) return '';
+  if (Array.isArray(value)) return value.map(String).join(', ');
+  return String(value);
+};
+
+type TStoredValues = Map<string, TRuleCondition['value']>;
+
+const testKey = (
+  field: string,
+  operator: TRuleCondition['operator'],
+  text: string,
+) => JSON.stringify([field, operator, text]);
+
+/** Each stored test's value, by the text the form shows for it. */
+const storedValues = (
+  match?: TRuleCondition | null,
+  found: TStoredValues = new Map(),
+): TStoredValues => {
+  [...(match?.all ?? []), ...(match?.any ?? [])].forEach((part) =>
+    storedValues(part, found),
+  );
+  if (match?.field) {
+    found.set(
+      testKey(match.field, match.operator ?? 'equals', matchValue(match.value)),
+      match.value,
+    );
+  }
+  return found;
+};
+
+const ORDER_OPERATORS = new Set(['lt', 'lte', 'gt', 'gte']);
+const NUMBER = /^-?\d+(\.\d+)?$/;
+
+/** The typed text as the kind of value its operator takes. */
+const operandOf = (
+  operator: TRuleCondition['operator'],
+  text: string,
+): TRuleCondition['value'] => {
+  if (operator === 'exists') return undefined;
+  if (operator === 'in') {
+    return text
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  const trimmed = text.trim();
+  return operator && ORDER_OPERATORS.has(operator) && NUMBER.test(trimmed)
+    ? Number(trimmed)
+    : text;
+};
+
+/** The form tree as the rule API's match. `negate` is always a boolean, and a test left unedited keeps the type its value was stored with. */
+export const toApiMatch = (
+  node: TMatchFormNode,
+  stored: TStoredValues = new Map(),
+): TRuleCondition => {
   const negate = !!node.negate;
   if (node.join === 'all' || node.join === 'any') {
     return {
       negate,
-      [node.join]: (node.parts ?? []).map(toApiMatch),
+      [node.join]: (node.parts ?? []).map((part) => toApiMatch(part, stored)),
     };
   }
+  const field = node.field ?? '';
+  const operator = ruleOperator(node.operator);
+  const text = node.value ?? '';
+  const key = testKey(field, operator, text);
   return {
     negate,
-    field: node.field ?? '',
-    operator: ruleOperator(node.operator),
-    value: node.value ?? '',
+    field,
+    operator,
+    value: stored.has(key) ? stored.get(key) : operandOf(operator, text),
   };
 };
 
 /** A plain group of one condition saves as that condition. */
-export const toApiRootMatch = (node: TMatchFormNode): TRuleCondition => {
+export const toApiRootMatch = (
+  node: TMatchFormNode,
+  storedMatch?: TRuleCondition | null,
+): TRuleCondition => {
+  const stored = storedValues(storedMatch);
   const onlyPart = node.parts?.length === 1 ? node.parts[0] : undefined;
   if (
     isMatchGroup(node) &&
@@ -35,15 +98,9 @@ export const toApiRootMatch = (node: TMatchFormNode): TRuleCondition => {
     onlyPart &&
     !isMatchGroup(onlyPart)
   ) {
-    return toApiMatch(onlyPart);
+    return toApiMatch(onlyPart, stored);
   }
-  return toApiMatch(node);
-};
-
-const matchValue = (value: TRuleCondition['value']): string => {
-  if (value == null) return '';
-  if (Array.isArray(value)) return value.map(String).join(', ');
-  return String(value);
+  return toApiMatch(node, stored);
 };
 
 /** The rule API's match as the form's tree. */

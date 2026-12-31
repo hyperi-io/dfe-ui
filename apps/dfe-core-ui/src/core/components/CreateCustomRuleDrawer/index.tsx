@@ -67,7 +67,7 @@ export const CreateCustomRuleDrawer = ({
     onSuccess: (response) => {
       // A held rule is not on main, so nothing may select or use it yet.
       if (awaitsReview(response)) {
-        setIsDrawerVisible(false);
+        handleClose();
         announceRuleAwaitingReview(notification, 'create', {
           rule: response.rule,
           review: response,
@@ -78,7 +78,7 @@ export const CreateCustomRuleDrawer = ({
       if (redirectOnCreate) {
         setSelectedRuleName(response.rule.name);
       }
-      setIsDrawerVisible(false);
+      handleClose();
       notification.open(ruleSaveNotice(response, 'created'));
       onSuccess?.(response);
     },
