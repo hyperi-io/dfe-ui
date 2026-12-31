@@ -9,7 +9,6 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { HeldNotice } from './HeldNotice';
-import { readHeldSet, storeHeldSet } from './heldSet';
 import { TokensModal } from './TokensModal';
 
 /**
@@ -41,30 +40,19 @@ export const IssueRecoveryTokens = ({
   const { data: status } = useFetchRecoveryTokens();
   // Fixed at the click, since the status may be read again while the set is open.
   const [replaces, setReplaces] = useState(false);
-  const [held, setHeld] = useState(readHeldSet);
   // The button that was used, to hand focus back to.
   const [button, setButton] = useState<HTMLElement | null>(null);
-  // The status names the set in use, so a held one is accepted once it matches.
-  const waiting = !!held && held.issued_at !== status?.issued_at;
+  // The engine names the review a new set waits on, whoever issued it.
+  const held = status?.pending;
+  const waiting = !!held;
 
   const issue = () => {
     setButton(document.activeElement as HTMLElement | null);
     reset();
     reauth.ask((grant) => {
-      setReplaces(hasSet);
-      mutate(grant, {
-        onSuccess: (issued) => {
-          const next = issued.live
-            ? undefined
-            : {
-                issued_at: issued.issued_at,
-                replaces: hasSet,
-                git: issued.git,
-              };
-          storeHeldSet(next);
-          setHeld(next);
-        },
-      });
+      // A set with no token left has nothing to keep working.
+      setReplaces(!!status && status.remaining > 0);
+      mutate(grant);
     });
   };
 
@@ -86,8 +74,8 @@ export const IssueRecoveryTokens = ({
         outcome: (
           <>
             <ApiErrorNotification className="w-full" error={error} />
-            {held && waiting && !data && (
-              <HeldNotice git={held.git} replaces={held.replaces} />
+            {held && !data && (
+              <HeldNotice pending={held} replaces={status.remaining > 0} />
             )}
           </>
         ),

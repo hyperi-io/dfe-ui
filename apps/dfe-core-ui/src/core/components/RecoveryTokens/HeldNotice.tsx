@@ -1,16 +1,16 @@
 import { AwaitingReviewNote } from '@/core/components/AwaitingReview';
 import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
 import { NotificationCard } from '@/core/components/NotificationCard';
-import type { TIssuedRecoveryTokens } from '@/core/hooks/useRecovery';
+import type { components } from '@repo/dfe-engine-types';
 import { IconGitPullRequest } from '@repo/dfe-icons';
 
 /** A new set waiting on the deploy repo's review, during which its tokens do not work. */
 export const HeldNotice = ({
-  git,
+  pending,
   replaces,
 }: {
-  git: TIssuedRecoveryTokens['git'];
-  /** A set was already in use, and stays so until the review is accepted. */
+  pending?: components['schemas']['AccountGitPending'] | null;
+  /** The set in use still has a token, and keeps working until the review is accepted. */
   replaces: boolean;
 }) => (
   // Solid under the tint, so it reads on the setup wizard's gradient too.
@@ -30,12 +30,12 @@ export const HeldNotice = ({
           }
           review={{
             review_required: true,
-            pr_url: git.pending?.pr_url,
-            review_branch: git.pending?.branch,
+            pr_url: pending?.pr_url,
+            review_branch: pending?.branch,
           }}
         >
-          {!git.pending?.pr_url && git.pending?.command && (
-            <CopyCodeBlock code={git.pending.command} />
+          {!pending?.pr_url && pending?.command && (
+            <CopyCodeBlock code={pending.command} />
           )}
         </AwaitingReviewNote>
       }

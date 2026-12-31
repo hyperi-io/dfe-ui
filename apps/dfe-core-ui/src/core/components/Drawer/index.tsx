@@ -82,12 +82,18 @@ export const Drawer = ({
     setIsConfirmOpen(false);
   };
 
+  // A caller holds the drawer open with closable={false} while a write is in flight.
+  const held = props.closable === false;
+
   const closeDrawer = () => {
+    if (held) return;
     closeConfirm();
     onClose?.();
   };
 
   const requestClose = (via: 'button' | 'escape' | 'mask') => {
+    if (held) return;
+
     // An explicit warning is about more than edits, so it shows whether or not anything changed.
     const nothingToLose = !preventClickaway.explicit && !changed.current;
     if (!preventClickaway.enabled || nothingToLose) {
@@ -164,6 +170,7 @@ export const Drawer = ({
             shape="circle"
             aria-label="Close"
             data-drawer-close
+            disabled={held}
             icon={<IconX />}
             onClick={(event) => {
               event.stopPropagation();

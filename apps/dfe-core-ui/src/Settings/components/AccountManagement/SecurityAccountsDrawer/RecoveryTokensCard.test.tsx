@@ -7,6 +7,7 @@ import { confirmReauth } from '@/core/utils/test-utils/confirmReauth';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { App } from 'antd';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -57,11 +58,20 @@ const { wrapper } = buildTestWrapper()
   .withTheme()
   .withWrapper(({ children }) => <App>{children}</App>);
 
+/** The button once the caller is known to be an admin. */
+const issueButton = async () => {
+  const button = await screen.findByRole(
+    'button',
+    { name: 'Issue new set' },
+    BACKSTOP,
+  );
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+};
+
 const issue = async () => {
   const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole('button', { name: 'Issue new set' }, BACKSTOP),
-  );
+  await user.click(await issueButton());
   await confirmReauth(user);
   await screen.findByText(/dfe_rt_fake_one/, {}, BACKSTOP);
   return user;
@@ -257,33 +267,118 @@ describe('RecoveryTokensCard', () => {
     expect(text).toContain('dfe_rt_fake_two');
   });
 
-  test('still says a set waits for review on a later visit, without its tokens', async () => {
-    server.use(TOKENS.post.success(HELD));
-    const first = render(<RecoveryTokensCard />, { wrapper });
-    await issue();
-    first.unmount();
+  test.each([
+    [7, /old set keeps working/],
+    [0, /These tokens do not work until a reviewer accepts them/],
+  ])(
+    'with %i tokens unused, a set waiting for review is named to anyone who looks',
+    async (remaining, detail) => {
+      server.use(
+        TOKENS.get.success({
+          issued: 10,
+          remaining,
+          pending: { pr_url: 'https://git.example/pr/1', branch: 'b' },
+        }),
+      );
+
+      render(<RecoveryTokensCard />, { wrapper });
+
+      expect(
+        await screen.findByText(detail, {}, BACKSTOP),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Open the review request' }),
+      ).toHaveAttribute('href', 'https://git.example/pr/1');
+      expect(
+        screen.getByRole('button', { name: 'Issue new set' }),
+      ).not.toHaveClass('ant-btn-primary');
+    },
+  );
+
+  test('offers no issue to an account writer who is not an admin', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.me.get.success({
+        mockedResponse: {
+          ...ADMIN_MOCKED_RESPONSE,
+          permissions: ['account:read', 'account:write'],
+        },
+      }),
+    );
 
     render(<RecoveryTokensCard />, { wrapper });
 
     expect(
-      await screen.findByText(
-        'The new recovery tokens are waiting for review',
-        {},
-        BACKSTOP,
+      await screen.findByRole('button', { name: 'Issue new set' }, BACKSTOP),
+    ).toBeDisabled();
+  });
+
+  test('an issue whose answer is lost reads the set again, and a failed read holds the button', async () => {
+    let sent = false;
+    server.use(
+      http.get(TOKENS.mockedUrl, () =>
+        sent
+          ? HttpResponse.json(
+              { title: 'Error', detail: 'Deploy repo not answering' },
+              { status: 503 },
+            )
+          : HttpResponse.json({
+              issued: 10,
+              remaining: 7,
+              issued_by: 'alice',
+            }),
       ),
-    ).toBeInTheDocument();
-    expect(window.sessionStorage.getItem('dfe-recovery-held')).not.toContain(
-      'dfe_rt_',
+      http.post(TOKENS.mockedUrl, () => {
+        sent = true;
+        return HttpResponse.error();
+      }),
     );
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = userEvent.setup();
+    await user.click(await issueButton());
+
+    await confirmReauth(user);
+
+    expect(
+      await screen.findByText('Deploy repo not answering', {}, BACKSTOP),
+    ).toBeInTheDocument();
+    expect(screen.getByText('alice')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Issue new set/ }),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  });
+
+  test('a password check cancelled before its answer issues nothing', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let checked = 0;
+    server.use(
+      http.post(API_CONFIG_MOCKS.auth.reauth.mockedUrl, async () => {
+        await answered;
+        checked += 1;
+        return HttpResponse.json({ grant: 'late', expires_in: 600 });
+      }),
+    );
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = userEvent.setup();
+    await user.click(await issueButton());
+    await confirmReauth(user);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    answer();
+    await waitFor(() => expect(checked).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(grants).toEqual([]);
   });
 
   test('says what re-entering the password does in plain words', async () => {
     const user = userEvent.setup();
     render(<RecoveryTokensCard />, { wrapper });
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Issue new set' }, BACKSTOP),
-    );
+    await user.click(await issueButton());
 
     expect(
       await screen.findByText(

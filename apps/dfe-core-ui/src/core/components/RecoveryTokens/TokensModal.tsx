@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { HeldNotice } from './HeldNotice';
 
 const WHAT_FOR =
-  'Each token signs in once, to create or reset a local admin and nothing else. Use one when no admin can sign in.';
+  'Each token creates or resets one local admin and nothing else, which spends it. Use one when no admin can sign in.';
 
 /** What a saved file says about a set that does not work yet. */
 const heldLines = ({ git }: TIssuedRecoveryTokens, replaces: boolean) => [
@@ -154,7 +154,7 @@ export const TokensModal = ({
         Keep them in a password manager or offline, away from this deployment.
         This is the only time they are shown.
       </p>
-      {!issued.live && <HeldNotice git={issued.git} replaces={replaces} />}
+      {!issued.live && <HeldNotice pending={issued.git.pending} replaces={replaces} />}
       {issued.live && replaces && <p>The old set no longer works.</p>}
       <CopyCodeBlock
         code={issued.tokens.join('\n')}

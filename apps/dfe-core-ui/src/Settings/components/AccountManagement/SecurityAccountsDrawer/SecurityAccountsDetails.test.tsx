@@ -12,6 +12,7 @@ import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { SecurityAccountsDrawer } from '.';
 import { SecurityAccountsDetails } from './SecurityAccountsDetails';
 
 const ACCOUNT_URL = API_CONFIG_MOCKS.accounts.account.mockedUrl;
@@ -423,5 +424,84 @@ describe('SecurityAccountsDetails', () => {
     ).toBeInTheDocument();
     // A refusal the engine answers without a grant shows with no password prompt.
     expect(screen.queryByLabelText('Your password')).not.toBeInTheDocument();
+  });
+
+  test('a deactivated admin that was not retired is not marked Retired', async () => {
+    server.use(
+      setupStatus(),
+      present(account('admin', { enabled: false })),
+      absent('breakglass'),
+    );
+
+    render(<SecurityAccountsDetails />, { wrapper });
+
+    const target = await card('admin');
+    expect(within(target).queryByText('Retired')).toBeNull();
+    expect(
+      within(target).getByRole('button', { name: /Reset Password/ }),
+    ).toBeDisabled();
+  });
+
+  test('with the setup status unread it reads no admin account by guess', async () => {
+    server.use(
+      http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, () =>
+        HttpResponse.json({ title: 'Error', detail: 'No' }, { status: 503 }),
+      ),
+      present(account('breakglass')),
+    );
+
+    render(<SecurityAccountsDetails />, { wrapper });
+
+    await card('breakglass');
+    expect(
+      await screen.findByRole('button', { name: 'Retry' }, BACKSTOP),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('admin@dfe.local')).toBeNull();
+    expect(screen.queryByText(/no admin or break-glass account/)).toBeNull();
+  });
+
+  test('the drawer stays open while a token set is being issued', async () => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      setupStatus(),
+      present(account('admin')),
+      absent('breakglass'),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
+      http.post(API_CONFIG_MOCKS.recovery.tokens.mockedUrl, async () => {
+        await released;
+        return HttpResponse.json(
+          { title: 'Error', detail: 'Not issued' },
+          { status: 503 },
+        );
+      }),
+    );
+    render(<SecurityAccountsDrawer />, { wrapper });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: /Manage Security Accounts/ },
+        BACKSTOP,
+      ),
+    );
+    const issue = await screen.findByRole(
+      'button',
+      { name: 'Issue recovery tokens' },
+      BACKSTOP,
+    );
+    await waitFor(() => expect(issue).toBeEnabled());
+    await user.click(issue);
+    await confirmReauth(user);
+
+    const close = document.querySelector('[data-drawer-close]') as Element;
+    await waitFor(() => expect(close).toBeDisabled());
+    await user.keyboard('{Escape}');
+    expect(screen.getByText('Recovery tokens')).toBeVisible();
+
+    release();
+    await waitFor(() => expect(close).toBeEnabled());
   });
 });
