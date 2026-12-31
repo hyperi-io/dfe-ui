@@ -8,7 +8,8 @@ import { DeleteSchemaModal } from '@/Schemas/components/DeleteSchemaModal';
 import { DeleteSchemaVersionModal } from '@/Schemas/components/DeleteSchemaVersionModal';
 import { UpdateCurrentVersionSelect } from '@/Schemas/components/ListSchemaDetail/UpdateCurrentVersionSelect';
 import { UpdateVersionSummaryInput } from '@/Schemas/components/ListSchemaDetail/UpdateVersionSummaryInput';
-import { render, screen } from '@testing-library/react';
+import { ViewSchemaDetails } from '@/Schemas/components/ListSchemaDetail/ViewSchemaDetails';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -23,7 +24,11 @@ import {
   vi,
 } from 'vitest';
 
-const nav = vi.hoisted(() => ({ select: vi.fn(), done: vi.fn() }));
+const nav = vi.hoisted(() => ({
+  select: vi.fn(),
+  done: vi.fn(),
+  version: '1.0.0',
+}));
 const form = vi.hoisted(() => ({
   schema_type: 'meta',
   path: 'network',
@@ -40,7 +45,7 @@ vi.mock('@/core/contexts/ListSchemasContext', () => ({
   useListSchemasContext: () => ({
     setSelectedSchema: nav.select,
     selectedSchemaPath: 'meta/network/dns',
-    selectedSchemaVersion: '1.0.0',
+    selectedSchemaVersion: nav.version,
   }),
   ListSchemasProvider: ({ children }: { children: ReactNode }) => children,
 }));
@@ -107,6 +112,7 @@ const { wrapper } = buildTestWrapper()
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
+  nav.version = '1.0.0';
   server.resetHandlers();
   vi.clearAllMocks();
 });
@@ -257,4 +263,57 @@ describe('a schema write held for review', () => {
       expect(screen.queryByText(/successfully/)).toBeNull();
     },
   );
+});
+
+describe('the version summary editor', () => {
+  const details = (isPlaceholderData = false) => (
+    <ViewSchemaDetails
+      {...({
+        path: 'meta/network/dns',
+        current: '1.0.0',
+        versions: ['1.0.0', '2.0.0'],
+        version: { summary: 'DNS' },
+        items: [],
+      } as never as Parameters<typeof ViewSchemaDetails>[0])}
+      columnFilters={{}}
+      columnFilterResetKey={0}
+      onColumnFilterChange={vi.fn()}
+      onClearAllFilters={vi.fn()}
+      isPlaceholderData={isPlaceholderData}
+    />
+  );
+  const edit = () => screen.queryAllByRole('button', { name: 'Edit' });
+
+  it('drops its draft when another version is selected', async () => {
+    const user = userEvent.setup();
+    const view = render(details(), { wrapper });
+    await waitFor(() => expect(edit()).toHaveLength(2));
+    await user.click(edit()[1]!);
+    await user.type(screen.getByDisplayValue('DNS'), ' draft');
+
+    nav.version = '2.0.0';
+    view.rerender(details(true));
+
+    expect(screen.queryByDisplayValue('DNS draft')).toBeNull();
+    // The summary still shown belongs to the version left behind.
+    expect(edit()).toHaveLength(1);
+  });
+
+  it('cannot be reopened while its write is in flight', async () => {
+    server.use(
+      http.patch('/api/v1/schemas/*', () => new Promise<never>(() => {})),
+    );
+    render(
+      <UpdateVersionSummaryInput
+        path="meta/network/dns"
+        version="1.0.0"
+        summary="DNS"
+      />,
+      { wrapper },
+    );
+
+    await inlineEdit(userEvent.setup());
+
+    await waitFor(() => expect(edit()[0]).toBeDisabled());
+  });
 });

@@ -111,6 +111,25 @@ describe('CreateFieldMapForm mapping rules', () => {
     );
   });
 
+  // The engine keys the map by standard field, so only one pair would be kept.
+  it('names the row that already maps a repeated standard field', () => {
+    const result = formSchema.safeParse({
+      standard: 'ecs',
+      mappings: [
+        ['host.name', 'host'],
+        ['user.name', 'user'],
+        ['host.name', 'hostname'],
+      ],
+    });
+
+    expect(result.error?.issues).toMatchObject([
+      {
+        path: ['mappings', 2, 0],
+        message: 'Standard field is already mapped in row 1',
+      },
+    ]);
+  });
+
   it('accepts a pair with both sides filled', () => {
     expect(withMapping(['process.command_line', 'CommandLine']).success).toBe(
       true,

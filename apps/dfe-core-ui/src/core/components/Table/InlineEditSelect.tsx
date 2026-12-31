@@ -143,6 +143,7 @@ export const InlineEditSelect = ({
             <Button
               aria-label="Accept"
               className={classNames?.acceptButton}
+              disabled={props.disabled || undefined}
               icon={<IconCheck />}
               size="small"
               type="text"
@@ -161,6 +162,8 @@ export const InlineEditSelect = ({
             <Button
               aria-label="Edit"
               className={classNames?.editButton}
+              // Opening the editor resets the caller's write, which would drop its answer.
+              disabled={props.disabled || undefined}
               icon={<IconEdit />}
               size="small"
               type="text"

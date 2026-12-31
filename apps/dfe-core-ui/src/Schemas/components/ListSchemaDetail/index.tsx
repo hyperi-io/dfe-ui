@@ -56,6 +56,7 @@ export const ListSchemaDetail = () => {
     fetchNextPage: fetchNextPageSchemaDetail,
     hasNextPage: hasNextPageSchemaDetail,
     isFetchingNextPage: isFetchingNextPageSchemaDetail,
+    isPlaceholderData: isPlaceholderSchemaDetail,
   } = useFetchInfiniteFilteredSchemaDetailColumns({
     schema_path: schema_path,
     version: version,
@@ -144,6 +145,7 @@ export const ListSchemaDetail = () => {
           onClearAllFilters={handleClearAllFilters}
           isLoading={isFetchingSchemaDetail || isFetchingNextPageSchemaDetail}
           onScroll={handleScroll}
+          isPlaceholderData={isPlaceholderSchemaDetail}
         />
       </CustomScrollbar>
     </>

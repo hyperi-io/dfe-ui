@@ -34,6 +34,8 @@ interface ViewSchemaDetailsProps extends TMetaSchemaDetailResponse {
   onSuccess?: () => void;
   isLoading?: boolean;
   onScroll?: UIEventHandler<HTMLDivElement>;
+  /** The shown schema is the last one read, while the selected one loads. */
+  isPlaceholderData?: boolean;
   showSearchableColumns?: {
     searchableColumnsOptions: {
       label: string;
@@ -60,6 +62,7 @@ export const ViewSchemaDetails = ({
   onSuccess,
   isLoading,
   onScroll,
+  isPlaceholderData = false,
   onClearAllFilters,
   showSearchableColumns,
   resource_type,
@@ -269,6 +272,7 @@ export const ViewSchemaDetails = ({
             <RbacProtected action={RbacProtected.rbacActions.schema_write}>
               <RbacProtected.Unrestricted>
                 <UpdateCurrentVersionSelect
+                  key={path}
                   versions={versions}
                   path={path}
                   currentVersion={currentVersion}
@@ -299,11 +303,13 @@ export const ViewSchemaDetails = ({
             <RbacProtected action={RbacProtected.rbacActions.schema_write}>
               <RbacProtected.Unrestricted>
                 <UpdateVersionSummaryInput
+                  // A draft belongs to the version it was opened on.
+                  key={`${path}@${selectedSchemaVersion}`}
                   path={path}
                   version={selectedSchemaVersion ?? ''}
                   summary={selectedVersion.summary}
                   onSuccess={onSuccess}
-                  editable={!coreResource}
+                  editable={!coreResource && !isPlaceholderData}
                 />
               </RbacProtected.Unrestricted>
               <RbacProtected.Restricted className="opacity-100">
