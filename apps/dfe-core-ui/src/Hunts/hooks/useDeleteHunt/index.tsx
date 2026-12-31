@@ -19,6 +19,10 @@ export const useDeleteHunt = ({
       // A held delete leaves the hunt in place until the review is merged.
       if (!awaitsReview(response)) {
         removeFromPagedLists(queryClient, QUERY_KEYS.hunts.default(), name);
+        // The engine deletes the destinations only this hunt used.
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.alerts.destinations(),
+        });
       }
       onSuccess?.(response);
       queryClient.invalidateQueries({

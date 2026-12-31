@@ -167,6 +167,12 @@ const serve = (
   return asked;
 };
 
+/** The dialog with this title, where another is open under it. */
+const dialogSaying = async (title: string) =>
+  (await screen.findAllByText(title))[0].closest(
+    '[role="dialog"]',
+  ) as HTMLElement;
+
 const writes = (asked: ReturnType<typeof serve>) =>
   asked.filter((call) => call.method !== 'GET');
 
@@ -478,8 +484,7 @@ describe('.AlertsConfigTab', () => {
       if (disable) await user.click(screen.getByRole('switch'));
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
-      const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent(`${action} ops-slack for 2 hunts?`);
+      const dialog = await dialogSaying(`${action} ops-slack for 2 hunts?`);
       expect(dialog).toHaveTextContent('audit, logins');
       expect(writes(asked)).toEqual([]);
       await user.click(within(dialog).getByRole('button', { name: action }));
@@ -596,7 +601,9 @@ describe('.AlertsConfigTab when something goes wrong', () => {
     expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
 
     list([stored]);
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    for (const retry of screen.getAllByRole('button', { name: 'Try again' })) {
+      await user.click(retry);
+    }
     await waitFor(() =>
       expect(
         screen.queryByText("This list couldn't be brought up to date"),
@@ -698,7 +705,7 @@ describe('.AlertsConfigTab when something goes wrong', () => {
     );
   });
 
-  it.each(['Cancel', 'Collapse ops-slack'])(
+  it.each(['Cancel', 'Close'])(
     'asks before "%s" throws away an edit',
     async (name) => {
       serve(['*']);
@@ -846,10 +853,105 @@ describe('.AlertsConfigTab before a shared destination is changed', () => {
     await screen.findByLabelText('URL');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByRole('dialog')).toHaveTextContent(
-      'Save ops-slack for 2 hunts?',
-    );
+    expect(
+      await dialogSaying('Save ops-slack for 2 hunts?'),
+    ).toBeInTheDocument();
     expect(writes(asked)).toEqual([]);
+  });
+
+  it('opens an edit with the settings stored now, not those on the row', async () => {
+    serve(['*']);
+    const user = show();
+    await screen.findByTestId('signed-in');
+    const edit = await screen.findByRole('button', { name: 'Edit ops-slack' });
+    list([{ ...stored, enabled: false, description: 'Paused' }]);
+    await user.click(edit);
+
+    expect(await screen.findByLabelText('Description')).toHaveValue('Paused');
+    expect(screen.getByRole('switch')).not.toBeChecked();
+  });
+
+  it.each([
+    {
+      found: 'it was disabled meanwhile',
+      answer: () => list([{ ...stored, enabled: false }]),
+      words: 'This destination changed while the form was open',
+    },
+    {
+      found: 'it cannot be checked',
+      answer: () => server.use(http.get(LIST, () => failing())),
+      words: 'engine down',
+    },
+  ])('saves nothing where $found', async ({ answer, words }) => {
+    const asked = serve(['*']);
+    const user = await press('Edit ops-slack');
+    await user.type(await screen.findByLabelText('Description'), ' typed');
+    answer();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(writes(asked)).toEqual([]);
+  });
+
+  it('keeps the form locked while its save runs', async () => {
+    serve(['*']);
+    const { shut, open } = gate();
+    server.use(
+      http.put(ONE, async () => {
+        await shut;
+        return failing(422);
+      }),
+    );
+    const user = await press('Edit ops-slack');
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Description')).toBeDisabled(),
+    );
+    open();
+  });
+
+  it('says a held add is waiting where its row is on no loaded page', async () => {
+    serve(['*'], { items: [] });
+    server.use(
+      http.post(LIST, () =>
+        HttpResponse.json(
+          { ...stored, name: 'pager', url: MASK },
+          { status: 201, headers: HELD_HEADERS },
+        ),
+      ),
+    );
+    await add('pager');
+
+    expect(
+      await screen.findByRole('link', { name: 'Open the review request' }),
+    ).toHaveAttribute('href', PR);
+  });
+
+  it('does not delete one whose removal is all that is left of it', async () => {
+    serve(['*']);
+    const user = show();
+    await screen.findByTestId('signed-in');
+    const remove = await screen.findByRole('button', {
+      name: 'Delete everywhere: ops-slack',
+    });
+    server.use(
+      http.get(LIST, ({ request }) => {
+        const hunt = new URL(request.url).searchParams.get('hunt');
+        const items = hunt ? [{ name: 'ops-slack' }] : [];
+        return HttpResponse.json({ items, total_size: items.length });
+      }),
+    );
+    await user.click(remove);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('ops-slack is no longer stored'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete' }),
+    ).toBeDisabled();
   });
 
   it('names the other hunts of one this hunt has dropped since', async () => {
@@ -1055,7 +1157,7 @@ describe('.AlertsConfigTab for each role and reader', () => {
     const user = await press('Edit new');
     await screen.findByLabelText('URL');
     await user.click(screen.getByRole('button', { name: 'Add destination' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await dialogSaying('Add alert destination');
     await within(dialog).findByLabelText('URL');
 
     const ids = [...document.querySelectorAll('input[id]')].map((el) => el.id);

@@ -1,4 +1,7 @@
-import { reviewTitle } from '@/core/components/AwaitingReview';
+import {
+  AwaitingReviewNote,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
 import { EmptyDetail } from '@/core/components/EmptyDetail';
 import { FormNotification } from '@/core/components/FormNotification';
 import { GenericErrorCard } from '@/core/components/GenericError';
@@ -6,11 +9,21 @@ import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { useFetchInfiniteFilteredAlerts } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts';
+import type { ReviewFields } from '@/core/config/api/client.types';
 import { Button, Spin } from 'antd';
+import { useState } from 'react';
 import { AlertCard } from './AlertCard';
 import { CreateAlertModal } from './CreateAlertModal';
 
+/** A write on one destination that waits for review. */
+export type TDestinationHeld = {
+  name: string;
+  detail: string;
+  review: ReviewFields;
+};
+
 export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
+  const [held, setHeld] = useState<TDestinationHeld>();
   const {
     data: { items: alerts },
     isLoading,
@@ -71,7 +84,7 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
           canChange && (
             <CreateAlertModal
               huntName={huntName}
-              listed={alerts.map((alert) => alert.name)}
+              onHeld={setHeld}
               canCreate={canWriteDestinations}
               canLink={canEditHunt}
             />
@@ -96,6 +109,10 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
       <p role="status" className="sr-only">
         {waiting.length > 0 && reviewTitle(...waiting)}
       </p>
+      {/* Its row says so, unless that row is on no loaded page. */}
+      {held && !waiting.includes(held.name) && (
+        <AwaitingReviewNote detail={held.detail} review={held.review} />
+      )}
       {alerts.length === 0 && (
         <EmptyDetail
           title="No destinations"
@@ -106,7 +123,7 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
         <ul className="flex flex-col gap-2">
           {alerts.map((alert) => (
             <li key={alert.name}>
-              <AlertCard alert={alert} huntName={huntName} />
+              <AlertCard alert={alert} huntName={huntName} onHeld={setHeld} />
             </li>
           ))}
         </ul>

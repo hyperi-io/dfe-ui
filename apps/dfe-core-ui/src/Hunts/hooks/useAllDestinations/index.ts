@@ -3,20 +3,42 @@ import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useQuery } from '@tanstack/react-query';
 
-/** Every destination, for choosing one a hunt does not use yet. */
-export const useAllDestinations = ({ enabled }: { enabled: boolean }) =>
+/** The names of the destinations a hunt does not use, nor waits to. */
+export const useAllDestinations = ({
+  huntName,
+  enabled,
+}: {
+  huntName: string;
+  enabled: boolean;
+}) =>
   useQuery({
     // Under the destinations' key, so a write refreshes it with the lists.
-    queryKey: [...QUERY_KEYS.alerts.destinations(), 'all'],
-    queryFn: ({ signal }) =>
-      apiClient.getAll(API_CONFIG.alerts.destinations, { signal }),
+    queryKey: [...QUERY_KEYS.alerts.destinations(), 'all', huntName],
+    queryFn: async ({ signal }) => {
+      const read = (queryParams: { hunt?: string }) =>
+        apiClient.getAll(API_CONFIG.alerts.destinations, {
+          queryParams,
+          signal,
+        });
+      // Only the hunt's own list names an add that waits for review.
+      const [here, all] = await Promise.all([
+        read({ hunt: huntName }),
+        read({}),
+      ]);
+      const taken = new Set(here.map((item) => item.name));
+      return all
+        .filter(
+          (item) => !taken.has(item.name) && !item.hunts?.includes(huntName),
+        )
+        .map((item) => item.name);
+    },
     enabled,
   });
 
 /**
- * Who uses one destination, read again when a dialog or form opens on it. A hunt
- * whose add waits for review is not in `hunts`, so `adding` says this one is. The
- * list for this hunt alone says that, and misses a destination it no longer uses.
+ * A stored destination and who uses it, read again for each dialog or form that
+ * opens on it. A hunt whose add waits for review is not in `hunts`, so `adding`
+ * says this one is.
  */
 export const useDestinationUse = ({
   name,
@@ -26,12 +48,18 @@ export const useDestinationUse = ({
 }: {
   name: string;
   huntName: string;
-  /** When it opened: an answer older than this one is not shown. */
+  /** When it opened: another opening's answer is never shown. */
   since: number;
   enabled: boolean;
 }) => {
-  const { data, dataUpdatedAt, error, isFetching } = useQuery({
-    queryKey: [...QUERY_KEYS.alerts.destinations(), 'use', huntName, name],
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: [
+      ...QUERY_KEYS.alerts.destinations(),
+      'use',
+      huntName,
+      name,
+      since,
+    ],
     queryFn: async ({ signal }) => {
       const find = async (queryParams: { hunt?: string }) => {
         const found = await apiClient.getAll(API_CONFIG.alerts.destinations, {
@@ -44,18 +72,22 @@ export const useDestinationUse = ({
         find({ hunt: huntName }),
         find({}),
       ]);
-      const row = stored ?? here;
-      return row
-        ? { hunts: row.hunts ?? [], adding: here?.pending_change === 'add' }
+      // The hunt's list also names a deleted one, so only `stored` proves it is there.
+      return stored
+        ? {
+            hunts: stored.hunts ?? [],
+            adding: here?.pending_change === 'add',
+            enabled: stored.enabled,
+            description: stored.description,
+          }
         : null;
     },
     enabled,
-    refetchOnMount: 'always',
   });
-  const answer = dataUpdatedAt >= since ? data : undefined;
   return {
-    use: answer ?? undefined,
+    use: data ?? undefined,
     checking: isFetching,
-    error: answer === null ? new Error(`${name} is no longer stored`) : error,
+    error: data === null ? new Error(`${name} is no longer stored`) : error,
+    refetch,
   };
 };
