@@ -3,7 +3,7 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { CreateApiKeyForm } from '@/Settings/components/ApiKeyManagement/CreateApiKeyForm';
 import { TApiKeyCreateResponse } from '@/Settings/hooks/apiKeys/useCreateApiKey/types';
 import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
-import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import { CREATE_API_KEY_MUTATION } from '@/Settings/hooks/apiKeys/useCreateApiKey';
 import { useIsMutating } from '@tanstack/react-query';
 import { Button } from 'antd';
 import { useCallback, useState } from 'react';
@@ -14,7 +14,7 @@ export const CreateApiKeyDrawer = () => {
 
   const mustAcknowledgeCopy = open && data != null;
   const generating =
-    useIsMutating({ mutationKey: QUERY_KEYS.apiKeys.create() }) > 0;
+    useIsMutating({ mutationKey: CREATE_API_KEY_MUTATION }) > 0;
 
   const handleAccept = useCallback(() => {
     setOpen(false);

@@ -953,7 +953,6 @@ export const QUERY_KEYS = Object.freeze({
     deployment: () => ['system', 'deployment'],
   },
   apiKeys: {
-    create: () => ['apiKeys', 'create'],
     default: ({
       search,
       sort_by,
