@@ -1,3 +1,4 @@
+import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { ApiError } from '@/core/config/api/client';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import {
@@ -7,7 +8,9 @@ import {
 import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, test, vi } from 'vitest';
+import { delay, http, HttpResponse } from 'msw';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { UpdateHuntDrawer } from '@/Hunts/components/UpdateHuntDrawer';
 import { CreateUpdateHuntForm, UNKNOWN_ORG_CODE } from '.';
 
 // The pickers read organisations, sources and rules, and the name rule needs none of them.
@@ -27,6 +30,10 @@ vi.mock('@/Hunts/components/CRONBuilderDrawer', () => ({
 }));
 
 const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+
+// Only the edit drawer's cases reach the API.
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+afterAll(() => server.close());
 
 describe('CreateUpdateHuntForm name', () => {
   test(
@@ -351,5 +358,69 @@ describe('CreateUpdateHuntForm runner stop', () => {
 
     await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
     expect(onFinish.mock.calls[0]?.[0].enabled).toBe(true);
+  });
+});
+
+describe('UpdateHuntDrawer save', () => {
+  const opened = {
+    name: 'windows_audit',
+    display_name: 'Windows audit',
+    cron: '*/5 * * * *',
+    log_buffer: 120,
+    global_source_table_name: 'windows_audit',
+    customers: ['acme'],
+    rules: [{ rule_name: 'brute_force' }],
+    enabled: true,
+    auto_disabled_reason: '',
+    error: '',
+  };
+  const stopped = { ...opened, auto_disabled_at: 1_763_300_000 };
+
+  /** Opens the drawer, lets the hunt move to *latest*, then saves. */
+  const save = async (latest: typeof opened) => {
+    const puts: Record<string, unknown>[] = [];
+    server.use(
+      http.get('/api/v1/hunts/windows_audit', () => HttpResponse.json(latest)),
+      http.put('/api/v1/hunts/windows_audit', async ({ request }) => {
+        puts.push((await request.json()) as Record<string, unknown>);
+        await delay('infinite');
+        return HttpResponse.json(latest);
+      }),
+    );
+    const { rerender } = render(<UpdateHuntDrawer hunt={opened} />, {
+      wrapper,
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Edit Hunt' }),
+    );
+    await userEvent.type(await screen.findByLabelText(/^Display Name/), ' v2');
+    rerender(<UpdateHuntDrawer hunt={latest} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save Hunt' }));
+    return puts;
+  };
+
+  test('leaves a stop the runner recorded meanwhile, and locks the drawer', async () => {
+    const puts = await save(stopped);
+
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({
+      display_name: 'Windows audit v2',
+      log_buffer: 120,
+    });
+    expect(puts[0]).not.toHaveProperty('enabled');
+    expect(screen.getByLabelText(/^Display Name/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+  });
+
+  test('writes nothing over a hunt changed since it was opened', async () => {
+    const puts = await save({ ...opened, cron: '0 3 * * *' });
+
+    expect(
+      await screen.findByText(/changed since you opened it/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Display Name/)).toHaveValue(
+      'Windows audit v2',
+    );
+    expect(puts).toHaveLength(0);
   });
 });

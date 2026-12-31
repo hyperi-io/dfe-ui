@@ -70,7 +70,7 @@ const ToggleHuntEnabled = ({
   );
 };
 
-export const HuntDetailActionMenu = ({
+const HuntActions = ({
   hunt,
   onEditSuccess: onEditSuccessProp,
 }: HuntDetailActionMenuProps) => {
@@ -95,9 +95,8 @@ export const HuntDetailActionMenu = ({
     });
   };
 
+  // A late answer must not move the selection, so an edit leaves it alone.
   const onEditSuccess = (hunt: THuntUpdateResponse) => {
-    setSelectedHuntName(hunt.name);
-
     void queryClient.invalidateQueries({
       queryKey: QUERY_KEYS.hunts.hunt({ name: hunt.name }),
     });
@@ -169,3 +168,8 @@ export const HuntDetailActionMenu = ({
     </ActionsMenu>
   );
 };
+
+/** Keyed by hunt, so no dialog, draft or write in flight carries to the next one. */
+export const HuntDetailActionMenu = (props: HuntDetailActionMenuProps) => (
+  <HuntActions key={props.hunt.name} {...props} />
+);

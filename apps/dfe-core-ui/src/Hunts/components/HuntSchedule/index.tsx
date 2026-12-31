@@ -78,9 +78,13 @@ const HeldChange = ({
 const useCanChange = () =>
   useRbac({ action: RbacProtected.rbacActions.governance_write }).isAuthorized;
 
-const SchedulePanel = () => {
-  const { data, etag, isLoading, error } = useFetchHuntSchedule();
-  const { mutate, isPending, error: saveError } = useUpdateHuntSchedule(etag);
+const SchedulePanel = ({
+  write,
+}: {
+  write: ReturnType<typeof useUpdateHuntSchedule>;
+}) => {
+  const { data, isLoading, error } = useFetchHuntSchedule();
+  const { mutate, isPending, error: saveError } = write;
   const canChange = useCanChange();
 
   if (isLoading) {
@@ -165,7 +169,10 @@ const SchedulePanel = () => {
 };
 
 const ScheduleTrigger = () => {
-  const { data } = useFetchHuntSchedule();
+  const { data, etag } = useFetchHuntSchedule();
+  // Held above the dialog, which stays open until the write answers.
+  const write = useUpdateHuntSchedule(etag);
+  const { isPending, reset } = write;
   const [open, setOpen] = useState(false);
   const mode = data ? `: ${MODE_LABEL[data.mode]}` : '';
 
@@ -177,7 +184,10 @@ const ScheduleTrigger = () => {
         // A long label wraps on a narrow screen and keeps both of its halves.
         className="h-auto! min-h-8 max-w-full whitespace-normal! py-1"
         icon={<IconAdjustmentsHorizontal />}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          reset();
+          setOpen(true);
+        }}
       >
         Schedule{mode}
         {data?.pending_mode ? ' (change in review)' : ''}
@@ -185,11 +195,19 @@ const ScheduleTrigger = () => {
       <Modal
         title="Hunt schedule"
         open={open}
-        onClose={() => setOpen(false)}
+        onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
+        footer={
+          <Button disabled={isPending} onClick={() => setOpen(false)}>
+            Close
+          </Button>
+        }
         width={440}
         destroyOnHidden
       >
-        <SchedulePanel />
+        <SchedulePanel write={write} />
       </Modal>
     </>
   );
@@ -197,19 +215,34 @@ const ScheduleTrigger = () => {
 
 const ScheduleBanner = () => {
   const { data, etag } = useFetchHuntSchedule();
-  const { mutate, isPending, error } = useUpdateHuntSchedule(etag);
+  const { mutate, isPending, error, reset } = useUpdateHuntSchedule(etag);
   const canRepair = useCanChange();
 
   if (!data) return null;
   if (!data.mode_error) {
-    return data.pending_mode ? (
-      <HeldChange
-        banner
-        held={data.pending_mode}
-        mode={data.mode}
-        review={data}
-      />
-    ) : null;
+    return (
+      <>
+        {/* A refused repair outlasts the fault it was for, until closed. */}
+        {error && (
+          <Alert
+            banner
+            type="error"
+            showIcon
+            closable={{ onClose: reset }}
+            title="The schedule was not changed"
+            description={error.message}
+          />
+        )}
+        {data.pending_mode && (
+          <HeldChange
+            banner
+            held={data.pending_mode}
+            mode={data.mode}
+            review={data}
+          />
+        )}
+      </>
+    );
   }
 
   let remedy = 'A platform administrator can repair it by saving a choice.';

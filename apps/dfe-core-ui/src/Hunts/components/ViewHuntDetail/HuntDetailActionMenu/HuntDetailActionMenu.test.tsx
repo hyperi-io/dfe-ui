@@ -229,6 +229,39 @@ describe('HuntDetailActionMenu enable action', () => {
     expect(screen.queryByText('Auto-disabled')).toBeNull();
   });
 
+  it('keeps a toggle on the hunt it was clicked on after another is selected', async () => {
+    const other = {
+      ...hunt,
+      name: 'dns_audit',
+      display_name: 'DNS audit',
+      customers: ['globex'],
+    };
+    const puts: { path: string; customers: unknown }[] = [];
+    server.use(
+      http.get('/api/v1/hunts/windows_audit', async () => {
+        await delay(100);
+        return HttpResponse.json(hunt);
+      }),
+      http.put('/api/v1/hunts/:name', async ({ request, params }) => {
+        const body = (await request.json()) as { customers: unknown };
+        puts.push({ path: String(params.name), customers: body.customers });
+        return HttpResponse.json(hunt);
+      }),
+    );
+    const { rerender } = render(<HuntDetailActionMenu hunt={hunt} />, {
+      wrapper,
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Disable Hunt' }),
+    );
+
+    rerender(<HuntDetailActionMenu hunt={other} />);
+
+    await waitFor(() =>
+      expect(puts).toEqual([{ path: 'windows_audit', customers: ['acme'] }]),
+    );
+  });
+
   it('reports a failed fresh read and sends no update', async () => {
     let putSent = false;
     server.use(

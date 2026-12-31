@@ -53,7 +53,7 @@ const HuntStopAlert = ({ hunt }: { hunt: THuntDetailResponse }) => {
       description={
         <div className="flex flex-col items-start gap-2">
           <span>It fires nothing until it is re-enabled.</span>
-          <ReenableHuntButton hunt={hunt} />
+          <ReenableHuntButton key={hunt.name} hunt={hunt} />
         </div>
       }
     />

@@ -15,7 +15,7 @@ import { useCreateHunt } from '@/Hunts/hooks/useCreateHunt';
 import { THuntCreateResponse } from '@/Hunts/hooks/useCreateHunt/types';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { IconCopy } from '@repo/dfe-icons';
-import { App, Button, ButtonProps, Input } from 'antd';
+import { Alert, App, Button, ButtonProps, Input } from 'antd';
 import { cloneElement, useState } from 'react';
 import z from 'zod';
 
@@ -66,6 +66,7 @@ export const CloneHuntModal = ({
     mutate: createHuntMutation,
     isPending,
     error,
+    reset,
   } = useCreateHunt({
     onSuccess,
     onError,
@@ -76,6 +77,10 @@ export const CloneHuntModal = ({
       log_buffer: hunt.log_buffer,
       global_target_table_name: hunt.global_target_table_name,
       global_source_table_name: hunt.global_source_table_name,
+      checkpoint_timestamp_field: hunt.checkpoint_timestamp_field,
+      scheduling_mode: hunt.scheduling_mode,
+      min_interval_seconds: hunt.min_interval_seconds,
+      explain_queries: hunt.explain_queries,
       customers: hunt.customers ?? [],
       rules: hunt?.rules?.map((rule) => rule.rule_name) ?? [],
       enabled: hunt.enabled,
@@ -83,7 +88,18 @@ export const CloneHuntModal = ({
     });
   };
 
+  // The create endpoint takes rule names alone.
+  const overridden = (hunt.rules ?? [])
+    .filter(
+      (rule) =>
+        rule.source ||
+        rule.target_table_name ||
+        rule.initial_checkpoint_lookback_minutes != null,
+    )
+    .map((rule) => rule.rule_name);
+
   const handleOpen = () => {
+    reset();
     setOpen(true);
   };
 
@@ -91,7 +107,7 @@ export const CloneHuntModal = ({
 
   return (
     <>
-      <RbacProtected action={RbacProtected.rbacActions.rule_write}>
+      <RbacProtected action={RbacProtected.rbacActions.hunt_write}>
         <RbacProtected.Unrestricted>
           {trigger ? (
             cloneElement(trigger, {
@@ -145,11 +161,23 @@ export const CloneHuntModal = ({
         title={`Clone ${hunt.display_name ?? hunt.name}`}
         open={open}
         onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
         destroyOnHidden
       >
+        {overridden.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`The copy runs these rules without their own source, target or lookback settings: ${overridden.join(', ')}.`}
+          />
+        )}
         <Form
           form={form}
+          disabled={isPending}
+          clearOnDestroy
           onFinish={handleCloneHunt}
           initialValues={{
             name: copyName,

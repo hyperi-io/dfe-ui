@@ -40,6 +40,7 @@ describe('.useDeleteHunt', () => {
 
       await waitFor(() => {
         expect(result.current).toEqual({
+          reset: expect.any(Function),
           isPending: false,
           error: null,
           mutate: expect.any(Function),

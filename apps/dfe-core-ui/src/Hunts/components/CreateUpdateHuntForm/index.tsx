@@ -113,6 +113,8 @@ export const CreateUpdateHuntForm = ({
       form={form}
       onFinish={handleFinish}
       initialValues={initialValues}
+      // Nothing is editable while a save is out, as its answer closes the form.
+      disabled={isPending}
       {...props}
     >
       <Form.Item name="name" label="Name" rules={[formValidation]}>
@@ -133,6 +135,8 @@ export const CreateUpdateHuntForm = ({
         <OrganisationSelect
           mode="multiple"
           placeholder="Select organisations"
+          // Passed only when set, as the picker disables itself while it loads.
+          {...(isPending && { disabled: true })}
         />
       </Form.Item>
       <Form.Item
@@ -190,7 +194,7 @@ export const CreateUpdateHuntForm = ({
                   size="small"
                   shape="circle"
                   type="default"
-                  disabled={fields.length === 1}
+                  disabled={isPending || fields.length === 1}
                   className="hover:border-error hover:text-error mt-xs"
                   onClick={() => remove(name)}
                 />

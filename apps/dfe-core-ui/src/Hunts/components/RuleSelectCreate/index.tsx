@@ -53,7 +53,8 @@ export const RuleSelect = ({
             value={ruleValue}
             options={options}
             loading={isLoading}
-            disabled={isLoading || !!error}
+            // Left undefined so a disabled form still disables it.
+            disabled={isLoading || !!error || undefined}
             onChange={handleChange}
           />
           {showCreate && (

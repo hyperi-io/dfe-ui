@@ -4,7 +4,7 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -101,6 +101,26 @@ describe('.HuntSchedule', () => {
     expect(await screen.findByText('Hunt schedule saved')).toBeInTheDocument();
     expect(await screen.findByText('1.20')).toBeInTheDocument();
     expect(screen.getByText(/1\.00 is perfectly even/)).toBeInTheDocument();
+  });
+
+  it('stays open until a save answers, then shows the refusal', async () => {
+    serve(['*']);
+    server.use(
+      http.put(URL, async () => {
+        await delay(200);
+        return HttpResponse.json({ detail: 'try later' }, { status: 503 });
+      }),
+    );
+    const user = await open();
+
+    await user.click(await screen.findByText('Auto leveller (beta)'));
+    const dialog = screen.getByRole('dialog', { name: 'Hunt schedule' });
+    await user.keyboard('{Escape}');
+    expect(
+      within(dialog).getByRole('button', { name: 'Close' }),
+    ).toBeDisabled();
+
+    expect(await within(dialog).findByText('try later')).toBeInTheDocument();
   });
 
   it('keeps the review link of a held change after its pop-up closes', async () => {
@@ -251,6 +271,38 @@ describe('.HuntScheduleWarning', () => {
     );
     await waitFor(() =>
       expect(screen.queryByText(unreadable)).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps a refused repair on the page until closed, though the fault has gone', async () => {
+    serve(['*']);
+    let reads = 0;
+    server.use(
+      http.get(URL, () => {
+        reads += 1;
+        return HttpResponse.json(
+          state(reads === 1 ? { mode_error: 'bad settings file' } : {}),
+          { headers: { ETag: ETAG } },
+        );
+      }),
+      http.put(URL, () =>
+        HttpResponse.json({ detail: 'someone else saved' }, { status: 412 }),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<HuntScheduleWarning />, { wrapper });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Save Simple' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByText(/setting can't be read/)).toBeNull(),
+    );
+    expect(screen.getByText('someone else saved')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /close/i }));
+    await waitFor(() =>
+      expect(screen.queryByText('someone else saved')).toBeNull(),
     );
   });
 

@@ -27,7 +27,7 @@ export const DeleteHuntModal = ({
 }: DeleteHuntModalProps) => {
   const [open, setOpen] = useState(false);
   const { notification } = App.useApp();
-  const { mutate, isPending, error } = useDeleteHunt({
+  const { mutate, isPending, error, reset } = useDeleteHunt({
     onSuccess: (response) => {
       setOpen(false);
       // Main still carries the hunt, so the caller has nothing to move off.
@@ -46,6 +46,11 @@ export const DeleteHuntModal = ({
     mutate(hunt.name);
   };
 
+  const handleOpen = () => {
+    reset();
+    setOpen(true);
+  };
+
   return (
     <>
       <RbacProtected action={RbacProtected.rbacActions.hunt_delete}>
@@ -54,7 +59,7 @@ export const DeleteHuntModal = ({
             cloneElement(trigger, {
               ...trigger.props,
               onClick: (event: React.MouseEvent<HTMLElement>) => {
-                setOpen(true);
+                handleOpen();
                 trigger.props.onClick?.(event);
               },
             })
@@ -70,7 +75,7 @@ export const DeleteHuntModal = ({
                 className="hover:border-error hover:text-error"
                 aria-label={`Delete ${hunt.display_name ?? hunt.name}`}
                 icon={<IconTrash />}
-                onClick={() => setOpen(true)}
+                onClick={handleOpen}
               />
             </Tooltip>
           )}
@@ -84,7 +89,7 @@ export const DeleteHuntModal = ({
               ...trigger.props,
               disabled: true,
               onClick: (event: React.MouseEvent<HTMLElement>) => {
-                setOpen(true);
+                handleOpen();
                 trigger.props.onClick?.(event);
               },
             })
@@ -98,7 +103,7 @@ export const DeleteHuntModal = ({
                 className="hover:border-error hover:text-error"
                 aria-label={`Delete ${hunt.display_name ?? hunt.name}`}
                 icon={<IconTrash />}
-                onClick={() => setOpen(true)}
+                onClick={handleOpen}
               />
             </span>
           )}
@@ -109,6 +114,9 @@ export const DeleteHuntModal = ({
         title={`Delete ${hunt.display_name ?? hunt.name}`}
         open={open}
         onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={
           <>
             <Button

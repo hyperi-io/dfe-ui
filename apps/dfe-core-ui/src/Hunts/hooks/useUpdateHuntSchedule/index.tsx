@@ -24,7 +24,7 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
   const queryClient = useQueryClient();
   const { notification } = App.useApp();
 
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: (body: THuntScheduleRequest) =>
       apiClient.put(huntSchedulePath, {
         body,
@@ -58,5 +58,5 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
     },
   });
 
-  return { mutate, isPending, error };
+  return { mutate, isPending, error, reset };
 };

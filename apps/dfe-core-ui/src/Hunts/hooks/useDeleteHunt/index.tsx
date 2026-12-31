@@ -13,7 +13,7 @@ export const useDeleteHunt = ({
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: (name: string) => deleteHunt({ pathParams: { name } }),
     onSuccess: (response, name) => {
       // A held delete leaves the hunt in place until the review is merged.
@@ -30,5 +30,5 @@ export const useDeleteHunt = ({
     },
   });
 
-  return { mutate, isPending, error };
+  return { mutate, isPending, error, reset };
 };
