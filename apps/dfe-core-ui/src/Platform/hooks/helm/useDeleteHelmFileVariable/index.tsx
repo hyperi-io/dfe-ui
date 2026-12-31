@@ -7,12 +7,14 @@ export const useDeleteHelmFileVariable = ({
   onSuccess,
   onError,
 }: {
-  onSuccess?: (response: ReviewFields | undefined) => void;
+  onSuccess?: (
+    response: (ReviewFields & { changed?: boolean }) | undefined,
+  ) => void;
   onError?: (error: Error) => void;
 } = {}) => {
   const queryClient = useQueryClient();
 
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: ({ name, path }: { name: string; path: string }) =>
       deleteHelmFileVariableApi({ pathParams: { name, path } }),
     onSuccess: (response) => {
@@ -26,5 +28,5 @@ export const useDeleteHelmFileVariable = ({
     },
   });
 
-  return { mutate, isPending, error };
+  return { mutate, isPending, error, reset };
 };

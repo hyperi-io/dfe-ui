@@ -31,15 +31,16 @@ export const ViewHelmFileDetail = ({ name }: { name: string }) => {
         <div className="flex flex-col gap-2">
           <p>Variables</p>
           <ul className="flex flex-col gap-2">
-            {data.map((object: Record<string, unknown>, index: number) => (
+            {data.map((object: Record<string, unknown>) => (
               <li
                 className="relative border rounded-md p-2 pr-10 border-foreground/10 dark:border-foreground/10"
-                key={`object-${index}`}
+                key={object.path as string}
               >
                 <DeleteVariableModal
                   className="absolute top-1 right-1"
                   name={name}
                   path={object.path as string}
+                  locked={object.protected === true}
                 />
 
                 <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">

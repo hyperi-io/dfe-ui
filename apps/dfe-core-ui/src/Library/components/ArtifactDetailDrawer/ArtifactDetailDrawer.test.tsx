@@ -71,4 +71,51 @@ describe('ArtifactDetailDrawer delete', () => {
       expect(screen.queryByText(WAITING)).toBeNull();
     }
   });
+
+  it.each([
+    { detail: 'still linked', says: 'still linked' },
+    { detail: '', says: 'Delete refused' },
+  ])(
+    'shows a refusal with detail "$detail" on its own artefact only',
+    async ({ detail, says }) => {
+      const user = userEvent.setup();
+      let answer: () => void = () => {};
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.get('/api/v1/library/:name', ({ params }) =>
+          HttpResponse.json({
+            name: params.name,
+            kind: 'vrl',
+            state: 'active',
+          }),
+        ),
+        http.delete('/api/v1/library/syslog-parse', async () => {
+          await answered;
+          return HttpResponse.json({ detail }, { status: 409 });
+        }),
+      );
+      const onClose = vi.fn();
+      const { rerender } = render(
+        <ArtifactDetailDrawer artifact="syslog-parse" onClose={onClose} />,
+        { wrapper },
+      );
+
+      await user.click(await screen.findByRole('button', { name: /Delete/ }));
+      const close = screen.getByRole('button', { name: 'Close' });
+      await waitFor(() => expect(close).toBeDisabled());
+      answer();
+
+      expect(
+        await screen.findAllByText(says, { exact: false }),
+      ).not.toHaveLength(0);
+      await user.click(close);
+      expect(onClose).toHaveBeenCalledOnce();
+      rerender(<ArtifactDetailDrawer artifact="other" onClose={onClose} />);
+      await waitFor(() =>
+        expect(screen.queryByText('Delete refused')).toBeNull(),
+      );
+    },
+  );
 });
