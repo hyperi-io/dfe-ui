@@ -4,6 +4,7 @@ import { GenericErrorCard } from '@/core/components/GenericError';
 import { SchemaTable } from '@/core/components/SchemaTable';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { useFetchInfiniteSourceColumns } from '@/Sources/hooks/useFetchInfiniteSourceColumns';
 import { IconInfoCircle } from '@repo/dfe-icons';
 import { Spin, Tag } from 'antd';
@@ -30,8 +31,9 @@ export const SourceColumnsTabContent = ({
     offset: 400,
   });
   const {
-    data: { items: sourceColumns = [], total_size: total = 0 } = {},
+    data,
     error,
+    refetch,
     isLoading,
     fetchNextPage: fetchNextPageSourceColumns,
     hasNextPage: hasNextPageSourceColumns,
@@ -41,6 +43,8 @@ export const SourceColumnsTabContent = ({
     version,
     page_size: 50,
   });
+
+  const { items: sourceColumns = [], total_size: total = 0 } = data ?? {};
 
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement, UIEvent>) => {
@@ -70,7 +74,7 @@ export const SourceColumnsTabContent = ({
     );
   }
 
-  if (error) {
+  if (error && sourceColumns.length === 0) {
     return (
       <GenericErrorCard
         title="Error fetching source columns"
@@ -163,6 +167,13 @@ export const SourceColumnsTabContent = ({
 
   return (
     <CustomScrollbar className={FIT_TABLE}>
+      {error && (
+        <ReadErrorNotice
+          title="Could not refresh the source columns"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      )}
       <SchemaTable<SchemaColumnRow>
         rowKey="name"
         title={() => (

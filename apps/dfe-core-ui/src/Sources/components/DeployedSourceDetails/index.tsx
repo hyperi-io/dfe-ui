@@ -37,6 +37,8 @@ export const DeployedSourceDetails = ({
     statements_applied,
     apps_synced,
     apps_sync_error,
+    restart_required,
+    views_skipped,
   } = data || {};
 
   return (
@@ -95,6 +97,24 @@ export const DeployedSourceDetails = ({
             <NotificationCard
               title="The apps did not follow this source"
               description={apps_sync_error}
+              type="warning"
+            />
+          )}
+          {!!views_skipped?.length && (
+            <NotificationCard
+              title="Some views were not created"
+              description={`A table already holds the view name for: ${views_skipped.join(', ')}`}
+              type="warning"
+            />
+          )}
+          {!!restart_required?.length && (
+            <NotificationCard
+              title="These apps need a restart to read this source"
+              description={restart_required.map((command) => (
+                <p key={command} className="font-mono text-xs wrap-anywhere">
+                  {command}
+                </p>
+              ))}
               type="warning"
             />
           )}

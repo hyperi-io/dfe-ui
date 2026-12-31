@@ -88,6 +88,7 @@ export const Drawer = ({
   };
 
   const requestClose = (via: 'button' | 'escape' | 'mask') => {
+    if (props.closable === false) return;
     // An explicit warning is about more than edits, so it shows whether or not anything changed.
     const nothingToLose = !preventClickaway.explicit && !changed.current;
     if (!preventClickaway.enabled || nothingToLose) {
@@ -164,6 +165,7 @@ export const Drawer = ({
             shape="circle"
             aria-label="Close"
             data-drawer-close
+            disabled={props.closable === false}
             icon={<IconX />}
             onClick={(event) => {
               event.stopPropagation();

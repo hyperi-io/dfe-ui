@@ -156,6 +156,41 @@ describe('SourceBuildDeployTabContent', () => {
     expect(screen.queryByText('Unable to apply changes')).toBeNull();
   }, 20_000);
 
+  it.each([
+    {
+      left: 'apps behind',
+      answered: { apps_sync_error: 'the deploy repo refused the push' },
+      text: 'the deploy repo refused the push',
+    },
+    {
+      left: 'a restart to run',
+      answered: { restart_required: ['docker restart dfe-loader'] },
+      text: 'docker restart dfe-loader',
+    },
+    {
+      left: 'a view it skipped',
+      answered: { views_skipped: ['ecs'] },
+      text: 'A table already holds the view name for: ecs',
+    },
+  ])(
+    'says so when an applied deploy leaves $left',
+    async ({ answered, text }) => {
+      engine();
+      server.use(
+        http.post('/api/v1/sources/:name/deploy', () =>
+          HttpResponse.json({ ...answer('okta', true), ...answered }),
+        ),
+      );
+      const user = userEvent.setup();
+      renderTab();
+
+      await deployFromPlan(user);
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+    },
+    20_000,
+  );
+
   it("keeps one source's deploy answer off the next", async () => {
     engine();
     const onDeploySuccess = vi.fn();

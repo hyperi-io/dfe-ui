@@ -9,7 +9,8 @@ import {
   awaitsReview,
 } from '@/core/components/AwaitingReview';
 import { IconTrash } from '@repo/dfe-icons';
-import { Button, ButtonProps, notification } from 'antd';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
+import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 
 interface DeleteSourceModalProps {
@@ -24,7 +25,8 @@ export const DeleteSourceModal = ({
   trigger,
 }: DeleteSourceModalProps) => {
   const [open, setOpen] = useState(false);
-  const [api, contextHolder] = notification.useNotification();
+  // The app's holder, so a notice outlives the deleted source's row.
+  const { notification: api } = App.useApp();
   const { mutate, isPending, error } = useDeleteSource({
     onSuccess: (response) => {
       setOpen(false);
@@ -36,6 +38,16 @@ export const DeleteSourceModal = ({
         });
         return;
       }
+      // Any other message says what the delete left behind.
+      if (response.message && response.message !== 'deleted') {
+        api.warning({
+          title: `${source} was deleted`,
+          description: response.message,
+          placement: 'bottomLeft',
+          duration: 0,
+        });
+      }
+      announceNotApplied(api, response);
       onSuccess?.();
     },
   });
@@ -45,7 +57,6 @@ export const DeleteSourceModal = ({
 
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.source_delete}>
         <RbacProtected.Unrestricted>
           {trigger ? (
@@ -129,8 +140,9 @@ export const DeleteSourceModal = ({
         <p>Are you sure you want to delete this source?</p>
         <p className="mt-2">
           Any topics of its own go too, along with events on them not loaded
-          yet. The ClickHouse table and its rows stay. If the source had its own
-          table, DFE Throughput stops counting them.
+          yet, unless its definition no longer validates. The ClickHouse table
+          and its rows stay. If the source had its own table, DFE Throughput
+          stops counting them.
         </p>
         {error && <FormNotification text={error.message} type="error" />}
       </Modal>

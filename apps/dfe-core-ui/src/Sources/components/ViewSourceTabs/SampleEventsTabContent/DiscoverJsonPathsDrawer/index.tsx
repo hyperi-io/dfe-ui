@@ -26,8 +26,13 @@ export const DiscoverJsonPathsDrawer = ({
     setIsUncommittedChanges(false);
   }, []);
 
+  const [openedAt, setOpenedAt] = useState(0);
+  // Only writes started from the open drawer hold it.
+  const isWriting =
+    useIsMutating({
+      predicate: (mutation) => mutation.state.submittedAt >= openedAt,
+    }) > 0;
   // The wizard's own success closes while its write still counts as running.
-  const isWriting = useIsMutating() > 0;
   const handleClose = () => {
     if (!isWriting) closeDrawer();
   };
@@ -39,7 +44,10 @@ export const DiscoverJsonPathsDrawer = ({
           <Button
             type="primary"
             disabled={disabled}
-            onClick={() => setIsDrawerVisible(true)}
+            onClick={() => {
+              setOpenedAt(Date.now());
+              setIsDrawerVisible(true);
+            }}
           >
             Promote Fields
           </Button>
@@ -56,6 +64,7 @@ export const DiscoverJsonPathsDrawer = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isWriting}
         destroyOnHidden
         preventClickaway={{
           enabled: hasUncommittedChanges && !isWriting,
@@ -65,6 +74,7 @@ export const DiscoverJsonPathsDrawer = ({
       >
         {isMainSource ? (
           <MainSourcePromoteWizard
+            isWriting={isWriting}
             onChange={setIsUncommittedChanges}
             onSuccess={closeDrawer}
           />

@@ -4,7 +4,6 @@ import { usePromoteRowsContext } from '@/Sources/components/ViewSourceTabs/conte
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
 import { useFetchJsonPaths } from '@/Sources/hooks/useFetchJsonPaths';
 import { IconExternalLink } from '@repo/dfe-icons';
-import { useIsMutating } from '@tanstack/react-query';
 import { Button, Steps, StepsProps } from 'antd';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -46,14 +45,15 @@ const getStepStatus = ({
 export const MainSourcePromoteWizard = ({
   onSuccess: onFinalSuccess,
   onChange,
+  isWriting,
 }: {
+  isWriting?: boolean;
   onChange?: (isChanged: boolean) => void;
   onSuccess?: () => void;
 }) => {
   const { selectedSourceName, selectedSourceVersion } = useListSourcesContext();
   const { fieldsToPromote: fieldsToPromoteSet } = usePromoteRowsContext();
   const fieldsToPromote = Array.from(fieldsToPromoteSet);
-  const isWriting = useIsMutating() > 0;
   const [current, setCurrent] = useState<{ key: StepKey; index: number }>(
     STEP_INDEX_MAP.discoverPromote,
   );

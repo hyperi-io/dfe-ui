@@ -13,7 +13,8 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const testWrapper = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = testWrapper;
 
 describe('SourceColumnsTabContent', () => {
   it('shows each column cardinality beside its attributes', async () => {
@@ -75,6 +76,36 @@ describe('SourceColumnsTabContent', () => {
     );
 
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('keeps the rows when a later read fails', async () => {
+    render(
+      <SourceColumnsTabContent
+        source_name={MOCK_SOURCE_NAME}
+        version="1.0.0"
+      />,
+      { wrapper },
+    );
+    expect((await screen.findAllByText('low')).length).toBeGreaterThan(0);
+
+    server.use(
+      http.get(
+        API_CONFIG_MOCKS.sources.sourceColumns.mockedUrl.replace(
+          '{name}',
+          MOCK_SOURCE_NAME,
+        ),
+        () => HttpResponse.json({ detail: 'down' }, { status: 500 }),
+      ),
+    );
+    await testWrapper.queryClient?.invalidateQueries();
+
+    expect(
+      await screen.findByText('Could not refresh the source columns'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('low').length).toBeGreaterThan(0);
   });
 
   it('shows each attribute as its own badge', async () => {

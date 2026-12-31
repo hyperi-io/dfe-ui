@@ -4,9 +4,10 @@ import type { NotificationInstance } from 'antd/es/notification/interface';
 type TSourceWrite = Pick<
   components['schemas']['SourceResponse'],
   'apps_sync_error' | 'restart_required'
->;
+> &
+  Pick<components['schemas']['SchemaDeployResult'], 'views_skipped'>;
 
-/** Warns that a stored source write has not reached the running apps. */
+/** Warns what a stored source write or deploy left unapplied. */
 export const announceNotApplied = (
   api: NotificationInstance,
   write: TSourceWrite,
@@ -15,6 +16,14 @@ export const announceNotApplied = (
     api.warning({
       title: 'The apps did not follow this source',
       description: write.apps_sync_error,
+      placement: 'bottomLeft',
+      duration: 0,
+    });
+  }
+  if (write.views_skipped?.length) {
+    api.warning({
+      title: 'Some views were not created',
+      description: `A table already holds the view name for: ${write.views_skipped.join(', ')}`,
       placement: 'bottomLeft',
       duration: 0,
     });

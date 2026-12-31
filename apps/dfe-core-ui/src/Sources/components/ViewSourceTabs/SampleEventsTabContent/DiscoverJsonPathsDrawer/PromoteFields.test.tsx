@@ -6,6 +6,7 @@ import {
 } from '@/Sources/components/ViewSourceTabs/contexts/PromoteRows.context';
 import { SampleEventsTabContent } from '@/Sources/components/ViewSourceTabs/SampleEventsTabContent';
 import { SourceDetailsProvider } from '@/Sources/contexts/SourceDetailsContext';
+import { useMutation } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
@@ -32,6 +33,17 @@ vi.mock('next/navigation', () => ({
 // jsdom cannot load Ace, and no editor is shown on this path.
 vi.mock('@/core/components/AceEditor', () => ({ AceEditor: () => null }));
 
+const neverAnswers = () => new Promise<never>(() => {});
+
+const Elsewhere = () => {
+  const { mutate } = useMutation({ mutationFn: neverAnswers });
+  return (
+    <button type="button" onClick={() => mutate()}>
+      Write elsewhere
+    </button>
+  );
+};
+
 const Pick = () => {
   const { handleAddPromoteField } = usePromoteRowsContext();
   return (
@@ -56,6 +68,7 @@ const pageFor = (source: string) => (
   <SourceDetailsProvider>
     <PromoteRowsProvider source_name={source} version="1.0.0">
       <Pick />
+      <Elsewhere />
       <SampleEventsTabContent />
     </PromoteRowsProvider>
   </SourceDetailsProvider>
@@ -265,6 +278,33 @@ describe('a read that fails after it worked', () => {
 });
 
 describe('a schema being written from main', () => {
+  it('does not wait on a write started before the drawer opened', async () => {
+    server.use(...engine([]));
+    server.use(...mainEngine());
+    Object.assign(reads, { samples: false, paths: false, extra: [] });
+    search.set('source_name', 'main');
+    const user = userEvent.setup();
+    render(pageFor('main'), { wrapper: wrapperFor().wrapper });
+    await user.click(
+      await screen.findByRole('button', { name: 'Pick fields' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Write elsewhere' }));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await user.click(
+      await screen.findByRole('button', { name: 'Promote Fields' }),
+    );
+
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Promote Fields',
+    });
+    await user.click(
+      drawer.querySelector('[data-drawer-close]') as HTMLElement,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('.ant-drawer-open')).toBeNull(),
+    );
+  }, 20_000);
+
   it('keeps what was typed when discovery finds more paths', async () => {
     const { user, refetch } = await openWizard('main');
     await startSchema(user);
@@ -323,7 +363,7 @@ describe('a schema being written from main', () => {
     expect(
       screen.getByRole('button', { name: /Create Schema/ }),
     ).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
     release();
