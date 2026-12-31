@@ -265,6 +265,28 @@ describe('createApiClient', () => {
     },
   );
 
+  const never = () => new Promise<never>(() => {});
+
+  test.each([
+    { stalled: 'load', hooks: { getAuthHeaders: never } },
+    { stalled: 'renewal', hooks: { onUnauthorized: never } },
+  ])(
+    'a session $stalled that never settles still meets the deadline',
+    async ({ hooks }) => {
+      const client = createApiClient({
+        baseUrl: BASE_URL,
+        fetch: async () => new Response(null, { status: 401 }),
+        ...hooks,
+      });
+
+      await expect(
+        client.get('/api/v1/sources/{name}', {
+          pathParams: { name: 'source' },
+        }),
+      ).rejects.toBeInstanceOf(ApiTimeoutError);
+    },
+  );
+
   test('a caller that cancels gets its own abort, not a timeout', async () => {
     const client = createApiClient({
       baseUrl: BASE_URL,
@@ -829,26 +851,29 @@ describe('a 2xx that is not JSON', () => {
 
   // The browser follows the proxy's 307 itself and reports it on the response
   // it hands back, which is the only place the client can see it.
-  test('a followed redirect is a failure whatever it answers with', async () => {
-    const followedToLogin = vi.fn().mockResolvedValue(
-      Object.defineProperties(
-        HttpResponse.json({ ok: true }) as unknown as Response,
-        {
+  test.each([
+    { status: 200, answer: () => HttpResponse.json({ ok: true }) },
+    { status: 204, answer: () => new HttpResponse(null, { status: 204 }) },
+  ])(
+    'a followed redirect answering $status is a failure',
+    async ({ answer }) => {
+      const followedToLogin = vi.fn().mockResolvedValue(
+        Object.defineProperties(answer() as unknown as Response, {
           redirected: { value: true },
           url: { value: `${BASE_URL}/login` },
-        },
-      ),
-    );
+        }),
+      );
 
-    const client = createApiClient({
-      baseUrl: BASE_URL,
-      fetch: followedToLogin,
-    });
-    const write = client.post('/api/v1/orgs', { body: newOrg });
+      const client = createApiClient({
+        baseUrl: BASE_URL,
+        fetch: followedToLogin,
+      });
+      const write = client.post('/api/v1/orgs', { body: newOrg });
 
-    await expect(write).rejects.toThrow(ApiError);
-    await expect(write).rejects.toThrow(/never reached the engine/);
-  });
+      await expect(write).rejects.toThrow(ApiError);
+      await expect(write).rejects.toThrow(/never reached the engine/);
+    },
+  );
 
   // A 200 with nothing in it is an honest empty answer, unlike a 200 with a page
   // in it, so it must keep resolving.

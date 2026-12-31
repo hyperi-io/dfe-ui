@@ -183,6 +183,17 @@ describe('proxy (auth middleware)', () => {
       /^dfe_token=; Domain=example\.com; Path=\/;/,
     );
   });
+
+  test('plants no dfe_token for a session whose token was refused', async () => {
+    getToken.mockResolvedValue({
+      accessToken: 'revoked',
+      error: 'AccessTokenExpired',
+    });
+
+    const response = await proxy(request('/sources'), undefined as never);
+
+    expect(response.cookies.get('dfe_token')).toBeUndefined();
+  });
 });
 
 describe('proxy matcher', () => {
@@ -374,6 +385,59 @@ describe('how often the setup status is asked for', () => {
       expect(getSetupStatus).toHaveBeenCalledTimes(3);
     },
   );
+
+  test.each([
+    { last: 'the old answer', order: [1, 0] },
+    { last: 'the new answer', order: [0, 1] },
+  ])(
+    'a sign-in during an open request asks again, with $last coming last',
+    async ({ order }) => {
+      const answers: (() => void)[] = [];
+      for (const complete of [true, false]) {
+        getSetupStatus.mockReturnValueOnce(
+          new Promise((resolve) => {
+            answers.push(() => resolve(setupStatus(complete)));
+          }),
+        );
+      }
+      const visits = [visit()];
+      await vi.waitFor(() => expect(getSetupStatus).toHaveBeenCalledTimes(1));
+      visits.push(proxy(request('/login'), undefined as never));
+      await vi.waitFor(() => expect(getSetupStatus).toHaveBeenCalledTimes(2));
+
+      for (const turn of order) {
+        answers[turn]?.();
+        await visits[turn];
+      }
+      getSetupStatus.mockResolvedValue(setupStatus(false));
+
+      expect(await locationsOf(1)).toEqual([TO_SETUP]);
+    },
+  );
+
+  test('an older request that settles leaves the newer one shared', async () => {
+    const answers: (() => void)[] = [];
+    getSetupStatus.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answers.push(() => resolve(setupStatus(true)));
+        }),
+    );
+    const older = visit();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    const newer = proxy(request('/login'), undefined as never);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[0]?.();
+    await older;
+
+    const third = visit();
+    // A third request would have been sent by now.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(answers).toHaveLength(2);
+    answers.forEach((answer) => answer());
+    await Promise.all([newer, third]);
+  });
 
   test('an engine reset to empty is met once the answer has aged', async () => {
     let now = 0;

@@ -47,9 +47,6 @@ async function plantRenewedEngineToken(
     req: new NextRequest(req.url, { headers: { cookie: pairs.join('; ') } }),
     secret: process.env.NEXTAUTH_SECRET,
   });
-  if (renewed?.error !== undefined) {
-    return;
-  }
   const cookie = engineTokenCookieFor(
     renewed,
     req.nextUrl.protocol === 'https:',
