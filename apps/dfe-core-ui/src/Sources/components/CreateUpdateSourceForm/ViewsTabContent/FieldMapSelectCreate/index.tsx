@@ -35,7 +35,7 @@ export const FieldMapSelectCreate = ({
             placeholder={
               standard ? 'Select field map' : 'Select a standard first'
             }
-            disabled={props.disabled || !standard}
+            disabled={props.disabled || !standard || undefined}
             onChange={handleChange}
             allowClear
           />

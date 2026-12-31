@@ -2,12 +2,15 @@ import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
+import { useCreateSource } from '@/Sources/hooks/useCreateSource';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
+import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import {
   announceAwaitingReview,
   awaitsReview,
 } from '@/core/components/AwaitingReview';
 import { IconCopy } from '@repo/dfe-icons';
-import { Button, ButtonProps, notification } from 'antd';
+import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 import { CloneSourceContent } from './CloneSourceContent';
 
@@ -25,12 +28,9 @@ export const CloneSourceDrawer = ({
   trigger?: React.ReactElement<ButtonProps>;
 }) => {
   const title = 'Clone Source';
-  const [api, contextHolder] = notification.useNotification();
+  // The app's holder, so a notice outlives this drawer and the view around it.
+  const { notification: api } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
-
-  const handleOpen = () => {
-    setIsDrawerVisible(true);
-  };
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -38,10 +38,40 @@ export const CloneSourceDrawer = ({
   };
 
   const { setSelectedSource } = useListSourcesContext();
+  const {
+    mutate: createSourceMutation,
+    isPending,
+    error,
+    reset: resetCreateSource,
+  } = useCreateSource({
+    onSuccess: (response) => {
+      setIsDrawerVisible(false);
+      if (awaitsReview(response)) {
+        announceAwaitingReview(api, `${response.source} awaiting review`, {
+          detail: `The clone ${response.source} is saved on a review branch. It is added once the review is merged.`,
+          review: response,
+        });
+        return;
+      }
+      setSelectedSource({
+        source_name: response.source,
+        source_version: response.current,
+      });
+      api.success({
+        title: 'Source cloned successfully',
+        placement: 'bottomLeft',
+      });
+      announceNotApplied(api, response);
+    },
+  });
+
+  const handleOpen = () => {
+    resetCreateSource();
+    setIsDrawerVisible(true);
+  };
 
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.source_write}>
         <RbacProtected.Unrestricted>
           {trigger ? (
@@ -99,34 +129,18 @@ export const CloneSourceDrawer = ({
         open={isDrawerVisible}
         size="60%"
         onClose={handleClose}
+        closable={!isPending}
         classNames={{ body: 'pt-0' }}
       >
         <CloneSourceContent
           sourceName={sourceName}
           sourceVersion={sourceVersion}
-          onSuccess={(response) => {
-            if (awaitsReview(response)) {
-              setIsDrawerVisible(false);
-              announceAwaitingReview(
-                api,
-                `${response.source} awaiting review`,
-                {
-                  detail: `The clone ${response.source} is saved on a review branch. It is added once the review is merged.`,
-                  review: response,
-                },
-              );
-              return;
-            }
-            setSelectedSource({
-              source_name: response.source,
-              source_version: response.current,
-            });
-            setIsDrawerVisible(false);
-            api.success({
-              title: 'Source cloned successfully',
-              placement: 'bottomLeft',
-            });
-          }}
+          onFinish={(values) =>
+            createSourceMutation(transformSourceFormDataToRequestBody(values))
+          }
+          onValuesChange={resetCreateSource}
+          isPending={isPending}
+          error={error}
         />
       </Drawer>
     </>

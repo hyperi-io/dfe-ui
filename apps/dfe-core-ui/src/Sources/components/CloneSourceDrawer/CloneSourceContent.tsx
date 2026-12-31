@@ -3,21 +3,24 @@ import {
   CreateUpdateSourceForm,
   CreateUpdateSourceFormData,
 } from '@/Sources/components/CreateUpdateSourceForm';
-import { useCreateSource } from '@/Sources/hooks/useCreateSource';
-import { TCreateSourceResponse } from '@/Sources/hooks/useCreateSource/types';
 import { useFetchSourceDetail } from '@/Sources/hooks/useFetchSourceDetail';
-import { stringifyFetcherConfig } from '@/Sources/utils/transformSourceData/helpers';
-import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
+import { transformSourceRequestBodyToFormData } from '@/Sources/utils/transformSourceData/transformSourceRequestBodyToFormData';
 import { Spin } from 'antd';
 
 export const CloneSourceContent = ({
   sourceName,
   sourceVersion,
-  onSuccess,
+  onFinish,
+  onValuesChange,
+  isPending,
+  error,
 }: {
   sourceName: string;
   sourceVersion: string;
-  onSuccess?: (response: TCreateSourceResponse) => void;
+  onFinish: (values: CreateUpdateSourceFormData) => void;
+  onValuesChange: () => void;
+  isPending: boolean;
+  error: Error | null;
 }) => {
   const title = 'Clone Source';
 
@@ -30,22 +33,8 @@ export const CloneSourceContent = ({
     source_version: sourceVersion,
   });
 
-  const {
-    mutate: createSourceMutation,
-    isPending,
-    error,
-    reset: resetCreateSource,
-  } = useCreateSource({
-    onSuccess: (response) => {
-      onSuccess?.(response);
-    },
-  });
-  const handleCloneSource = (values: CreateUpdateSourceFormData) => {
-    const transformedValues = transformSourceFormDataToRequestBody(values);
-    createSourceMutation(transformedValues);
-  };
-  const clonedFetcher = sourceDetail?.version?.fetcher;
-  const clonedExternal = sourceDetail?.version?.external;
+  const stored =
+    sourceDetail && transformSourceRequestBodyToFormData(sourceDetail);
 
   return (
     <>
@@ -74,62 +63,22 @@ export const CloneSourceContent = ({
         )}
       </div>
 
-      {sourceDetail && (
+      {stored && (
         <CreateUpdateSourceForm
-          onFinish={handleCloneSource}
-          onValuesChange={resetCreateSource}
+          onFinish={onFinish}
+          onValuesChange={onValuesChange}
           isPending={isPending}
           error={error}
           buttonLabel={title}
           initialValues={{
-            schema: {
-              ...sourceDetail.version?.schema,
-              meta_schema: sourceDetail.version?.schema?.meta_schema ?? '',
-              meta_schema_version:
-                sourceDetail.version?.schema?.meta_schema_version ?? '',
-            },
+            ...stored,
             // Hyphen, not underscore: the engine takes a DNS-1123 label.
             source: `${sourceName}-copy`,
-            enabled: sourceDetail.enabled,
-            state: sourceDetail.state,
-            description: sourceDetail.description,
-            display_name: `Copy - ${sourceDetail.display_name}`,
-            current: sourceDetail.current,
-            versions: sourceDetail.versions,
-            // A clone runs the same flow as what it was cut from, so it
-            // carries the transport choice and the archive decision over.
-            transport: sourceDetail.version?.transport ?? null,
-            archive: sourceDetail.version?.archive ?? false,
-            // The clone keeps the origin it was cut from, and a receiver clone
-            // still re-asks for its match rule, which must be unique.
-            origin: clonedFetcher
-              ? 'fetcher'
-              : clonedExternal
-                ? 'external'
-                : 'receiver',
-            external: clonedExternal
-              ? {
-                  credential_ref: clonedExternal.credential_ref ?? null,
-                  org: clonedExternal.org ?? null,
-                  allowed_org_ids: clonedExternal.allowed_org_ids ?? [],
-                  allowed_sources: clonedExternal.allowed_sources ?? [],
-                }
-              : null,
-            fetcher: clonedFetcher
-              ? {
-                  source_type: clonedFetcher.source_type ?? '',
-                  topic: clonedFetcher.topic ?? 'own',
-                  config: stringifyFetcherConfig(clonedFetcher.config),
-                }
-              : null,
-            match: {
-              field: '',
-              operator: 'equals',
-              value: '',
-            },
-            receiver_ui_config: {
-              table: 'main',
-            },
+            display_name: `Copy - ${stored.display_name}`,
+            // A match rule and its aliases belong to one source, so both are asked again.
+            match: { field: '', operator: 'equals', value: '' },
+            when: null,
+            aliases: undefined,
           }}
         />
       )}

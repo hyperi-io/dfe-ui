@@ -85,7 +85,7 @@ const StandardFormItem = ({
       <Select
         options={hiddenStandard ? [hiddenStandard] : options}
         optionRender={renderStandardOption}
-        disabled={!!hiddenStandard}
+        disabled={!!hiddenStandard || undefined}
         // A new view starts empty; a stored view naming none follows the deployment.
         placeholder={
           standard === '' ? 'Select standard' : 'Deployment default standard'
@@ -230,6 +230,13 @@ export const ViewsTabContent = ({
                     <Form.Item
                       {...restField}
                       name={[name, 'include_source_columns']}
+                      noStyle
+                    >
+                      <Held />
+                    </Form.Item>
+                    <Form.Item
+                      {...restField}
+                      name={[name, 'log_sources']}
                       noStyle
                     >
                       <Held />

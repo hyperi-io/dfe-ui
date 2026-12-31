@@ -43,7 +43,7 @@ export const SourceDetailsTabContent = ({
         >
           <Input
             placeholder="Enter source"
-            disabled={!!disabledFields?.source}
+            disabled={!!disabledFields?.source || undefined}
           />
         </Form.Item>
         <Form.Item name="enabled" label="Enabled" rules={[formValidation]}>
@@ -76,6 +76,8 @@ export const SourceDetailsTabContent = ({
           // the source's Flow, which resolves both against the deployment.
           extra="Leave inherited to follow the deployment default."
           rules={[formValidation]}
+          // A cleared choice is sent as null, since a body without it keeps the old one.
+          normalize={(value) => value ?? null}
         >
           <TransportSelect />
         </Form.Item>

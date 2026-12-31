@@ -49,7 +49,7 @@ export const OriginFormSection = ({
       <Form.Item name="origin" label={ORIGIN_LABEL} rules={[formValidation]}>
         <Radio.Group
           aria-label={ORIGIN_LABEL}
-          disabled={disabledFields?.origin}
+          disabled={disabledFields?.origin || undefined}
           onChange={(event) =>
             handleOriginChange(event.target.value as SourceOrigin)
           }

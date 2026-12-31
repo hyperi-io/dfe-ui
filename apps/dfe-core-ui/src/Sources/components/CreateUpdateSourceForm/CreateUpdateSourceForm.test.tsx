@@ -5,6 +5,7 @@ import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import {
   afterAll,
@@ -15,6 +16,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { CloneSourceDrawer } from '@/Sources/components/CloneSourceDrawer';
 import { CreateUpdateSourceForm } from '.';
 import { ownTableHandlers, server } from './CreateUpdateSourceForm.mocks';
 import { CreateUpdateSourceFormData } from './sourceForm.schema';
@@ -303,7 +305,11 @@ describe('CreateUpdateSourceForm compatibility', () => {
 
 describe('CreateUpdateSourceForm views', () => {
   const storedViews = [
-    { standard: 'sigma', taxonomy: 'windows' },
+    {
+      standard: 'sigma',
+      taxonomy: 'windows',
+      log_sources: [{ category: 'process_creation' }],
+    },
     { standard: 'ecs', field_map: 'ecs/shared-probe' },
   ];
 
@@ -889,4 +895,154 @@ describe('CreateUpdateSourceForm reserved names', () => {
     });
     expect(reads.count).toBe(0);
   });
+});
+
+describe('CreateUpdateSourceForm transport', () => {
+  const deployment = http.get(
+    API_CONFIG_MOCKS.system.deployment.mockedUrl,
+    () => HttpResponse.json({ transports: { available: ['bus'] } }),
+  );
+
+  it.each([
+    { from: 'a source that inherits it', transport: null, clear: false },
+    {
+      from: 'a source whose choice is cleared',
+      transport: 'bus' as const,
+      clear: true,
+    },
+  ])(
+    'sends no transport for $from',
+    async ({ transport, clear }) => {
+      server.use(deployment);
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const form = (key: string) => (
+        <CreateUpdateSourceForm
+          key={key}
+          onFinish={onFinish}
+          isPending={false}
+          error={null}
+          initialValues={{ ...RECEIVER_SOURCE, transport }}
+        />
+      );
+      const { rerender } = render(form('cold'), { wrapper });
+      const item = async () =>
+        (await screen.findByText('Transport', {}, { timeout: 15_000 })).closest(
+          '.ant-form-item',
+        ) as HTMLElement;
+      // A second mount reads the deployment from the cache, as an edit does.
+      await waitFor(() =>
+        expect(testWrapper.queryClient?.isFetching()).toBe(0),
+      );
+      rerender(form('warm'));
+      if (clear) {
+        const cell = await item();
+        const icon = await waitFor(() => {
+          const found = cell.querySelector('.ant-select-clear');
+          expect(found).not.toBeNull();
+          return found as HTMLElement;
+        });
+        await user.click(icon);
+      }
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1), {
+        timeout: 10_000,
+      });
+      const submitted = onFinish.mock.calls[0][0] as CreateUpdateSourceFormData;
+      expect(transformSourceFormDataToRequestBody(submitted)).toHaveProperty(
+        'transport',
+        null,
+      );
+    },
+    30_000,
+  );
+});
+
+describe('CreateUpdateSourceForm external origin', () => {
+  it('offers the table settings it requires', async () => {
+    server.use(...ownTableHandlers);
+    render(
+      <CreateUpdateSourceForm
+        onFinish={vi.fn()}
+        isPending={false}
+        error={null}
+        initialValues={{ ...RECEIVER_SOURCE, origin: 'external' }}
+      />,
+      { wrapper },
+    );
+
+    expect(
+      await screen.findByText('Table Settings', {}, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+  });
+});
+
+const CLONED = {
+  source: 'okta',
+  display_name: 'Okta',
+  enabled: true,
+  version: {
+    schema: {
+      meta_schema: 'meta/aws/cloudtrail',
+      meta_schema_version: '1.0.0',
+    },
+    transform: { engine: 'vrl' },
+    views: [{ standard: 'ecs', field_map: 'ecs/shared-probe' }],
+    match: { field: 'data_stream.dataset', operator: 'equals', value: 'x' },
+  },
+};
+
+describe('a source being cloned', () => {
+  it('sends what the original runs, holds its drawer and says what did not follow', async () => {
+    const sent = vi.fn();
+    let release = () => {};
+    server.use(
+      ...ownTableHandlers,
+      http.get('/api/v1/sources/okta/versions/1.0.0', () =>
+        HttpResponse.json(CLONED),
+      ),
+      http.get('/api/v1/sources/okta', () => HttpResponse.json(CLONED)),
+      http.post('/api/v1/sources', async ({ request }) => {
+        sent(await request.json());
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return HttpResponse.json({
+          source: 'okta-copy',
+          current: '1.0.0',
+          apps_sync_error: 'the deploy repo refused the push',
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<CloneSourceDrawer sourceName="okta" sourceVersion="1.0.0" />, {
+      wrapper: buildTestWrapper()
+        .withTheme()
+        .withReactQuery()
+        .withListSourcesProvider()
+        .withWrapper(({ children }) => <App>{children}</App>).wrapper,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Clone okta' }));
+    await user.type(
+      await screen.findByLabelText(/^Field(?! Map)/, {}, { timeout: 15_000 }),
+      '_json.app',
+    );
+    await user.type(screen.getByLabelText(/^Value$/), 'copy');
+    await user.click(screen.getByRole('button', { name: 'Clone Source' }));
+    await waitFor(() => expect(sent).toHaveBeenCalled(), { timeout: 10_000 });
+
+    expect(sent.mock.calls[0][0]).toMatchObject({
+      source: 'okta-copy',
+      transform: { engine: 'vrl' },
+      views: CLONED.version.views,
+    });
+    expect(screen.getByLabelText(/^Source Name/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+
+    release();
+    expect(
+      await screen.findByText('the deploy repo refused the push'),
+    ).toBeInTheDocument();
+  }, 40_000);
 });

@@ -503,3 +503,26 @@ describe('view standards and mappings', () => {
     ]).toEqual(messages);
   });
 });
+
+describe('custom mapping keys', () => {
+  test.each([
+    ['two mappings of one key', ['event.code', 'event.code'], 1],
+    ['two keys', ['event.code', 'event.id'], 0],
+  ])('%s', (_case, keys, refused) => {
+    const data: CreateUpdateSourceFormData = {
+      ...BASE,
+      origin: 'receiver',
+      match: { field: 'field', operator: 'equals', value: 'value' },
+      views: [
+        {
+          standard: 'ecs',
+          custom_mappings: keys.map((key) => ({ key, value: 'column' })),
+        },
+      ],
+    };
+
+    expect(
+      messagesAt(data, ['views', 0, 'custom_mappings', 1, 'key']),
+    ).toHaveLength(refused);
+  });
+});

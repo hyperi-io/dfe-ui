@@ -174,6 +174,8 @@ export const CreateUpdateSourceFormBase = ({
   );
   const isFetcherTopicOwn = watchFetcherTopic === 'own';
   const isReceiverTableOwn = watchReceiverTable === 'own';
+  // An external origin always has its own table.
+  const isExternalOrigin = Form.useWatch('origin', form) === 'external';
 
   const tabItems = [
     {
@@ -193,7 +195,7 @@ export const CreateUpdateSourceFormBase = ({
         />
       ),
     },
-    ...(isReceiverTableOwn || isFetcherTopicOwn
+    ...(isReceiverTableOwn || isFetcherTopicOwn || isExternalOrigin
       ? [
           {
             key: 'schemaConfig',
@@ -294,9 +296,13 @@ export const CreateUpdateSourceFormBase = ({
           assign: getInitialAssignTransform(initialValues?.transform),
           ...initialValues?.transform_ui_config,
         },
-        transport: initialValues?.transport ?? available[0],
+        // A stored source naming none stays on the deployment default.
+        transport: initialValues
+          ? (initialValues.transport ?? null)
+          : available[0],
       }}
       layout="vertical"
+      disabled={isPending}
       onFinishFailed={handleFinishFailed}
       onFieldsChange={handleFieldsChange}
       {...props}

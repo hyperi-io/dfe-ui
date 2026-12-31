@@ -1,3 +1,4 @@
+import type { components } from '@repo/dfe-engine-types';
 import {
   CREDENTIAL_REFERENCE_PREFIXES,
   MATCH_OPERATORS,
@@ -25,6 +26,7 @@ import {
 import z from 'zod';
 
 type TSourceFetcher = NonNullable<TCreateSourceRequestBody['fetcher']>;
+type TLogSource = components['schemas']['LogSource'];
 
 /** The engine publishes both, so the form components read them from here. */
 export { CREDENTIAL_REFERENCE_PREFIXES, MATCH_OPERATORS };
@@ -315,6 +317,20 @@ export const customMappingsFormSchema = z
       ),
     }),
   )
+  .superRefine((mappings, ctx) => {
+    // The request body holds one value a key, so a repeat would drop a mapping.
+    const keys = new Set<string>();
+    mappings.forEach(({ key }, index) => {
+      if (keys.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Key is already mapped',
+          path: [index, 'key'],
+        });
+      }
+      keys.add(key);
+    });
+  })
   .optional();
 
 const viewsTabSchema = {
@@ -334,6 +350,7 @@ const viewsTabSchema = {
         // No control on the form: held so a save returns what the engine sent.
         rule_standard: z.string().optional().nullable(),
         include_source_columns: z.boolean().optional(),
+        log_sources: z.custom<TLogSource[]>().optional(),
       }),
     )
     .max(MAX_VIEWS, {

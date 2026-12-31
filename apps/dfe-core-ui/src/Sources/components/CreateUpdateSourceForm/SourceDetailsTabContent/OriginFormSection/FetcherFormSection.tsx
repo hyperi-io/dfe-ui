@@ -43,7 +43,7 @@ export const FetcherFormSection = ({
       >
         <Select
           loading={isLoading}
-          disabled={!hasSourceTypes}
+          disabled={!hasSourceTypes || undefined}
           showSearch
           placeholder="Select source type"
           options={sourceTypes.map((sourceType) => ({
@@ -61,7 +61,7 @@ export const FetcherFormSection = ({
       >
         <Radio.Group
           aria-label={TOPIC_LABEL}
-          disabled={disabledFields?.fetcher?.topic}
+          disabled={disabledFields?.fetcher?.topic || undefined}
           options={Object.entries(FETCHER_TOPIC_LABELS).map(
             ([value, label]) => ({ label, value }),
           )}

@@ -86,7 +86,7 @@ const SingleCondition = ({ form, formValidation }: EditorProps) => {
         rules={[formValidation]}
         required={takesValue}
       >
-        <Input disabled={!takesValue} placeholder="Enter value" />
+        <Input disabled={!takesValue || undefined} placeholder="Enter value" />
       </Form.Item>
     </div>
   );
@@ -159,7 +159,7 @@ const ConditionRow = ({
       >
         <Input
           aria-label={`${name} value`}
-          disabled={!takesValue}
+          disabled={!takesValue || undefined}
           placeholder="Enter value"
         />
       </Form.Item>
@@ -320,7 +320,7 @@ const ConditionGroup = ({
           <Button
             type="link"
             className="px-0"
-            disabled={!canNest}
+            disabled={!canNest || undefined}
             icon={<IconSubtask className="w-4 h-4" />}
             onClick={() =>
               setParts([
