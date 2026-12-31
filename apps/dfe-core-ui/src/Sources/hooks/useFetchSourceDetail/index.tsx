@@ -11,7 +11,7 @@ export const useFetchSourceDetail = ({
   source_version: string | null;
   queryEnabled?: boolean;
 }) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.sources.source({
       name: source_name,
       version: source_version,
@@ -22,5 +22,5 @@ export const useFetchSourceDetail = ({
       }),
     enabled: !!source_name && !!source_version && queryEnabled,
   });
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

@@ -9,21 +9,24 @@ import { TDeleteLibraryArtifactResponse } from './types';
  * why the usage view sits beside this action.
  */
 export const useDeleteLibraryArtifact = ({
-  artifact,
   onSuccess,
   onError,
 }: {
-  artifact: string;
-  onSuccess?: (values: TDeleteLibraryArtifactResponse) => void;
+  onSuccess?: (
+    values: TDeleteLibraryArtifactResponse,
+    artifact: string,
+  ) => void;
   onError?: (error: Error) => void;
-}) => {
+} = {}) => {
   const queryClient = useQueryClient();
-  const { data, mutate, isPending, error } = useMutation({
-    mutationFn: () => deleteLibraryArtifactApi({ pathParams: { artifact } }),
-    onSuccess: (values) => {
+  const { data, mutate, isPending, error, reset } = useMutation({
+    // Passed at the click, so a delete resumed after a reconnect keeps it.
+    mutationFn: (artifact: string) =>
+      deleteLibraryArtifactApi({ pathParams: { artifact } }),
+    onSuccess: (values, artifact) => {
       // A held delete leaves the artefact and everything it answers in place.
       if (awaitsReview(values)) {
-        onSuccess?.(values);
+        onSuccess?.(values, artifact);
         return;
       }
       // The deleted artefact's own detail, versions and usage calls would
@@ -42,12 +45,12 @@ export const useDeleteLibraryArtifact = ({
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.library.default(),
       });
-      onSuccess?.(values);
+      onSuccess?.(values, artifact);
     },
     onError: (error) => {
       onError?.(error);
     },
   });
 
-  return { data, mutate, isPending, error };
+  return { data, mutate, isPending, error, reset };
 };

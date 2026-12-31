@@ -15,8 +15,9 @@ export const useCreateAlert = ({
     // The engine ignores a written url_scheme, so the empty default is sent.
     mutationFn: (alert: TAlertCreateRequest) =>
       createAlert({ body: { ...alert, url_scheme: '' } }),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({
+    // Awaited, so the dialog closes over the refreshed rows.
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.alerts.destinations(),
       });
       onSuccess?.(data);

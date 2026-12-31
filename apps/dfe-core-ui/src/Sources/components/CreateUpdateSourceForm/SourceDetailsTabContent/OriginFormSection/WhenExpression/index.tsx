@@ -33,7 +33,7 @@ export const ExpressionSpan = ({
 }) => {
   const { start, end } = clampSpan(expression, span);
   const at = expression.slice(start, end);
-  const atEnd = !at && start === expression.length;
+  const atEnd = !at && start >= expression.trimEnd().length;
   return (
     <p
       data-testid="when-error-span"

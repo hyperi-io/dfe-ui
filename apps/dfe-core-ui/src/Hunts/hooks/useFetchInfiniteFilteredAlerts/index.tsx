@@ -37,7 +37,9 @@ export const useFetchInfiniteFilteredAlerts = ({
     refetch,
     fetchNextPage,
     hasNextPage,
+    isFetching,
     isFetchingNextPage,
+    isPending,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.alerts.destinations({
       search: debouncedSearch,
@@ -82,7 +84,8 @@ export const useFetchInfiniteFilteredAlerts = ({
     const observer = new IntersectionObserver(
       (entries) => {
         const first = entries[0];
-        if (first.isIntersecting && hasNextPage && !isFetchingNextPage) {
+        // A next page asked for during a refresh would cancel it.
+        if (first.isIntersecting && hasNextPage && !isFetching) {
           void fetchNextPage();
         }
       },
@@ -99,10 +102,11 @@ export const useFetchInfiniteFilteredAlerts = ({
         observer.unobserve(currentRef);
       }
     };
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [fetchNextPage, hasNextPage, isFetching]);
 
   return {
     data: flattenedData,
+    isPending,
     isLoading,
     isError,
     isLoadingError,

@@ -8,7 +8,7 @@ import z from 'zod';
 const formSchema = z.object({
   name_path: z.string().min(1, { message: 'name/path is required' }),
 });
-export type DeleteVariableFormData = z.infer<typeof formSchema>;
+type DeleteVariableFormData = z.infer<typeof formSchema>;
 
 export const DeleteVariableForm = ({
   path,
@@ -20,7 +20,7 @@ export const DeleteVariableForm = ({
 }: {
   path: string;
   name: string;
-  onFinish: (values: DeleteVariableFormData) => void;
+  onFinish: () => void;
   error?: Error | null;
   isPending?: boolean;
   onCancel?: () => void;
@@ -34,7 +34,7 @@ export const DeleteVariableForm = ({
       setFormError('Variable path does not match');
       return;
     }
-    onFinish(values);
+    onFinish();
   };
 
   return (

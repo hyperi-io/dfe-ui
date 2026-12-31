@@ -44,7 +44,7 @@ export const DiscoverPaths = ({
     );
   }
 
-  if (jsonPaths.error) {
+  if (jsonPaths.error && !jsonPaths.data) {
     return (
       <NotificationCard description={jsonPaths.error?.message} type="error" />
     );
@@ -69,6 +69,7 @@ export const DiscoverPaths = ({
         <div className="flex justify-end">
           <Button
             type="primary"
+            disabled={!!jsonPaths.error}
             onClick={() => {
               onClick?.createSchema?.();
             }}

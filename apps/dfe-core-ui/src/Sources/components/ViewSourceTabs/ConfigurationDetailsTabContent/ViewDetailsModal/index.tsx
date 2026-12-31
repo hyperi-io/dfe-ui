@@ -13,11 +13,12 @@ const dataListTermStyle =
 const EmptyData = () => (
   <span className="text-foreground/40 dark:text-dark-foreground/40">None</span>
 );
-export const ViewDetailsModal = ({
-  view: { standard, field_map, custom_mappings, taxonomy, category, service },
-}: {
-  view: TView;
-}) => {
+export const viewName = ({ standard }: TView) =>
+  standard ?? 'Deployment default standard';
+
+export const ViewDetailsModal = ({ view }: { view: TView }) => {
+  const { field_map, custom_mappings, taxonomy, category, service } = view;
+  const name = viewName(view);
   const [open, setOpen] = useState(false);
 
   const hasCustomMappings = Object.keys(custom_mappings || {}).length > 0;
@@ -28,12 +29,12 @@ export const ViewDetailsModal = ({
         size="small"
         type="text"
         htmlType="button"
-        aria-label={`View ${standard} details`}
+        aria-label={`View ${name} details`}
         icon={<IconEye />}
         onClick={() => setOpen(true)}
       />
       <Modal
-        title={standard}
+        title={name}
         open={open}
         onCancel={() => setOpen(false)}
         footer={null}

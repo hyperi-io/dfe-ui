@@ -39,6 +39,7 @@ export const CreateHuntDrawer = ({
     mutate: createHuntMutation,
     isPending,
     error,
+    reset,
   } = useCreateHunt({
     onSuccess: (response) => {
       setIsDrawerVisible(false);
@@ -69,7 +70,10 @@ export const CreateHuntDrawer = ({
             type="default"
             className="border border-tertiary text-tertiary"
             icon={<IconPlus className="text-tertiary" />}
-            onClick={() => setIsDrawerVisible(true)}
+            onClick={() => {
+              reset();
+              setIsDrawerVisible(true);
+            }}
           >
             {title}
           </Button>
@@ -98,6 +102,7 @@ export const CreateHuntDrawer = ({
         open={isDrawerVisible}
         size="60%"
         onClose={handleClose}
+        closable={!isPending}
       >
         <CreateUpdateHuntForm
           onFinish={handleCreateHunt}

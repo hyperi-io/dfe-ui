@@ -187,7 +187,7 @@ export const DefaultsSection = ({
             >
               <Select
                 options={commonHeaderVersionsOptions}
-                disabled={!commonHeaderVersions?.length}
+                disabled={!commonHeaderVersions?.length || undefined}
                 placeholder={
                   commonHeaderVersions?.length
                     ? 'Select header version'

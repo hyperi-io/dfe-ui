@@ -62,7 +62,7 @@ const hunt: THuntDetailResponse = {
   global_target_table_name: 'alerts',
   global_source_table_name: 'windows_audit',
   customers: ['acme'],
-  rules: [{ rule_name: 'brute_force' }],
+  rules: [{ rule_name: 'brute_force', fault: '' }],
   enabled: true,
   auto_disabled_reason: '',
   error: '',
@@ -139,7 +139,7 @@ const writes = [
     presses: ['Delete Windows audit', 'Delete'],
     title: 'Windows audit is waiting for review',
     detail:
-      'The delete is saved for review. The hunt stays listed until a reviewer accepts it.',
+      'The delete is saved for review. The hunt stays listed until a reviewer accepts it. Its alert destinations stay, so delete any that no other hunt uses once the hunt is gone.',
   },
   {
     write: 'disable',
@@ -189,4 +189,16 @@ describe('a hunt write held for review', () => {
       ).toBeNull();
     },
   );
+});
+
+describe('the delete confirmation', () => {
+  it('says which alert destinations go with the hunt', async () => {
+    render(<DeleteHuntModal hunt={hunt} />, { wrapper });
+
+    await press('Delete Windows audit');
+
+    expect(
+      await screen.findByText(/no other hunt uses are deleted with it/),
+    ).toBeInTheDocument();
+  });
 });

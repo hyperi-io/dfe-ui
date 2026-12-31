@@ -62,6 +62,7 @@ export const Restricted = ({
           <button
             type="button"
             aria-label={RESTRICTED_REASON}
+            data-restricted-reason
             className="absolute z-10 h-full w-full"
           >
             {tooltip.showIcon && (

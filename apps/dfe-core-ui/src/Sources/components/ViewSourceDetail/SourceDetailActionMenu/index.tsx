@@ -12,6 +12,8 @@ import { Button } from 'antd';
 interface SourceDetailActionMenuProps {
   source: TSourceVersionDetail;
   onEditSuccess?: (source: TSourceUpdateResponse) => void;
+  /** Keeps the menu shut while what it would act on cannot be read. */
+  disabled?: boolean;
 }
 
 const ACTIONS_LIST = ({
@@ -58,7 +60,7 @@ const ACTIONS_LIST = ({
               <CloneSourceDrawer
                 key="clone-source"
                 sourceName={source.source}
-                sourceVersion={source.current}
+                sourceVersion={source.selected}
                 trigger={
                   <Button
                     className="flex items-center justify-start"
@@ -105,6 +107,7 @@ const ACTIONS_LIST = ({
 export const SourceDetailActionMenu = ({
   source,
   onEditSuccess,
+  disabled,
 }: SourceDetailActionMenuProps) => {
   const { setSelectedSource } = useListSourcesContext();
   // The engine owns a core source and reconciles it, so it refuses every write to one.
@@ -128,6 +131,7 @@ export const SourceDetailActionMenu = ({
     actions?.length > 0 && (
       <ActionsMenu
         closeOnSelect
+        disabled={disabled}
         placement="left"
         classNames={{
           menu: 'w-48 p-0',

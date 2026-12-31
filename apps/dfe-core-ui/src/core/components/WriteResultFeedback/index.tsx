@@ -41,6 +41,7 @@ type TWriteResult = {
   review_required?: boolean;
   pr_url?: string | null;
   reload?: string | null;
+  restart_required?: string[] | null;
   version?: number | null;
 };
 
@@ -87,6 +88,7 @@ export const WriteResultFeedback = ({
     );
   }
 
+  const restarts = result.restart_required ?? [];
   const disruptive = !!result.reload && DISRUPTIVE_RELOAD.has(result.reload);
 
   return (
@@ -108,6 +110,15 @@ export const WriteResultFeedback = ({
             <span className="text-sm">
               {RELOAD_LABEL[result.reload] ?? result.reload}
             </span>
+          )}
+          {restarts.length > 0 && (
+            <ul className="m-0 w-full list-none p-0">
+              {restarts.map((command) => (
+                <li key={command} className="font-mono text-xs wrap-anywhere">
+                  {command}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       }

@@ -9,6 +9,7 @@ import {
   DefaultOrOverride,
   ttlDaysText,
 } from '@/Sources/components/DefaultOverride';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import {
   COMMON_HEADER_DIR,
@@ -19,7 +20,7 @@ import { stringifyFetcherConfig } from '@/Sources/utils/transformSourceData/help
 import { IconCircleCheck, IconCircleX, IconLink } from '@repo/dfe-icons';
 import Link from 'next/link';
 import { Fragment } from 'react';
-import { ViewDetailsModal } from './ViewDetailsModal';
+import { ViewDetailsModal, viewName } from './ViewDetailsModal';
 
 const dataListTermStyle =
   'font-medium text-foreground/40 dark:text-dark-foreground/40';
@@ -33,6 +34,23 @@ const pairedListStyle = cn(
 const EmptyData = () => (
   <span className="text-foreground/40 dark:text-dark-foreground/40">None</span>
 );
+
+const ORIGIN_LABELS = {
+  receiver: 'Receiver',
+  fetcher: 'Fetcher',
+  external: 'External',
+} as const;
+
+/** A schema page opens the current version of a schema whose pin is left out. */
+const schemaHref = (
+  page: 'meta-schemas' | 'other-schemas',
+  path: string,
+  version?: string | null,
+) => {
+  const query = new URLSearchParams({ schema_path: path });
+  if (version) query.set('schema_version', version);
+  return `/schemas/${page}?${query.toString()}`;
+};
 
 /** A path that wraps after a separator before it wraps inside a word. */
 const BreakablePath = ({ path }: { path: string }) =>
@@ -131,6 +149,7 @@ export const ConfigurationDetailsTabContent = ({
     fetcher,
     source_build,
     views,
+    origin,
   },
 }: TSourceVersionDetail) => {
   const match = storedMatch as TSourceMatch | null | undefined;
@@ -141,17 +160,29 @@ export const ConfigurationDetailsTabContent = ({
   const hasOrigin = hasReceiverRule || isFetcherOrigin;
   // A core source such as main has neither, and the engine reports no origin for it.
   const receiverOrNone = hasReceiverRule ? 'Receiver' : null;
-  const originLabel = isFetcherOrigin ? 'Fetcher' : receiverOrNone;
+  const derivedOrigin = isFetcherOrigin ? 'Fetcher' : receiverOrNone;
+  const originLabel = origin ? ORIGIN_LABELS[origin] : derivedOrigin;
   const hasViews = views && views.length > 0;
   const fetcherConfig = stringifyFetcherConfig(fetcher?.config);
   const headerName = header?.type ? commonHeaderName(header.type) : '';
 
-  const { data: systemDefaults } = useFetchSystemDefaults();
+  const {
+    data: systemDefaults,
+    error: systemDefaultsError,
+    refetch: refetchSystemDefaults,
+  } = useFetchSystemDefaults();
 
   const isMainSource = sourceName === 'main';
 
   return (
     <CustomScrollbar className="@container" innerPadding={false}>
+      {systemDefaultsError && (
+        <ReadErrorNotice
+          title="Could not read the deployment defaults"
+          error={systemDefaultsError}
+          onRetry={() => void refetchSystemDefaults()}
+        />
+      )}
       <dl className="grid grid-cols-[155px_1fr] gap-x-6 gap-y-1 mb-4">
         <dt className={dataListTermStyle}>File Pathname:</dt>
         <dd>{sourceName}</dd>
@@ -197,7 +228,11 @@ export const ConfigurationDetailsTabContent = ({
                 <dd>
                   <Link
                     className="hover:underline text-foreground! dark:text-dark-foreground! flex items-center"
-                    href={`/schemas/other-schemas?schema_path=${COMMON_HEADER_DIR}${headerName}&schema_version=${header.version}`}
+                    href={schemaHref(
+                      'other-schemas',
+                      `${COMMON_HEADER_DIR}${headerName}`,
+                      header.version,
+                    )}
                   >
                     <IconLink className="text-foreground/40 dark:text-dark-foreground/40 mr-0.5" />
                     <span className="text-foreground/40 dark:text-dark-foreground/40">
@@ -217,7 +252,11 @@ export const ConfigurationDetailsTabContent = ({
                 <dd>
                   <Link
                     className="hover:underline text-foreground! dark:text-dark-foreground! flex items-center"
-                    href={`/schemas/meta-schemas?schema_path=${schema?.meta_schema}&schema_version=${schema?.meta_schema_version}`}
+                    href={schemaHref(
+                      'meta-schemas',
+                      schema.meta_schema,
+                      schema.meta_schema_version,
+                    )}
                   >
                     <IconLink className="text-foreground/40 dark:text-dark-foreground/40 mr-0.5" />
                     <span className="text-foreground/40 dark:text-dark-foreground/40">
@@ -374,13 +413,13 @@ export const ConfigurationDetailsTabContent = ({
           <ul className="flex flex-wrap gap-2">
             {views?.map((view) => (
               <li
-                key={view.standard}
+                key={viewName(view)}
                 className={cn(
                   'flex items-center gap-2 grow-0',
                   'bg-foreground/10 dark:bg-dark-foreground/10 rounded-md pl-4 pr-2 py-1',
                 )}
               >
-                {view.standard} <ViewDetailsModal view={view} />
+                {viewName(view)} <ViewDetailsModal view={view} />
               </li>
             ))}
           </ul>

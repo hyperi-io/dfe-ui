@@ -5,22 +5,28 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { useUnlinkDestination } from '@/Hunts/hooks/useUnlinkDestination';
 import { IconLinkOff } from '@repo/dfe-icons';
 import { App, Button } from 'antd';
+import type { ReviewFields } from '@/core/config/api/client.types';
 import { useState } from 'react';
 
 export const RemoveFromHuntModal = ({
   name,
   huntName,
+  onHeld,
 }: {
   name: string;
   huntName: string;
+  /** The removal waits for review. */
+  onHeld: (review: ReviewFields) => void;
 }) => {
   const [open, setOpen] = useState(false);
   const { notification } = App.useApp();
   const { mutate, isPending, error, reset } = useUnlinkDestination({
     onSuccess: (data) => {
       setOpen(false);
-      // A held removal says so on the destination's own row.
-      if (awaitsReview(data)) return;
+      if (data && awaitsReview(data)) {
+        onHeld(data);
+        return;
+      }
       notification.success({
         title: `Removed ${name} from this hunt`,
         placement: 'bottomLeft',

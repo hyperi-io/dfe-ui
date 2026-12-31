@@ -74,6 +74,7 @@ describe('.useUpdateHunt', () => {
         rules: [
           {
             rule_name: 'string',
+            fault: '',
             target_table_name: 'string',
             source: 'string',
             initial_checkpoint_lookback_minutes: 0,
@@ -92,6 +93,7 @@ describe('.useUpdateHunt', () => {
 
       await waitFor(() => {
         expect(result.current).toEqual({
+          reset: expect.any(Function),
           isPending: false,
           error: null,
           mutate: expect.any(Function),

@@ -45,7 +45,9 @@ const getStepStatus = ({
 export const MainSourcePromoteWizard = ({
   onSuccess: onFinalSuccess,
   onChange,
+  isWriting,
 }: {
+  isWriting?: boolean;
   onChange?: (isChanged: boolean) => void;
   onSuccess?: () => void;
 }) => {
@@ -89,7 +91,7 @@ export const MainSourcePromoteWizard = ({
     {
       key: STEP_INDEX_MAP.buildDeploy.key,
       title: 'Build & Deploy Source (Optional)',
-      disabled: !createdSchema && !createdSource,
+      disabled: !createdSource,
       status: getStepStatus({
         stepKey: 'build-source',
         createdSchema,
@@ -110,6 +112,7 @@ export const MainSourcePromoteWizard = ({
     data: jsonPaths,
     isLoading: isLoadingJsonPaths,
     error: errorJsonPaths,
+    refetch: refetchJsonPaths,
   } = useFetchJsonPaths({
     source_name: String(selectedSourceName),
     version: String(selectedSourceVersion),
@@ -184,6 +187,7 @@ export const MainSourcePromoteWizard = ({
             <Button
               type="default"
               htmlType="button"
+              disabled={isWriting}
               onClick={() => {
                 onFinalSuccess?.();
               }}
@@ -200,6 +204,7 @@ export const MainSourcePromoteWizard = ({
             data: jsonPaths,
             isLoading: isLoadingJsonPaths,
             error: errorJsonPaths,
+            refetch: refetchJsonPaths,
           }}
           onSuccess={(schema) => {
             setCreatedSchema(schema.path);

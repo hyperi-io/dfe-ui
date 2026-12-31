@@ -72,6 +72,7 @@ type CreateUpdateSourceFormProps = FormProps<CreateUpdateSourceFormData> & {
   buttonLabel?: string;
   disabledFields?: DisabledFields;
   hasReset?: boolean;
+  submitDisabled?: boolean;
 };
 
 export const CreateUpdateSourceFormBase = ({
@@ -83,6 +84,7 @@ export const CreateUpdateSourceFormBase = ({
   resetFormFields,
   buttonLabel = 'Save',
   hasReset = false,
+  submitDisabled = false,
   onFinishFailed,
   onFieldsChange,
   ...props
@@ -172,6 +174,8 @@ export const CreateUpdateSourceFormBase = ({
   );
   const isFetcherTopicOwn = watchFetcherTopic === 'own';
   const isReceiverTableOwn = watchReceiverTable === 'own';
+  // An external origin always has its own table.
+  const isExternalOrigin = Form.useWatch('origin', form) === 'external';
 
   const tabItems = [
     {
@@ -191,7 +195,7 @@ export const CreateUpdateSourceFormBase = ({
         />
       ),
     },
-    ...(isReceiverTableOwn || isFetcherTopicOwn
+    ...(isReceiverTableOwn || isFetcherTopicOwn || isExternalOrigin
       ? [
           {
             key: 'schemaConfig',
@@ -292,9 +296,13 @@ export const CreateUpdateSourceFormBase = ({
           assign: getInitialAssignTransform(initialValues?.transform),
           ...initialValues?.transform_ui_config,
         },
-        transport: initialValues?.transport ?? available[0],
+        // A stored source naming none stays on the deployment default.
+        transport: initialValues
+          ? (initialValues.transport ?? null)
+          : available[0],
       }}
       layout="vertical"
+      disabled={isPending}
       onFinishFailed={handleFinishFailed}
       onFieldsChange={handleFieldsChange}
       {...props}
@@ -351,7 +359,7 @@ export const CreateUpdateSourceFormBase = ({
         )}
         <Button
           loading={isPending}
-          disabled={isPending}
+          disabled={isPending || submitDisabled}
           type="primary"
           htmlType="submit"
         >

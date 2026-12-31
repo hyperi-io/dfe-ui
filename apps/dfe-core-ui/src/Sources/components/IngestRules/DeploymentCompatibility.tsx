@@ -1,5 +1,6 @@
 'use client';
 
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { SectionCard } from '@/core/components/SectionCard';
@@ -35,23 +36,34 @@ export const DeploymentCompatibility = () => {
     error: compatError,
     refetch,
   } = useFetchCompat();
-  const [draft, setDraft] = useState<TCompatBinding[] | null>(null);
+  // The reader's bindings, with the bindings and revision they were made from.
+  const [draft, setDraft] = useState<{
+    bindings: TCompatBinding[];
+    from: TCompatBinding[];
+    etag: string | null;
+  } | null>(null);
+  const [sent, setSent] = useState<TCompatBinding[] | null>(null);
   const etag = compat?.etag ?? null;
+  const stored = compat?.data.profiles ?? [];
   const { mutate, isPending, error, reset, data } = useApplyCompat({
-    etag,
+    // Bindings changed elsewhere since the first edit send the old revision, which the engine refuses.
+    etag: draft && !sameBindings(draft.from, stored) ? draft.etag : etag,
     onSuccess: () => setDraft(null),
   });
   const { isAuthorized: canWrite } = RbacProtected.useRbac({
     action: RbacProtected.rbacActions.source_write,
   });
 
-  const stored = compat?.data.profiles ?? [];
-  const bindings = draft ?? stored;
-  const isDirty = draft !== null && !sameBindings(draft, stored);
+  const bindings = draft?.bindings ?? stored;
+  const isDirty = draft !== null && !sameBindings(draft.bindings, stored);
+  // Held bindings that the engine now reads back have been merged.
+  const merged =
+    !!data && awaitsReview(data) && !!sent && sameBindings(sent, stored);
   const loadError = profilesError ?? compatError;
 
   const handleReload = () => {
-    void refetch().then(() => {
+    void refetch().then(({ isError }) => {
+      if (isError) return;
       setDraft(null);
       reset();
     });
@@ -88,7 +100,11 @@ export const DeploymentCompatibility = () => {
             aria-label="Profiles the deployment binds"
             onChange={(next) => {
               reset();
-              setDraft(next);
+              setDraft({
+                bindings: next,
+                from: draft?.from ?? stored,
+                etag: draft ? draft.etag : etag,
+              });
             }}
           />
           {error ? (
@@ -99,7 +115,8 @@ export const DeploymentCompatibility = () => {
             />
           ) : (
             data &&
-            !isDirty && <IngestWriteResult result={data} savedWhat="Profiles" />
+            !isDirty &&
+            !merged && <IngestWriteResult result={data} savedWhat="Profiles" />
           )}
           {isDirty && (
             <div className="flex items-center justify-end gap-2">
@@ -121,7 +138,10 @@ export const DeploymentCompatibility = () => {
                 type="primary"
                 loading={isPending}
                 disabled={!etag}
-                onClick={() => mutate({ profiles: bindings })}
+                onClick={() => {
+                  setSent(bindings);
+                  mutate({ profiles: bindings });
+                }}
               >
                 Save profiles
               </Button>

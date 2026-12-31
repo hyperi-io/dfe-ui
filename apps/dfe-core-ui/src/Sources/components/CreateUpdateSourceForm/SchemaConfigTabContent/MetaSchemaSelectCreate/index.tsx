@@ -15,6 +15,7 @@ import {
 } from '@/core/helpers/schemaSelectOptions';
 import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { useFetchInfiniteFilteredSchemas } from '@/core/hooks/useFetchInfiniteFilteredSchemas';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { Select, SelectProps, Spin } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -63,8 +64,19 @@ export const MetaSchemaSelectCreate = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    error,
+    refetch,
   } = useFetchInfiniteFilteredSchemas({
     search: searchValue,
+    schema_type: ['meta'],
+  });
+
+  // The selected schema may sit beyond the loaded pages, so it is then searched for by name.
+  const listed = schemas.find((schema) => schema.name === value);
+  const {
+    data: { items: matches },
+  } = useFetchInfiniteFilteredSchemas({
+    search: listed ? '' : ((value as string | undefined) ?? ''),
     schema_type: ['meta'],
   });
 
@@ -91,7 +103,8 @@ export const MetaSchemaSelectCreate = ({
   }, [schemas, isFetchingNextPage]);
 
   // Loads current schema versions if value is provided
-  const initialSchema = schemas.find((schema) => schema.name === value);
+  const initialSchema =
+    listed ?? matches.find((schema) => schema.name === value);
   const onLoad = useCallback(() => {
     if (initialSchema) {
       onChange?.(
@@ -214,6 +227,13 @@ export const MetaSchemaSelectCreate = ({
           />
         </ListSchemasProvider>
       </div>
+      {error && (
+        <ReadErrorNotice
+          title="Error fetching schemas"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      )}
       {/* A notice would sit over the form's submit button. */}
       {held && (
         <NotificationCard

@@ -1,13 +1,23 @@
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { HELD_POLL_MS } from '@/Hunts/hooks/useFetchHuntSchedule';
 import { HuntSchedule, HuntScheduleWarning } from '.';
 
 const URL = API_CONFIG_MOCKS.governance.huntSchedule.mockedUrl;
@@ -101,6 +111,26 @@ describe('.HuntSchedule', () => {
     expect(await screen.findByText('Hunt schedule saved')).toBeInTheDocument();
     expect(await screen.findByText('1.20')).toBeInTheDocument();
     expect(screen.getByText(/1\.00 is perfectly even/)).toBeInTheDocument();
+  });
+
+  it('stays open until a save answers, then shows the refusal', async () => {
+    serve(['*']);
+    server.use(
+      http.put(URL, async () => {
+        await delay(200);
+        return HttpResponse.json({ detail: 'try later' }, { status: 503 });
+      }),
+    );
+    const user = await open();
+
+    await user.click(await screen.findByText('Auto leveller (beta)'));
+    const dialog = screen.getByRole('dialog', { name: 'Hunt schedule' });
+    await user.keyboard('{Escape}');
+    expect(
+      within(dialog).getByRole('button', { name: 'Close' }),
+    ).toBeDisabled();
+
+    expect(await within(dialog).findByText('try later')).toBeInTheDocument();
   });
 
   it('keeps the review link of a held change after its pop-up closes', async () => {
@@ -254,6 +284,38 @@ describe('.HuntScheduleWarning', () => {
     );
   });
 
+  it('keeps a refused repair on the page until closed, though the fault has gone', async () => {
+    serve(['*']);
+    let reads = 0;
+    server.use(
+      http.get(URL, () => {
+        reads += 1;
+        return HttpResponse.json(
+          state(reads === 1 ? { mode_error: 'bad settings file' } : {}),
+          { headers: { ETag: ETAG } },
+        );
+      }),
+      http.put(URL, () =>
+        HttpResponse.json({ detail: 'someone else saved' }, { status: 412 }),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<HuntScheduleWarning />, { wrapper });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Save Simple' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByText(/setting can't be read/)).toBeNull(),
+    );
+    expect(screen.getByText('someone else saved')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /close/i }));
+    await waitFor(() =>
+      expect(screen.queryByText('someone else saved')).toBeNull(),
+    );
+  });
+
   it('says so plainly where the fault names no schedule', async () => {
     serve(['*'], broken({ mode_error: "hunts.yaml can't be read as YAML" }));
     render(<HuntScheduleWarning />, { wrapper });
@@ -332,5 +394,144 @@ describe('.HuntScheduleWarning', () => {
     await waitFor(() => expect(reads).toBe(1));
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+/** The reads of the schedule, answered by *answer* after the user's own. */
+const reading = (answer: () => Response) =>
+  server.use(
+    API_CONFIG_MOCKS.auth.me.get.success({
+      mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] },
+    }),
+    http.get(URL, answer),
+  );
+
+const broken503 = () =>
+  HttpResponse.json(
+    { title: 'Unavailable', detail: 'no schedule store' },
+    { status: 503 },
+  );
+
+describe('a hunt schedule that cannot be read', () => {
+  it('says so on the page and reads again on request', async () => {
+    let up = false;
+    reading(() =>
+      up
+        ? HttpResponse.json(state(), { headers: { ETag: ETAG } })
+        : broken503(),
+    );
+    render(<HuntScheduleWarning />, { wrapper });
+
+    expect(
+      await screen.findByText('Could not read the hunt schedule'),
+    ).toBeInTheDocument();
+    up = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Could not read the hunt schedule'),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the mode it read and turns the choice off', async () => {
+    let down = false;
+    reading(() =>
+      down
+        ? broken503()
+        : HttpResponse.json(state(), { headers: { ETag: ETAG } }),
+    );
+    const user = await open();
+    expect(await screen.findByRole('radio', { name: 'Simple' })).toBeEnabled();
+    down = true;
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    const dialog = screen.getByRole('dialog', { name: 'Hunt schedule' });
+    expect(
+      await within(dialog).findByText('Could not read the hunt schedule'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('radio', { name: 'Simple' }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('button', { name: 'Try again' }),
+    ).toBeEnabled();
+    await user.keyboard('{Escape}');
+    focusManager.setFocused(undefined);
+  });
+
+  it('shows the mode just saved when the read after it fails', async () => {
+    let saved = false;
+    reading(() =>
+      saved
+        ? broken503()
+        : HttpResponse.json(state(), { headers: { ETag: ETAG } }),
+    );
+    server.use(
+      http.put(URL, () => {
+        saved = true;
+        return HttpResponse.json(state({ mode: 'auto_level' }));
+      }),
+    );
+    const user = await open();
+
+    await user.click(
+      await screen.findByRole('radio', { name: 'Auto leveller (beta)' }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: /Schedule: Auto leveller/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('drops a held change once a later read shows it merged', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let merged = false;
+    reading(() =>
+      HttpResponse.json(
+        merged
+          ? state({ mode: 'auto_level' })
+          : state({ pending_mode: 'auto_level', review_required: true }),
+      ),
+    );
+    render(<HuntScheduleWarning />, { wrapper });
+    const notice = 'Saving Auto leveller (beta) is waiting for review';
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+
+    merged = true;
+    await act(() => vi.advanceTimersByTimeAsync(HELD_POLL_MS));
+
+    await waitFor(() =>
+      expect(screen.queryByText(notice)).not.toBeInTheDocument(),
+    );
+    vi.useRealTimers();
+  });
+
+  it.each([
+    { case: 'a clean setting', read: state() },
+    { case: 'a broken setting', read: state({ mode_error: 'bad file' }) },
+  ])('offers no save for $case read with no revision', async ({ read }) => {
+    reading(() => HttpResponse.json(read));
+    render(
+      <>
+        <HuntScheduleWarning />
+        <HuntSchedule />
+      </>,
+      { wrapper },
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Schedule: Simple/ }),
+    );
+
+    expect(
+      await screen.findByText(/no revision of the setting/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Save Simple' }),
+    ).not.toBeInTheDocument();
   });
 });

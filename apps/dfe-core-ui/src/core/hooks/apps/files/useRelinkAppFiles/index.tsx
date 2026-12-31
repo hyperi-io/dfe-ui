@@ -26,7 +26,7 @@ export const useRelinkAppFiles = ({
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
-  const { data, mutate, isPending, error } = useMutation({
+  const { data, mutate, isPending, error, reset } = useMutation({
     mutationFn: () =>
       relinkAppFilesApi({
         pathParams: { service, instance, set_name: setName },
@@ -49,5 +49,5 @@ export const useRelinkAppFiles = ({
     },
   });
 
-  return { data, mutate, isPending, error };
+  return { data, mutate, isPending, error, reset };
 };

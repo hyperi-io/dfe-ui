@@ -121,7 +121,7 @@ describe('a promotion wizard write held for review', () => {
     async ({ element, presses, title, detail }) => {
       server.use(
         http.post('/api/v1/schemas/*', () =>
-          HttpResponse.json(SCHEMA, { headers: HELD }),
+          HttpResponse.json({ ...SCHEMA, results: [] }, { headers: HELD }),
         ),
       );
       const user = userEvent.setup();

@@ -11,8 +11,9 @@ import {
   awaitsReview,
 } from '@/core/components/AwaitingReview';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import { IconPlus } from '@repo/dfe-icons';
-import { Button, notification } from 'antd';
+import { App, Button } from 'antd';
 import { useState } from 'react';
 
 export const CreateSourceDrawer = ({
@@ -23,7 +24,8 @@ export const CreateSourceDrawer = ({
   onClose?: () => void;
 }) => {
   const title = 'Add Source';
-  const [api, contextHolder] = notification.useNotification();
+  // The app's holder, so a notice outlives this drawer.
+  const { notification: api } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const handleClose = () => {
@@ -56,14 +58,7 @@ export const CreateSourceDrawer = ({
         title: 'Source created successfully',
         placement: 'bottomLeft',
       });
-      // The source is saved either way; only the deploy-repo follow-up failed.
-      if (response.apps_sync_error) {
-        api.warning({
-          title: 'The apps did not follow this source',
-          description: response.apps_sync_error,
-          placement: 'bottomLeft',
-        });
-      }
+      announceNotApplied(api, response);
     },
   });
   const handleCreateSource = (values: CreateUpdateSourceFormData) => {
@@ -72,14 +67,16 @@ export const CreateSourceDrawer = ({
   };
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.source_write}>
         <RbacProtected.Unrestricted>
           <Button
             type="default"
             className="border border-tertiary text-tertiary"
             icon={<IconPlus className="text-tertiary" />}
-            onClick={() => setIsDrawerVisible(true)}
+            onClick={() => {
+              resetCreateSource();
+              setIsDrawerVisible(true);
+            }}
           >
             {title}
           </Button>
@@ -91,6 +88,7 @@ export const CreateSourceDrawer = ({
         open={isDrawerVisible}
         size="60%"
         onClose={handleClose}
+        closable={!isPending}
         classNames={{ body: 'pt-0' }}
       >
         <CreateUpdateSourceForm

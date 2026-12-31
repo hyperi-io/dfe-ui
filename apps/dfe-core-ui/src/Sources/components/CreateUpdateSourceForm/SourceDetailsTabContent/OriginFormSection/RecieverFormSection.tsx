@@ -80,7 +80,7 @@ export const ReceiverFormSection = ({
       >
         <Radio.Group
           aria-label={TABLE_LABEL}
-          disabled={disabledFields?.receiver_ui_config?.table}
+          disabled={disabledFields?.receiver_ui_config?.table || undefined}
           options={Object.entries(RECEIVER_TABLE_LABELS).map(
             ([value, label]) => ({ label, value }),
           )}

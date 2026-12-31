@@ -37,6 +37,7 @@ describe('.useFetchHuntDetail', () => {
         rules: [
           {
             rule_name: 'string',
+            fault: '',
             target_table_name: 'string',
             source: 'string',
             initial_checkpoint_lookback_minutes: 0,
@@ -58,6 +59,7 @@ describe('.useFetchHuntDetail', () => {
           data: response,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
     });
@@ -75,6 +77,7 @@ describe('.useFetchHuntDetail', () => {
           data: undefined,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
     });
@@ -89,6 +92,7 @@ describe('.useFetchHuntDetail', () => {
           data: undefined,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
     });

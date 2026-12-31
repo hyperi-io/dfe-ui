@@ -121,20 +121,24 @@ describe('FieldMapSelectCreate', () => {
     },
   );
 
-  it.each([undefined, ''])(
-    'offers no map and no create until the view has a standard (%j)',
-    (standard) => {
+  it.each([
+    { standard: '', locked: true },
+    // A stored view naming none follows the deployment, and its map can change.
+    { standard: undefined, locked: false },
+  ])(
+    'offers no create until the view has a standard (%j)',
+    ({ standard, locked }) => {
       render(
         <FieldMapSelectCreate source_name="winlog" standard={standard} />,
-        {
-          wrapper,
-        },
+        { wrapper },
       );
 
       expect(
         screen.getByRole('button', { name: 'Create Field Map' }),
       ).toBeDisabled();
-      expect(screen.getByLabelText('Field map')).toBeDisabled();
+      expect(
+        screen.getByLabelText<HTMLInputElement>('Field map').disabled,
+      ).toBe(locked);
       expect(preset()).toEqual({});
     },
   );

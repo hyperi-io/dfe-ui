@@ -11,7 +11,7 @@ export const useCreateHunt = ({
   onError?: (error: Error) => void;
 } = {}) => {
   const queryClient = useQueryClient();
-  const { data, mutate, isPending, error } = useMutation({
+  const { data, mutate, isPending, error, reset } = useMutation({
     mutationFn: (hunt: THuntCreateRequest) => createHunt({ body: hunt }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({
@@ -24,5 +24,5 @@ export const useCreateHunt = ({
     },
   });
 
-  return { data, mutate, isPending, error };
+  return { data, mutate, isPending, error, reset };
 };

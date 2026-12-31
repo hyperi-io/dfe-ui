@@ -12,7 +12,7 @@ export const useDeploySource = ({
 } = {}) => {
   const queryClient = useQueryClient();
 
-  const { data, mutate, isPending, error } = useMutation({
+  const { data, mutate, isPending, error, reset } = useMutation({
     mutationFn: ({ name, version }: SourceDeployRequest) =>
       deploySource({
         pathParams: {
@@ -46,5 +46,6 @@ export const useDeploySource = ({
     mutate,
     isPending,
     error,
+    reset,
   };
 };

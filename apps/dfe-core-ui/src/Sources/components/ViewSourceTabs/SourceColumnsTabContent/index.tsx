@@ -4,6 +4,7 @@ import { GenericErrorCard } from '@/core/components/GenericError';
 import { SchemaTable } from '@/core/components/SchemaTable';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { useFetchInfiniteSourceColumns } from '@/Sources/hooks/useFetchInfiniteSourceColumns';
 import { IconInfoCircle } from '@repo/dfe-icons';
 import { Spin, Tag } from 'antd';
@@ -21,20 +22,29 @@ const FIT_TABLE = [
 
 export const SourceColumnsTabContent = ({
   source_name,
+  version,
 }: {
   source_name: string;
+  version: string;
 }) => {
   const { componentHeight: tableHeight } = useSetComponentHeight({
     offset: 400,
   });
   const {
-    data: { items: sourceColumns = [], total_size: total = 0 } = {},
+    data,
     error,
+    refetch,
     isLoading,
     fetchNextPage: fetchNextPageSourceColumns,
     hasNextPage: hasNextPageSourceColumns,
     isFetchingNextPage: isFetchingNextPageSourceColumns,
-  } = useFetchInfiniteSourceColumns({ source_name, page_size: 50 });
+  } = useFetchInfiniteSourceColumns({
+    source_name,
+    version,
+    page_size: 50,
+  });
+
+  const { items: sourceColumns = [], total_size: total = 0 } = data ?? {};
 
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement, UIEvent>) => {
@@ -64,7 +74,7 @@ export const SourceColumnsTabContent = ({
     );
   }
 
-  if (error) {
+  if (error && sourceColumns.length === 0) {
     return (
       <GenericErrorCard
         title="Error fetching source columns"
@@ -72,6 +82,8 @@ export const SourceColumnsTabContent = ({
       />
     );
   }
+  // The engine can leave the total out of a page that has rows.
+  const columnCount = total || sourceColumns.length;
   const columns = [
     {
       title: 'Name',
@@ -148,21 +160,28 @@ export const SourceColumnsTabContent = ({
     },
     {
       title: 'Comment',
-      dataIndex: 'comment',
+      dataIndex: 'description',
       key: 'comment',
     },
   ];
 
   return (
     <CustomScrollbar className={FIT_TABLE}>
+      {error && (
+        <ReadErrorNotice
+          title="Could not refresh the source columns"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      )}
       <SchemaTable<SchemaColumnRow>
         rowKey="name"
         title={() => (
           <div className="flex items-center justify-between w-full">
             <p>
               {' '}
-              {(total ?? 0) > 0 ? (
-                <>{total} columns</>
+              {columnCount > 0 ? (
+                <>{columnCount} columns</>
               ) : (
                 <>No columns loaded</>
               )}{' '}

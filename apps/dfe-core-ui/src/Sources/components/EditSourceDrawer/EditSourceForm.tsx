@@ -1,5 +1,7 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
+import { NotificationCard } from '@/core/components/NotificationCard';
 import { GenericErrorCard } from '@/core/components/GenericError';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import {
@@ -11,10 +13,12 @@ import { useSourceDetailsContext } from '@/Sources/contexts/SourceDetailsContext
 import { useUpdateSource } from '@/Sources/hooks/useUpdateSource';
 import { TSourceUpdateResponse } from '@/Sources/hooks/useUpdateSource/types';
 import { awaitsReview } from '@/core/components/AwaitingReview';
+import { keepStoredFields } from '@/Sources/utils/transformSourceData/keepStoredFields';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import { transformSourceRequestBodyToFormData } from '@/Sources/utils/transformSourceData/transformSourceRequestBodyToFormData';
 import { useQueryClient } from '@tanstack/react-query';
 import { Spin } from 'antd';
+import { useState } from 'react';
 
 interface EditSourceFormProps {
   onSuccess?: (response: TSourceUpdateResponse) => void;
@@ -35,7 +39,18 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
     sourceDetail: sourceDetailData,
     isLoadingSourceDetail,
     errorSourceDetail,
+    refetchSourceDetail,
   } = useSourceDetailsContext();
+
+  // The form and its save both work from the version as it was opened, however often it is read again.
+  const [opened, setOpened] = useState(sourceDetailData);
+  if (
+    sourceDetailData &&
+    (opened?.source !== sourceDetailData.source ||
+      opened.selected !== sourceDetailData.selected)
+  ) {
+    setOpened(sourceDetailData);
+  }
 
   const {
     mutate: updateSource,
@@ -43,6 +58,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
     error: updateSourceError,
     reset: resetUpdateSource,
   } = useUpdateSource({
+    openedOn: opened,
     onSuccess: (response) => {
       // A held version is not on main yet, so the page stays on the one it shows.
       if (!awaitsReview(response)) {
@@ -62,14 +78,9 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
   });
 
   const handleUpdateSource = (values: CreateUpdateSourceFormData) => {
-    const transformedValues = transformSourceFormDataToRequestBody(values);
-    // A hidden Table Settings tab sends neither; the stored values keep the pins the engine compares.
-    const stored = sourceDetailData?.version;
-    updateSource({
-      ...transformedValues,
-      header: transformedValues.header ?? stored?.header,
-      schema: transformedValues.schema ?? stored?.schema,
-    });
+    updateSource(
+      keepStoredFields(transformSourceFormDataToRequestBody(values), opened),
+    );
   };
   if (isLoadingSourceDetail)
     return (
@@ -77,7 +88,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
         <Spin />
       </div>
     );
-  if (errorSourceDetail)
+  if (errorSourceDetail && !sourceDetailData)
     return (
       <GenericErrorCard
         title="Error fetching source detail"
@@ -85,19 +96,37 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
       />
     );
 
-  const initialValues = transformSourceRequestBodyToFormData(sourceDetailData);
+  // A write lands on the current version, so an older one is not offered for editing.
+  if (opened && opened.selected !== opened.current) {
+    return (
+      <NotificationCard
+        type="info"
+        title={`Version ${opened.selected} is not the current one`}
+        description={`Select version ${opened.current} to edit this source.`}
+      />
+    );
+  }
+
+  const initialValues = transformSourceRequestBodyToFormData(opened);
   return (
     <CustomScrollbar height={componentHeight} className="flex flex-col gap-4">
+      {errorSourceDetail && (
+        <ReadErrorNotice
+          title="Error fetching source detail"
+          error={errorSourceDetail}
+          onRetry={refetchSourceDetail}
+        />
+      )}
       <CreateUpdateSourceForm
-        key={source_name ?? 'empty'}
+        key={`${source_name}@${opened?.selected}`}
         disabledFields={{
           source: true,
           origin: true,
           fetcher: {
-            topic: sourceDetailData?.current_table_topic_type === 'own' && true,
+            topic: opened?.current_table_topic_type === 'own' && true,
           },
           receiver_ui_config: {
-            table: sourceDetailData?.current_table_topic_type === 'own' && true,
+            table: opened?.current_table_topic_type === 'own' && true,
           },
         }}
         initialValues={initialValues}
@@ -107,6 +136,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
         error={updateSourceError}
         buttonLabel="Update Source"
         hasReset={true}
+        submitDisabled={!!errorSourceDetail}
       />
     </CustomScrollbar>
   );

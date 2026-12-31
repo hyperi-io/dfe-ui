@@ -49,7 +49,7 @@ vi.mock('./BuildDeploySourceStep', () => ({
   BuildDeploySourceStep: () => <div>BuildSourceStep</div>,
 }));
 
-const { wrapper } = buildTestWrapper().withTheme();
+const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
 
 describe('MainSourcePromoteWizard', () => {
   it('keeps the created schema path after moving to create source', async () => {
@@ -66,7 +66,7 @@ describe('MainSourcePromoteWizard', () => {
     ).toBeInTheDocument();
   });
 
-  it('lets the user open later steps after a schema is created', async () => {
+  it('keeps Build & Deploy locked until a source is created', async () => {
     const user = userEvent.setup();
     render(<MainSourcePromoteWizard onSuccess={() => undefined} />, {
       wrapper,
@@ -75,7 +75,8 @@ describe('MainSourcePromoteWizard', () => {
     await user.click(screen.getByRole('button', { name: 'Finish schema' }));
     await user.click(screen.getByText('Build & Deploy Source (Optional)'));
 
-    expect(screen.getByText('BuildSourceStep')).toBeInTheDocument();
+    expect(screen.getByText('CreateSourceStep')).toBeInTheDocument();
+    expect(screen.queryByText('BuildSourceStep')).toBeNull();
   });
 
   it('reports uncommitted changes after a schema is created', async () => {

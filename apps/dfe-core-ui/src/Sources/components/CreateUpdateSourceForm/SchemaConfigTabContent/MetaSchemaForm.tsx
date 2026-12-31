@@ -100,7 +100,7 @@ export const MetaSchemaForm = ({
       >
         <Select
           options={metaSchemaVersionsOptions}
-          disabled={!metaSchemaVersions?.length}
+          disabled={!metaSchemaVersions?.length || undefined}
           placeholder={
             metaSchemaVersions?.length
               ? 'Select meta schema version'

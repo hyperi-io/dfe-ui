@@ -9,7 +9,9 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
+  duePollInterval,
   huntPollSecondsKey,
+  OVERDUE_POLL_MS,
   RUN_POLL_MS,
   runPollInterval,
   useFetchHuntRunState,
@@ -185,5 +187,45 @@ describe('.runPollInterval with the runner poll period', () => {
 
   it('stays false for an idle hunt however long the period', () => {
     expect(runPollInterval({ running: false }, 30)).toBe(false);
+  });
+});
+
+describe('.duePollInterval', () => {
+  const now = 1_000_000_000;
+  const due = now / 1000 + 60;
+
+  it.each([
+    {
+      case: 'once the run is due',
+      run: { next_due: due },
+      wait: 60_000 + RUN_POLL_MS,
+    },
+    {
+      case: 'at a slow pace while overdue',
+      run: { next_due: due - 120 },
+      wait: OVERDUE_POLL_MS,
+    },
+    {
+      case: 'within the hour for a distant run',
+      run: { next_due: due + 4_000_000 },
+      wait: 3_600_000,
+    },
+    {
+      case: 'not at all with no next run',
+      run: { next_due: null },
+      wait: false,
+    },
+    {
+      case: 'not at all for a disabled hunt',
+      run: { next_due: due, enabled: false },
+      wait: false,
+    },
+    {
+      case: 'not at all for a stopped hunt',
+      run: { next_due: due, auto_disabled_at: 1 },
+      wait: false,
+    },
+  ])('reads again $case', ({ run, wait }) => {
+    expect(duePollInterval(run, now)).toBe(wait);
   });
 });

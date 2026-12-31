@@ -1,6 +1,8 @@
+import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -8,17 +10,30 @@ import { DORMANT_HINT } from '@/Sources/utils/sourceState';
 import { SourceEnabledTag } from './SourceEnabledTag';
 
 const PR = 'https://github.com/acme/deploy/pull/7';
-const server = setupServer();
+const meWith = (permissions: string[]) =>
+  http.get('/api/v1/auth/me', () =>
+    HttpResponse.json({ user_id: 'u', roles: [], permissions }),
+  );
+const server = setupServer(meWith(['*']));
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  useAuthStore.getState().reset();
+});
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = buildTestWrapper()
+  .withTheme()
+  .withReactQuery()
+  .withWrapper(({ children }) => <App>{children}</App>);
+
+/** The chip once the reader's role has loaded and made it pressable. */
+const chip = (name: string) => screen.findByRole('button', { name });
 
 const clickDisable = async () => {
   const user = userEvent.setup();
   render(<SourceEnabledTag enabled sourceName="okta" />, { wrapper });
-  await user.click(await screen.findByRole('button', { name: 'Enabled' }));
+  await user.click(await chip('Enabled'));
   await user.click(
     await screen.findByRole('button', { name: 'Disable Source' }),
   );
@@ -98,13 +113,50 @@ describe('SourceEnabledTag lifecycle state', () => {
       props: { enabled: false },
       label: 'Disabled',
     },
-  ] as const)('names $case as $label', ({ props, label }) => {
+  ] as const)('names $case as $label', async ({ props, label }) => {
     render(<SourceEnabledTag {...props} sourceName="fortinet" />, { wrapper });
 
-    expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    expect(await chip(label)).toBeInTheDocument();
   });
 
-  it('keeps the red Disabled colour off a dormant source', () => {
+  it.each([
+    { case: 'a role that only reads sources', permissions: ['source:read'] },
+    { case: 'an engine-owned source', permissions: ['*'], readOnly: true },
+  ])('offers no change to $case', async ({ permissions, readOnly }) => {
+    server.use(meWith(permissions));
+    render(
+      <SourceEnabledTag enabled sourceName="fortinet" readOnly={readOnly} />,
+      { wrapper },
+    );
+    await waitFor(() => expect(useAuthStore.getState().me).not.toBeNull());
+
+    expect(screen.getByText('Enabled')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('says what a stored change did not reach', async () => {
+    server.use(
+      http.patch('/api/v1/sources/okta', () =>
+        HttpResponse.json({
+          source: 'okta',
+          current: '1.0.0',
+          apps_sync_error: 'the deploy repo refused the push',
+          restart_required: ['kubectl rollout restart deploy/dfe-loader'],
+        }),
+      ),
+    );
+
+    await clickDisable();
+
+    expect(
+      await screen.findByText('the deploy repo refused the push'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('kubectl rollout restart deploy/dfe-loader'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the red Disabled colour off a dormant source', async () => {
     render(
       <SourceEnabledTag
         enabled={false}
@@ -114,9 +166,9 @@ describe('SourceEnabledTag lifecycle state', () => {
       { wrapper },
     );
 
-    expect(
-      screen.getByRole('button', { name: 'Dormant' }).className,
-    ).not.toMatch(/border-error|text-error/);
+    expect((await chip('Dormant')).className).not.toMatch(
+      /border-error|text-error/,
+    );
   });
 
   it('says on hover what dormant means', async () => {
@@ -130,7 +182,7 @@ describe('SourceEnabledTag lifecycle state', () => {
       { wrapper },
     );
 
-    await user.hover(screen.getByRole('button', { name: 'Dormant' }));
+    await user.hover(await chip('Dormant'));
 
     expect(await screen.findByText(DORMANT_HINT)).toBeInTheDocument();
   });
@@ -146,7 +198,7 @@ describe('SourceEnabledTag lifecycle state', () => {
       { wrapper },
     );
 
-    await user.click(screen.getByRole('button', { name: 'Dormant' }));
+    await user.click(await chip('Dormant'));
 
     expect(
       await screen.findByRole('button', { name: 'Enable Source' }),
@@ -163,11 +215,11 @@ describe('SourceEnabledTag lifecycle state', () => {
       />,
       { wrapper },
     );
-    const chip = screen.getByRole('button', { name: 'Dormant' });
+    const dormant = await chip('Dormant');
 
-    await user.hover(chip);
+    await user.hover(dormant);
     expect(await screen.findByText(DORMANT_HINT)).toBeInTheDocument();
-    await user.click(chip);
+    await user.click(dormant);
 
     expect(
       await screen.findByRole('button', { name: 'Enable Source' }),

@@ -5,12 +5,19 @@ import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types
 import { RESOURCE_TYPES } from '@/core/components/CreateSchemaForm/fieldType.constants';
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
 import { useFetchSourceDetail } from '@/Sources/hooks/useFetchSourceDetail';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from 'react';
 
 export interface SourceDetailsContextValue {
   sourceDetail: TSourceVersionDetail | undefined;
   isLoadingSourceDetail: boolean;
   errorSourceDetail: Error | null | undefined;
+  refetchSourceDetail: () => void;
   isMetaSchemaDefined: boolean;
   isMainSource: boolean;
   originType: 'fetcher' | 'receiver' | 'external' | undefined | null;
@@ -29,7 +36,12 @@ export interface SourceDetailsProviderProps {
 export const SourceDetailsProvider = ({
   children,
 }: SourceDetailsProviderProps) => {
-  const { selectedSourceName, selectedSourceVersion } = useListSourcesContext();
+  const {
+    selectedSourceName,
+    selectedSourceVersion,
+    errorSelectedVersion,
+    retrySelectedVersion,
+  } = useListSourcesContext();
 
   const isMainSource = useMemo(() => {
     return selectedSourceName === 'main';
@@ -38,15 +50,19 @@ export const SourceDetailsProvider = ({
   const {
     data: sourceDetail,
     isLoading: isFetchingSourceDetail,
-    error: errorSourceDetail,
+    error: errorVersionDetail,
+    refetch,
   } = useFetchSourceDetail({
     source_name: selectedSourceName,
     source_version: selectedSourceVersion,
   });
 
-  // No version yet means the list is still loading, and the detail cannot be asked for until it names one.
+  const errorSourceDetail = errorVersionDetail ?? errorSelectedVersion;
+
+  // The detail cannot be asked for until a version is known.
   const isLoadingSourceDetail =
-    isFetchingSourceDetail || selectedSourceVersion === null;
+    isFetchingSourceDetail ||
+    (selectedSourceVersion === null && !errorSelectedVersion);
 
   const isMetaSchemaDefined = useMemo(() => {
     return (
@@ -65,6 +81,14 @@ export const SourceDetailsProvider = ({
 
   const isDeployed = sourceDetail?.deployed_version !== null;
 
+  const refetchSourceDetail = useCallback(() => {
+    if (selectedSourceVersion === null) {
+      retrySelectedVersion();
+      return;
+    }
+    void refetch();
+  }, [refetch, retrySelectedVersion, selectedSourceVersion]);
+
   const value = useMemo<SourceDetailsContextValue>(
     () => ({
       isDeployed,
@@ -73,6 +97,7 @@ export const SourceDetailsProvider = ({
       sourceDetail,
       isLoadingSourceDetail,
       errorSourceDetail,
+      refetchSourceDetail,
       isMetaSchemaDefined,
       isMainSource,
     }),
@@ -83,6 +108,7 @@ export const SourceDetailsProvider = ({
       sourceDetail,
       isLoadingSourceDetail,
       errorSourceDetail,
+      refetchSourceDetail,
       isMetaSchemaDefined,
       isMainSource,
     ],

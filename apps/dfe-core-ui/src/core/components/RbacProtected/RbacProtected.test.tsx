@@ -1,7 +1,7 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   afterAll,
@@ -144,6 +144,17 @@ describe('RbacProtected', () => {
         screen.queryByText('Cannot view schemas upload'),
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps the children when a later read of the permissions fails', async () => {
+    render(<TestRbacProtected />, { wrapper });
+    await screen.findByText('Can view schemas upload');
+
+    server.use(API_CONFIG_MOCKS.auth.me.get.error());
+    await act(() => useAuthStore.getState().fetchMe({ force: true }));
+    await screen.findByText('Unexpected error');
+
+    expect(screen.getByText('Can view schemas upload')).toBeInTheDocument();
   });
 
   describe('a restricted control limited to readers', () => {

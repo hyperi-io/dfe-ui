@@ -5,8 +5,9 @@ import { cn } from '@/core/utils/style';
 import { DeployedSourceDetails } from '@/Sources/components/DeployedSourceDetails';
 import { useDeploySource } from '@/Sources/hooks/useDeploySource';
 import { usePlanSource } from '@/Sources/hooks/usePlanSource';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import { IconRocket } from '@repo/dfe-icons';
-import { Button } from 'antd';
+import { App, Button } from 'antd';
 import { useState } from 'react';
 import { PlanSourceDetails } from './PlanSourceDetails';
 
@@ -31,6 +32,7 @@ export const DeploySourceDrawer = ({
 }) => {
   const title = 'Deploy Source';
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
+  const { notification } = App.useApp();
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -39,16 +41,25 @@ export const DeploySourceDrawer = ({
 
   const { mutate: planSourceMutation, ...planSourceData } = usePlanSource();
 
+  // A running deploy keeps its drawer, so it cannot be started a second time.
+  const requestClose = () => {
+    if (!deploySourceData.isPending) handleClose();
+  };
+
   const handleTriggerPlan = () => {
     setIsDrawerVisible(true);
+    deploySourceData.reset();
     planSourceMutation({ name: source_name, version });
   };
 
   const { mutate: deployMutation, ...deploySourceData } = useDeploySource({
     onSuccess: (response) => {
+      // A run that applied nothing stays open on its errors.
+      if (!response.applied && !awaitsReview(response)) return;
       handleClose();
       // A held deploy applied nothing, and the tab's card says it is waiting.
       if (awaitsReview(response)) return;
+      announceNotApplied(notification, response);
       onSuccess?.onDeploySuccess?.();
     },
   });
@@ -86,7 +97,7 @@ export const DeploySourceDrawer = ({
         title={title}
         open={isDrawerVisible}
         size="60%"
-        onClose={handleClose}
+        onClose={requestClose}
       >
         <div className="flex flex-col gap-4">
           {(deploySourceData.data || deploySourceData.error) && (

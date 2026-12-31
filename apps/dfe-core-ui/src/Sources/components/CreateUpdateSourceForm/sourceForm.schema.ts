@@ -1,3 +1,4 @@
+import type { components } from '@repo/dfe-engine-types';
 import {
   CREDENTIAL_REFERENCE_PREFIXES,
   MATCH_OPERATORS,
@@ -25,6 +26,7 @@ import {
 import z from 'zod';
 
 type TSourceFetcher = NonNullable<TCreateSourceRequestBody['fetcher']>;
+type TLogSource = components['schemas']['LogSource'];
 
 /** The engine publishes both, so the form components read them from here. */
 export { CREDENTIAL_REFERENCE_PREFIXES, MATCH_OPERATORS };
@@ -57,6 +59,20 @@ export const RECEIVER_TABLE_LABELS: Record<
   own: 'Own table',
   main: 'Shared table',
 };
+
+type IssueSink = Pick<z.RefinementCtx, 'addIssue'>;
+
+/** The request body holds one value a key, so a repeat would drop one. */
+const refuseRepeatedKeys =
+  (message: string) => (entries: { key: string }[], ctx: IssueSink) => {
+    const keys = new Set<string>();
+    entries.forEach(({ key }, index) => {
+      if (keys.has(key)) {
+        ctx.addIssue({ code: 'custom', message, path: [index, 'key'] });
+      }
+      keys.add(key);
+    });
+  };
 
 /** What the customer's own pipeline is held to, as the origin or as the transform. */
 const externalPipelineSchema = {
@@ -154,8 +170,6 @@ const originTabSchema = {
     .optional()
     .nullable(),
 };
-
-type IssueSink = Pick<z.RefinementCtx, 'addIssue'>;
 
 /** Refuse the first blank in each condition, and an empty group, at the path the form shows it on. */
 const checkMatchNode = (
@@ -281,6 +295,7 @@ const transformTabSchema = {
             value: z.string().min(1, { message: 'Value is required' }),
           }),
         )
+        .superRefine(refuseRepeatedKeys('Key is already set'))
         .optional(),
       files: z.array(z.string()).optional(),
       ...externalPipelineSchema,
@@ -315,6 +330,7 @@ export const customMappingsFormSchema = z
       ),
     }),
   )
+  .superRefine(refuseRepeatedKeys('Key is already mapped'))
   .optional();
 
 const viewsTabSchema = {
@@ -334,6 +350,7 @@ const viewsTabSchema = {
         // No control on the form: held so a save returns what the engine sent.
         rule_standard: z.string().optional().nullable(),
         include_source_columns: z.boolean().optional(),
+        log_sources: z.custom<TLogSource[]>().optional(),
       }),
     )
     .max(MAX_VIEWS, {

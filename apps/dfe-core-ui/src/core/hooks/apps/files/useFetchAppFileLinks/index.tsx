@@ -20,7 +20,7 @@ export const useFetchAppFileLinks = ({
   setName: string;
   queryEnabled?: boolean;
 }) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.apps.fileLinks({ service, instance, setName }),
     queryFn: () =>
       fetchAppFileLinksApi({
@@ -30,5 +30,5 @@ export const useFetchAppFileLinks = ({
     retry: false,
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

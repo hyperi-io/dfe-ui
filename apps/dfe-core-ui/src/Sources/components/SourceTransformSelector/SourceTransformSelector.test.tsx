@@ -2,6 +2,7 @@ import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
 import {
   afterAll,
@@ -42,13 +43,22 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+const { wrapper } = buildTestWrapper()
+  .withTheme()
+  .withReactQuery()
+  .withWrapper(({ children }) => <App>{children}</App>);
 
 const renderSelector = (
   onSourceUpdated?: () => void,
   sourceDetail = SYSLOG_ON_VRL,
-) =>
-  render(
+) => {
+  // The write reads the source again before it goes.
+  server.use(
+    http.get('/api/v1/sources/syslog/versions/1.0.0', () =>
+      HttpResponse.json(sourceDetail),
+    ),
+  );
+  return render(
     <SourceTransformSelector
       source="syslog"
       sourceDetail={sourceDetail}
@@ -56,6 +66,7 @@ const renderSelector = (
     />,
     { wrapper },
   );
+};
 
 /** syslog on vrl, still naming a variant from an earlier move. */
 const withStoredVariant = (variant: string): TSourceVersionDetail => ({
@@ -177,6 +188,173 @@ describe('SourceTransformSelector', () => {
       operator: 'equals',
       value: 'syslog',
     });
+  });
+
+  it.each([
+    {
+      origin: 'an expression',
+      version: { match: null, when: '_.kind == "a"' },
+      sent: { match: null, when: '_.kind == "a"' },
+    },
+    {
+      origin: "the customer's own pipeline",
+      version: {
+        origin: 'external' as const,
+        match: null,
+        external: {
+          credential_ref: 'vault:kv/ingest',
+          org: 'acme',
+          allowed_org_ids: ['1'],
+          allowed_sources: ['10.0.0.0/8'],
+        },
+      },
+      sent: {
+        match: null,
+        external: {
+          credential_ref: 'vault:kv/ingest',
+          org: 'acme',
+          allowed_org_ids: ['1'],
+          allowed_sources: ['10.0.0.0/8'],
+        },
+      },
+    },
+  ])('writes back a source fed by $origin', async ({ version, sent }) => {
+    const user = userEvent.setup();
+    const write = captureWrite();
+    const onSourceUpdated = vi.fn();
+    renderSelector(onSourceUpdated, {
+      ...SYSLOG_ON_VRL,
+      version: { ...SYSLOG_ON_VRL.version, ...version },
+    });
+
+    await user.click(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    );
+    await confirmSwitch(user);
+
+    await waitFor(() => expect(onSourceUpdated).toHaveBeenCalledTimes(1));
+    expect(write.body).toMatchObject(sent);
+  });
+
+  it('writes a fetcher back as stored, whatever its config would parse to', async () => {
+    // Larger than the editor's limit, so parsing the form's text would refuse it.
+    const fetcher = {
+      source_type: 'crates_io',
+      topic: 'own' as const,
+      config: { note: 'x'.repeat(70 * 1024) },
+      org: 'acme',
+    };
+    const captured = captureWrite();
+    const user = userEvent.setup();
+    renderSelector(undefined, {
+      ...SYSLOG_ON_VRL,
+      version: {
+        ...SYSLOG_ON_VRL.version,
+        origin: 'fetcher',
+        match: null,
+        fetcher,
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    );
+    await confirmSwitch(user);
+
+    await waitFor(() => expect(captured.body).not.toBeNull());
+    expect(captured.body?.fetcher).toEqual(fetcher);
+  });
+
+  it('writes nothing over a source changed since it was shown', async () => {
+    const captured = captureWrite();
+    const user = userEvent.setup();
+    renderSelector();
+    server.use(
+      http.get('/api/v1/sources/syslog/versions/1.0.0', () =>
+        HttpResponse.json({ ...SYSLOG_ON_VRL, description: 'theirs' }),
+      ),
+    );
+
+    await user.click(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    );
+    await confirmSwitch(user);
+
+    expect(
+      await screen.findByText(/changed since you opened it/),
+    ).toBeInTheDocument();
+    expect(captured.body).toBeNull();
+  });
+
+  it('offers no switch from a version that is not the current one', async () => {
+    renderSelector(undefined, {
+      ...SYSLOG_ON_VRL,
+      current: '2.0.0',
+      versions: ['1.0.0', '2.0.0'],
+    });
+
+    expect(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/Switch it from the current version, 2\.0\.0\./),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    { status: 409, offeredAgain: false },
+    { status: 422, offeredAgain: false },
+    { status: 503, offeredAgain: true },
+  ])(
+    'offers an engine again after a $status: $offeredAgain',
+    async ({ status, offeredAgain }) => {
+      const user = userEvent.setup();
+      server.use(
+        http.put('/api/v1/sources/syslog', () =>
+          HttpResponse.json(
+            { title: 'Error', code: 'no', detail: 'the engine said no' },
+            { status },
+          ),
+        ),
+      );
+      renderSelector();
+
+      await user.click(
+        await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+      );
+      await confirmSwitch(user);
+      await screen.findAllByText('the engine said no');
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      const option = screen.getByRole('radio', {
+        name: /dfe-transform-vector/,
+      });
+      expect(option.hasAttribute('disabled')).toBe(!offeredAgain);
+    },
+  );
+
+  it('says when the apps did not follow the switch', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.put('/api/v1/sources/syslog', () =>
+        HttpResponse.json({
+          source: 'syslog',
+          current: '2.0.0',
+          versions: ['1.0.0', '2.0.0'],
+          apps_sync_error: 'the deploy repo refused the push',
+        }),
+      ),
+    );
+    renderSelector();
+
+    await user.click(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    );
+    await confirmSwitch(user);
+
+    expect(
+      await screen.findByText('the deploy repo refused the push'),
+    ).toBeInTheDocument();
   });
 
   it('says the switch awaits review and keeps showing the deployed engine', async () => {

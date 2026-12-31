@@ -53,6 +53,7 @@ export const CreateUpdateAlertForm = ({
   onTyped,
   initialValues,
   isPending,
+  blocked,
   error,
   buttonLabel = 'Save',
 }: {
@@ -63,6 +64,8 @@ export const CreateUpdateAlertForm = ({
   /** A stored destination being changed. */
   initialValues?: EditAlertCardFormData;
   isPending?: boolean;
+  /** Nothing may be saved as things stand. */
+  blocked?: boolean;
   error?: Error | null;
   buttonLabel?: string;
 }) => {
@@ -88,6 +91,7 @@ export const CreateUpdateAlertForm = ({
       onFinish={onFinish}
       onValuesChange={onTyped}
       initialValues={initialValues ?? NEW_DESTINATION}
+      disabled={isPending}
     >
       <Form.Item
         label="Name"
@@ -151,7 +155,7 @@ export const CreateUpdateAlertForm = ({
           </Button>
           <Button
             loading={isPending}
-            disabled={isPending}
+            disabled={isPending || blocked}
             htmlType="submit"
             type="primary"
           >

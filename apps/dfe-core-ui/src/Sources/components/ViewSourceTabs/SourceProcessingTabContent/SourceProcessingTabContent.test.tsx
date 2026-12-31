@@ -1,8 +1,10 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { RECEIVER_ROUTING_BLOCKS } from '@/core/config/api/endpoints/generator/mocks/apps';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { SourceDetailsProvider } from '@/Sources/contexts/SourceDetailsContext';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -244,5 +246,56 @@ describe('SourceProcessingTabContent by origin', () => {
       ).not.toBeInTheDocument(),
     );
     expect(screen.getByTestId('transform-slot')).toBeInTheDocument();
+  });
+});
+
+describe('SourceProcessingTabContent write outcomes', () => {
+  const refused = (detail: string) => () =>
+    HttpResponse.json({ detail }, { status: 409 });
+
+  it("does not carry one source's deploy error to the next", async () => {
+    server.use(
+      http.post('/api/v1/apps/dfe-fetcher/instances', refused('pool is full')),
+    );
+    const user = userEvent.setup();
+    const { rerender } = renderTabOn('fetcher');
+
+    await user.click(await screen.findByRole('button', { name: /Deploy/ }));
+    expect(await screen.findByText('pool is full')).toBeInTheDocument();
+    rerender(<SourceProcessingTabContent source="another" />);
+
+    await waitFor(() =>
+      expect(screen.queryByText('pool is full')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('says why a routing sync failed', async () => {
+    renderTabFor({ origin: 'receiver', name: 'syslog' });
+    server.use(
+      http.get('/api/v1/apps/dfe-receiver/default/routing', () =>
+        HttpResponse.json({
+          compiler: 'receiver',
+          values_paths: {},
+          drift: true,
+          absent: false,
+          compiled: RECEIVER_ROUTING_BLOCKS,
+          deployed: {},
+          etag: 'abc1234',
+        }),
+      ),
+      http.post(
+        '/api/v1/apps/dfe-receiver/default/routing/sync',
+        refused('the values file moved'),
+      ),
+    );
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole('button', { name: /Sync routing/ }),
+    );
+
+    expect(
+      await screen.findByText('the values file moved'),
+    ).toBeInTheDocument();
   });
 });

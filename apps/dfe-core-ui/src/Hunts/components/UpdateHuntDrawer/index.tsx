@@ -40,15 +40,20 @@ export const UpdateHuntDrawer = ({
   const { notification } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
+  // The form, the request and the changed check all stand on the hunt as opened.
+  const [opened, setOpened] = useState(hunt);
   const initialValues = useMemo(
-    () => transformHuntDetailToFormData(hunt),
-    [hunt],
+    () => transformHuntDetailToFormData(opened),
+    [opened],
   );
 
   const autoDisabled =
-    hunt.auto_disabled_at == null
+    opened.auto_disabled_at == null
       ? null
-      : { at: hunt.auto_disabled_at, reason: hunt.auto_disabled_reason ?? '' };
+      : {
+          at: opened.auto_disabled_at,
+          reason: opened.auto_disabled_reason ?? '',
+        };
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -59,8 +64,10 @@ export const UpdateHuntDrawer = ({
     mutate: updateHuntMutation,
     isPending,
     error,
+    reset,
   } = useUpdateHunt({
-    name: hunt.name,
+    name: opened.name,
+    openedOn: opened,
     onSuccess: (response) => {
       setIsDrawerVisible(false);
       onClose?.();
@@ -81,7 +88,13 @@ export const UpdateHuntDrawer = ({
   });
 
   const handleUpdateHunt = (values: CreateUpdateHuntFormData) => {
-    updateHuntMutation(transformHuntFormDataToUpdateRequest(values, hunt));
+    updateHuntMutation(transformHuntFormDataToUpdateRequest(values, opened));
+  };
+
+  const handleOpen = () => {
+    setOpened(hunt);
+    reset();
+    setIsDrawerVisible(true);
   };
 
   return (
@@ -92,7 +105,7 @@ export const UpdateHuntDrawer = ({
             cloneElement(trigger, {
               ...trigger.props,
               onClick: (event: React.MouseEvent<HTMLElement>) => {
-                setIsDrawerVisible(true);
+                handleOpen();
                 trigger.props.onClick?.(event);
               },
             })
@@ -101,7 +114,7 @@ export const UpdateHuntDrawer = ({
               type="default"
               className="border border-tertiary text-tertiary"
               icon={<IconEdit className="text-tertiary" />}
-              onClick={() => setIsDrawerVisible(true)}
+              onClick={handleOpen}
             >
               {title}
             </Button>
@@ -129,9 +142,10 @@ export const UpdateHuntDrawer = ({
         open={isDrawerVisible}
         size="60%"
         onClose={handleClose}
+        closable={!isPending}
       >
         <CreateUpdateHuntForm
-          key={hunt.name}
+          key={opened.name}
           onFinish={handleUpdateHunt}
           isPending={isPending}
           error={error}

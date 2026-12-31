@@ -20,6 +20,7 @@ export interface PromoteRowsContextValue {
   sampleRows: TSampleRowsResponse | undefined;
   isLoadingSampleRows: boolean;
   errorSampleRows: Error | null;
+  refetchSampleRows: () => unknown;
   promotedOnSchemaFieldsSet: Set<string>;
 }
 
@@ -54,6 +55,7 @@ export const PromoteRowsProvider = ({
     data: sampleRows,
     isLoading: isLoadingSampleRows,
     error: errorSampleRows,
+    refetch: refetchSampleRows,
   } = useFetchSampleRows({
     source_name,
     version,
@@ -97,6 +99,7 @@ export const PromoteRowsProvider = ({
       sampleRows,
       isLoadingSampleRows,
       errorSampleRows,
+      refetchSampleRows,
       promotedOnSchemaFieldsSet,
     }),
     [
@@ -108,6 +111,7 @@ export const PromoteRowsProvider = ({
       sampleRows,
       isLoadingSampleRows,
       errorSampleRows,
+      refetchSampleRows,
       promotedOnSchemaFieldsSet,
     ],
   );

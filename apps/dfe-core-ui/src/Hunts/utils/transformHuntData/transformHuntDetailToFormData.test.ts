@@ -19,6 +19,7 @@ const huntDetail: THuntDetailResponse = {
   rules: [
     {
       rule_name: 'rule_one',
+      fault: '',
       target_table_name: '',
       source: '',
       initial_checkpoint_lookback_minutes: 0,
@@ -109,6 +110,18 @@ describe('transformHuntFormDataToUpdateRequest', () => {
     expect(
       transformHuntFormDataToUpdateRequest(formValues, huntDetail),
     ).toEqual(expectedRequest);
+  });
+
+  it('keeps the stored log buffer, which the form has no field for', () => {
+    const { log_buffer: _unshown, ...formValues } =
+      transformHuntDetailToFormData(huntDetail);
+
+    const request = transformHuntFormDataToUpdateRequest(
+      formValues as CreateUpdateHuntFormData,
+      huntDetail,
+    );
+
+    expect(request.log_buffer).toBe(120);
   });
 
   it('sends the tables as edited in the form', () => {

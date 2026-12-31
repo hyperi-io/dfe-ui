@@ -6,6 +6,7 @@ import { useDestinationUse } from '@/Hunts/hooks/useAllDestinations';
 import { useDeleteAlert } from '@/Hunts/hooks/useDeleteAlert';
 import { IconTrash } from '@repo/dfe-icons';
 import { App, Button } from 'antd';
+import type { ReviewFields } from '@/core/config/api/client.types';
 import { useState } from 'react';
 
 const usedBy = (
@@ -30,11 +31,12 @@ const usedBy = (
 export const DeleteAlertModal = ({
   name,
   huntName,
-  enabled,
+  onHeld,
 }: {
   name: string;
   huntName: string;
-  enabled: boolean;
+  /** The delete waits for review. */
+  onHeld: (review: ReviewFields) => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState(0);
@@ -42,13 +44,16 @@ export const DeleteAlertModal = ({
     use,
     checking,
     error: useError,
+    refetch,
   } = useDestinationUse({ name, huntName, since: openedAt, enabled: open });
   const { notification } = App.useApp();
   const { mutate, isPending, error, reset } = useDeleteAlert({
     onSuccess: (data) => {
       setOpen(false);
-      // Where the hunts' change is held, the destination's own row says so.
-      if (awaitsReview(data)) return;
+      if (data && awaitsReview(data)) {
+        onHeld(data);
+        return;
+      }
       notification.success({
         title: `Destination ${name} deleted`,
         placement: 'bottomLeft',
@@ -94,7 +99,7 @@ export const DeleteAlertModal = ({
                 type="primary"
                 danger
                 loading={isPending}
-                disabled={isPending || !use}
+                disabled={isPending || !use || Boolean(useError)}
                 onClick={() => mutate(name)}
               >
                 Delete
@@ -103,12 +108,15 @@ export const DeleteAlertModal = ({
           }
         >
           {use ? (
-            <p className="break-words">{usedBy(use, huntName, enabled)}</p>
+            <p className="break-words">{usedBy(use, huntName, use.enabled)}</p>
           ) : (
             checking && <p role="status">Checking which hunts use it.</p>
           )}
           <p>Its stored URL is deleted for good.</p>
           <ApiErrorNotification error={error ?? useError} />
+          {useError && (
+            <Button onClick={() => void refetch()}>Try again</Button>
+          )}
         </Modal>
       </RbacProtected.Unrestricted>
     </RbacProtected>
