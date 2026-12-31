@@ -3,6 +3,8 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { CreateApiKeyForm } from '@/Settings/components/ApiKeyManagement/CreateApiKeyForm';
 import { TApiKeyCreateResponse } from '@/Settings/hooks/apiKeys/useCreateApiKey/types';
 import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import { useIsMutating } from '@tanstack/react-query';
 import { Button } from 'antd';
 import { useCallback, useState } from 'react';
 
@@ -11,6 +13,8 @@ export const CreateApiKeyDrawer = () => {
   const [data, setData] = useState<TApiKeyCreateResponse | null>(null);
 
   const mustAcknowledgeCopy = open && data != null;
+  const generating =
+    useIsMutating({ mutationKey: QUERY_KEYS.apiKeys.create() }) > 0;
 
   const handleAccept = useCallback(() => {
     setOpen(false);
@@ -57,9 +61,10 @@ export const CreateApiKeyDrawer = () => {
         open={open}
         onClose={handleClose}
         keyboard={!mustAcknowledgeCopy}
-        preventClickaway={{
-          enabled: false,
-        }}
+        // The key comes back once, to the form that asked for it.
+        closable={!generating}
+        // Once a key is shown, closing asks about the copy instead.
+        preventClickaway={data ? { enabled: false } : undefined}
       >
         <CreateApiKeyForm onSuccess={handleSuccess} onAccept={handleAccept} />
       </Drawer>

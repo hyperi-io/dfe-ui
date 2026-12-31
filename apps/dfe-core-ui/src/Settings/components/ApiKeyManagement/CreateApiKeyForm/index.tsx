@@ -117,6 +117,20 @@ export const CreateApiKeyForm = ({
     org_choice,
     ...values
   }: CreateApiKeyFormSchema) => {
+    // An empty name would make the key belong to no organisation.
+    if (org_choice === 'own' && !yourOrg?.name) {
+      form.setFields([
+        {
+          name: 'org_choice',
+          errors: [
+            yourOrg
+              ? 'No organisation is named as yours'
+              : "Your organisation couldn't be read. Try again shortly.",
+          ],
+        },
+      ]);
+      return;
+    }
     const body = {
       ...values,
       // A key bound to your organisation names it, unlike a root account.
@@ -176,6 +190,7 @@ export const CreateApiKeyForm = ({
       {!data && (
         <Form
           form={form}
+          disabled={isPending}
           onFinish={handleOnFinish}
           initialValues={{
             name: '',

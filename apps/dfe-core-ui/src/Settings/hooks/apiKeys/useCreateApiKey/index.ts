@@ -19,6 +19,7 @@ export const useCreateApiKey = ({
   const queryClient = useQueryClient();
 
   const { data, mutate, isPending, error, reset } = useMutation({
+    mutationKey: QUERY_KEYS.apiKeys.create(),
     mutationFn: (body: TApiKeyCreateRequestBody) =>
       createApiKey({
         headerParams: { [REAUTH_HEADER]: reauth?.() },
