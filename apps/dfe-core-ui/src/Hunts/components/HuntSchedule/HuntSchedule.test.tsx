@@ -103,7 +103,7 @@ describe('.HuntSchedule', () => {
     const asked = serve(['*']);
     const user = await open();
 
-    await user.click(await screen.findByText('Auto leveller (beta)'));
+    await user.click(await screen.findByText('Auto leveller'));
 
     await waitFor(() =>
       expect(asked).toEqual([{ body: { mode: 'auto_level' }, ifMatch: ETAG }]),
@@ -123,7 +123,7 @@ describe('.HuntSchedule', () => {
     );
     const user = await open();
 
-    await user.click(await screen.findByText('Auto leveller (beta)'));
+    await user.click(await screen.findByText('Auto leveller'));
     const dialog = screen.getByRole('dialog', { name: 'Hunt schedule' });
     await user.keyboard('{Escape}');
     expect(
@@ -153,12 +153,12 @@ describe('.HuntSchedule', () => {
       await screen.findByRole('button', { name: /Schedule: Simple/ }),
     );
 
-    await user.click(await screen.findByText('Auto leveller (beta)'));
+    await user.click(await screen.findByText('Auto leveller'));
 
     const dialog = await screen.findByRole('dialog', { name: 'Hunt schedule' });
     expect(
       await within(dialog).findByText(
-        'Saving Auto leveller (beta) is waiting for review',
+        'Saving Auto leveller is waiting for review',
       ),
     ).toBeInTheDocument();
     expect(
@@ -182,7 +182,7 @@ describe('.HuntSchedule', () => {
       .getAllByRole('alert')
       .find((alert) => alert.matches('.ant-alert-banner')) as HTMLElement;
     expect(banner).toHaveTextContent(
-      'Saving Auto leveller (beta) is waiting for review',
+      'Saving Auto leveller is waiting for review',
     );
     expect(banner).toHaveTextContent('gov_settings-hunts/abc');
     expect(
@@ -373,7 +373,7 @@ describe('.HuntScheduleWarning', () => {
 
     const banner = await screen.findByRole('alert');
     expect(banner).toHaveTextContent(
-      'Saving Auto leveller (beta) is waiting for review',
+      'Saving Auto leveller is waiting for review',
     );
     expect(banner).toHaveTextContent('Hunts stay on Simple');
     expect(banner).toHaveTextContent('gov_settings-hunts/abc');
@@ -479,7 +479,7 @@ describe('a hunt schedule that cannot be read', () => {
     const user = await open();
 
     await user.click(
-      await screen.findByRole('radio', { name: 'Auto leveller (beta)' }),
+      await screen.findByRole('radio', { name: 'Auto leveller' }),
     );
 
     expect(
@@ -498,7 +498,7 @@ describe('a hunt schedule that cannot be read', () => {
       ),
     );
     render(<HuntScheduleWarning />, { wrapper });
-    const notice = 'Saving Auto leveller (beta) is waiting for review';
+    const notice = 'Saving Auto leveller is waiting for review';
     expect(await screen.findByText(notice)).toBeInTheDocument();
 
     merged = true;

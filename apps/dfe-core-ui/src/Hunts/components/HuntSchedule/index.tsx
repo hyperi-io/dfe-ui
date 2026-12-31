@@ -14,7 +14,7 @@ import { useState } from 'react';
 
 const MODE_LABEL = {
   simple: 'Simple',
-  auto_level: 'Auto leveller (beta)',
+  auto_level: 'Auto leveller',
 } as const;
 
 type TMode = keyof typeof MODE_LABEL;
