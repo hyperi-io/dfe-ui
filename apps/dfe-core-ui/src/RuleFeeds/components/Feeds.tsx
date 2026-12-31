@@ -9,6 +9,7 @@ import {
   RuleCount,
   type FeedRecord,
 } from '@/RuleFeeds/components/FeedRow';
+import { FromPack } from '@/RuleFeeds/components/FromPack';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { NarrowOnly } from '@/RuleFeeds/components/NarrowOnly';
 import { Reading } from '@/RuleFeeds/components/Reading';
@@ -74,8 +75,8 @@ export const Feeds = () => {
       {failed}
       <Unreachable files={unreachable} />
       <p className="m-0">
-        Feeds are added, changed and removed through the API or the dfe command
-        line.
+        A feed comes with a pack, or is added, changed and removed through the
+        API or the dfe command line.
       </p>
       {items.length === 0 && page === 1 ? (
         !unreachable?.length && (
@@ -106,9 +107,10 @@ export const Feeds = () => {
             {
               title: 'Name',
               key: 'name',
-              render: (_, { name, feed }) => (
+              render: (_, { name, feed, pack }) => (
                 <>
                   {name}
+                  {pack && <FromPack pack={pack} />}
                   <NarrowOnly>{feed.type}</NarrowOnly>
                 </>
               ),

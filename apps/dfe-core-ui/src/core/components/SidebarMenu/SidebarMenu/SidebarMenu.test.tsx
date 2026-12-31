@@ -53,6 +53,7 @@ describe('SidebarMenu', () => {
         // Detect
         'Rules',
         'Rule feeds',
+        'Packs',
         'Hunts',
         'Detections',
         'Field Maps',
