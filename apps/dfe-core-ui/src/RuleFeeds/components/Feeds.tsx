@@ -1,4 +1,5 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
 import { formatDateToString } from '@/core/helpers/date.helpers';
 import { EngineDetail } from '@/RuleFeeds/components/EngineDetail';
@@ -50,6 +51,9 @@ const LastFetch = ({
 export const Feeds = () => {
   const [page, setPage] = useState(1);
   const feeds = useFeeds(page);
+  const canReadRules = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.rule_groups_read,
+  }).isAuthorized;
 
   const failed = feeds.error && (
     <LoadError
@@ -128,14 +132,18 @@ export const Feeds = () => {
               key: 'last_fetch',
               render: (_, record) => <LastFetch record={record} />,
             },
-            {
-              title: 'Rules',
-              key: 'rules',
-              align: 'right',
-              render: (_, record) => (
-                <RuleCount name={record.name} revision={record.revision} />
-              ),
-            },
+            ...(canReadRules
+              ? [
+                  {
+                    title: 'Rules',
+                    key: 'rules',
+                    align: 'right' as const,
+                    render: (_: unknown, { name, revision }: FeedRecord) => (
+                      <RuleCount name={name} revision={revision} />
+                    ),
+                  },
+                ]
+              : []),
             {
               title: 'Actions',
               key: 'actions',

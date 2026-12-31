@@ -27,6 +27,18 @@ describe('group form values', () => {
     expect(picks(group)).toBe(words);
   });
 
+  it('asks for any of the values two rows of one label give', () => {
+    const rows = [
+      { label: 'product', values: ['windows'] },
+      { label: 'level', values: ['high'] },
+      { label: 'product', values: ['linux', 'windows'] },
+      { label: 'service' },
+    ];
+    expect(
+      toGroup({ ...toValues('g', { ...base, match: {} }), labels: rows }).match,
+    ).toEqual({ product: ['windows', 'linux'], level: ['high'] });
+  });
+
   it('adds what the items show to the known label values', () => {
     expect(
       labelValues({ level: ['low'] }, [

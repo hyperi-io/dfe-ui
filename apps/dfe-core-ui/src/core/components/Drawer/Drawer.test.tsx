@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 import { Form } from '@/core/components/Form';
 import userEvent from '@testing-library/user-event';
-import { App, Switch } from 'antd';
+import { App, Input, Switch } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 import { Drawer } from '.';
 
@@ -57,6 +57,24 @@ describe('Drawer', () => {
     );
 
     fireEvent.keyDown(document, { key: 'Escape', keyCode: 27 });
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('closes on the X after a search alone', () => {
+    const onClose = vi.fn();
+    render(
+      <App>
+        <Drawer title="Add from catalogue" open onClose={onClose}>
+          <Input.Search placeholder="Search by name" />
+        </Drawer>
+      </App>,
+    );
+
+    fireEvent.input(screen.getByPlaceholderText('Search by name'), {
+      target: { value: 'x' },
+    });
+    pressX();
 
     expect(onClose).toHaveBeenCalled();
   });

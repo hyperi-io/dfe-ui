@@ -80,6 +80,7 @@ describe('LoadError', () => {
     [403, 'forbidden', 'Your role does not allow reading the rule groups', 0],
     [503, 'not_configured', 'Could not read the rule groups', 0],
     [503, 'feeds_loading', 'Could not read the rule groups', 1],
+    [500, 'internal', 'Could not read the rule groups', 1],
   ])(
     'offers a retry only where one helps: %s %s',
     async (status, code, title, retries) => {

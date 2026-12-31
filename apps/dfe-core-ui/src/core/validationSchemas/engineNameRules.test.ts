@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
+  FEED_NAME_VALIDATOR,
   ORG_NAME_VALIDATOR,
   RULE_HUNT_NAME_VALIDATOR,
   STORE_NAME_VALIDATOR,
@@ -45,6 +46,8 @@ const CONSOLE_RULES: Record<string, Validator> = {
   'RecoverAdminRequest.username': STORE_NAME_VALIDATOR,
   'HuntCreateRequest.name': RULE_HUNT_NAME_VALIDATOR,
   'RuleCreateRequest.name': RULE_HUNT_NAME_VALIDATOR,
+  'RuleGroup.feed': FEED_NAME_VALIDATOR,
+  'RuleGroupWrite.feed': FEED_NAME_VALIDATOR,
   'RuleV2CreateRequest.name': RULE_HUNT_NAME_VALIDATOR,
 };
 
@@ -56,8 +59,6 @@ const ENGINE_CHOSEN: Record<string, string> = {
   'CompatBinding.profile': 'a profile id from the compat-profiles list',
   'CompatProfile.current': 'a profile document the console never authors',
   'CompatProfileVersion.date': 'a profile document the console never authors',
-  'RuleGroup.feed': 'a feed name from the rule feeds list',
-  'RuleGroupWrite.feed': 'a feed name from the rule feeds list',
 };
 
 const spec = JSON.parse(readFileSync(SPEC_PATH, 'utf8')) as Spec;

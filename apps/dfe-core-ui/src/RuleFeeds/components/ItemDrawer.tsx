@@ -76,7 +76,12 @@ const Body = ({
   const reasons = otherReasons(mine);
   // The engine lists a turned off rule's runs until it next reconciles.
   const runs = rule.off ? [] : rule.runs;
-  const rows = runRows(runs, choice.data?.choice ?? null, mine);
+  const rows = runRows(
+    runs,
+    choice.data?.choice ?? null,
+    mine,
+    rule.off ? 'Turned off' : undefined,
+  );
   let nowhere =
     'No trial result yet: either it has not been tried or no source takes it.';
   if (reasons.length > 0) nowhere = 'It runs nowhere yet.';
@@ -124,7 +129,12 @@ const Body = ({
             key: 'link',
             label: 'Source page',
             children: isWebLink(rule.link) ? (
-              <a href={rule.link} target="_blank" rel="noopener noreferrer">
+              <a
+                href={rule.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="dark:text-link"
+              >
                 {rule.link}
               </a>
             ) : (
@@ -185,9 +195,10 @@ const Body = ({
           {scope(reason)}
         </p>
       ))}
-      {decisions.isLoading ? (
+      {/* A row can't show or undo an override that was not read, and the error above says so. */}
+      {decisions.isLoading || choice.isLoading ? (
         <Spin size="small" />
-      ) : rows.length === 0 ? (
+      ) : !choice.data ? null : rows.length === 0 ? (
         <p className="m-0">{nowhere}</p>
       ) : (
         <Table<RunRow>

@@ -4,6 +4,8 @@ import { skipToken, useQuery, type QueryClient } from '@tanstack/react-query';
 export interface Saved {
   group?: string;
   deleted?: boolean;
+  /** Sent for review, so the lists read as they did. */
+  held?: boolean;
   feed?: string;
   item?: string;
   source?: string;
@@ -35,7 +37,10 @@ export const useSavedSince = (...reads: Read[]): Waiting[] => {
     queryKey: MARKS,
     queryFn: skipToken,
   });
-  const readAt = Math.min(...reads.map((read) => read.dataUpdatedAt));
+  // A read that has shown nothing yet can't be out of date.
+  const readAt = Math.min(
+    ...reads.map((read) => read.dataUpdatedAt || Infinity),
+  );
   return data
     .filter(({ at }) => at > readAt)
     .map((mark) => ({

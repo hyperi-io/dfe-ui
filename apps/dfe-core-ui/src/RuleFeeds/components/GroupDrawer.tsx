@@ -2,8 +2,9 @@ import { Drawer } from '@/core/components/Drawer';
 import { GroupForm } from '@/RuleFeeds/components/GroupForm';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { Reading } from '@/RuleFeeds/components/Reading';
-import { useGroup } from '@/RuleFeeds/hooks/groups';
+import { GROUP_WRITES, useGroup } from '@/RuleFeeds/hooks/groups';
 import { toValues, type GroupValues } from '@/RuleFeeds/utils/group';
+import { useIsMutating } from '@tanstack/react-query';
 import { useState } from 'react';
 
 export const ORG_BOUND =
@@ -59,16 +60,21 @@ export const GroupDrawer = ({
 }: {
   target: string | null;
   onClose: () => void;
-}) => (
-  <Drawer
-    title={target ? `Edit ${target}` : 'New group'}
-    open={target !== null}
-    onClose={onClose}
-    preventClickaway={{ enabled: true, title: 'Unsaved changes' }}
-  >
-    {target === '' && (
-      <GroupForm initial={BLANK} etag={null} onClose={onClose} />
-    )}
-    {target && <Edit key={target} name={target} onClose={onClose} />}
-  </Drawer>
-);
+}) => {
+  const saving = useIsMutating({ mutationKey: GROUP_WRITES }) > 0;
+
+  return (
+    <Drawer
+      title={target ? `Edit ${target}` : 'New group'}
+      open={target !== null}
+      // Closed while a write is out, nothing would say how it went.
+      onClose={() => !saving && onClose()}
+      preventClickaway={{ enabled: !saving, title: 'Unsaved changes' }}
+    >
+      {target === '' && (
+        <GroupForm initial={BLANK} etag={null} onClose={onClose} />
+      )}
+      {target && <Edit key={target} name={target} onClose={onClose} />}
+    </Drawer>
+  );
+};

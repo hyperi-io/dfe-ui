@@ -7,10 +7,12 @@ import { problem } from '@/core/utils/test-utils/problem';
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
@@ -38,6 +40,8 @@ vi.mock('next/navigation', () => ({
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
+  // An open form reads again when the reset takes its permissions.
+  cleanup();
   server.resetHandlers();
   useAuthStore.getState().reset();
   replace.mockClear();
@@ -278,6 +282,115 @@ describe('Groups', () => {
       ),
     ).toBeInTheDocument();
     expect(sent).toEqual([['*', { ...GROUP, match: {} }]]);
+  });
+
+  it('says to add a feed first where there is none', async () => {
+    server.use(
+      as([...ANALYST, 'feeds:read']),
+      listed([]),
+      http.get('/api/v1/feeds', ({ request }) =>
+        HttpResponse.json(pageOf([], request)),
+      ),
+    );
+    renderGroups();
+
+    expect(await screen.findByText('No feed yet')).toBeInTheDocument();
+    expect(screen.getByText(/^Add a feed first/)).toBeInTheDocument();
+  });
+
+  it('checks the label rows before a preview, and the name of a typed feed', async () => {
+    server.use(as(ANALYST), listed([]), ...lookups);
+    const user = renderGroups();
+
+    await user.click(await screen.findByRole('button', { name: /New group/ }));
+    await user.type(
+      await screen.findByRole('combobox', { name: 'Feed' }),
+      'bad name',
+    );
+    await user.click(screen.getByRole('button', { name: /Add a label/ }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+
+    // The server has no preview handler, so one sent would fail the test.
+    expect(await screen.findByText('Give a value')).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Use letters, digits, - and _ only, at most 128/),
+    ).toBeInTheDocument();
+  });
+
+  it('says why no feed is suggested, and reads them again', async () => {
+    let down = true;
+    server.use(
+      as([...ANALYST, 'feeds:read']),
+      listed([ROW]),
+      ...lookups,
+      http.get('/api/v1/feeds', ({ request }) =>
+        down
+          ? refusal(500, 'internal')
+          : HttpResponse.json(pageOf([{ name: 'sigmahq', feed: {} }], request)),
+      ),
+    );
+    const user = renderGroups();
+
+    await user.click(await screen.findByRole('button', { name: /New group/ }));
+    const problemTitle = 'Could not read the feeds to suggest';
+    expect(
+      await screen.findByText(problemTitle, {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(problemTitle)).toBeNull());
+    await user.click(screen.getByRole('combobox', { name: 'Feed' }));
+    expect(await screen.findByTitle('sigmahq')).toBeInTheDocument();
+  });
+
+  it('stays open while a delete is out, and marks one sent for review', async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let read = 0;
+    server.use(
+      as(ANALYST),
+      http.get('/api/v1/rule-groups', ({ request }) => {
+        read += 1;
+        return read === 1
+          ? HttpResponse.json(pageOf([ROW], request))
+          : refusal(500, 'internal');
+      }),
+      ...lookups,
+      stored,
+      http.delete(GROUP_URL, async () => {
+        await held;
+        return HttpResponse.json(
+          { review_required: true, review_branch: 'review/one' },
+          { status: 202 },
+        );
+      }),
+    );
+    const user = renderGroups();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete windows' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Delete' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      ).toBeDisabled(),
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    answer();
+
+    expect(
+      await screen.findByText('windows is waiting for review'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Sent for review, /)).toBeInTheDocument();
   });
 
   it('keeps every value typed or pasted into a tags box', async () => {

@@ -4,6 +4,7 @@ import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
+import type { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
@@ -34,7 +35,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const ADMIN = ['feeds:read', 'feeds:write'];
+const ADMIN = ['feeds:read', 'feeds:write', 'rule_groups:read'];
 const as = (permissions: string[]) =>
   API_CONFIG_MOCKS.auth.me.get.success({
     mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
@@ -92,8 +93,12 @@ const finished = (fields: object) =>
     HttpResponse.json(operation({ done: true, ...fields })),
   );
 
+let queryClient: QueryClient | null = null;
+const readAgain = () => void queryClient?.invalidateQueries();
+
 const renderFeeds = () => {
-  const { wrapper: Wrapper } = buildTestWrapper().withTheme().withReactQuery();
+  const builder = buildTestWrapper().withTheme().withReactQuery();
+  const { wrapper: Wrapper } = builder;
   render(
     <Wrapper>
       <ConfigProvider theme={{ token: { motion: false } }}>
@@ -103,6 +108,7 @@ const renderFeeds = () => {
       </ConfigProvider>
     </Wrapper>,
   );
+  queryClient = builder.queryClient;
   return userEvent.setup();
 };
 
@@ -122,6 +128,19 @@ describe('Feeds', () => {
     expect(screen.getByText('01 Dec 2026, 10:30')).toBeInTheDocument();
     expect(await screen.findByText('12')).toBeInTheDocument();
     expect(screen.getByText(HOW_TO_CHANGE)).toBeInTheDocument();
+  });
+
+  it('leaves the rules out for a role that may not read them', async () => {
+    server.use(as(['feeds:read']), listed([FEED]));
+    const user = renderFeeds();
+
+    expect(await screen.findByText('Every day')).toBeInTheDocument();
+    expect(screen.queryByText('Rules')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Expand row' }));
+    expect(
+      await screen.findByText(/From https:\/\/example.com\/rules/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/does not allow reading/)).toBeNull();
   });
 
   it.each([
@@ -172,6 +191,27 @@ describe('Feeds', () => {
     expect(screen.getAllByText('High')).toHaveLength(10);
     await user.click(screen.getByTitle('2'));
     expect(await screen.findByText('Rule 11')).toBeInTheDocument();
+  });
+
+  it('steps back when a fetch leaves fewer rules than the page starts at', async () => {
+    let held = ITEMS;
+    server.use(
+      as(ADMIN),
+      listed([FEED]),
+      http.get('/api/v1/feeds/sigmahq/items', ({ request }) =>
+        HttpResponse.json(pageOf(held, request)),
+      ),
+    );
+    const user = renderFeeds();
+    await user.click(await screen.findByRole('button', { name: 'Expand row' }));
+    await user.click(await screen.findByTitle('2'));
+    expect(await screen.findByText('Rule 11')).toBeInTheDocument();
+
+    held = ITEMS.slice(0, 5);
+    readAgain();
+
+    expect(await screen.findByText('Rule 5')).toBeInTheDocument();
+    expect(screen.queryByText('Rule 11')).toBeNull();
   });
 
   it.each([
@@ -483,6 +523,51 @@ describe('Feeds', () => {
       }
     },
   );
+
+  it('confirms the held fetch that was opened, whatever is read since', async () => {
+    const sent: unknown[] = [];
+    const hold = (rule: string, hash: string) => ({
+      ...FEED,
+      last_fetch: {
+        state: 'held',
+        at: '2026-12-01T10:30:00Z',
+        stops: [rule],
+        stops_hash: hash,
+      },
+    });
+    let feed = hold('wef_one', 'abc');
+    let reads = 0;
+    server.use(
+      as(ADMIN),
+      http.get('/api/v1/feeds', ({ request }) => {
+        reads += 1;
+        return HttpResponse.json(pageOf([feed], request));
+      }),
+      catalogue,
+      accepted(sent),
+      finished({ response: { state: 'fetched' } }),
+    );
+    const user = renderFeeds();
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Review the held fetch of sigmahq',
+      }),
+    );
+    expect(await screen.findByText('wef_one')).toBeInTheDocument();
+
+    feed = hold('wef_two', 'def');
+    const before = reads;
+    readAgain();
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+    await waitFor(() => expect(queryClient?.isFetching()).toBe(0));
+
+    expect(screen.getByText('wef_one')).toBeInTheDocument();
+    expect(screen.queryByText('wef_two')).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Fetch and stop them' }),
+    );
+    await waitFor(() => expect(sent).toEqual(['{"confirm":"abc"}']));
+  });
 
   it.each([
     ['overflows', 500, 1],

@@ -5,6 +5,7 @@ import {
   resetCronExpression,
 } from '@/Hunts/components/CRONBuilderDrawer/CRONBuilder.helpers';
 import { InputNumber, Radio } from 'antd';
+import uniq from 'lodash/uniq';
 import { useState } from 'react';
 
 type MonthlyType = 'day' | 'last' | 'lastweekday' | 'before' | 'custom';
@@ -114,9 +115,9 @@ export const Monthly = () => {
           }))}
           value={Array.from(customDays).map(String)}
           onChange={(vals) => {
-            const days = vals
-              .map((value) => parseInt(value, 10))
-              .filter((day) => !Number.isNaN(day) && day >= 1 && day <= 31);
+            const days = uniq(
+              vals.filter((value) => /^\d+$/.test(value)).map(Number),
+            ).filter((day) => day >= 1 && day <= 31);
             setCustomDays(new Set(days));
             updateCronExpression({
               atomic: { day: days.join(',') },

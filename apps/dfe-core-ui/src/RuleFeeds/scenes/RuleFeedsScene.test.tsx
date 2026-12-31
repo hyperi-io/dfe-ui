@@ -6,7 +6,7 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -167,12 +167,14 @@ describe('To decide', () => {
   });
 
   it('never asks the engine without the right to read', async () => {
-    server.use(as(['source:read']));
+    const asked = vi.fn(() => HttpResponse.json({ items: [] }));
+    server.use(as(['source:read']), http.get('/api/v1/rule-decisions', asked));
     renderScene();
 
     expect(
       await screen.findByText('You do not have sufficient permissions'),
     ).toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it('shows why the decisions could not be read', async () => {
@@ -384,7 +386,12 @@ describe('To decide', () => {
     expect(off).toBeDisabled();
     server.use(decisions([NOISY]));
 
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await user.click(
+      within(
+        screen.getByText("Saved, but the list couldn't be read again")
+          .parentElement ?? document.body,
+      ).getByRole('button', { name: 'Try again' }),
+    );
 
     await waitFor(() => expect(off).toBeEnabled());
     expect(screen.queryByRole('status')).toBeNull();

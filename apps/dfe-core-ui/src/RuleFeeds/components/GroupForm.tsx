@@ -13,6 +13,8 @@ import { apiClient } from '@/core/config/api';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import { FEED_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
+import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import {
@@ -50,7 +52,7 @@ const isNameRefusal = (error: unknown) =>
 /** The labels to offer for a feed, from its type and a page of its items. */
 const useLabelSuggestions = (feed: string, type?: string) => {
   const page = useQuery({
-    queryKey: [...QUERY_KEYS.ruleFeeds.items(feed), 'labels'],
+    queryKey: [...QUERY_KEYS.ruleFeeds.items(feed), { labels: true }],
     queryFn: ({ signal }) =>
       apiClient.get(API_CONFIG.ruleFeeds.items, {
         pathParams: { name: feed },
@@ -188,7 +190,9 @@ export const GroupForm = ({
         onSuccess: (response) => {
           if (response && awaitsReview(response)) {
             announceAwaitingReview(notification, reviewTitle(name), {
-              detail: REVIEW_DETAIL.ruleGroupWrite,
+              detail: etag
+                ? REVIEW_DETAIL.ruleGroupWrite
+                : REVIEW_DETAIL.ruleGroupCreate,
               review: response,
             });
           } else {
@@ -213,7 +217,9 @@ export const GroupForm = ({
 
   const runPreview = async () => {
     try {
-      await form.validateFields(['feed', 'labels', 'include']);
+      await form.validateFields(['feed', 'labels', 'include'], {
+        recursive: true,
+      });
     } catch {
       return;
     }
@@ -244,13 +250,26 @@ export const GroupForm = ({
       <Form.Item
         name="feed"
         label="Feed"
-        rules={[{ required: true, message: 'Name the feed' }]}
+        rules={[
+          { required: true, message: 'Name the feed' },
+          {
+            pattern: FEED_NAME_VALIDATOR.regex,
+            message: FEED_NAME_VALIDATOR.message,
+          },
+        ]}
       >
         <SuggestBox
           placeholder="The feed to pick rules from"
           options={options.names.map((value) => ({ value }))}
         />
       </Form.Item>
+      {options.error && (
+        <LoadError
+          what="the feeds to suggest"
+          error={options.error}
+          onRetry={options.retry}
+        />
+      )}
       <Form.Item name="mode" label="Pick rules">
         <Radio.Group
           options={[

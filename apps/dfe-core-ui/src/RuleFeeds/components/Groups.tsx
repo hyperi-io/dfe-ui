@@ -1,4 +1,5 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useAdministeredOrg } from '@/core/hooks/useAdministeredOrg';
@@ -11,6 +12,7 @@ import { Reading } from '@/RuleFeeds/components/Reading';
 import { SavedNote } from '@/RuleFeeds/components/SavedNote';
 import { TextLink } from '@/RuleFeeds/components/TextLink';
 import { Unreachable } from '@/RuleFeeds/components/Unreachable';
+import { useFeeds } from '@/RuleFeeds/hooks/feeds';
 import {
   GROUP_PAGE,
   useCanWriteGroups,
@@ -63,6 +65,19 @@ export const Groups = () => {
   const { setTab } = useRuleFeedsUrl();
   const administered = useAdministeredOrg();
   const canWrite = useCanWriteGroups();
+  const canReadFeeds = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.feeds_read,
+  }).isAuthorized;
+  const feeds = useFeeds(1, { enabled: canReadFeeds });
+  const noFeed =
+    feeds.data?.items.length === 0 && !feeds.data.unreachable?.length;
+  let firstStep =
+    'Rules run once an administrator or analyst creates a group for your organisation.';
+  if (canWrite) {
+    firstStep = noFeed
+      ? 'Add a feed first, through the API or the dfe command line. Then create a group to say which of its rules run.'
+      : 'Create a group to say which rules of a feed run, and for which organisations.';
+  }
   const saved = useSavedSince(groups);
   const savedMark = (name: string) =>
     saved.findLast(({ group }) => group === name);
@@ -89,12 +104,8 @@ export const Groups = () => {
         !unreachable?.length && (
           <NotificationCard
             type="info"
-            title="No group yet"
-            description={
-              canWrite
-                ? 'Create a group to say which rules of a feed run, and for which organisations.'
-                : 'Rules run once an administrator or analyst creates a group for your organisation.'
-            }
+            title={canWrite && noFeed ? 'No feed yet' : 'No group yet'}
+            description={firstStep}
           />
         )
       ) : (
@@ -125,7 +136,7 @@ export const Groups = () => {
               render: (_, row) => {
                 const mark = savedMark(row.name);
                 return (
-                  <>
+                  <div className="min-w-32 whitespace-normal">
                     {row.name}
                     {mark && <SavedNote mark={mark} reads={[groups]} />}
                     {row.counts?.to_decide === null && (
@@ -139,7 +150,7 @@ export const Groups = () => {
                       </div>
                     )}
                     <NarrowOnly>{row.group.feed}</NarrowOnly>
-                  </>
+                  </div>
                 );
               },
             },

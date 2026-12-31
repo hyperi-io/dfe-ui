@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { apiClient } from '@/core/config/api';
 import { API_CONFIG } from '@/core/config/api/endpoints';
@@ -11,6 +12,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const GROUP_PAGE = 20;
 const COUNT_AGAIN_MS = 30_000;
+/** The key of every group write, so its dialog can stay open until one ends. */
+export const GROUP_WRITES = ['rule-group-write'];
 
 /** The engine takes group writes and previews from a platform account alone. */
 export const useCanWriteGroups = () => {
@@ -55,6 +58,7 @@ export const useSaveGroup = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: GROUP_WRITES,
     mutationFn: ({
       name,
       group,
@@ -69,8 +73,8 @@ export const useSaveGroup = () => {
         headerParams: etag ? { 'If-Match': etag } : { 'If-None-Match': '*' },
         body: group,
       }),
-    onSuccess: (_, { name }) => {
-      markSaved(queryClient, { group: name });
+    onSuccess: (response, { name }) => {
+      markSaved(queryClient, { group: name, held: awaitsReview(response) });
       void invalidateRuleFeeds(queryClient);
     },
   });
@@ -80,13 +84,18 @@ export const useDeleteGroup = (name: string) => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: GROUP_WRITES,
     mutationFn: (etag: string) =>
       apiClient.writeReviewable(API_CONFIG.ruleFeeds.group, 'delete', {
         pathParams: { name },
         headerParams: { 'If-Match': etag },
       }),
-    onSuccess: () => {
-      markSaved(queryClient, { group: name, deleted: true });
+    onSuccess: (response) => {
+      markSaved(queryClient, {
+        group: name,
+        deleted: true,
+        held: awaitsReview(response),
+      });
       void invalidateRuleFeeds(queryClient);
     },
   });
@@ -108,13 +117,13 @@ export const useGroupItems = (name: string, group: RuleGroup) =>
 /** The feeds a group may name: all of them for who can list them, else those in use. */
 export const useFeedOptions = (canReadFeeds: boolean) => {
   const feeds = useQuery({
-    queryKey: [...QUERY_KEYS.ruleFeeds.feeds(), 'all'],
+    queryKey: [...QUERY_KEYS.ruleFeeds.feeds(), { all: true }],
     queryFn: ({ signal }) =>
       apiClient.getAll(API_CONFIG.ruleFeeds.feeds, { signal }),
     enabled: canReadFeeds,
   });
   const groups = useQuery({
-    queryKey: [...QUERY_KEYS.ruleFeeds.groups(), 'all'],
+    queryKey: [...QUERY_KEYS.ruleFeeds.groups(), { all: true }],
     queryFn: ({ signal }) =>
       apiClient.getAll(API_CONFIG.ruleFeeds.groups, { signal }),
     enabled: !canReadFeeds,
@@ -128,5 +137,12 @@ export const useFeedOptions = (canReadFeeds: boolean) => {
         ...(decisions.data ?? []).map(({ feed }) => feed),
       ];
 
-  return { names: [...new Set(names)].sort(), feeds: feeds.data ?? [] };
+  const reads = canReadFeeds ? [feeds] : [groups, decisions];
+
+  return {
+    names: [...new Set(names)].sort(),
+    feeds: feeds.data ?? [],
+    error: reads.find(({ error }) => error)?.error,
+    retry: () => reads.forEach((read) => void read.refetch()),
+  };
 };

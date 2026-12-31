@@ -21,7 +21,9 @@ const UNITS: Record<string, string> = {
 
 /** A feed's interval, such as 24h or 1h30m, in words. */
 export const scheduleWords = (every: string) => {
-  const parts = [...every.replace(/\s/g, '').matchAll(/(\d+)([smhd])/gi)].map(
+  const plain = every.replace(/\s/g, '');
+  if (!/^(\d+[smhd])+$/i.test(plain)) return `Every ${every}`;
+  const parts = [...plain.matchAll(/(\d+)([smhd])/gi)].map(
     ([, amount = '', unit = '']) => ({
       amount: Number(amount),
       unit: UNITS[unit.toLowerCase()],
@@ -95,6 +97,9 @@ export const syncOutcome = (
     return { failed: false, words: ALREADY_RUNNING };
   }
   const state = 'state' in result ? String(result.state) : '';
+  if (state === 'failed') {
+    return { failed: true, words: fetchWords(state), detail };
+  }
   if (confirmed && state === 'held') {
     return { failed: false, words: LIST_CHANGED };
   }

@@ -8,7 +8,12 @@ import { Modal } from '@/core/components/Modal';
 import { ORG_BOUND } from '@/RuleFeeds/components/GroupDrawer';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
-import { useDeleteGroup, useGroup } from '@/RuleFeeds/hooks/groups';
+import {
+  GROUP_WRITES,
+  useDeleteGroup,
+  useGroup,
+} from '@/RuleFeeds/hooks/groups';
+import { useIsMutating } from '@tanstack/react-query';
 import { App, Button, Spin } from 'antd';
 
 const Body = ({ name, onClose }: { name: string; onClose: () => void }) => {
@@ -58,7 +63,9 @@ const Body = ({ name, onClose }: { name: string; onClose: () => void }) => {
         }}
       />
       <div className="flex justify-end gap-2">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose} disabled={remove.isPending}>
+          Cancel
+        </Button>
         <Button
           type="primary"
           danger
@@ -79,14 +86,22 @@ export const DeleteGroupModal = ({
 }: {
   name: string | null;
   onClose: () => void;
-}) => (
-  <Modal
-    title={name ? `Delete ${name}` : ''}
-    open={name !== null}
-    onCancel={onClose}
-    footer={null}
-    destroyOnHidden
-  >
-    {name && <Body name={name} onClose={onClose} />}
-  </Modal>
-);
+}) => {
+  const deleting = useIsMutating({ mutationKey: GROUP_WRITES }) > 0;
+
+  return (
+    <Modal
+      title={name ? `Delete ${name}` : ''}
+      open={name !== null}
+      onCancel={onClose}
+      // Closed while a write is out, nothing would say how it went.
+      closable={!deleting}
+      keyboard={!deleting}
+      mask={{ closable: !deleting }}
+      footer={null}
+      destroyOnHidden
+    >
+      {name && <Body name={name} onClose={onClose} />}
+    </Modal>
+  );
+};

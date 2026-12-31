@@ -90,6 +90,7 @@ export const REVIEW_DETAIL = {
     'The change is saved for review. The receiver keeps the rules it had until a reviewer accepts it.',
   ruleChoice:
     'The change is saved for review. The rule runs as before until a reviewer accepts it.',
+  ruleGroupCreate: 'It appears in Groups once a reviewer accepts it.',
   ruleGroupWrite:
     'The change is saved for review. The group stays as it was until a reviewer accepts it.',
   ruleGroupDelete:

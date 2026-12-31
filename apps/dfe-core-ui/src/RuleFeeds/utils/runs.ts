@@ -42,6 +42,7 @@ export const runRows = (
   runs: ItemRun[],
   choice: Choice | null,
   decisions: Decision[],
+  untriedWords = 'No trial result',
 ): RunRow[] => {
   const newer = (source: string, org: string) =>
     decisions.find(
@@ -81,7 +82,7 @@ export const runRows = (
         .map(([org, set]): RunRow => ({
           source,
           org,
-          words: ['No trial result'],
+          words: [untriedWords],
           override: set,
         })),
   );

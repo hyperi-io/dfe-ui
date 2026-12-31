@@ -1,6 +1,9 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { ApiError, ApiTimeoutError } from '@/core/config/api/client';
-import { isFeedsLoading } from '@/core/config/api/queryClient';
+import {
+  ApiError,
+  ApiTimeoutError,
+  getApiErrorResponseBody,
+} from '@/core/config/api/client';
 import { Button } from 'antd';
 
 export const LoadError = ({
@@ -13,6 +16,10 @@ export const LoadError = ({
   onRetry: () => void;
 }) => {
   const slow = error instanceof ApiTimeoutError;
+  const canPass =
+    !(error instanceof ApiError) ||
+    (error.status >= 500 &&
+      getApiErrorResponseBody(error)?.code !== 'not_configured');
   let title = `Could not read ${what}`;
   if (slow) title = `Reading ${what} took too long`;
   if (error instanceof ApiError && error.status === 403) {
@@ -25,7 +32,7 @@ export const LoadError = ({
       title={title}
       description={error.message}
       action={
-        (slow || isFeedsLoading(error)) && (
+        canPass && (
           <Button size="small" onClick={onRetry}>
             Try again
           </Button>

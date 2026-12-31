@@ -28,7 +28,7 @@ const Base = () => {
   );
   // Picked once, so deciding the last rule doesn't move the person off the tab.
   const [landing, setLanding] = useState<string>();
-  if (!landing && decisions.data) {
+  if (!landing && decisions.data && decisions.isFetchedAfterMount) {
     setLanding(waiting.length ? 'decide' : 'groups');
   }
 

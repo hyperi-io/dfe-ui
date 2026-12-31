@@ -316,6 +316,22 @@ describe('EditCron', () => {
 
       expect(generatedExpression()).toHaveValue(picked);
     });
+
+    it('takes pasted days, each once, and leaves out what is no day', async () => {
+      const user = userEvent.setup();
+      renderEditCron();
+
+      await user.click(screen.getByRole('tab', { name: 'Monthly' }));
+      await user.click(screen.getByText('Custom days of every month'));
+      const days = screen.getByRole('combobox');
+      await user.click(days);
+      fireEvent.paste(days, {
+        clipboardData: { getData: () => '05,5,2e3,32,0,7' },
+      });
+      fireEvent.change(days, { target: { value: '05,5,2e3,32,0,7' } });
+
+      expect(generatedExpression()).toHaveValue('0 1 1,5,7 * *');
+    });
   });
 
   describe('Custom', () => {

@@ -7,9 +7,14 @@ import {
 import { Modal } from '@/core/components/Modal';
 import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
-import { useChoice, useSaveChoice } from '@/RuleFeeds/hooks/choice';
+import {
+  CHOICE_WRITES,
+  useChoice,
+  useSaveChoice,
+} from '@/RuleFeeds/hooks/choice';
 import { nextChoice, type Overrule } from '@/RuleFeeds/utils/choice';
 import { count, roundedLimit } from '@/RuleFeeds/utils/words';
+import { useIsMutating } from '@tanstack/react-query';
 import { App, Button, InputNumber, Spin } from 'antd';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -46,7 +51,12 @@ const UndoLink = ({
   const params = new URLSearchParams({ ...(tab && { tab }), feed, item });
 
   return (
-    <Link href={`/rule-feeds?${params}`} scroll={false} onClick={onFollow}>
+    <Link
+      href={`/rule-feeds?${params}`}
+      scroll={false}
+      onClick={onFollow}
+      className="dark:text-link"
+    >
       Open the rule to undo this
     </Link>
   );
@@ -117,6 +127,8 @@ const Body = ({
           } else {
             const undoable = ['allow', 'stop', 'off'].includes(action.kind);
             const key = `rule-choice/${feed}/${item}`;
+            // An earlier notice offers to undo what this write has replaced.
+            notification.destroy(key);
             notification.success({
               title: `Saved ${title}`,
               // The rule drawer's close button and controls are along the top.
@@ -171,7 +183,9 @@ const Body = ({
         }}
       />
       <div className="flex justify-end gap-2">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose} disabled={save.isPending}>
+          Cancel
+        </Button>
         <Button
           type="primary"
           danger={action.kind === 'off'}
@@ -196,14 +210,22 @@ export const OverruleModal = ({
 }: {
   target: OverruleTarget | null;
   onClose: () => void;
-}) => (
-  <Modal
-    title={target ? `${HEADINGS[target.action.kind]}: ${target.title}` : ''}
-    open={target !== null}
-    onCancel={onClose}
-    footer={null}
-    destroyOnHidden
-  >
-    {target && <Body target={target} onClose={onClose} />}
-  </Modal>
-);
+}) => {
+  const saving = useIsMutating({ mutationKey: CHOICE_WRITES }) > 0;
+
+  return (
+    <Modal
+      title={target ? `${HEADINGS[target.action.kind]}: ${target.title}` : ''}
+      open={target !== null}
+      onCancel={onClose}
+      // Closed while a write is out, nothing would say how it went.
+      closable={!saving}
+      keyboard={!saving}
+      mask={{ closable: !saving }}
+      footer={null}
+      destroyOnHidden
+    >
+      {target && <Body target={target} onClose={onClose} />}
+    </Modal>
+  );
+};

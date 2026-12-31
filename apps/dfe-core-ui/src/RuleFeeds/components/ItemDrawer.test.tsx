@@ -107,6 +107,42 @@ const renderDrawer = () => {
 };
 
 describe('ItemDrawer', () => {
+  it('shows no run until the overrides are read', async () => {
+    let down = true;
+    server.use(
+      as(ANALYST),
+      http.get(CHOICE, () =>
+        down
+          ? HttpResponse.json(problem(500, 'internal', 'fell over'), {
+              status: 500,
+            })
+          : HttpResponse.json(
+              { choice: { sources: { other: { acme: { stop: true } } } } },
+              { headers: { ETag: '"one"' } },
+            ),
+      ),
+      ...read({ item: { runs: [] } }),
+    );
+    const user = renderDrawer();
+
+    expect(
+      await screen.findByText(
+        'Could not read the overrides',
+        {},
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^No trial result/)).toBeNull();
+
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('button', {
+        name: 'Remove the override for acme on other',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('shows the rule, its source page and its text', async () => {
     server.use(as(ANALYST), ...read());
     renderDrawer();

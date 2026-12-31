@@ -1,3 +1,4 @@
+import { awaitsReview } from '@/core/components/AwaitingReview';
 import { apiClient } from '@/core/config/api';
 import { ApiError } from '@/core/config/api/client';
 import { API_CONFIG } from '@/core/config/api/endpoints';
@@ -6,6 +7,9 @@ import { invalidateRuleFeeds } from '@/RuleFeeds/hooks/invalidate';
 import { markSaved, type Saved } from '@/RuleFeeds/hooks/saved';
 import type { ChoiceWrite } from '@/RuleFeeds/utils/choice';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+/** The key of every choice write, so its dialog can stay open until one ends. */
+export const CHOICE_WRITES = ['rule-choice-write'];
 
 /** The choice on an item with its ETag, both null where there is none. */
 export const useChoice = (feed: string, item: string) =>
@@ -35,6 +39,7 @@ export const useSaveChoice = (feed: string, item: string) => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: CHOICE_WRITES,
     mutationFn: ({
       next,
       etag,
@@ -59,8 +64,13 @@ export const useSaveChoice = (feed: string, item: string) => {
           });
     },
     // Not awaited: the lists can take most of a minute.
-    onSuccess: (_, { scope }) => {
-      markSaved(queryClient, { feed, item, ...scope });
+    onSuccess: (response, { scope }) => {
+      markSaved(queryClient, {
+        feed,
+        item,
+        ...scope,
+        held: awaitsReview(response),
+      });
       void invalidateRuleFeeds(queryClient);
     },
   });

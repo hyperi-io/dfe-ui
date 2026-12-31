@@ -13,6 +13,17 @@ export interface GroupValues {
   orgs: string[];
 }
 
+/** Rows of one label ask for any of their values together. */
+const toMatch = (rows: NonNullable<GroupValues['labels']>) => {
+  const match: Record<string, string[]> = {};
+  rows.forEach(({ label, values }) => {
+    if (label && values?.length) {
+      match[label] = [...new Set([...(match[label] ?? []), ...values])];
+    }
+  });
+  return match;
+};
+
 /** A `match` of null picks by id alone, and an empty one picks every item. */
 export const toGroup = ({
   feed,
@@ -23,14 +34,7 @@ export const toGroup = ({
   orgs = [],
 }: GroupValues): RuleGroupWrite => ({
   feed,
-  match:
-    mode === 'listed'
-      ? null
-      : Object.fromEntries(
-          labels.flatMap(({ label, values }) =>
-            label && values?.length ? [[label, values]] : [],
-          ),
-        ),
+  match: mode === 'listed' ? null : toMatch(labels),
   include,
   exclude,
   orgs,

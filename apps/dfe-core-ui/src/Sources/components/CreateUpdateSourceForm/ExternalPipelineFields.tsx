@@ -48,7 +48,7 @@ export const ExternalPipelineFields = ({
       >
         <TagsBox
           placeholder="Type a tenant id and press Enter"
-          tokenSeparators={[' ']}
+          tokenSeparators={[',', ' ', '\n']}
         />
       </Form.Item>
     </div>
@@ -61,7 +61,7 @@ export const ExternalPipelineFields = ({
     >
       <TagsBox
         placeholder="Type a source name and press Enter"
-        tokenSeparators={[' ']}
+        tokenSeparators={[',', ' ', '\n']}
       />
     </Form.Item>
   </>

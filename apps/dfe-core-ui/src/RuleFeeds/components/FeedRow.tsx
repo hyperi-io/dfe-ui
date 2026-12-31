@@ -48,6 +48,8 @@ export const RuleCount = ({
 export const FetchNow = ({ record }: { record: FeedRecord }) => {
   const { name, feed, last_fetch } = record;
   const sync = useSyncFeed(name);
+  // The hold being read, which a later read of the feed must not replace.
+  const [reviewing, setReviewing] = useState<typeof last_fetch>(null);
   const [confirming, setConfirming] = useState(false);
   const [scrolls, setScrolls] = useState(false);
   // A stable ref, so the list is measured once, as it mounts.
@@ -87,7 +89,10 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
           type="primary"
           disabled={blocked || sync.running}
           aria-label={`Review the held fetch of ${name}`}
-          onClick={() => setConfirming(true)}
+          onClick={() => {
+            setReviewing(held);
+            setConfirming(true);
+          }}
         >
           Review held fetch
         </Button>
@@ -118,15 +123,18 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
         destroyOnHidden
       >
         <p>
-          This fetch would stop {count(held?.stops?.length ?? 0)} running rules:
+          This fetch would stop {count(reviewing?.stops?.length ?? 0)} running
+          rules:
         </p>
         <ul ref={measure} className="max-h-60 overflow-auto">
-          {held?.stops?.map((rule) => (
-            <li key={rule}>{held.stops_titles?.[rule] || rule}</li>
+          {reviewing?.stops?.map((rule) => (
+            <li key={rule}>{reviewing.stops_titles?.[rule] || rule}</li>
           ))}
         </ul>
         {scrolls && (
-          <p>{count(held?.stops?.length ?? 0)} rules, scroll for the rest.</p>
+          <p>
+            {count(reviewing?.stops?.length ?? 0)} rules, scroll for the rest.
+          </p>
         )}
         <p>
           They stop, and run again if a later fetch brings them back, unless
@@ -138,7 +146,7 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
             type="primary"
             danger
             onClick={() => {
-              sync.start(held?.stops_hash);
+              sync.start(reviewing?.stops_hash);
               setConfirming(false);
             }}
           >
@@ -169,6 +177,8 @@ const Items = ({
   );
   if (!found.data) return failed || <Spin />;
   const { items, total_size, unreachable } = found.data;
+  // A fetch can leave fewer rules than the page being read starts at.
+  if (items.length === 0 && page > 1) setPage(page - 1);
 
   // Ant Design indents a table that is its parent's only child in an expanded row.
   return (
@@ -230,6 +240,9 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
     last_fetch,
   } = record;
   const without = Object.entries(sources_without_rules ?? {});
+  const canReadRules = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.rule_groups_read,
+  }).isAuthorized;
 
   return (
     <div className="flex flex-col gap-2">
@@ -253,7 +266,12 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
         </p>
       )}
       {last_fetch?.pr_url && isWebLink(last_fetch.pr_url) && (
-        <a href={last_fetch.pr_url} target="_blank" rel="noopener noreferrer">
+        <a
+          href={last_fetch.pr_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="dark:text-link"
+        >
           Open the review request
         </a>
       )}
@@ -285,7 +303,7 @@ export const FeedRow = ({ record }: { record: FeedRecord }) => {
           </ul>
         </div>
       )}
-      <Items name={name} revision={revision} />
+      {canReadRules && <Items name={name} revision={revision} />}
     </div>
   );
 };
