@@ -12,7 +12,7 @@ import { SavedNote } from '@/RuleFeeds/components/SavedNote';
 import { useChoice } from '@/RuleFeeds/hooks/choice';
 import { useDecisions } from '@/RuleFeeds/hooks/decisions';
 import { useItem } from '@/RuleFeeds/hooks/item';
-import { covers, useSavedSince } from '@/RuleFeeds/hooks/saved';
+import { markFor, useSavedSince } from '@/RuleFeeds/hooks/saved';
 import type { ItemRef } from '@/RuleFeeds/hooks/url';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
 import { otherReasons, runRows, type RunRow } from '@/RuleFeeds/utils/runs';
@@ -56,8 +56,9 @@ const Body = ({
     RbacProtected.useRbac({
       action: RbacProtected.rbacActions.rule_groups_write,
     }).isAuthorized && !administered;
-  const saved = useSavedSince(detail, choice, decisions);
-  const allWaiting = covers(saved, { feed, item });
+  const reads = [detail, choice, decisions];
+  const saved = useSavedSince(...reads);
+  const allMark = markFor(saved, { feed, item });
 
   const failed = detail.error && (
     <LoadError
@@ -86,10 +87,10 @@ const Body = ({
     <div className="flex flex-col gap-3">
       {failed}
       <div className="flex items-center justify-end gap-2">
-        {allWaiting && <SavedNote />}
+        {allMark && <SavedNote mark={allMark} reads={reads} />}
         <Button
           danger={!rule.off}
-          disabled={!canWrite || allWaiting}
+          disabled={!canWrite || Boolean(allMark)}
           onClick={() => act({ kind: rule.off ? 'on' : 'off' })}
         >
           {rule.off ? 'Turn on rule' : 'Turn off rule'}
@@ -215,11 +216,13 @@ const Body = ({
               render: (_, row) => {
                 const { source, org, allow, state, override } = row;
                 const where = `${org} on ${source}`;
-                const waiting = covers(saved, { feed, item, source, org });
-                const off = !canWrite || waiting;
+                const mark = markFor(saved, { feed, item, source, org });
+                const off = !canWrite || Boolean(mark);
                 return (
                   <div className="flex flex-col gap-1">
-                    {waiting && !allWaiting && <SavedNote />}
+                    {mark && !allMark && (
+                      <SavedNote mark={mark} reads={reads} />
+                    )}
                     <div className="flex flex-wrap gap-2">
                       {allow && (
                         <Button

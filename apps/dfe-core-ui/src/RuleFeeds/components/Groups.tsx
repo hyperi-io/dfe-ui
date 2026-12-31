@@ -122,22 +122,23 @@ export const Groups = () => {
           columns={[
             {
               title: 'Name',
-              render: (_, row) => (
-                <>
-                  {row.name}
-                  {savedMark(row.name) && (
-                    <SavedNote deleted={savedMark(row.name)?.deleted} />
-                  )}
-                  {!!row.counts?.to_decide && (
-                    <div>
-                      <TextLink onClick={() => setTab('decide')}>
-                        {count(row.counts.to_decide)} to decide
-                      </TextLink>
-                    </div>
-                  )}
-                  <NarrowOnly>{row.group.feed}</NarrowOnly>
-                </>
-              ),
+              render: (_, row) => {
+                const mark = savedMark(row.name);
+                return (
+                  <>
+                    {row.name}
+                    {mark && <SavedNote mark={mark} reads={[groups]} />}
+                    {!!row.counts?.to_decide && (
+                      <div>
+                        <TextLink onClick={() => setTab('decide')}>
+                          {count(row.counts.to_decide)} to decide
+                        </TextLink>
+                      </div>
+                    )}
+                    <NarrowOnly>{row.group.feed}</NarrowOnly>
+                  </>
+                );
+              },
             },
             {
               title: 'Feed',

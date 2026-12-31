@@ -10,7 +10,7 @@ import {
   type OverruleTarget,
 } from '@/RuleFeeds/components/OverruleModal';
 import { SavedNote } from '@/RuleFeeds/components/SavedNote';
-import { covers, useSavedSince } from '@/RuleFeeds/hooks/saved';
+import { markFor, useSavedSince } from '@/RuleFeeds/hooks/saved';
 import type { Overrule } from '@/RuleFeeds/utils/choice';
 import {
   decisionReason,
@@ -19,15 +19,16 @@ import {
 } from '@/RuleFeeds/utils/words';
 import { FIT_TABLE } from '@/RuleFeeds/utils/table';
 import { Button } from 'antd';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 export const ToDecide = ({
   decisions,
   read,
 }: {
   decisions: Decision[];
-  /** When the list last arrived or failed. */
-  read: { dataUpdatedAt: number; errorUpdatedAt: number };
+  /** The query behind the list. */
+  read: Parameters<typeof useSavedSince>[number] &
+    ComponentProps<typeof SavedNote>['reads'][number];
 }) => {
   const saved = useSavedSince(read);
   const [target, setTarget] = useState<OverruleTarget | null>(null);
@@ -94,11 +95,11 @@ export const ToDecide = ({
               render: (_, row) => {
                 const { source, org } = row;
                 const name = row.title || row.item;
-                const waiting = covers(saved, row);
-                const off = !canWrite || waiting;
+                const mark = markFor(saved, row);
+                const off = !canWrite || Boolean(mark);
                 return (
                   <div className="flex flex-col gap-1">
-                    {waiting && <SavedNote />}
+                    {mark && <SavedNote mark={mark} reads={[read]} />}
                     <div className="flex flex-wrap gap-2">
                       {source && org && row.state !== 'name_taken' && (
                         <>

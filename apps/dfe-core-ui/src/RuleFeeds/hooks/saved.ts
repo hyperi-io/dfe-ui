@@ -12,6 +12,9 @@ export interface Saved {
 
 type Mark = Saved & { at: number };
 
+/** A write not yet read back, `unread` once a read after it has failed. */
+export type Waiting = Mark & { unread: boolean };
+
 // Not in QUERY_KEYS, whose every entry is an engine endpoint.
 const MARKS = ['rule-feeds-saved'];
 
@@ -26,24 +29,29 @@ interface Read {
   errorUpdatedAt: number;
 }
 
-/** The writes made since any of `reads` last arrived or failed. */
-export const useSavedSince = (...reads: Read[]) => {
+/** The writes made since any of `reads` last arrived. */
+export const useSavedSince = (...reads: Read[]): Waiting[] => {
   const { data = [] } = useQuery<Mark[]>({
     queryKey: MARKS,
     queryFn: skipToken,
   });
-  const readAt = Math.min(
-    ...reads.map((read) => Math.max(read.dataUpdatedAt, read.errorUpdatedAt)),
-  );
-  return data.filter(({ at }) => at > readAt);
+  const readAt = Math.min(...reads.map((read) => read.dataUpdatedAt));
+  return data
+    .filter(({ at }) => at > readAt)
+    .map((mark) => ({
+      ...mark,
+      unread: reads.some(
+        (read) => read.errorUpdatedAt > Math.max(mark.at, read.dataUpdatedAt),
+      ),
+    }));
 };
 
-/** Whether one of `marks` changed this item here, or everywhere it runs. */
-export const covers = (
-  marks: Saved[],
+/** The latest of `marks` that changed this item here, or everywhere it runs. */
+export const markFor = (
+  marks: Waiting[],
   { feed, item, source, org }: Saved,
-): boolean =>
-  marks.some(
+): Waiting | undefined =>
+  marks.findLast(
     (mark) =>
       mark.feed === feed &&
       mark.item === item &&
