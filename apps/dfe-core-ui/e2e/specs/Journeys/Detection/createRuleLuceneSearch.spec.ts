@@ -16,6 +16,7 @@ import {
 } from './createRuleFromSearch.helpers';
 import {
   createHunt,
+  dropHunt,
   matchedIds,
   expectFilterOnly,
   expectLanded,
@@ -80,7 +81,7 @@ test(
       expect(rule.where_clause).toContain('jo bloggs');
       expect(rule.where_clause).toContain(' OR ');
 
-      await createHunt(api, HUNT, rule, primary.name);
+      await createHunt(HUNT, rule, primary.name);
       await sendEvents(batch('after'));
       await expectLanded('main', MARK, 8);
       await runHunt(api, HUNT, 'main', MARK);
@@ -97,7 +98,7 @@ test(
       const earlier = await matchedIds(HUNT, id, MARK, 'before', 'cr_id');
       expect(earlier.filter((value) => !expected.includes(value))).toEqual([]);
     } finally {
-      await api.del(`/hunts/${HUNT}`);
+      await dropHunt(HUNT);
       await api.del(`/rules/${id}`);
     }
   },

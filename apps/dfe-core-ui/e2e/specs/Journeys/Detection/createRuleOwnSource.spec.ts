@@ -18,10 +18,12 @@ import {
   SOURCE,
   deployOwnSource,
   dropOwnSource,
+  requireFreeOwnSource,
   ownBatch,
 } from './createRuleOwnSource.helpers';
 import {
   createHunt,
+  dropHunt,
   editSeverity,
   expectFilterOnly,
   expectLanded,
@@ -37,7 +39,7 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 const MARK = `crown${Date.now()}`;
 const HUNT = 'jdet-crown-hunt';
 
-test.beforeAll(dropOwnSource);
+test.beforeAll(requireFreeOwnSource);
 test.afterAll(dropOwnSource);
 test.setTimeout(420_000);
 test.use({ actionTimeout: 15_000 });
@@ -73,7 +75,7 @@ test(
       expect(rule.severity).toBe('high');
       expectFilterOnly(rule, SOURCE);
 
-      await createHunt(api, HUNT, rule, primary.name);
+      await createHunt(HUNT, rule, primary.name);
       await sendEvents(ownBatch(MARK, 'after'));
       await expectLanded(SOURCE, MARK, 8);
       await runHunt(api, HUNT, SOURCE, MARK);
@@ -90,7 +92,7 @@ test(
       const earlier = await matchedIds(HUNT, id, MARK, 'before', 'cr_id');
       expect(earlier.filter((value) => !expected.includes(value))).toEqual([]);
     } finally {
-      await api.del(`/hunts/${HUNT}`);
+      await dropHunt(HUNT);
       await api.del(`/rules/${id}`);
     }
   },

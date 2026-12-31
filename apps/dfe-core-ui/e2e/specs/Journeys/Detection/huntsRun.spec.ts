@@ -4,9 +4,11 @@ import { BASE_URL } from '@e2e/config/e2e.client';
 import { clickhouse, engineToken } from '@e2e/config/engineApi.helpers';
 import {
   JOURNEY_USER,
+  callAsJourneyUser,
   prepareJourneyStack,
   shot,
 } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { RECEIVER_URL } from '@e2e/config/filebeatCorpus.helpers';
 import { ingestToken } from '@e2e/config/ingestToken.helpers';
 import { loginAs } from '@e2e/config/login.helpers';
@@ -22,12 +24,15 @@ import {
 
 prepareJourneyStack();
 
+const owned = ownedBy(callAsJourneyUser);
+
 /**
  * A user creates a hunt over a rule, the engine API runs it on demand, and the detections land
  * in ClickHouse. The engine API and the console agree on the hunt as created.
  */
 const HUNT = 'jdet-hunt-run';
 const RULE = 'jdet-hunt-rule';
+const HUNT_PATH = `/api/v1/hunts/${HUNT}`;
 const MARK = `jdet-${Date.now()}`;
 
 // The engine answers slowly while other sessions share the stack.
@@ -36,6 +41,8 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 test.setTimeout(240_000);
 test.use({ actionTimeout: 15_000 });
 
+test.afterAll(owned.removeAll);
+
 test(
   'Hunt: create, run on demand, detections land',
   { tag: [TAGS.core, TAGS.docker] },
@@ -43,9 +50,8 @@ test(
     const api = engineClient(request, await engineToken());
     const madeSource = await ensureSource(api);
     const primary = await apiPrimaryOrganisation(api);
-    await api.del(`/hunts/${HUNT}`);
-    await api.del(`/rules/${RULE}`);
-    await apiCreateRule(api, RULE, {
+    await owned.requireFree(HUNT_PATH);
+    await apiCreateRule(owned, RULE, {
       severity: 'high',
       user_sql: `SELECT * FROM dfe.main WHERE _source = 'jdet-src' AND _json.jdet_mark = '${MARK}'`,
     });
@@ -78,6 +84,7 @@ test(
     await expect(page.getByText('Hunt created successfully')).toBeVisible({
       timeout: 30_000,
     });
+    owned.adopt(HUNT_PATH);
     await shot(page, 'hunts-created');
 
     const made = await (await api.get(`/hunts/${HUNT}`)).json();
@@ -91,7 +98,7 @@ test(
     expect(made.cron).toBe('*/15 * * * *');
 
     // The list and detail show what the engine holds
-    await page.goto(`${BASE_URL}/hunts`);
+    await page.goto(`${BASE_URL}/hunts?search=${HUNT}`);
     await expect(page.getByText('1 of 1 result')).toBeVisible();
     await page.getByText('JDET Hunt Run', { exact: true }).click();
     await expect(page.getByText(RULE).first()).toBeVisible();
@@ -186,7 +193,7 @@ test(
     await expect
       .poll(async () => (await api.get(`/hunts/${HUNT}`)).status())
       .toBe(404);
-    await api.del(`/rules/${RULE}`);
+    await owned.removeAll();
     if (madeSource) await dropSource(api);
   },
 );

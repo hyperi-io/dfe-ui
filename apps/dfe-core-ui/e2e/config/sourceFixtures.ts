@@ -1,20 +1,19 @@
 import { Page, expect } from '@playwright/test';
 
 import { BASE_URL } from './e2e.client';
-import { engine, engineToken } from './engineApi.helpers';
-import { call } from './journey.helpers';
+import { callAsJourneyUser } from './journey.helpers';
+import { ownedBy } from './ownership';
 
 /* A spec's own sources, made and removed through the public API. Names stay fixed: a delete leaves the table. */
 
-const remove = async (path: string) => {
-  const { status, json } = await call(await engineToken(), 'DELETE', path);
-  expect([200, 204, 404], `${path}: ${JSON.stringify(json)}`).toContain(status);
-};
+const owned = ownedBy(callAsJourneyUser);
 
-export const removeSource = (name: string) => remove(`/api/v1/sources/${name}`);
+const sourcePath = (name: string) => `/api/v1/sources/${name}`;
 
-export const removeArtefact = (name: string) =>
-  remove(`/api/v1/library/${name}`);
+/** Each of these deletes only what this run created. */
+export const removeSource = (name: string) => owned.remove(sourcePath(name));
+
+export const removeFixtures = () => owned.removeAll();
 
 export type FixtureSource = {
   name: string;
@@ -27,8 +26,7 @@ export type FixtureSource = {
 
 export const makeSource = async (source: FixtureSource) => {
   const { name, transform, fetched, bare } = source;
-  await removeSource(name);
-  await engine('POST', '/api/v1/sources', {
+  await owned.create('/api/v1/sources', sourcePath(name), {
     source: name,
     display_name: name,
     header: {},
@@ -49,14 +47,14 @@ export const makeSource = async (source: FixtureSource) => {
           },
         }),
   });
-  if (!bare) await engine('POST', `/api/v1/sources/${name}/deploy`);
+  if (!bare) await owned.write('POST', `${sourcePath(name)}/deploy`);
 };
 
 const vrlFiles = (source: string) =>
   `/api/v1/apps/dfe-transform-vrl/${source}/files/transforms`;
 
 export const writeProgram = (source: string) =>
-  engine('PUT', `${vrlFiles(source)}/${source}.vrl`, {
+  owned.write('PUT', `${vrlFiles(source)}/${source}.vrl`, {
     content: '.dfe_seeded = true\n',
   });
 
@@ -66,16 +64,15 @@ export const makeLinkedArtefact = async (
   source: string,
   filename: string,
 ) => {
-  await removeArtefact(artefact);
-  await engine('POST', '/api/v1/library', {
+  await owned.create('/api/v1/library', `/api/v1/library/${artefact}`, {
     name: artefact,
     kind: 'vrl',
     content: '.dfe_artefact = 1\n',
   });
-  await engine('POST', `/api/v1/library/${artefact}/versions`, {
+  await owned.write('POST', `/api/v1/library/${artefact}/versions`, {
     content: '.dfe_artefact = 2\n',
   });
-  await engine('POST', `${vrlFiles(source)}/link`, {
+  await owned.write('POST', `${vrlFiles(source)}/link`, {
     name: filename,
     artifact: artefact,
     version: 1,

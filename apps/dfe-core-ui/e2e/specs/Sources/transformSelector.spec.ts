@@ -6,6 +6,7 @@ import { loginAs } from '@e2e/config/login.helpers';
 import {
   makeSource,
   openProcessingTab,
+  removeFixtures,
   removeSource,
 } from '@e2e/config/sourceFixtures';
 import { TAGS } from '@e2e/config/tags.constants';
@@ -42,12 +43,7 @@ test.beforeAll(async () => {
   }
 });
 
-test.afterAll(async () => {
-  for (const { source } of TRANSFORMS) {
-    await removeSource(source);
-  }
-  await removeSource(SWITCHED);
-});
+test.afterAll(removeFixtures);
 
 test.beforeEach(async ({ page }) => {
   await loginAs(page, JOURNEY_USER);

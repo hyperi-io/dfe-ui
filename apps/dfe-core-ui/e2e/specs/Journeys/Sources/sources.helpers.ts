@@ -1,4 +1,10 @@
-import { engine } from '@e2e/config/engineApi.helpers';
+import {
+  clickhouse,
+  qualifiedTable,
+  tableColumns,
+} from '@e2e/config/engineApi.helpers';
+import { callAsJourneyUser } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 
 /** The Elastic Agent envelope a beats source routes on. */
 export const envelope = (dataset: string, message: string, run: string) => ({
@@ -16,10 +22,27 @@ export const envelope = (dataset: string, message: string, run: string) => ({
   tags: ['forwarded', `journey_run:${run}`],
 });
 
-export const deleteIfPresent = async (name: string) => {
-  try {
-    await engine('DELETE', `/api/v1/sources/${name}`);
-  } catch {
-    /* absent */
+export const sourcePath = (name: string) => `/api/v1/sources/${name}`;
+
+const owned = ownedBy(callAsJourneyUser);
+
+/** Stop before a journey creates a source whose name or table is in use. */
+export const requireFreeSource = async (name: string) => {
+  await owned.requireFree(sourcePath(name));
+  if ((await tableColumns(name)).length) {
+    throw new Error(
+      `ClickHouse already holds a table named ${name}, and this journey drops ` +
+        'its table: drop or rename it, then run again.',
+    );
   }
+};
+
+/** Record the source this run has just created, so teardown removes it. */
+export const adoptSource = (name: string) => owned.adopt(sourcePath(name));
+
+/** The source and its table, only where this run created them. */
+export const dropOwnedSource = async (name: string) => {
+  if (!owned.has(sourcePath(name))) return;
+  await owned.remove(sourcePath(name));
+  await clickhouse(`DROP TABLE IF EXISTS ${await qualifiedTable(name)}`);
 };

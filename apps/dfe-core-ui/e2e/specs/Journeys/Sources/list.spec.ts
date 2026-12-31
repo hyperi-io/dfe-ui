@@ -4,13 +4,19 @@ import { BASE_URL } from '@e2e/config/e2e.client';
 import { engine } from '@e2e/config/engineApi.helpers';
 import {
   JOURNEY_USER,
+  callAsJourneyUser,
   prepareJourneyStack,
   shot,
 } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
+import { sourcePath } from './sources.helpers';
+
 prepareJourneyStack();
+
+const owned = ownedBy(callAsJourneyUser);
 
 // 30 throwaway sources so the list has a second page. The UI's "N of M" count
 // must follow the API's total_size, and the tree order must follow order_by.
@@ -27,26 +33,19 @@ test.use({ actionTimeout: 15_000 });
 
 test.beforeAll(async () => {
   test.setTimeout(600_000);
-  await engine('POST', '/api/v1/sources/bulk', {
-    action: 'delete',
-    sources: NAMES,
-  }).catch(() => undefined);
   for (const [i, name] of NAMES.entries()) {
-    await engine('POST', '/api/v1/sources', {
+    await owned.create('/api/v1/sources', sourcePath(name), {
       source: name,
       display_name: `JSRC List ${String(29 - i).padStart(2, '0')}`,
       header: { type: 'timeseries', version: '1.0.0' },
       match: { field: '_json.jsrc', operator: 'equals', value: name },
     });
   }
-  await engine('PATCH', `/api/v1/sources/${NAMES[3]}`, { enabled: false });
+  await owned.write('PATCH', sourcePath(NAMES[3]), { enabled: false });
 });
 test.afterAll(async () => {
   test.setTimeout(300_000);
-  await engine('POST', '/api/v1/sources/bulk', {
-    action: 'delete',
-    sources: NAMES,
-  }).catch(() => undefined);
+  await owned.removeAll();
 });
 
 test(

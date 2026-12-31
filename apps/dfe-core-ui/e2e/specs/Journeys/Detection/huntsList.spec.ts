@@ -4,9 +4,11 @@ import { BASE_URL } from '@e2e/config/e2e.client';
 import { engineToken } from '@e2e/config/engineApi.helpers';
 import {
   JOURNEY_USER,
+  callAsJourneyUser,
   prepareJourneyStack,
   shot,
 } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
@@ -17,6 +19,8 @@ import {
 } from './detection.helpers';
 
 prepareJourneyStack();
+
+const owned = ownedBy(callAsJourneyUser);
 
 /**
  * The hunts list: search, sort, scroll to load, and the URL query keeps the view
@@ -40,16 +44,10 @@ test.beforeAll(async ({ playwright }) => {
   test.setTimeout(300_000);
   const request = await playwright.request.newContext();
   api = engineClient(request, await engineToken());
-  const have = await (
-    await api.get(`/hunts?search=${PREFIX}&page_size=1`)
-  ).json();
-  if (have.total_size === COUNT) return;
-  await api.del(`/rules/${RULE}`);
-  await apiCreateRule(api, RULE);
+  await apiCreateRule(owned, RULE);
   const primary = await apiPrimaryOrganisation(api);
   for (let i = 0; i < COUNT; i += 1) {
-    await api.del(`/hunts/${nameOf(i)}`);
-    const res = await api.post('/hunts', {
+    await owned.create('/api/v1/hunts', `/api/v1/hunts/${nameOf(i)}`, {
       name: nameOf(i),
       display_name: displayOf(i),
       cron: '*/15 * * * *',
@@ -57,14 +55,10 @@ test.beforeAll(async ({ playwright }) => {
       global_source_table_name: 'main',
       rules: [RULE],
     });
-    expect(res.ok(), await res.text()).toBeTruthy();
   }
 });
 
-test.afterAll(async () => {
-  for (let i = 0; i < COUNT; i += 1) await api.del(`/hunts/${nameOf(i)}`);
-  await api.del(`/rules/${RULE}`);
-});
+test.afterAll(owned.removeAll);
 
 const rowNames = (page: Page) =>
   page.getByRole('button', { name: /^JDET Hunt \d\d/ }).allInnerTexts();

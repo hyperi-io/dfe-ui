@@ -1,7 +1,11 @@
 import { Page, expect } from '@playwright/test';
 
 import { clickhouse, qualifiedTable } from '@e2e/config/engineApi.helpers';
-import { deleteIfPresent } from '@e2e/specs/Journeys/Sources/sources.helpers';
+import {
+  adoptSource,
+  dropOwnedSource,
+  requireFreeSource,
+} from '@e2e/specs/Journeys/Sources/sources.helpers';
 import {
   addSourceInUi,
   buildAndDeployInUi,
@@ -42,10 +46,9 @@ export const ownBatch = (mark: string, batch: string) => [
   ownEvent(mark, batch, 4, FAILED, 'x', 'crs-agent'),
 ];
 
-export const dropOwnSource = async () => {
-  await deleteIfPresent(SOURCE);
-  await clickhouse(`DROP TABLE IF EXISTS ${await qualifiedTable(SOURCE)}`);
-};
+export const requireFreeOwnSource = () => requireFreeSource(SOURCE);
+
+export const dropOwnSource = () => dropOwnedSource(SOURCE);
 
 /** Create the source in the console, deploy it, and wait until the receiver routes to its table. */
 export const deployOwnSource = async (page: Page) => {
@@ -58,6 +61,7 @@ export const deployOwnSource = async (page: Page) => {
     metaSchema: 'filebeat',
   });
   await submitDrawer(page, drawer);
+  adoptSource(SOURCE);
   await buildAndDeployInUi(page, SOURCE);
   // The receiver reloads its routing a while after the deploy answers, so a
   // probe goes in on each poll until one reaches the table.

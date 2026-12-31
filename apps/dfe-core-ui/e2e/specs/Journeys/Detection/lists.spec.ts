@@ -4,9 +4,11 @@ import { BASE_URL } from '@e2e/config/e2e.client';
 import { engineToken } from '@e2e/config/engineApi.helpers';
 import {
   JOURNEY_USER,
+  callAsJourneyUser,
   prepareJourneyStack,
   shot,
 } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
@@ -18,6 +20,8 @@ import {
 } from './detection.helpers';
 
 prepareJourneyStack();
+
+const owned = ownedBy(callAsJourneyUser);
 
 /**
  * The rules list as a user works it: search, filter, sort, scroll to load more,
@@ -47,25 +51,19 @@ test.beforeAll(async ({ playwright }) => {
   const request = await playwright.request.newContext();
   api = engineClient(request, await engineToken());
   madeSource = await ensureSource(api);
-  const have = await (
-    await api.get(`/rules?search=${PREFIX}&page_size=1`)
-  ).json();
-  if (have.total_size !== COUNT) {
-    for (let i = 0; i < COUNT; i += 1) {
-      await api.del(`/rules/${nameOf(i)}`);
-      await apiCreateRule(api, nameOf(i), {
-        display_name: displayOf(i),
-        severity: SEVERITIES[i % 4],
-        // Even rules carry a source label, so the Source filter has half of them.
-        ...(i % 2 === 0 ? { source: 'jdet-src' } : {}),
-      });
-    }
+  for (let i = 0; i < COUNT; i += 1) {
+    await apiCreateRule(owned, nameOf(i), {
+      display_name: displayOf(i),
+      severity: SEVERITIES[i % 4],
+      // Even rules carry a source label, so the Source filter has half of them.
+      ...(i % 2 === 0 ? { source: 'jdet-src' } : {}),
+    });
   }
   enginePage = (await (await api.get('/rules')).json()).items.length;
 });
 
 test.afterAll(async () => {
-  for (let i = 0; i < COUNT; i += 1) await api.del(`/rules/${nameOf(i)}`);
+  await owned.removeAll();
   if (madeSource) await dropSource(api);
 });
 

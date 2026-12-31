@@ -7,8 +7,7 @@ import {
   makeSource,
   openProcessingTab,
   openSource,
-  removeArtefact,
-  removeSource,
+  removeFixtures,
   writeProgram,
 } from '@e2e/config/sourceFixtures';
 import { TAGS } from '@e2e/config/tags.constants';
@@ -32,12 +31,7 @@ test.beforeAll(async () => {
   await makeSource({ name: BARE, bare: true });
 });
 
-test.afterAll(async () => {
-  for (const name of [SOURCE, FETCHED, BARE]) {
-    await removeSource(name);
-  }
-  await removeArtefact(ARTEFACT);
-});
+test.afterAll(removeFixtures);
 
 test.beforeEach(async ({ page }) => {
   await loginAs(page, JOURNEY_USER);
