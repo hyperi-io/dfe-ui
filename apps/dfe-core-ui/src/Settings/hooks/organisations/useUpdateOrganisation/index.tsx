@@ -38,7 +38,8 @@ export const useUpdateOrganisation = ({
         pathParams: { name: org_name },
         headerParams: { [REAUTH_HEADER]: reauth?.() },
       }),
-    onSuccess: (data, sent) => {
+    // A save refused part way may have closed listeners or changed hunts.
+    onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.default(),
       });
@@ -49,6 +50,12 @@ export const useUpdateOrganisation = ({
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.ingest.listeners(),
       });
+      // Your organisation is named by its display name, which a save can change.
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.system.organisation(),
+      });
+    },
+    onSuccess: (data, sent) => {
       if (awaitsReview(data)) {
         announceAwaitingReview(notification, huntsReviewTitle(org_name), {
           detail: REVIEW_DETAIL.orgUpdate,

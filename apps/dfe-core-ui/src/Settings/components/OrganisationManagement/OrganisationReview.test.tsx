@@ -7,8 +7,10 @@ import { CreateOrganisationDrawer } from '@/Settings/components/OrganisationMana
 import { DeleteOrganisationModal } from '@/Settings/components/OrganisationManagement/DeleteOrganisationModal';
 import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManagement/EditOrganisationDrawer';
 import { EnableDisableOrganisation } from '@/Settings/components/OrganisationManagement/EnableDisableOrganisation';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useDeleteOrganisation } from '@/Settings/hooks/organisations/useDeleteOrganisation';
 import { useUpdateOrganisation } from '@/Settings/hooks/organisations/useUpdateOrganisation';
+import { useQuery } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
@@ -557,6 +559,72 @@ describe('the notice for what organisation saves left undone', () => {
       ).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       await reads(count, count ? ['did not follow'] : [], []);
+    },
+  );
+});
+
+const Reads = ({ read }: { read: (name: string) => null }) => {
+  useQuery({
+    queryKey: QUERY_KEYS.orgs.default(),
+    queryFn: () => read('organisations'),
+  });
+  useQuery({
+    queryKey: QUERY_KEYS.system.organisation(),
+    queryFn: () => read('yours'),
+  });
+  useQuery({
+    queryKey: QUERY_KEYS.ingest.listeners(),
+    queryFn: () => read('listeners'),
+  });
+  return null;
+};
+
+describe('the reads behind an organisation write', () => {
+  const ALL = ['organisations', 'yours', 'listeners'];
+
+  it.each([
+    { write: 'update', element: <Update />, status: 200, reread: ALL },
+    { write: 'update', element: <Update />, status: 503, reread: ALL },
+    {
+      write: 'delete',
+      element: <Remove />,
+      status: 500,
+      reread: ['organisations', 'listeners'],
+    },
+  ])(
+    'are read again after a $write answered $status',
+    async ({ element, status, reread }) => {
+      const answer = () =>
+        HttpResponse.json(
+          status < 300 ? ACME : { status, detail: 'The groups are left' },
+          { status },
+        );
+      server.use(
+        http.put('/api/v1/orgs/acme', answer),
+        http.delete('/api/v1/orgs/acme', answer),
+      );
+      const read = vi.fn((_name: string) => null);
+      render(
+        <>
+          <Reads read={read} />
+          {element}
+        </>,
+        { wrapper },
+      );
+      const count = (name: string) =>
+        read.mock.calls.filter(([called]) => called === name).length;
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Write' }));
+
+      await waitFor(() =>
+        expect(reread.map(count)).toEqual(reread.map(() => 2)),
+      );
+      if (element.type !== Remove) return;
+      expect(
+        await screen.findByText('Deleting organisation acme did not finish'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('The groups are left')).toBeInTheDocument();
     },
   );
 });

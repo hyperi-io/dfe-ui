@@ -4,6 +4,7 @@ import {
   huntsReviewTitle,
   REVIEW_DETAIL,
 } from '@/core/components/AwaitingReview';
+import { ApiError } from '@/core/config/api/client';
 import type { ReviewFields } from '@/core/config/api/client.types';
 import { App } from 'antd';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
@@ -29,7 +30,8 @@ export const useDeleteOrganisation = ({
         pathParams: { name: org_name },
         headerParams: { [REAUTH_HEADER]: reauth?.() },
       }),
-    onSuccess: (response, org_name) => {
+    // A refused delete may still have removed something, so the reads are stale either way.
+    onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.default(),
       });
@@ -40,6 +42,8 @@ export const useDeleteOrganisation = ({
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.ingest.listeners(),
       });
+    },
+    onSuccess: (response, org_name) => {
       if (response && awaitsReview(response)) {
         announceAwaitingReview(notification, huntsReviewTitle(org_name), {
           detail: REVIEW_DETAIL.orgDelete,
@@ -48,7 +52,16 @@ export const useDeleteOrganisation = ({
       }
       onSuccess?.(response);
     },
-    onError: (error) => {
+    onError: (error, org_name) => {
+      // A delete that stopped part way takes its card, and the dialog showing why, with it.
+      if (error instanceof ApiError && error.status >= 500) {
+        notification.error({
+          title: `Deleting organisation ${org_name} did not finish`,
+          description: error.message,
+          placement: 'bottomRight',
+          duration: 0,
+        });
+      }
       onError?.(error);
     },
   });
