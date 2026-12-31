@@ -75,7 +75,14 @@ export const CreateDerivedSchemaDrawer = ({
 
   return (
     <>
-      <RbacProtected action={RbacProtected.rbacActions.schema_write}>
+      <RbacProtected
+        // The form offers the schemas it can derive from, so it needs the read too.
+        action={[
+          RbacProtected.rbacActions.schema_read,
+          RbacProtected.rbacActions.schema_write,
+        ]}
+        requireAll
+      >
         <RbacProtected.Unrestricted>
           <Button
             type="default"
@@ -105,6 +112,7 @@ export const CreateDerivedSchemaDrawer = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isPending}
       >
         <CreateDerivedSchemaForm
           isPending={isPending}

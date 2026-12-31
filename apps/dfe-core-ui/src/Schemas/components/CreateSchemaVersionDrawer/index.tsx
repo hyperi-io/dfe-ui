@@ -81,7 +81,7 @@ export const CreateSchemaVersionDrawerBase = ({
           return;
         }
         setSelectedSchema({
-          schema_path: selectedSchemaPath ?? '',
+          schema_path: response.path,
           schema_version: response.current,
         });
         notification.success({

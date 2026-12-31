@@ -256,8 +256,8 @@ export const ViewSchemaDetails = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex w-full justify-between @max-md/detail:flex-wrap @max-md/detail:gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+      <div className="flex w-full flex-wrap justify-between gap-4">
+        <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-6 gap-y-1">
           <dt className="font-medium text-foreground/40 dark:text-dark-foreground/40">
             File pathname:
           </dt>

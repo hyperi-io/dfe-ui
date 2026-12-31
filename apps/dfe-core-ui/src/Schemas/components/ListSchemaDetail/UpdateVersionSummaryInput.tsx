@@ -43,13 +43,16 @@ export const UpdateVersionSummaryInput = ({
   });
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <InlineEditInput
         classNames={{
-          input: 'min-w-96',
+          input: 'w-96 max-w-full',
+          editContainer: 'min-w-0',
         }}
         editable={editable}
         disabled={isUpdatingSchema}
+        // Reopens the editor on the draft the engine turned down.
+        aria-invalid={error ? 'true' : undefined}
         onChange={(e) => {
           updateSchema({
             schema: {

@@ -37,9 +37,7 @@ export const UpdateCurrentVersionSelect = ({
           detail: REVIEW_DETAIL.schemaUpdate,
           review: values,
         });
-        return;
       }
-      onSuccess?.(values);
     },
   });
 
@@ -53,14 +51,18 @@ export const UpdateCurrentVersionSelect = ({
         editable={editable}
         disabled={isUpdatingSchema}
         onChange={(e) => {
-          updateSchema({
-            schema: {
-              current: e.target.value,
+          updateSchema(
+            {
+              schema: { current: e.target.value },
+              parameters: { schema_path: path },
             },
-            parameters: {
-              schema_path: path,
+            {
+              // Dropped once another schema is on screen, whose version it isn't.
+              onSuccess: (values) => {
+                if (!awaitsReview(values)) onSuccess?.(values);
+              },
             },
-          });
+          );
         }}
         onEdit={() => {
           reset();

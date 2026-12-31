@@ -20,6 +20,9 @@ export const mapFormColumnToRequestColumn = (
   ...(column.use_case ? { use_case: column.use_case } : {}),
   ...(column.expr ? { expr: column.expr } : {}),
   ...(column.comment ? { comment: column.comment } : {}),
+  ...(column.default ? { default: column.default } : {}),
+  ...(column.order === undefined ? {} : { order: column.order }),
+  ...(column.codec ? { codec: column.codec } : {}),
 });
 
 /*

@@ -11,6 +11,7 @@ export const FieldMapsList = ({ className }: { className?: string }) => {
   const {
     data: { items: fieldMaps },
     error,
+    isLoading,
     loadMoreRef,
     isFetchingNextPage,
     selectedFieldMap,
@@ -24,6 +25,18 @@ export const FieldMapsList = ({ className }: { className?: string }) => {
     offset: 175,
   });
 
+  if (isLoading) {
+    return (
+      <div className={cn('flex justify-center p-4', className)}>
+        <Spin size="small" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <ErrorList className={className} message={error.message} />;
+  }
+
   if (fieldMaps.length === 0) {
     return (
       <EmptyList
@@ -33,13 +46,10 @@ export const FieldMapsList = ({ className }: { className?: string }) => {
         defaultFilters={{
           ...filters,
           search: undefined,
+          standard: undefined,
         }}
       />
     );
-  }
-
-  if (error) {
-    return <ErrorList className={className} message={error.message} />;
   }
 
   return (

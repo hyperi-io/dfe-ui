@@ -81,6 +81,10 @@ export const SchemaList = ({
     );
   }
 
+  if (error) {
+    return <ErrorList className={className} message={error.message} />;
+  }
+
   if (metaSchemas.length === 0) {
     return (
       <EmptyList
@@ -93,10 +97,6 @@ export const SchemaList = ({
         }}
       />
     );
-  }
-
-  if (error) {
-    return <ErrorList className={className} message={error.message} />;
   }
 
   return (

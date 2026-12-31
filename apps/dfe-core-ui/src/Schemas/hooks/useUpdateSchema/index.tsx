@@ -78,10 +78,7 @@ export const useUpdateSchema = ({
     },
     onSuccess: (data) => {
       void queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.schemas.schemaDetail({
-          schema_path: data.path,
-          version: data.current,
-        }),
+        queryKey: QUERY_KEYS.schemas.default(),
       });
       onSuccess?.(data);
     },
