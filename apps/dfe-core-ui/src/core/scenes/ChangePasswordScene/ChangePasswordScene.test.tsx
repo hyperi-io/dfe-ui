@@ -3,6 +3,7 @@ import type { TAuthMeResponse } from '@/core/hooks/useAuthMe/types';
 import type { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { focusManager } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
@@ -589,13 +590,45 @@ describe('ChangePasswordScene', () => {
     await userEvent.setup().click(retry);
 
     expect(
-      await screen.findByText(
-        "The deployment still didn't answer",
-        {},
+      await screen.findByText(/Still couldn't check/, {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(retry).toHaveFocus();
+  });
+
+  test('a later failed read keeps the instruction, under its error and a retry', async () => {
+    server.use(me(false), setupStatus(heldOn({ branch: BRANCH })));
+    render(<ChangePasswordScene />, { wrapper });
+    await screen.findByText(BRANCH);
+
+    server.use(unreadableStatus());
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Try again' },
         { timeout: 5000 },
       ),
     ).toBeInTheDocument();
-    expect(retry).toHaveFocus();
+    expect(screen.getByText(BRANCH)).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
+  test('the form is locked while the change is being made', async () => {
+    server.use(
+      http.post(
+        API_CONFIG_MOCKS.accounts.resetCurrentUserPassword.mockedUrl,
+        () => new Promise<never>(() => undefined),
+      ),
+    );
+
+    await submit();
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('New Password')).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: /Log out/ })).toBeEnabled();
   });
 
   test('an unreadable account is offered neither the form nor the console', async () => {

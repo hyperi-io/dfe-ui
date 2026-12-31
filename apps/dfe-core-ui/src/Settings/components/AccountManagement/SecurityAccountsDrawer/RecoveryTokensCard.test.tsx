@@ -1,9 +1,11 @@
 import { Drawer } from '@/core/components/Drawer';
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { createQueryClient } from '@/core/config/api/queryClient';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { confirmReauth } from '@/core/utils/test-utils/confirmReauth';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { App } from 'antd';
@@ -141,6 +143,27 @@ describe('RecoveryTokensCard', () => {
     expect(screen.getByText('20 Dec 2026, 03:04 UTC')).toBeInTheDocument();
     expect(screen.getByText('7 of 10')).toBeInTheDocument();
     expect(screen.getByText(/stops the old one working/)).toBeInTheDocument();
+  });
+
+  test('a status read that fails once is asked again', async () => {
+    server.use(
+      http.get(
+        TOKENS.mockedUrl,
+        () => new HttpResponse(null, { status: 503 }),
+        {
+          once: true,
+        },
+      ),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <App>
+          <RecoveryTokensCard />
+        </App>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('alice', {}, BACKSTOP)).toBeInTheDocument();
   });
 
   test('issues behind the re-auth grant and asks before an unsaved set is closed', async () => {

@@ -3,10 +3,11 @@ import {
   CreateAccountForm,
   CreateAccountFormData,
 } from '@/core/components/CreateAccountForm';
+import { loginFailureText } from '@/core/components/LoginLocalOidcSwitch/LocalLoginForm';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { useCreateAccount } from '@/core/hooks/useCreateAccount';
 import { useLogin } from '@/core/hooks/useLogin';
-import { Spin } from 'antd';
+import { Button, Spin } from 'antd';
 import { useState } from 'react';
 
 // The first account administers the deployment.
@@ -32,6 +33,7 @@ export const ConfigureLocalUser = ({ goNext }: { goNext: () => void }) => {
   const {
     mutate: createAccount,
     isPending: isCreateAccountPending,
+    isSuccess: isCreated,
     error: createAccountError,
   } = useCreateAccount({
     reauth: reauth.grant,
@@ -61,21 +63,24 @@ export const ConfigureLocalUser = ({ goNext }: { goNext: () => void }) => {
         title="Create your own account"
         description="Setup needs one before you can continue. You can add more users later."
       />
-      <CreateAccountForm
-        onFinish={handleFinish}
-        error={createAccountError}
-        isPending={isCreateAccountPending}
-        initialValues={{
-          username: '',
-          password: '',
-          groups: FIRST_ACCOUNT_GROUPS,
-          email: '',
-          phone: '',
-          name: '',
-        }}
-        disabledFields={{ groups: true }}
-        hiddenFields={{ org: true }}
-      />
+      {/* A second submit after the create would only be refused. */}
+      {!isCreated && (
+        <CreateAccountForm
+          onFinish={handleFinish}
+          error={createAccountError}
+          isPending={isCreateAccountPending}
+          initialValues={{
+            username: '',
+            password: '',
+            groups: FIRST_ACCOUNT_GROUPS,
+            email: '',
+            phone: '',
+            name: '',
+          }}
+          disabledFields={{ groups: true }}
+          hiddenFields={{ org: true }}
+        />
+      )}
 
       {isLoginPending && (
         <span className="flex justify-center items-center gap-2">
@@ -85,9 +90,14 @@ export const ConfigureLocalUser = ({ goNext }: { goNext: () => void }) => {
 
       {loginError && (
         <NotificationCard
-          title="Unexpected Error Occurred"
-          description="We were unable to log you in."
+          title="Your account was created, but sign-in failed"
+          description={loginFailureText(loginError)}
           type="error"
+          action={
+            <Button loading={isLoginPending} onClick={() => login(loginValues)}>
+              Sign in again
+            </Button>
+          }
         />
       )}
     </div>

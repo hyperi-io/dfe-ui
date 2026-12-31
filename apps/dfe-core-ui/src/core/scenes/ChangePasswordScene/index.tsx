@@ -1,5 +1,6 @@
 'use client';
 
+import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
 import {
   ResetPasswordForm,
@@ -65,6 +66,7 @@ type TView =
       pending: TPendingReview | null;
       fromBrowser?: boolean;
       savedLink?: string | null;
+      staleError?: Error | null;
     }
   | { kind: 'unchecked' }
   | { kind: 'unknown' }
@@ -105,11 +107,14 @@ const PendingReview = ({
   pending,
   fromBrowser = false,
   savedLink,
+  staleError,
   onRetry,
   isRetrying,
   onContinue,
   secondaryAction,
 }: {
+  /** The latest setup-status read failed, so the instruction may be out of date. */
+  staleError?: Error | null;
   pending: TPendingReview | null;
   /** setup-status couldn't be read, so this is what this browser kept. */
   fromBrowser?: boolean;
@@ -121,6 +126,7 @@ const PendingReview = ({
   secondaryAction: ReactNode;
 }) => (
   <div className="flex flex-col gap-3 w-full">
+    <ApiErrorNotification error={staleError} />
     <Alert
       type="warning"
       showIcon
@@ -155,7 +161,7 @@ const PendingReview = ({
     <div className="flex items-center justify-between gap-2">
       {secondaryAction}
       <div className="flex gap-2">
-        {fromBrowser && (
+        {(fromBrowser || staleError) && (
           <Button onClick={onRetry} loading={isRetrying}>
             Try again
           </Button>
@@ -169,11 +175,13 @@ const PendingReview = ({
 );
 
 const Unchecked = ({
+  error,
   onRetry,
   isRetrying,
   onContinue,
   secondaryAction,
 }: {
+  error?: Error | null;
   onRetry: () => void;
   isRetrying: boolean;
   /** Absent where the account itself couldn't be read. */
@@ -181,6 +189,7 @@ const Unchecked = ({
   secondaryAction: ReactNode;
 }) => (
   <div className="flex flex-col gap-3 w-full">
+    <ApiErrorNotification error={error} />
     <Alert
       type="warning"
       showIcon
@@ -191,7 +200,7 @@ const Unchecked = ({
       }
       description={
         onContinue
-          ? "The deployment didn't answer. Where it reviews account changes, a password that hasn't merged is lost at a restart."
+          ? "Where this deployment reviews account changes, a password that hasn't merged is lost at a restart."
           : 'Try again, or log out and sign in again.'
       }
     />
@@ -215,10 +224,16 @@ export const ChangePasswordScene = () => {
   const [retried, setRetried] = useState<TView | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { message } = App.useApp();
-  const { data: me, isLoading: isLoadingMe, refetch: refetchMe } = useAuthMe();
+  const {
+    data: me,
+    isLoading: isLoadingMe,
+    error: meError,
+    refetch: refetchMe,
+  } = useAuthMe();
   const {
     data: setupStatus,
     isLoading: isLoadingStatus,
+    error: statusError,
     refetch: refetchStatus,
   } = useFetchSetupStatus({ fresh: true });
   const username = me?.user_id ?? '';
@@ -274,17 +289,19 @@ export const ChangePasswordScene = () => {
     if (!username) {
       return { kind: 'unknown' };
     }
-    if (setupStatus) {
-      if (!needsMerge(setupStatus, username)) {
-        return { kind: 'completed' };
-      }
+    if (setupStatus && needsMerge(setupStatus, username)) {
       const held = setupStatus.break_glass?.pending;
       const pending = engineInstruction(held, stored);
       return {
         kind: 'review',
         pending,
         savedLink: pending ? null : stored?.pr_url,
+        staleError: statusError,
       };
+    }
+    // An answer kept from before a failed read can't close this screen.
+    if (setupStatus && !statusError) {
+      return { kind: 'completed' };
     }
     return stored
       ? { kind: 'review', pending: stored, fromBrowser: true }
@@ -296,8 +313,16 @@ export const ChangePasswordScene = () => {
     setRetried(view);
     const [, status] = await Promise.all([refetchMe(), refetchStatus()]);
     setRetried(null);
-    if (status.isError || useAuthStore.getState().meError) {
-      void message.error("The deployment still didn't answer");
+    // Only the read that decides the next view can fail the retry.
+    const account = useAuthStore.getState();
+    let failure: Error | null = null;
+    if (!account.me) {
+      failure = account.meError;
+    } else if (!account.me.password_change_required) {
+      failure = status.error;
+    }
+    if (failure) {
+      void message.error(`Still couldn't check: ${failure.message}`);
     } else {
       // The button is gone, so the result is where the reader goes on from.
       heading.current?.focus();
@@ -324,6 +349,7 @@ export const ChangePasswordScene = () => {
       type="text"
       className="px-0"
       icon={<IconLogout />}
+      disabled={false}
       onClick={handleLogout}
     >
       Log out
@@ -373,6 +399,7 @@ export const ChangePasswordScene = () => {
                 pending={view.pending}
                 fromBrowser={view.fromBrowser}
                 savedLink={view.savedLink}
+                staleError={view.staleError}
                 onRetry={() => void retry()}
                 isRetrying={retried !== null}
                 // A review shown right after the change: that change ended this session.
@@ -382,6 +409,7 @@ export const ChangePasswordScene = () => {
             )}
             {(view.kind === 'unchecked' || view.kind === 'unknown') && (
               <Unchecked
+                error={view.kind === 'unchecked' ? statusError : meError}
                 onRetry={() => void retry()}
                 isRetrying={retried !== null}
                 onContinue={
@@ -398,6 +426,7 @@ export const ChangePasswordScene = () => {
                 onValuesChange={() => clearChangeError()}
                 error={error}
                 isPending={isPending}
+                disabled={isPending}
                 submitText="Set password"
                 secondaryAction={logout}
               />

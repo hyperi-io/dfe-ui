@@ -18,7 +18,7 @@ export const useCreateAccount = ({
 }: UseCreateAccountProps = {}) => {
   const queryClient = useQueryClient();
 
-  const { data, mutate, isPending, error, reset } = useMutation({
+  const { data, mutate, isPending, isSuccess, error, reset } = useMutation({
     mutationFn: (account: TAccountCreateRequestBody) =>
       createAccount({
         headerParams: { [REAUTH_HEADER]: reauth?.() },
@@ -39,6 +39,7 @@ export const useCreateAccount = ({
     data,
     mutate,
     isPending,
+    isSuccess,
     error,
     reset,
   };

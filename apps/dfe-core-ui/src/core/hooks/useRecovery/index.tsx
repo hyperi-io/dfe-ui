@@ -13,8 +13,6 @@ export const useFetchRecoveryTokens = () =>
   useQuery({
     queryKey: QUERY_KEYS.recovery.tokens(),
     queryFn: () => apiClient.get(API_CONFIG.recovery.tokens),
-    // A deployment with no deploy repo refuses every time.
-    retry: false,
   });
 
 /** Issue a new set. The answer holds the tokens, so it leaves memory once reset. */

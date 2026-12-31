@@ -24,7 +24,7 @@ export const AddFromCatalogueContent = ({
   filters?: {
     tags?: string[];
   };
-  onSuccess?: () => void;
+  onSuccess?: (data: TCatalogueBulkSourceResponse) => void;
   responseController?: {
     displayEnabled: boolean;
     setResponse: (response: TCatalogueBulkSourceResponse) => void;
@@ -60,7 +60,7 @@ export const AddFromCatalogueContent = ({
           }),
         );
       }
-      onSuccess?.();
+      onSuccess?.(data);
     },
   });
 

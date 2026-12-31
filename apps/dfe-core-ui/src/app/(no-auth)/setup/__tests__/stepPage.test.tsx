@@ -66,6 +66,12 @@ describe('SetupStepPage', () => {
     expect(await open('configureUser')).toBe('/');
   });
 
+  test('Complete is not reported while setup is outstanding', async () => {
+    getSetupStatus.mockResolvedValue(status(false));
+
+    expect(await open('complete')).toBe('/setup/configureSource');
+  });
+
   test('a step renders while setup is outstanding', async () => {
     getSetupStatus.mockResolvedValue(status(false));
 
