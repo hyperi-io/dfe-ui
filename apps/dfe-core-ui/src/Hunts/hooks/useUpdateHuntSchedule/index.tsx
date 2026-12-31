@@ -11,7 +11,10 @@ import {
   reviewTitle,
 } from '@/core/components/AwaitingReview';
 import { heldReviewKey } from '@/Hunts/hooks/useFetchHuntSchedule';
-import { huntSchedulePath } from '@/Hunts/hooks/useFetchHuntSchedule/api';
+import {
+  fetchHuntSchedule,
+  huntSchedulePath,
+} from '@/Hunts/hooks/useFetchHuntSchedule/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 
@@ -24,7 +27,7 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
   const queryClient = useQueryClient();
   const { notification } = App.useApp();
 
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: (body: THuntScheduleRequest) =>
       apiClient.put(huntSchedulePath, {
         body,
@@ -36,9 +39,30 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
         queryKey: QUERY_KEYS.governance.huntSchedule(),
       }),
     onSuccess: (state) => {
+      // The answer shows at once, so a failed read after it can't show the old mode.
+      queryClient.setQueryData<Awaited<ReturnType<typeof fetchHuntSchedule>>>(
+        QUERY_KEYS.governance.huntSchedule(),
+        // A write's answer has no figures, and they hold while the mode does.
+        (read) =>
+          read && {
+            ...read,
+            data:
+              state.mode === read.data.mode
+                ? {
+                    ...state,
+                    flatness: read.data.flatness,
+                    costed_hunts: read.data.costed_hunts,
+                  }
+                : state,
+          },
+      );
       // Every hunt's next run follows the mode.
-      queryClient.invalidateQueries({ queryKey: ['hunts'] });
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gitops.log() });
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.hunts.default(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.gitops.log(),
+      });
       if (awaitsReview(state)) {
         queryClient.setQueryData(heldReviewKey, {
           branch: state.review_branch,
@@ -58,5 +82,5 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
     },
   });
 
-  return { mutate, isPending, error };
+  return { mutate, isPending, error, reset };
 };

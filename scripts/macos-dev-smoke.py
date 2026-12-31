@@ -278,7 +278,8 @@ class Smoke:
     def check_prerequisites(self) -> bool:
         self.section("prerequisites")
         missing = self.missing_tools()
-        if self.clickhouse == "auto":
+        requested = self.clickhouse
+        if requested == "auto":
             self.clickhouse = "docker" if self.docker_ready() else "none"
         elif self.clickhouse == "docker":
             if not self.docker_ready():
@@ -305,10 +306,12 @@ class Smoke:
             compose.is_file()
             and re.search(r"^  clickhouse:", compose.read_text(**TEXT), re.MULTILINE)
         ):
-            self.log(
-                "this dfe-engine has no clickhouse service in docker-compose.dev.yaml: "
-                "running with no ClickHouse"
-            )
+            gap = "this dfe-engine has no clickhouse service in docker-compose.dev.yaml"
+            # An explicit docker request must not pass on a run without ClickHouse.
+            if requested == "docker":
+                self.log(f"CLICKHOUSE=docker, but {gap}")
+                return False
+            self.log(f"{gap}: running with no ClickHouse")
             self.clickhouse = "none"
 
         ports = [self.engine_port, self.ui_port, self.metrics_port]

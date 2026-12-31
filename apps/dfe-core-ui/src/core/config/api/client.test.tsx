@@ -16,6 +16,7 @@ import {
   getApiErrorFieldMessages,
   getApiErrorFields,
   getApiErrorResponseBody,
+  getApiErrorSummary,
   getApiWriteConflict,
   getErrorMessage,
 } from './client';
@@ -261,6 +262,28 @@ describe('createApiClient', () => {
         `The engine did not answer in ${seconds} s`,
       );
       await expect(call).rejects.toBeInstanceOf(ApiTimeoutError);
+    },
+  );
+
+  const never = () => new Promise<never>(() => {});
+
+  test.each([
+    { stalled: 'load', hooks: { getAuthHeaders: never } },
+    { stalled: 'renewal', hooks: { onUnauthorized: never } },
+  ])(
+    'a session $stalled that never settles still meets the deadline',
+    async ({ hooks }) => {
+      const client = createApiClient({
+        baseUrl: BASE_URL,
+        fetch: async () => new Response(null, { status: 401 }),
+        ...hooks,
+      });
+
+      await expect(
+        client.get('/api/v1/sources/{name}', {
+          pathParams: { name: 'source' },
+        }),
+      ).rejects.toBeInstanceOf(ApiTimeoutError);
     },
   );
 
@@ -846,26 +869,29 @@ describe('a 2xx that is not JSON', () => {
 
   // The browser follows the proxy's 307 itself and reports it on the response
   // it hands back, which is the only place the client can see it.
-  test('a followed redirect is a failure whatever it answers with', async () => {
-    const followedToLogin = vi.fn().mockResolvedValue(
-      Object.defineProperties(
-        HttpResponse.json({ ok: true }) as unknown as Response,
-        {
+  test.each([
+    { status: 200, answer: () => HttpResponse.json({ ok: true }) },
+    { status: 204, answer: () => new HttpResponse(null, { status: 204 }) },
+  ])(
+    'a followed redirect answering $status is a failure',
+    async ({ answer }) => {
+      const followedToLogin = vi.fn().mockResolvedValue(
+        Object.defineProperties(answer() as unknown as Response, {
           redirected: { value: true },
           url: { value: `${BASE_URL}/login` },
-        },
-      ),
-    );
+        }),
+      );
 
-    const client = createApiClient({
-      baseUrl: BASE_URL,
-      fetch: followedToLogin,
-    });
-    const write = client.post('/api/v1/orgs', { body: newOrg });
+      const client = createApiClient({
+        baseUrl: BASE_URL,
+        fetch: followedToLogin,
+      });
+      const write = client.post('/api/v1/orgs', { body: newOrg });
 
-    await expect(write).rejects.toThrow(ApiError);
-    await expect(write).rejects.toThrow(/never reached the engine/);
-  });
+      await expect(write).rejects.toThrow(ApiError);
+      await expect(write).rejects.toThrow(/never reached the engine/);
+    },
+  );
 
   // A 200 with nothing in it is an honest empty answer, unlike a 200 with a page
   // in it, so it must keep resolving.
@@ -972,6 +998,22 @@ describe('a refusal that is not JSON', () => {
 });
 
 describe('getApiErrorFieldMessages', () => {
+  test("lists what is wrong with a rule's SQL, without the summary again", () => {
+    const lines = getApiErrorFieldMessages(
+      apiError(422, {
+        title: 'Error',
+        code: 'invalid_sql',
+        detail: 'The SQL is not valid',
+        sql_errors: [
+          { message: 'The SQL is not valid' },
+          { message: 'Unknown column usr' },
+        ],
+      }),
+    );
+
+    expect(lines).toEqual(['Unknown column usr']);
+  });
+
   test('names the field each line belongs to', () => {
     const lines = getApiErrorFieldMessages(
       apiError(422, {
@@ -1049,4 +1091,27 @@ describe('getApiErrorFields', () => {
     ).toEqual([]);
     expect(getApiErrorFields(new Error('offline'))).toEqual([]);
   });
+});
+
+test.each([
+  {
+    failure: 'a timeout',
+    error: new ApiTimeoutError(30_000),
+    message: 'The engine did not answer in 30 s',
+  },
+  {
+    failure: 'a problem with only a title',
+    error: new ApiError(422, 'Unprocessable Content', {
+      title: 'Unprocessable Content',
+      detail: '',
+    }),
+    message: 'Unprocessable Content',
+  },
+  {
+    failure: 'something that is no Error',
+    error: 'x',
+    message: 'An unexpected error occurred',
+  },
+])('getApiErrorSummary names $failure', ({ error, message }) => {
+  expect(getApiErrorSummary(error).message).toBe(message);
 });

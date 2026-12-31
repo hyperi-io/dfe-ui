@@ -19,6 +19,7 @@ interface ActionsMenuProps {
   destroyOnHidden?: boolean;
   /** For a menu of actions: pressing one closes it. */
   closeOnSelect?: boolean;
+  disabled?: boolean;
 }
 
 const getPlacementStyles = (placement: ActionsMenuProps['placement']) => {
@@ -46,8 +47,11 @@ export const ActionsMenu = ({
   placement = 'bottom-right',
   destroyOnHidden = false,
   closeOnSelect = false,
+  disabled = false,
 }: ActionsMenuProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // The hidden panel keeps its children, so a dialog open from it stays.
+  if (disabled && isMenuOpen) setIsMenuOpen(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -90,7 +94,8 @@ export const ActionsMenu = ({
     if (!(target instanceof Element) || !currentTarget.contains(target)) {
       return;
     }
-    if (!target.closest('button')) {
+    // A locked action's overlay only opens its reason, which closing would hide.
+    if (!target.closest('button:not([data-restricted-reason])')) {
       return;
     }
     // Focused first, so the dialog hands focus back to the trigger and not to a hidden button.
@@ -112,6 +117,7 @@ export const ActionsMenu = ({
         aria-expanded={isMenuOpen}
         icon={isMenuOpen ? <IconX /> : <IconMenu2 />}
         onClick={() => setIsMenuOpen(!isMenuOpen)}
+        disabled={disabled}
         className={classNames?.trigger}
       />
       {(isMenuOpen || !destroyOnHidden) && (

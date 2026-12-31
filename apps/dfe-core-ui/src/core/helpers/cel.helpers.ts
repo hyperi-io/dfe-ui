@@ -5,7 +5,7 @@ const END = '<EOF>';
 
 /** The CEL parser lists every token it would have taken, which tells a user nothing. */
 const syntaxProblem = (detail: string) => {
-  const missing = /missing '(.+?)' at '(.+?)'/.exec(detail);
+  const missing = /missing '(.+?)' at '(.*)'$/.exec(detail);
   if (missing) {
     const [, wanted, found] = missing;
     return found === END
@@ -13,7 +13,7 @@ const syntaxProblem = (detail: string) => {
       : `${wanted} is missing before ${found}.`;
   }
   const unexpected =
-    /(?:mismatched input|extraneous input|no viable alternative at input|token recognition error at:) '(.*?)'(?: |$)/m.exec(
+    /(?:mismatched input|extraneous input|no viable alternative at input|token recognition error at:) '(.*?)'(?= expecting |$)/.exec(
       detail,
     );
   if (!unexpected) return 'The expression has a syntax error.';

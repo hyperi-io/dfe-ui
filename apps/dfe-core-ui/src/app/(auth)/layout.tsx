@@ -11,8 +11,12 @@ import {
   loginRedirectPath,
 } from '@/core/config/loginCallback';
 import { HyperdxPortProvider } from '@/core/contexts/HyperdxContext';
+import { EngineUnavailableScene } from '@/core/scenes/EngineUnavailableScene';
 import { MissingApiUrlScene } from '@/core/scenes/MissingApiUrlScene';
-import { MissingApiUrlError } from '@/core/server/actions/getSetupStatus';
+import {
+  EngineUnreachableError,
+  MissingApiUrlError,
+} from '@/core/server/actions/getSetupStatus';
 import { isSetupComplete } from '@/core/server/actions/isSetupComplete';
 import { getServerSession } from 'next-auth';
 import { headers } from 'next/headers';
@@ -91,6 +95,10 @@ export default async function RootLayout({
     // the shell stays up and the content column explains the configuration.
     if (error instanceof MissingApiUrlError) {
       return shell(<MissingApiUrlScene />);
+    }
+    // The shell is left out because its every call would go to the same engine.
+    if (error instanceof EngineUnreachableError) {
+      return <EngineUnavailableScene />;
     }
     throw error;
   }

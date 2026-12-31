@@ -23,7 +23,7 @@ const redirect = vi.mocked((await import('next/navigation')).redirect);
 const { getSetupStatus, MissingApiUrlError, EngineUnreachableError } =
   await import('@/core/server/actions/getSetupStatus');
 const getSetupStatusMock = vi.mocked(getSetupStatus);
-const { forgetSetupComplete } =
+const { forgetSetupComplete, isSetupComplete } =
   await import('@/core/server/actions/isSetupComplete');
 
 const setupComplete: Awaited<ReturnType<typeof getSetupStatusMock>> = {
@@ -112,6 +112,15 @@ describe('Login page', () => {
       expect(redirect).not.toHaveBeenCalled();
     },
   );
+
+  test('drops a remembered "yes" when a later ask fails', async () => {
+    await page();
+    const failure = new Error('Failed to fetch setup status (500)');
+    getSetupStatusMock.mockRejectedValue(failure);
+    await expect(isSetupComplete({ fresh: true })).rejects.toBe(failure);
+
+    await expect(page()).rejects.toBe(failure);
+  });
 
   test('still throws for any other failure', async () => {
     const failure = new Error('Failed to fetch setup status (500)');

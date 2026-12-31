@@ -5,11 +5,11 @@ import { fetchSystemDefaultsApi } from './api';
 export const useFetchDefaults = ({
   queryEnabled = true,
 }: { queryEnabled?: boolean } = {}) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.system.defaults(),
     queryFn: () => fetchSystemDefaultsApi(),
     enabled: queryEnabled,
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

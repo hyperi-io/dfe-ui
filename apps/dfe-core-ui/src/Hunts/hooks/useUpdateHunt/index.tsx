@@ -1,6 +1,8 @@
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateHunt } from './api';
+import { assertHuntUnchanged } from './assertHuntUnchanged';
 import {
   THuntUpdateBody,
   THuntUpdateRequest,
@@ -11,23 +13,29 @@ export const useUpdateHunt = ({
   name,
   onSuccess,
   onError,
+  openedOn,
 }: {
   name: string;
-  onSuccess?: (data: THuntUpdateResponse) => void;
+  /** The hunt an edit was opened on: the write is refused once it has changed. */
+  openedOn?: THuntDetailResponse;
+  /** A promise returned here keeps the write pending until it settles. */
+  onSuccess?: (data: THuntUpdateResponse) => void | Promise<void>;
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
-  const { data, mutate, isPending, error } = useMutation({
-    mutationFn: (hunt: THuntUpdateRequest) =>
-      updateHunt({
+  const { data, mutate, isPending, error, reset } = useMutation({
+    mutationFn: async (hunt: THuntUpdateRequest) => {
+      if (openedOn) await assertHuntUnchanged(queryClient, openedOn);
+      return updateHunt({
         body: hunt as THuntUpdateBody,
         pathParams: { name },
-      }),
+      });
+    },
     onSuccess: (data) => {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.hunts.default(),
       });
-      onSuccess?.(data);
+      return onSuccess?.(data);
     },
     onError: (error) => {
       onError?.(error);
@@ -39,5 +47,6 @@ export const useUpdateHunt = ({
     mutate,
     isPending,
     error,
+    reset,
   };
 };

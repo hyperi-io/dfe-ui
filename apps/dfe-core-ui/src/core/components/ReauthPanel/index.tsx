@@ -59,7 +59,12 @@ export const ReauthPanel = ({
   const changeError = error && (
     <FormNotification type="error" text={error.message} />
   );
-  const cancel = <Button onClick={handleCancel}>Cancel</Button>;
+  // The change itself can't be called off once it is sent.
+  const cancel = (
+    <Button disabled={isPending} onClick={handleCancel}>
+      Cancel
+    </Button>
+  );
 
   if (me?.external === true) {
     return (
@@ -100,7 +105,9 @@ export const ReauthPanel = ({
         >
           <Input.Password autoComplete="current-password" autoFocus />
         </Form.Item>
-        {password.error && passwordErrorNote && <p>{passwordErrorNote}</p>}
+        {password.error && !error && passwordErrorNote && (
+          <p>{passwordErrorNote}</p>
+        )}
         {password.error && <ApiErrorNotification error={password.error} />}
         {changeError}
         <Form.Item className="flex justify-end">

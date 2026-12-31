@@ -75,6 +75,8 @@ export default function ObservePage() {
   // A loaded frame keeps the theme in its address, since a new one reloads the app.
   const view = `${path}?${searchParams?.toString() ?? ''}`;
   const [loaded, setLoaded] = useState<{ view: string; theme: string }>();
+  // Another view's frame has replaced the loaded one, so its theme is dropped.
+  if (loaded && loaded.view !== view) setLoaded(undefined);
   const urlTheme = loaded?.view === view ? loaded.theme : colorMode;
 
   const handleLoad = useCallback(() => {

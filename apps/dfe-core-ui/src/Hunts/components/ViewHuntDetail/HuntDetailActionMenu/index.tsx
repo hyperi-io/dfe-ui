@@ -23,14 +23,18 @@ import { App, Button } from 'antd';
 interface HuntDetailActionMenuProps {
   onEditSuccess?: (hunt: THuntUpdateResponse) => void;
   hunt: THuntDetailResponse;
+  /** Turns off every action, while the hunt on screen can't be trusted. */
+  disabled?: boolean;
 }
 
 const ToggleHuntEnabled = ({
   hunt,
   onSuccess,
+  disabled,
 }: {
   hunt: THuntDetailResponse;
   onSuccess: (hunt: THuntUpdateResponse) => void;
+  disabled?: boolean;
 }) => {
   const { label, turnOn, loading, toggle } = useToggleHuntEnabled({
     hunt,
@@ -47,6 +51,7 @@ const ToggleHuntEnabled = ({
           icon={<Icon />}
           aria-label={label}
           loading={loading}
+          disabled={disabled}
           onClick={toggle}
         >
           {label}
@@ -70,9 +75,13 @@ const ToggleHuntEnabled = ({
   );
 };
 
-export const HuntDetailActionMenu = ({
+/** The engine keeps this start of a name for the hunts it writes from rule feeds. */
+const FEED_HUNT = 'feeds_';
+
+const HuntActions = ({
   hunt,
   onEditSuccess: onEditSuccessProp,
+  disabled,
 }: HuntDetailActionMenuProps) => {
   const { notification } = App.useApp();
   const { data, setSelectedHuntName } = useListHuntsContext();
@@ -95,9 +104,8 @@ export const HuntDetailActionMenu = ({
     });
   };
 
+  // A late answer must not move the selection, so an edit leaves it alone.
   const onEditSuccess = (hunt: THuntUpdateResponse) => {
-    setSelectedHuntName(hunt.name);
-
     void queryClient.invalidateQueries({
       queryKey: QUERY_KEYS.hunts.hunt({ name: hunt.name }),
     });
@@ -124,6 +132,7 @@ export const HuntDetailActionMenu = ({
             type="text"
             icon={<IconEdit />}
             aria-label="Edit Hunt"
+            disabled={disabled}
           >
             Edit Hunt
           </Button>
@@ -134,22 +143,26 @@ export const HuntDetailActionMenu = ({
         key="toggle-hunt-enabled"
         hunt={hunt}
         onSuccess={onEditSuccess}
+        disabled={disabled}
       />
-      <CloneHuntModal
-        key="clone-hunt"
-        hunt={hunt}
-        trigger={
-          <Button
-            className="flex items-center justify-start"
-            type="text"
-            icon={<IconCopy />}
-            aria-label="Clone Hunt"
-          >
-            Clone Hunt
-          </Button>
-        }
-        onSuccess={onCloneSuccess}
-      />
+      {!hunt.name.startsWith(FEED_HUNT) && (
+        <CloneHuntModal
+          key="clone-hunt"
+          hunt={hunt}
+          trigger={
+            <Button
+              className="flex items-center justify-start"
+              type="text"
+              icon={<IconCopy />}
+              aria-label="Clone Hunt"
+              disabled={disabled}
+            >
+              Clone Hunt
+            </Button>
+          }
+          onSuccess={onCloneSuccess}
+        />
+      )}
 
       <DeleteHuntModal
         key="delete-hunt"
@@ -160,6 +173,7 @@ export const HuntDetailActionMenu = ({
             type="text"
             icon={<IconTrash />}
             aria-label="Delete Hunt"
+            disabled={disabled}
           >
             Delete Hunt
           </Button>
@@ -169,3 +183,8 @@ export const HuntDetailActionMenu = ({
     </ActionsMenu>
   );
 };
+
+/** Keyed by hunt, so no dialog, draft or write in flight carries to the next one. */
+export const HuntDetailActionMenu = (props: HuntDetailActionMenuProps) => (
+  <HuntActions key={props.hunt.name} {...props} />
+);

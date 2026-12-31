@@ -3,7 +3,7 @@ import { NotificationCard } from '@/core/components/NotificationCard';
 import { useFetchSetupStatus } from '@/core/hooks/useFetchSetupStatus';
 import { useFetchSecurityAccount } from '@/Settings/hooks/accounts/useFetchSecurityAccount';
 import { IconInfoCircle } from '@repo/dfe-icons';
-import { Spin } from 'antd';
+import { Button, Spin } from 'antd';
 import { AccountDetailCard } from './AccountDetailCard';
 import { RecoveryTokensCard } from './RecoveryTokensCard';
 import { ResetPasswordModal } from './ResetPasswordModal';
@@ -13,14 +13,19 @@ const BREAKGLASS_USERNAME = 'breakglass';
 
 const RETIRED_REASON =
   'This account is retired and cannot sign in, so there is nothing to reset.';
+const INACTIVE_REASON =
+  'This account is deactivated and cannot sign in. Reactivate it first.';
+const STALE_REASON = 'The setup status could not be read. Retry first.';
 
 export const SecurityAccountsDetails = () => {
-  const { data: setupStatus, isLoading: isLoadingStatus } =
-    useFetchSetupStatus();
-  // The deployment may rename its admin, so the engine names it.
-  const adminName = isLoadingStatus
-    ? null
-    : setupStatus?.admin_username || 'admin';
+  const {
+    data: setupStatus,
+    isLoading: isLoadingStatus,
+    error: statusError,
+    refetch: refetchStatus,
+  } = useFetchSetupStatus();
+  // The deployment may rename its admin, so no account is read until the engine names it.
+  const adminName = setupStatus ? setupStatus.admin_username || 'admin' : null;
 
   const admin = useFetchSecurityAccount({ username: adminName });
   const breakGlass = useFetchSecurityAccount({
@@ -28,9 +33,16 @@ export const SecurityAccountsDetails = () => {
   });
 
   const isLoading = isLoadingStatus || admin.isLoading || breakGlass.isLoading;
-  const failure = admin.error ?? breakGlass.error;
-  const adminRetired =
-    !!admin.data && (!!setupStatus?.admin_retired || !admin.data.enabled);
+  const failure = statusError ?? admin.error ?? breakGlass.error;
+  const retired = !!setupStatus?.admin_retired;
+  let resetBlocked: string | undefined;
+  if (statusError) {
+    resetBlocked = STALE_REASON;
+  } else if (retired) {
+    resetBlocked = RETIRED_REASON;
+  } else if (admin.data && !admin.data.enabled) {
+    resetBlocked = INACTIVE_REASON;
+  }
   const noAccounts = !isLoading && !failure && !admin.data && !breakGlass.data;
 
   return (
@@ -38,11 +50,11 @@ export const SecurityAccountsDetails = () => {
       {admin.data && (
         <AccountDetailCard
           account={admin.data}
-          retired={adminRetired}
+          retired={retired}
           action={
             <ResetPasswordModal
               username={admin.data.username}
-              disabledReason={adminRetired ? RETIRED_REASON : undefined}
+              disabledReason={resetBlocked}
             />
           }
         />
@@ -57,6 +69,11 @@ export const SecurityAccountsDetails = () => {
       <RecoveryTokensCard />
 
       {failure && <ApiErrorNotification error={failure} />}
+      {statusError && (
+        <Button className="self-start" onClick={() => void refetchStatus()}>
+          Retry
+        </Button>
+      )}
 
       {noAccounts && (
         <NotificationCard

@@ -151,6 +151,38 @@ describe('CreateApiKeyForm organisation', () => {
     ]);
   });
 
+  test.each([
+    {
+      name: 'names none as yours',
+      lookup: API_CONFIG_MOCKS.system.organisation.get.success({
+        mockedResponse: { name: null, display_name: null },
+      }),
+      says: 'No organisation is named as yours',
+    },
+    {
+      name: 'cannot be read',
+      lookup: API_CONFIG_MOCKS.system.organisation.get.error({ status: 500 }),
+      says: "Your organisation couldn't be read. Try again shortly.",
+    },
+  ])(
+    'generates no key for your organisation where the lookup $name',
+    async ({ lookup, says }) => {
+      server.use(lookup);
+      const user = userEvent.setup();
+      render(<CreateApiKeyForm />, { wrapper });
+
+      await user.type(screen.getByLabelText(/^Name/), 'ci-deploy');
+      await user.type(screen.getByLabelText(/^Description/), 'CI deploys');
+      await user.click(
+        await screen.findByRole('radio', { name: /^Your organisation/ }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Generate' }));
+
+      expect(await screen.findByText(says)).toBeInTheDocument();
+      expect(sent).toEqual([]);
+    },
+  );
+
   test('generates nothing until an organisation is chosen', async () => {
     const user = userEvent.setup();
     render(<CreateApiKeyForm />, { wrapper });

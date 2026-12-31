@@ -45,7 +45,7 @@ export const useToggleHuntEnabled = ({
   const huntLabel = hunt.display_name || hunt.name;
 
   const [isReading, setIsReading] = useState(false);
-  // The direction the PUT carries, which the fresh read can change from the label's.
+  // The direction pressed, which the label can move off while the write is out.
   const sent = useRef(turnOn);
 
   const onError = (error: Error) =>
@@ -87,7 +87,6 @@ export const useToggleHuntEnabled = ({
     setIsReading(true);
     try {
       const fresh = await fetchHuntDetail({ pathParams: { name: hunt.name } });
-      sent.current = fresh.auto_disabled_at != null || fresh.enabled === false;
       mutate({
         ...transformHuntFormDataToUpdateRequest(
           transformHuntDetailToFormData(fresh),

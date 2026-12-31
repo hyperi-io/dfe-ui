@@ -25,6 +25,16 @@ const fetchReturning =
   };
 
 describe('authorizeEngineToken', () => {
+  test('gives up with its own code when the engine does not answer in time', async () => {
+    const silent = async (_: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    };
+    await expect(
+      authorizeEngineToken(jwtWith({ sub: 'abc' }), BASE, silent),
+    ).rejects.toThrow('engine_timeout');
+  });
+
   test('asks /auth/me with the token and builds the session user from it', async () => {
     const exp = Math.floor(Date.now() / 1000) + 600;
     const token = jwtWith({ sub: 'abc', email: 'dfe-test@example.com', exp });

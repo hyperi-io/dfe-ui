@@ -15,6 +15,7 @@ import {
 } from './createRuleFromSearch.helpers';
 import {
   createHunt,
+  dropHunts,
   matchedIds,
   expectFilterOnly,
   expectLanded,
@@ -75,7 +76,7 @@ test(
       expect(rule.where_clause).toContain(`'high'`);
       expect(rule.where_clause).toMatch(/cr_n.*>= 2/);
 
-      await createHunt(api, HUNT, rule, primary.name);
+      await createHunt(HUNT, rule, primary.name);
       await sendEvents(batch('after'));
       await expectLanded('main', MARK, 8);
       await runHunt(api, HUNT, 'main', MARK);
@@ -92,8 +93,8 @@ test(
       const earlier = await matchedIds(HUNT, id, MARK, 'before', 'cr_n');
       expect(earlier.filter((value) => !expected.includes(value))).toEqual([]);
     } finally {
-      await api.del(`/hunts/${HUNT}`);
-      await api.del(`/rules/${id}`);
+      // The rule goes even where the hunt's delete is refused.
+      await dropHunts().finally(() => api.del(`/rules/${id}`));
     }
   },
 );

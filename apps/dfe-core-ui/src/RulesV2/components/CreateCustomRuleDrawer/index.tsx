@@ -4,7 +4,7 @@ import { CreateUpdateRuleFormData } from '@/core/components/CreateUpdateRuleForm
 import { toApiRootMatch } from '@/RulesV2/utils/ruleMatch';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
-import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
+import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { useCreateRule } from '@/core/hooks/useCreateRuleV2';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRuleV2/types';
 import {
@@ -61,7 +61,7 @@ export const CreateCustomRuleDrawer = ({
     onSuccess: (response) => {
       // A held rule is not on main, so nothing may select or use it yet.
       if (awaitsReview(response)) {
-        setIsDrawerVisible(false);
+        handleClose();
         announceRuleAwaitingReview(notification, 'create', {
           rule: response.rule,
           review: response,
@@ -72,7 +72,7 @@ export const CreateCustomRuleDrawer = ({
       if (redirectOnCreate) {
         setSelectedRuleName(response.rule.name);
       }
-      setIsDrawerVisible(false);
+      handleClose();
       notification.open(ruleSaveNotice(response, 'created'));
       onSuccess?.(response);
     },
@@ -124,6 +124,7 @@ export const CreateCustomRuleDrawer = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isPending}
       >
         <CreateUpdateRuleForm
           onFinish={handleCreateRule}

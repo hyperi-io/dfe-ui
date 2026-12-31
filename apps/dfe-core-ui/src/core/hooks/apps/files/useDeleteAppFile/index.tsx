@@ -28,9 +28,13 @@ export const useDeleteAppFile = ({
         headerParams: { 'If-Match': etag },
       }),
     onSuccess: (values, filename) => {
-      queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.apps.file({ service, instance, setName }),
-      });
+      for (const queryKey of [
+        QUERY_KEYS.apps.files({ service, instance, setName }),
+        QUERY_KEYS.apps.file({ service, instance, setName }),
+        QUERY_KEYS.apps.fileLinks({ service, instance, setName }),
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       onSuccess?.(values, filename);
     },
     onError: (error) => {

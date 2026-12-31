@@ -32,6 +32,25 @@ export function forwardedForHeader(
 }
 /* import-scope-drift-enable */
 
+/** Never empty, because NextAuth reads an empty error as a successful sign-in. */
+async function loginRefusal(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as {
+    detail?: unknown;
+  } | null;
+  if (typeof body?.detail === 'string' && body.detail.trim() !== '') {
+    return body.detail;
+  }
+  if (res.status === 429) {
+    const wait = Number(res.headers.get('retry-after'));
+    return wait > 0
+      ? `Too many failed attempts; try again in ${wait} seconds`
+      : 'Too many failed attempts; try again later';
+  }
+  return res.status >= 500
+    ? 'The engine is unavailable. Try again shortly.'
+    : `The engine refused the sign-in (HTTP ${res.status})`;
+}
+
 /** Local-account flow: POST /auth/login then GET /me for roles. */
 const credentialsProvider = CredentialsProvider({
   name: 'Credentials',
@@ -47,6 +66,7 @@ const credentialsProvider = CredentialsProvider({
       expires_in?: number;
       password_change_required?: boolean;
       recovery_session?: boolean;
+      roles?: string[];
     };
     let roles: string[];
     let deadlineMs = ENGINE_WRITE_DEADLINE_MS;
@@ -63,25 +83,22 @@ const credentialsProvider = CredentialsProvider({
         }),
         signal: AbortSignal.timeout(ENGINE_WRITE_DEADLINE_MS),
       });
-      if (loginRes.status === 429) {
-        const refusal = (await loginRes.json().catch(() => null)) as {
-          detail?: unknown;
-        } | null;
-        throw new Error(
-          typeof refusal?.detail === 'string'
-            ? refusal.detail
-            : 'Too many failed attempts; try again later',
-        );
-      }
-      if (!loginRes.ok) return null;
+      if (loginRes.status === 401) return null;
+      if (!loginRes.ok) throw new Error(await loginRefusal(loginRes));
       tokenData = (await loginRes.json()) as typeof tokenData;
+      if (
+        !tokenData.access_token ||
+        (tokenData.recovery_session === true && !tokenData.expires_in)
+      ) {
+        throw new Error('The engine answered without a session. Try again.');
+      }
       // A recovery session holds no roles, and /me answers it 403.
       if (tokenData.recovery_session === true) {
         return {
           id: credentials.username,
           name: credentials.username,
           accessToken: tokenData.access_token,
-          expiresIn: tokenData.expires_in ?? 86400,
+          expiresIn: tokenData.expires_in,
           roles: [],
           recoverySession: true,
         };
@@ -94,11 +111,12 @@ const credentialsProvider = CredentialsProvider({
         },
         signal: AbortSignal.timeout(ENGINE_READ_DEADLINE_MS),
       });
-      roles =
+      const me =
         meRes.ok &&
         meRes.headers.get('content-type')?.includes('application/json')
-          ? (((await meRes.json()) as { roles?: string[] }).roles ?? [])
-          : [];
+          ? ((await meRes.json()) as { roles?: string[] })
+          : undefined;
+      roles = me?.roles ?? tokenData.roles ?? [];
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
         throw new ApiTimeoutError(deadlineMs, { cause: error });
@@ -168,6 +186,7 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ session, token }) {
       if (session.user) {
+        session.user.id = token.sub ?? '';
         (session.user as { accessToken?: string }).accessToken =
           token.accessToken as string | undefined;
         (session.user as { roles?: string[] }).roles =

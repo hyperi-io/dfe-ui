@@ -82,6 +82,7 @@ export const ResetAccountPasswordDrawer = ({
         title={`Reset Password for ${username}`}
         open={open}
         onClose={handleClose}
+        closable={!isPending}
       >
         <ResetPasswordForm
           onFinish={handleFinish}

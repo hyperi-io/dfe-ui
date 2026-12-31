@@ -74,6 +74,7 @@ export const ResetPasswordForm = ({
   askCurrentPassword = false,
   askUsername = false,
   onCancel,
+  disabled = false,
   ...formProps
 }: ResetPasswordFormProps) => {
   const [form] = Form.useForm<TResetPasswordFormValues>();
@@ -84,6 +85,8 @@ export const ResetPasswordForm = ({
   const currentRefused =
     askCurrentPassword &&
     getApiErrorResponseBody(error)?.code === INVALID_CURRENT_PASSWORD_CODE;
+
+  const held = isPending || disabled;
 
   const handleFinish = (values: TResetPasswordFormValues) => {
     onFinish?.(values);
@@ -99,11 +102,12 @@ export const ResetPasswordForm = ({
         new_password: '',
         confirm_password: '',
       }}
+      disabled={disabled}
       {...formProps}
     >
       {askUsername && (
         <Form.Item name="username" label="Username" rules={[formValidation]}>
-          <Input autoComplete="username" autoFocus />
+          <Input autoComplete="username" autoFocus disabled={held} />
         </Form.Item>
       )}
       {askCurrentPassword && (
@@ -115,7 +119,7 @@ export const ResetPasswordForm = ({
             ? { validateStatus: 'error', help: CURRENT_PASSWORD_REFUSED }
             : {})}
         >
-          <Input.Password autoComplete="current-password" />
+          <Input.Password autoComplete="current-password" disabled={held} />
         </Form.Item>
       )}
       <Form.Item
@@ -123,14 +127,14 @@ export const ResetPasswordForm = ({
         label="New Password"
         rules={[formValidation]}
       >
-        <Input.Password autoComplete="new-password" />
+        <Input.Password autoComplete="new-password" disabled={held} />
       </Form.Item>
       <Form.Item
         name="confirm_password"
         label="Confirm Password"
         rules={[formValidation]}
       >
-        <Input.Password autoComplete="new-password" />
+        <Input.Password autoComplete="new-password" disabled={held} />
       </Form.Item>
 
       <ApiErrorNotification error={currentRefused ? null : error} />
@@ -139,7 +143,7 @@ export const ResetPasswordForm = ({
         {secondaryAction}
 
         {onCancel && (
-          <Button type="default" onClick={onCancel}>
+          <Button type="default" disabled={held} onClick={onCancel}>
             Cancel
           </Button>
         )}

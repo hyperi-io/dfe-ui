@@ -1,7 +1,10 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { HyperdxPortProvider } from '@/core/contexts/HyperdxContext';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -12,7 +15,7 @@ import {
   vi,
 } from 'vitest';
 import { AppOperationalCard } from '.';
-import { COMPONENT, server } from './AppOperationalCard.mocks';
+import { COMPONENT, meWith, server } from './AppOperationalCard.mocks';
 import { TArgoSync } from './ArgoSyncStatus';
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -77,17 +80,22 @@ describe('AppOperationalCard start notice', () => {
   it('reads the status again until the app reports, then stops', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let reads = 0;
+    let usageReads = 0;
     server.events.on('request:start', ({ request }) => {
       if (request.url.includes('/status')) reads += 1;
+      if (request.url.includes('/metrics')) usageReads += 1;
     });
     server.use(statusOf(false, undefined, null, COMMAND));
     render(<AppOperationalCard {...COMPONENT} />, { wrapper });
     expect(await screen.findByText('not reporting')).toBeInTheDocument();
 
+    await waitFor(() => expect(usageReads).toBe(3));
     server.use(statusOf(true));
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(await screen.findByText('reporting')).toBeInTheDocument();
+    // Metrics, series and totals are each read again.
+    await waitFor(() => expect(usageReads).toBe(6));
     const settled = reads;
     await vi.advanceTimersByTimeAsync(90_000);
     expect(reads).toBe(settled);
@@ -158,7 +166,7 @@ describe('AppOperationalCard usage', () => {
       failed: 'both reads',
       handlers: [seriesDown, totalsDown],
       title: 'Usage is not available',
-      reason: SERIES_REASON,
+      reason: `${SERIES_REASON}. ${TOTALS_REASON}`,
     },
     {
       failed: 'the series read',
@@ -203,6 +211,95 @@ describe('AppOperationalCard usage', () => {
     expect(await screen.findByText(EMPTY_USAGE)).toBeInTheDocument();
     expect(screen.queryByText(/not available/)).not.toBeInTheDocument();
   });
+});
+
+const totalsOf = (records: number) =>
+  API_CONFIG_MOCKS.apps.metricsTotals.get.success({
+    ...COMPONENT,
+    mockedResponse: {
+      telemetry_name: 'dfe-ui',
+      window_seconds: 3600,
+      totals: { records_processed_total: records },
+    },
+  });
+
+describe('AppOperationalCard reads that lag or fail', () => {
+  it('keeps the last status and metrics, saying so, when a later read fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.use(statusOf(true));
+    render(<AppOperationalCard {...COMPONENT} live />, { wrapper });
+    expect(await screen.findByText('reporting')).toBeInTheDocument();
+
+    server.use(
+      API_CONFIG_MOCKS.apps.status.get.unavailable(COMPONENT),
+      http.get('*/metrics', () => new HttpResponse(null, { status: 503 })),
+    );
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(
+      await screen.findByText('Showing the last status read'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Showing the last metrics read')).toBeVisible();
+    expect(screen.getByText('reporting')).toBeInTheDocument();
+
+    server.use(statusOf(false));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const [retry] = screen.getAllByRole('button', { name: 'Try again' });
+    await user.click(retry as HTMLElement);
+
+    expect(await screen.findByText('not reporting')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('gives no verdict while the first status read is paused offline', async () => {
+    onlineManager.setOnline(false);
+
+    render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+
+    expect(screen.queryByText('not reporting')).not.toBeInTheDocument();
+    onlineManager.setOnline(true);
+  });
+
+  it("drops the old range's numbers while the new range is read", async () => {
+    server.use(statusOf(true), totalsOf(45_000));
+    const user = userEvent.setup();
+    render(<AppOperationalCard {...COMPONENT} />, { wrapper });
+    expect(await screen.findByText(/45/)).toBeInTheDocument();
+
+    server.use(
+      http.get('*/metrics/totals', async () => {
+        await delay('infinite');
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Usage range' }));
+    await user.click(await screen.findByRole('menuitem', { name: /6 hours/i }));
+
+    await waitFor(() =>
+      expect(screen.queryByText(/45/)).not.toBeInTheDocument(),
+    );
+  });
+
+  it.each([
+    { permissions: ['dashboard:read'], links: 1 },
+    { permissions: ['helmvars:read'], links: 0 },
+  ])(
+    'offers $links log link to a user with $permissions',
+    async ({ permissions, links }) => {
+      server.use(statusOf(true), meWith(permissions));
+
+      render(
+        <HyperdxPortProvider url="http://hyperdx.test">
+          <AppOperationalCard {...COMPONENT} />
+        </HyperdxPortProvider>,
+        { wrapper },
+      );
+
+      await screen.findByText('reporting');
+      // The permissions answer lands on its own, so let it.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.queryAllByText('View Logs')).toHaveLength(links);
+    },
+  );
 });
 
 const REVISION = '4b24b1f3c0ffee4b24b1f3c0ffee4b24b1f3c0ff';

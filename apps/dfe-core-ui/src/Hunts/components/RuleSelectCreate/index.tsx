@@ -5,6 +5,8 @@ import { useFetchInfiniteFilteredRules } from '@/core/hooks/useFetchInfiniteFilt
 import { Select, SelectProps } from 'antd';
 import { useMemo, useState } from 'react';
 
+const SCROLL_LOAD_THRESHOLD = 50;
+
 interface RuleSelectProps extends SelectProps {
   showCreate?: boolean;
 }
@@ -15,11 +17,17 @@ export const RuleSelect = ({
   ...props
 }: RuleSelectProps) => {
   const [ruleValue, setRuleValue] = useState<string[] | null>(value ?? null);
+  const [search, setSearch] = useState('');
+  // A search answers with its matches alone, so the picked rules keep the names they had.
+  const [seen, setSeen] = useState<Record<string, string>>({});
   const {
     data: { items: rules = [] } = {},
     isLoading,
     error,
-  } = useFetchInfiniteFilteredRules();
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useFetchInfiniteFilteredRules({ search });
   const options = useMemo(() => {
     const fromApi =
       rules?.map((rule) => ({
@@ -36,10 +44,33 @@ export const RuleSelect = ({
       .filter((name) => !knownIds.has(name))
       .map((name) => ({ label: name, value: name }));
 
-    return [...fromInitialValues, ...fromApi];
-  }, [rules, value]);
+    // In a search they would read as matches, and Enter would take the first one out.
+    return search ? fromApi : [...fromInitialValues, ...fromApi];
+  }, [rules, search, value]);
+
+  const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const { scrollTop, scrollHeight, clientHeight } =
+      event.target as HTMLDivElement;
+    const isNearBottom =
+      scrollTop + clientHeight >= scrollHeight - SCROLL_LOAD_THRESHOLD;
+
+    if (isNearBottom && hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  };
+
+  const handleSearch = (text: string) => {
+    setSeen((names) => ({
+      ...names,
+      ...Object.fromEntries(
+        rules.map(({ name, display_name }) => [name, display_name]),
+      ),
+    }));
+    setSearch(text);
+  };
 
   const handleChange = (value: string[]) => {
+    handleSearch('');
     setRuleValue(value);
     props.onChange?.(value);
   };
@@ -53,7 +84,16 @@ export const RuleSelect = ({
             value={ruleValue}
             options={options}
             loading={isLoading}
-            disabled={isLoading || !!error}
+            // The engine searches every rule, not only the pages read so far.
+            showSearch={{
+              searchValue: search,
+              onSearch: handleSearch,
+              filterOption: false,
+            }}
+            labelRender={({ label, value }) =>
+              seen[String(value)] ?? label ?? value
+            }
+            onPopupScroll={handlePopupScroll}
             onChange={handleChange}
           />
           {showCreate && (
@@ -69,6 +109,7 @@ export const RuleSelect = ({
             </ListRulesProvider>
           )}
         </div>
+        {error && <div className="text-error text-sm">{error.message}</div>}
       </RbacProtected.Unrestricted>
       <RbacProtected.Restricted tooltip={{ show: true }}>
         <Select disabled {...props} />

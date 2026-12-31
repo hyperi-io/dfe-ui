@@ -110,4 +110,24 @@ describe('useAuthStore', () => {
     expect(meLoadingDuringRequest).toBe(false);
     expect(useAuthStore.getState().meLoading).toBe(false);
   });
+
+  test('drops an answer that arrives after a reset', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get(API_CONFIG_MOCKS.auth.me.mockedUrl, async () => {
+        await answered;
+        return HttpResponse.json(defaultMeResponse);
+      }),
+    );
+
+    const earlier = useAuthStore.getState().fetchMe({ force: true });
+    useAuthStore.getState().reset();
+    answer();
+    await earlier;
+
+    expect(useAuthStore.getState().me).toBeNull();
+  });
 });

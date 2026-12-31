@@ -1,5 +1,6 @@
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { LOGIN_CALLBACK_PATH_HEADER } from '@/core/config/loginCallback';
+import { EngineUnavailableScene } from '@/core/scenes/EngineUnavailableScene';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -28,7 +29,7 @@ const getServerSession = vi.mocked(
 );
 const redirect = vi.mocked((await import('next/navigation')).redirect);
 
-const { getSetupStatus, MissingApiUrlError } =
+const { getSetupStatus, MissingApiUrlError, EngineUnreachableError } =
   await import('@/core/server/actions/getSetupStatus');
 const getSetupStatusMock = vi.mocked(getSetupStatus);
 const { forgetSetupComplete } =
@@ -259,6 +260,22 @@ describe('Layout (auth)', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Dashboard content')).not.toBeInTheDocument();
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  test('shows the unavailable page for an engine that stopped answering', async () => {
+    getSetupStatusMock.mockRejectedValue(new EngineUnreachableError());
+    getServerSession.mockResolvedValue({
+      user: {
+        name: 'test',
+        email: 'test@example.com',
+        accessToken: 'valid-token',
+      },
+      expires: '2025-12-31',
+    });
+
+    const element = await Layout({ children: <div>Dashboard content</div> });
+
+    expect(element).toHaveProperty('type', EngineUnavailableScene);
   });
 
   test('renders children when user is authenticated', async () => {

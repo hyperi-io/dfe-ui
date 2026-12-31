@@ -32,6 +32,16 @@ describe('plainCelRefusal', () => {
       shown: ', is missing before b.',
     },
     {
+      expression: "f(a 'b')",
+      refused: syntax("missing ',' at ''b''"),
+      shown: ", is missing before 'b'.",
+    },
+    {
+      expression: "a 'b' c",
+      refused: syntax("no viable alternative at input ''b' c'"),
+      shown: "'b' c is not expected here.",
+    },
+    {
       expression: 'a == 1)',
       refused: syntax("extraneous input ')' expecting <EOF>"),
       shown: ') is not expected here.',

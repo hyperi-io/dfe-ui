@@ -26,15 +26,19 @@ export const DeletePolicyModal = ({
   const [open, setOpen] = useState(false);
   const { notification } = App.useApp();
 
-  const { mutate, isPending, error } = useDeleteGovernancePolicy({
+  const { mutate, isPending, error, reset } = useDeleteGovernancePolicy({
     onSuccess: (response) => {
       setOpen(false);
       // Main still carries it, so the caller has nothing to move off.
       if (response && awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(policy_name), {
-          detail: REVIEW_DETAIL.governanceDelete,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          reviewTitle(`Policy ${policy_name}`),
+          {
+            detail: REVIEW_DETAIL.governanceDelete,
+            review: response,
+          },
+        );
         return;
       }
       onSuccess?.();
@@ -62,7 +66,10 @@ export const DeletePolicyModal = ({
             className="hover:text-error hover:bg-error/5"
             aria-label={`Delete ${policy_name}`}
             icon={<IconTrash />}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              reset();
+              setOpen(true);
+            }}
             disabled={disabled}
           >
             Delete Policy
@@ -86,6 +93,9 @@ export const DeletePolicyModal = ({
         title="Delete Policy"
         open={open}
         onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
       >
         <p>

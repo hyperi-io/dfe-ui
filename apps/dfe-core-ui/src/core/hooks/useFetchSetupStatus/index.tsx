@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { fetchSetupStatus } from './api';
 
+// A fresh read is cached under its mount, so no earlier answer or request can reach it.
+let freshMounts = 0;
+
 export const useFetchSetupStatus = ({
   queryEnabled = true,
   refetchInterval,
@@ -14,22 +17,22 @@ export const useFetchSetupStatus = ({
   refetchInterval?:
     number | false | ((query?: unknown) => number | false) | undefined;
 } = {}) => {
-  const [mountedAt] = useState(() => Date.now());
+  const [mount] = useState(() => ++freshMounts);
   const query = useQuery({
-    queryKey: QUERY_KEYS.auth.setupStatus(),
+    queryKey: fresh
+      ? [...QUERY_KEYS.auth.setupStatus(), mount]
+      : QUERY_KEYS.auth.setupStatus(),
     queryFn: () => fetchSetupStatus(),
     enabled: queryEnabled,
     refetchInterval,
-    ...(fresh && { refetchOnMount: 'always' as const }),
+    ...(fresh && { gcTime: 0 }),
   });
-  const { error, refetch } = query;
-  if (!fresh) {
-    return { data: query.data, isLoading: query.isLoading, error, refetch };
-  }
-  return {
-    data: query.dataUpdatedAt >= mountedAt ? query.data : undefined,
-    isLoading: !query.isFetchedAfterMount && !query.isPaused,
-    error,
-    refetch,
-  };
+  const { data, isFetching, refetch } = query;
+  // Reading again clears the error of a read that never answered, so it is kept until this one does.
+  const [lastError, setLastError] = useState(query.error);
+  if (query.error && query.error !== lastError) setLastError(query.error);
+  const error = query.error ?? (isFetching && !data ? lastError : null);
+  // A retry after a failed first read is not a first load again.
+  const isLoading = query.isLoading && !query.isFetched;
+  return { data, isLoading, isFetching, error, refetch };
 };

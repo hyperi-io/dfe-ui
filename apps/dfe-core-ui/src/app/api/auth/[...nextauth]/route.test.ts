@@ -3,14 +3,18 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { nextAuthHandler, getToken, endEngineSessions } = vi.hoisted(() => ({
-  nextAuthHandler: vi.fn(),
-  getToken: vi.fn(),
-  endEngineSessions: vi.fn(),
-}));
+const { nextAuthHandler, getToken, endEngineSessions, warn } = vi.hoisted(
+  () => ({
+    warn: vi.fn(),
+    nextAuthHandler: vi.fn(),
+    getToken: vi.fn(),
+    endEngineSessions: vi.fn(),
+  }),
+);
 
 vi.mock('next-auth', () => ({ default: () => nextAuthHandler }));
 vi.mock('next-auth/jwt', () => ({ getToken }));
+vi.mock('@/core/server/logger', () => ({ createLogger: () => ({ warn }) }));
 vi.mock('@/core/auth/endEngineSessions', () => ({ endEngineSessions }));
 vi.mock('@/core/config/auth', () => ({
   authOptions: {},
@@ -81,6 +85,21 @@ describe('NextAuth route', () => {
     expect(response.headers.getSetCookie()).toContain(SESSION_CLEARED);
     expect(dfeTokenCookies(response)).toHaveLength(1);
   });
+
+  test.each([
+    ['ended', true, 0],
+    ['did not end', false, 1],
+  ])(
+    'sessions the engine %s are logged without the token',
+    async (_, ended, warnings) => {
+      endEngineSessions.mockResolvedValue(ended);
+
+      await POST(...call('signout'));
+
+      expect(warn).toHaveBeenCalledTimes(warnings);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('engine-jwt');
+    },
+  );
 
   test('a browser with no session asks the engine nothing', async () => {
     getToken.mockResolvedValue(null);

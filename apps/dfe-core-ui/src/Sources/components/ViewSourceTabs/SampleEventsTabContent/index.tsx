@@ -1,6 +1,7 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { usePromoteRowsContext } from '@/Sources/components/ViewSourceTabs/contexts/PromoteRows.context';
 import { useSourceDetailsContext } from '@/Sources/contexts/SourceDetailsContext';
 import { isMatchNotSampleable } from '@/Sources/utils/ingestErrors';
@@ -10,11 +11,19 @@ import { FieldPromoteBanner } from './FieldPromoteBanner';
 import { SampleRowsCard } from './SampleRowsCard';
 
 export const SampleEventsTabContent = () => {
-  const { isMetaSchemaDefined, isMainSource, canPromoteFields } =
-    useSourceDetailsContext();
+  const {
+    isMetaSchemaDefined,
+    isMainSource,
+    canPromoteFields,
+    errorSourceDetail,
+  } = useSourceDetailsContext();
 
-  const { sampleRows, isLoadingSampleRows, errorSampleRows } =
-    usePromoteRowsContext();
+  const {
+    sampleRows,
+    isLoadingSampleRows,
+    errorSampleRows,
+    refetchSampleRows,
+  } = usePromoteRowsContext();
 
   const { fieldsToPromote } = usePromoteRowsContext();
 
@@ -29,7 +38,7 @@ export const SampleEventsTabContent = () => {
       </div>
     );
   }
-  if (isMatchNotSampleable(errorSampleRows)) {
+  if (!sampleRows && isMatchNotSampleable(errorSampleRows)) {
     // The engine's own sentence: it names when a preview becomes possible.
     return (
       <NotificationCard
@@ -40,7 +49,7 @@ export const SampleEventsTabContent = () => {
       />
     );
   }
-  if (errorSampleRows) {
+  if (!sampleRows && errorSampleRows) {
     return (
       <GenericErrorCard
         title="Error fetching sample events"
@@ -51,9 +60,21 @@ export const SampleEventsTabContent = () => {
 
   return (
     <div className="flex h-full flex-col">
+      {errorSampleRows && (
+        <div className="mb-4 shrink-0">
+          <ReadErrorNotice
+            title="Could not refresh sample events"
+            error={errorSampleRows}
+            onRetry={() => void refetchSampleRows()}
+          />
+        </div>
+      )}
       {showPromoteBanner && (
         <div className="mb-4 shrink-0">
-          <FieldPromoteBanner classNames={{ root: 'w-full' }} />
+          <FieldPromoteBanner
+            classNames={{ root: 'w-full' }}
+            disabled={!!errorSampleRows || !!errorSourceDetail}
+          />
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-y-3">

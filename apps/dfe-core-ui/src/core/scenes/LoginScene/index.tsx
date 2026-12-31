@@ -60,20 +60,25 @@ const Login = ({
             description={shown.description}
           />
         )}
-        {children ??
-          (byToken ? (
-            <RecoveryTokenForm
-              onBack={() => {
-                setByToken(false);
-                setReturned(true);
-              }}
-            />
-          ) : (
-            <>
+        {children ?? (
+          <>
+            {byToken && (
+              <RecoveryTokenForm
+                onBack={() => {
+                  setByToken(false);
+                  setReturned(true);
+                }}
+              />
+            )}
+            {/* Hidden rather than removed, so what was typed is still there on the way back. */}
+            <div className="w-full flex flex-col items-center" hidden={byToken}>
               <LoginLocalOidcSwitch
                 callbackUrl={callbackUrl}
                 className="min-h-45"
+                active={!byToken}
               />
+            </div>
+            {!byToken && (
               <Button
                 type="link"
                 size="small"
@@ -83,8 +88,9 @@ const Login = ({
               >
                 Use a recovery token
               </Button>
-            </>
-          ))}
+            )}
+          </>
+        )}
       </div>
     </main>
   );

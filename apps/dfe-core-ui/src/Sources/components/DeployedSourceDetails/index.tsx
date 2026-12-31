@@ -37,6 +37,8 @@ export const DeployedSourceDetails = ({
     statements_applied,
     apps_synced,
     apps_sync_error,
+    restart_required,
+    views_skipped,
   } = data || {};
 
   return (
@@ -98,10 +100,33 @@ export const DeployedSourceDetails = ({
               type="warning"
             />
           )}
+          {!!views_skipped?.length && (
+            <NotificationCard
+              title="Some views were not created"
+              description={`A table already holds the view name for: ${views_skipped.join(', ')}`}
+              type="warning"
+            />
+          )}
+          {!!restart_required?.length && (
+            <NotificationCard
+              title="These apps need a restart to apply this change"
+              description={restart_required.map((command) => (
+                <p key={command} className="font-mono text-xs wrap-anywhere">
+                  {command}
+                </p>
+              ))}
+              type="warning"
+            />
+          )}
           {create_table ? (
             <SimpleCollapse
               className="px-0"
-              title={<span className="font-medium">DDL Executed</span>}
+              title={
+                <span className="font-medium">
+                  {held && 'DDL to apply'}
+                  {!held && (applied ? 'DDL Executed' : 'Generated DDL')}
+                </span>
+              }
               defaultOpen={true}
             >
               <AceEditor
@@ -112,7 +137,10 @@ export const DeployedSourceDetails = ({
               />
             </SimpleCollapse>
           ) : (
-            <NotificationCard title="No DDL Executed" type="warning" />
+            <NotificationCard
+              title={applied ? 'No DDL Executed' : 'No DDL'}
+              type="warning"
+            />
           )}
 
           {views && Object.keys(views).length > 0 ? (
@@ -121,7 +149,12 @@ export const DeployedSourceDetails = ({
               classNames={{
                 content: 'flex flex-col gap-2',
               }}
-              title={<span className="font-medium">Views Executed</span>}
+              title={
+                <span className="font-medium">
+                  {held && 'Views to apply'}
+                  {!held && (applied ? 'Views Executed' : 'Generated Views')}
+                </span>
+              }
               defaultOpen={true}
             >
               {Object.entries(views).map(([view_name, view_ddl]) => (
@@ -138,7 +171,10 @@ export const DeployedSourceDetails = ({
               ))}
             </SimpleCollapse>
           ) : (
-            <NotificationCard title="No Views Executed" type="warning" />
+            <NotificationCard
+              title={applied ? 'No Views Executed' : 'No Views'}
+              type="warning"
+            />
           )}
 
           {validation_errors && validation_errors.length > 0 ? (

@@ -14,7 +14,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useSubmitOnEnter } from '@/core/hooks/useSubmitOnEnter';
 import { ClickawayModal } from './ClickawayModal';
-import { DrawerChangeContext } from './DrawerChangeContext';
+import { DrawerChangeContext, DrawerSavedContext } from './DrawerChangeContext';
 
 interface DrawerProps extends AntdDrawerProps {
   onClose?: () => void;
@@ -62,6 +62,7 @@ export const Drawer = ({
   onClose,
   submitOnEnter = false,
   title,
+  closable,
   ...props
 }: DrawerProps) => {
   const body = useRef<HTMLDivElement>(null);
@@ -71,6 +72,9 @@ export const Drawer = ({
   const changed = useRef(false);
   const markChanged = useCallback(() => {
     changed.current = true;
+  }, []);
+  const markSaved = useCallback(() => {
+    changed.current = false;
   }, []);
 
   const markTyped = ({ target }: FormEvent<HTMLDivElement>) => {
@@ -95,12 +99,18 @@ export const Drawer = ({
     setIsConfirmOpen(false);
   };
 
+  // A caller holds the drawer open with closable={false} while a write is in flight.
+  const held = closable === false;
+
   const closeDrawer = () => {
+    if (held) return;
     closeConfirm();
     onClose?.();
   };
 
   const requestClose = (via: 'button' | 'escape' | 'mask') => {
+    if (held) return;
+
     // An explicit warning is about more than edits, so it shows whether or not anything changed.
     const nothingToLose = !preventClickaway.explicit && !changed.current;
     if (!preventClickaway.enabled || nothingToLose) {
@@ -177,6 +187,7 @@ export const Drawer = ({
             shape="circle"
             aria-label="Close"
             data-drawer-close
+            disabled={held}
             icon={<IconX />}
             onClick={(event) => {
               event.stopPropagation();
@@ -189,7 +200,9 @@ export const Drawer = ({
         <DrawerChangeContext.Provider value={markChanged}>
           {/* `contents` keeps the wrapper out of the layout. Native input events catch editors outside a form. */}
           <div ref={body} className="contents" onInput={markTyped}>
-            {children}
+            <DrawerSavedContext.Provider value={markSaved}>
+              {children}
+            </DrawerSavedContext.Provider>
           </div>
         </DrawerChangeContext.Provider>
         {isConfirmOpen &&

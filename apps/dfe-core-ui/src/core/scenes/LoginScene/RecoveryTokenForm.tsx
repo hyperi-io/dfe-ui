@@ -40,19 +40,22 @@ export const RecoveryTokenForm = ({ onBack }: { onBack: () => void }) => {
     const res = await signIn(RECOVERY_TOKEN_PROVIDER_ID, {
       redirect: false,
       token: token.trim(),
+      // The default is this page's address, whose own `error` would read as a failure.
+      callbackUrl: RECOVERY_PATH,
     }).catch(() => undefined);
-    if (res && !res.error) {
+    if (res?.ok && !res.error) {
       navigateWithReload(RECOVERY_PATH);
       return;
     }
-    setError(res?.error ?? 'Unable to sign in. Please try again.');
+    const reason = res?.error !== 'CredentialsSignin' && res?.error;
+    setError(reason || 'Unable to sign in. Please try again.');
     setPending(false);
   };
 
   return (
     <div className="w-full flex flex-col gap-3">
       <p className="text-sm">
-        A recovery token works once, and only to create or reset a local admin.
+        A recovery token creates or resets one local admin, which spends it.
       </p>
       <Form
         className="w-full"
@@ -60,6 +63,7 @@ export const RecoveryTokenForm = ({ onBack }: { onBack: () => void }) => {
         initialValues={{ token: '' }}
         onFinish={onSubmit}
         onValuesChange={() => setError(null)}
+        disabled={pending}
       >
         <Form.Item name="token" label="Recovery token" rules={[formValidation]}>
           <Input.Password autoComplete="off" autoFocus />

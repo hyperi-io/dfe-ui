@@ -1,5 +1,6 @@
 import { CatalogueTags } from '@/core/components/CatalogueTags';
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useFetchInfiniteSourceCatalogues } from '@/core/hooks/useFetchInfiniteSourceCatalogues';
@@ -13,7 +14,12 @@ import { ColumnsType } from 'antd/es/table';
 import { useEffect, useState } from 'react';
 import Highlighter from 'react-highlight-words';
 import { AddFromCatalogueFormValues } from './AddFromCatalogueForm';
-import { INTAKE_OPTIONS, INTAKE_OPTIONS_MAP, isKnownIntake } from './constants';
+import {
+  INTAKE_OPTIONS,
+  INTAKE_OPTIONS_MAP,
+  intakesWhenUnpicked,
+  isKnownIntake,
+} from './constants';
 
 /** The engine refuses a catalogue create longer than this. */
 export const MAX_CATALOGUE_ENTRIES = 50;
@@ -57,12 +63,14 @@ export const toSelectedEntry = (
   return {
     entry: row.name,
     name: toSourceName(row.name),
-    transport: 'bus',
     archive: false,
     intakes: row.intakes,
     intakeOptions,
     // The default intake can't run here, so the entry starts on one that can.
     ...(row.runnable === false ||
+    !intakesWhenUnpicked(row.intakes).every((intake) =>
+      intakeOptions.includes(intake),
+    ) ||
     !intakeOptions.includes(row.default_intake) ||
     onlyUnknown
       ? {
@@ -116,10 +124,12 @@ export const AddFromCatalogueTable = ({
   }, [filterTagsKey]);
 
   const {
-    data: { items: entries, total_size: total },
+    data: { items: entries, total_size: total, next_page_token: nextPage },
     isLoading,
     isFetchingNextPage,
+    isPlaceholderData,
     isError,
+    error,
     refetch,
   } = useFetchInfiniteSourceCatalogues({
     search,
@@ -137,6 +147,22 @@ export const AddFromCatalogueTable = ({
   const nothingRunnable = rows.length > 0 && rows.every(isBlocked);
 
   const refreshFailed = isError && rows.length > 0;
+
+  // A catalogue that shrank can leave the requested page past the last one.
+  const settled = !isLoading && !isPlaceholderData && !isError;
+  if (settled && typeof total === 'number') {
+    const lastPage = Math.max(1, Math.ceil(total / pageSize));
+    if (page > lastPage) setPage(lastPage);
+  }
+  // Without a total, the next page token alone says there is more.
+  const pagerTotal =
+    total ??
+    (nextPage ? page * pageSize + 1 : (page - 1) * pageSize + rows.length);
+
+  const refusedNow = new Set(rows.filter(isBlocked).map((row) => row.name));
+  const refused = selectedEntries.filter((entry) =>
+    refusedNow.has(entry.entry),
+  );
 
   const rowsSelectedOffset = selectedEntries?.length > 0 ? 60 : 0;
   const refreshFailedOffset = refreshFailed ? 60 : 0;
@@ -261,12 +287,40 @@ export const AddFromCatalogueTable = ({
             </span>
           }
           action={
+            <RbacProtected action={RbacProtected.rbacActions.source_write}>
+              <RbacProtected.Unrestricted>
+                <Button
+                  type="primary"
+                  onClick={onUpload}
+                  disabled={
+                    selectionExceedsLimit || refused.length > 0 || refreshFailed
+                  }
+                >
+                  Review Catalogues
+                </Button>
+              </RbacProtected.Unrestricted>
+            </RbacProtected>
+          }
+        />
+      )}
+
+      {refused.length > 0 && (
+        <NotificationCard
+          type="warning"
+          title={`These selected entries can no longer be created: ${refused
+            .map((entry) => entry.entry)
+            .join(', ')}`}
+          action={
             <Button
-              type="primary"
-              onClick={onUpload}
-              disabled={selectionExceedsLimit}
+              onClick={() =>
+                onSelectedEntriesChange(
+                  selectedEntries.filter(
+                    (entry) => !refusedNow.has(entry.entry),
+                  ),
+                )
+              }
             >
-              Review Catalogues
+              Remove them
             </Button>
           }
         />
@@ -284,7 +338,7 @@ export const AddFromCatalogueTable = ({
         <NotificationCard
           type="error"
           title="The catalogue couldn't be refreshed"
-          description="These entries may be out of date."
+          description={`These entries may be out of date. ${error?.message ?? ''}`}
           action={<Button onClick={() => refetch()}>Try again</Button>}
         />
       )}
@@ -298,13 +352,14 @@ export const AddFromCatalogueTable = ({
       />
 
       <Table<TSourceCatalogueItem>
-        loading={isLoading || isFetchingNextPage}
+        loading={isLoading || isFetchingNextPage || isPlaceholderData}
         scroll={{ y: componentHeight, x: 'max-content' }}
         locale={{
           emptyText: isError ? (
             <NotificationCard
               type="error"
               title="The catalogue couldn't be loaded"
+              description={error?.message}
               action={<Button onClick={() => refetch()}>Retry</Button>}
             />
           ) : (
@@ -319,7 +374,10 @@ export const AddFromCatalogueTable = ({
         rowSelection={{
           selectedRowKeys: selectedEntries.map((entry) => entry.entry),
           preserveSelectedRowKeys: true,
-          getCheckboxProps: (row) => ({ disabled: isBlocked(row) }),
+          // Rows held over from the last request can't be picked.
+          getCheckboxProps: (row) => ({
+            disabled: isPlaceholderData || refreshFailed || isBlocked(row),
+          }),
           onChange: (selectedRowKeys, selectedRows) => {
             const previous = new Map(
               selectedEntries.map((entry) => [entry.entry, entry]),
@@ -344,9 +402,15 @@ export const AddFromCatalogueTable = ({
         title={() => (
           <div className="flex justify-between items-center gap-4">
             <span className="font-medium whitespace-nowrap">
-              {rows.length} of {Math.max(total ?? 0, rows.length)} entries shown
+              {typeof total === 'number'
+                ? `${rows.length} of ${Math.max(total, rows.length)} entries shown`
+                : `${rows.length} entries shown`}
             </span>
-            <div className="flex items-center gap-2">
+            {/* A search is nothing a drawer could lose, so it does not mark one changed. */}
+            <div
+              className="flex items-center gap-2"
+              onInput={(event) => event.stopPropagation()}
+            >
               <Input.Search
                 placeholder="Search by name or dataset"
                 allowClear
@@ -384,7 +448,7 @@ export const AddFromCatalogueTable = ({
         }}
         pagination={{
           pageSize: pageSize,
-          total: total ?? 0,
+          total: pagerTotal,
           current: page,
         }}
       />

@@ -7,6 +7,7 @@ import {
 import { GITOPS_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, test } from 'vitest';
 import { CreateActionDrawer } from '.';
 
@@ -21,6 +22,11 @@ describe('CreateActionDrawer name', () => {
     'takes the names the engine takes and refuses the ones it refuses',
     { timeout: NAME_RULE_TEST_TIMEOUT_MS },
     async () => {
+      server.use(
+        http.get('/api/v1/governance/actions', () =>
+          HttpResponse.json({ items: [] }),
+        ),
+      );
       render(<CreateActionDrawer />, { wrapper });
       await userEvent.click(
         await screen.findByRole('button', { name: /Add Action/ }),

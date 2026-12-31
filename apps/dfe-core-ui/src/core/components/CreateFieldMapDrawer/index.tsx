@@ -105,6 +105,7 @@ export const CreateFieldMapDrawer = ({
         title={title}
         open={isDrawerVisible}
         size="60%"
+        closable={!isPending}
         onClose={() => {
           setIsDrawerVisible(false);
         }}

@@ -4,10 +4,13 @@ import {
 } from '@/core/components/AwaitingReview';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { TAlertListResponseItem } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts/types';
+import { Modal } from '@/core/components/Modal';
+import type { ReviewFields } from '@/core/config/api/client.types';
 import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
 import { IconChevronDown, IconChevronUp, IconEdit } from '@repo/dfe-icons';
 import { Button, Tag } from 'antd';
 import { useRef, useState } from 'react';
+import type { TDestinationHeld } from '.';
 import { DeleteAlertModal } from './DeleteAlertModal';
 import { RemoveFromHuntModal } from './RemoveFromHuntModal';
 import { UpdateAlertForm } from './UpdateAlertForm';
@@ -43,14 +46,19 @@ const storedAddress = (scheme: string | undefined) =>
 export const AlertCard = ({
   alert,
   huntName,
+  onHeld,
+  stale,
 }: {
   alert: TAlertListResponseItem;
   huntName: string;
+  /** The list couldn't be read again, so nothing here can be changed. */
+  stale: boolean;
+  onHeld: (held: TDestinationHeld) => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [typed, setTyped] = useState(false);
-  const saving = useRef(false);
+  const [saving, setSaving] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const { name, pending_change, hunts = [] } = alert;
   // Every stored destination has a scheme, so one without is deleted and only its name is left.
@@ -60,28 +68,29 @@ export const AlertCard = ({
     blockBrowserBack: false,
     modal: {},
   });
-  const waitingDetail =
-    pending_change === 'remove'
-      ? REVIEW_DETAIL[deleted ? 'alertDeleted' : 'alertRemove']
-      : REVIEW_DETAIL[deleted ? 'alertDeletedAdd' : 'alertAdd'];
+  const deletedDetail =
+    REVIEW_DETAIL[
+      pending_change === 'add' ? 'alertDeletedAdd' : 'alertDeleted'
+    ];
+  const waitingDetail = deleted
+    ? deletedDetail
+    : REVIEW_DETAIL[pending_change === 'remove' ? 'alertRemove' : 'alertAdd'];
 
   const closeForm = () => {
     setIsEditing(false);
     setTyped(false);
+    setSaving(false);
   };
   const backToEdit = () => {
     closeForm();
     editButton.current?.focus();
   };
   // Asks first where something is typed, and waits out a running save.
-  const leaveForm = (then: () => void) => {
-    if (!saving.current) confirmLeave(then);
+  const cancelEdit = () => {
+    if (!saving) confirmLeave(backToEdit);
   };
-  const toggle = () =>
-    leaveForm(() => {
-      setOpen(!open);
-      closeForm();
-    });
+  const heldAs = (detail: string) => (review: ReviewFields) =>
+    onHeld({ name, detail, review });
 
   return (
     <div className="border rounded-lg border-foreground/10 dark:border-dark-foreground/10">
@@ -95,7 +104,7 @@ export const AlertCard = ({
               className="flex items-center gap-2 min-w-0 text-left"
               aria-label={`${open ? 'Collapse' : 'Expand'} ${name}`}
               aria-expanded={open}
-              onClick={toggle}
+              onClick={() => setOpen(!open)}
             >
               {open ? <IconChevronUp /> : <IconChevronDown />}
               <span className="font-medium break-all">{name}</span>
@@ -117,10 +126,8 @@ export const AlertCard = ({
                   size="small"
                   aria-label={`Edit ${name}`}
                   icon={<IconEdit />}
-                  onClick={() => {
-                    setOpen(true);
-                    setIsEditing(true);
-                  }}
+                  disabled={stale}
+                  onClick={() => setIsEditing(true)}
                 >
                   Edit
                 </Button>
@@ -128,12 +135,18 @@ export const AlertCard = ({
             </RbacProtected>
             {/* One still waiting to join or leave has nothing to take off. */}
             {!pending_change && (
-              <RemoveFromHuntModal name={name} huntName={huntName} />
+              <RemoveFromHuntModal
+                name={name}
+                huntName={huntName}
+                disabled={stale}
+                onHeld={heldAs(REVIEW_DETAIL.alertRemove)}
+              />
             )}
             <DeleteAlertModal
               name={name}
               huntName={huntName}
-              enabled={alert.enabled}
+              disabled={stale}
+              onHeld={heldAs(deletedDetail)}
             />
           </div>
         )}
@@ -147,29 +160,34 @@ export const AlertCard = ({
 
       {open && !deleted && (
         <div className="border-t border-foreground/10 dark:border-dark-foreground/10 p-2">
-          {isEditing ? (
-            <UpdateAlertForm
-              alert={alert}
-              huntName={huntName}
-              onSaved={backToEdit}
-              onCancel={() => leaveForm(backToEdit)}
-              onTyped={() => setTyped(true)}
-              onBusy={(busy) => {
-                saving.current = busy;
-              }}
-            />
-          ) : (
-            <dl className="grid grid-cols-[110px_1fr] gap-x-6 gap-y-1 break-words">
-              <dt className={dataListTermStyle}>URL:</dt>
-              <dd>{storedAddress(alert.url_scheme)}</dd>
-              <dt className={dataListTermStyle}>Description:</dt>
-              <dd>{alert.description || <EmptyData />}</dd>
-              <dt className={dataListTermStyle}>Used by:</dt>
-              <dd>{hunts.length > 0 ? hunts.join(', ') : <EmptyData />}</dd>
-            </dl>
-          )}
+          <dl className="grid grid-cols-[110px_1fr] gap-x-6 gap-y-1 break-words">
+            <dt className={dataListTermStyle}>URL:</dt>
+            <dd>{storedAddress(alert.url_scheme)}</dd>
+            <dt className={dataListTermStyle}>Description:</dt>
+            <dd>{alert.description || <EmptyData />}</dd>
+            <dt className={dataListTermStyle}>Used by:</dt>
+            <dd>{hunts.length > 0 ? hunts.join(', ') : <EmptyData />}</dd>
+          </dl>
         </div>
       )}
+      {/* A dialog, so the hunt list can't be reached while something is typed. */}
+      <Modal
+        destroyOnHidden
+        title={`Edit ${name}`}
+        open={isEditing && !deleted}
+        closable={{ disabled: saving }}
+        onCancel={cancelEdit}
+        footer={null}
+      >
+        <UpdateAlertForm
+          alert={alert}
+          huntName={huntName}
+          onSaved={backToEdit}
+          onCancel={cancelEdit}
+          onTyped={() => setTyped(true)}
+          onBusy={setSaving}
+        />
+      </Modal>
     </div>
   );
 };

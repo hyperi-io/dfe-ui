@@ -1,4 +1,9 @@
-import { authorizeEngineToken } from '@/core/auth/oidcTokenProvider';
+import {
+  authorizeEngineToken,
+  fetchInTime,
+  jsonInTime,
+} from '@/core/auth/oidcTokenProvider';
+import { ENGINE_WRITE_DEADLINE_MS } from '@/core/config/engineTimeout';
 import {
   OIDC_LINK_PATH,
   OIDC_LINK_PROVIDER_ID,
@@ -18,12 +23,15 @@ export async function authorizeLink(
   fetchImpl: typeof fetch = fetch,
 ) {
   if (!ticket || !password) return null;
-  const linkRes = await fetchImpl(`${baseUrl}${OIDC_LINK_PATH}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify({ password, ticket }),
-  });
-  const body = (await linkRes.json().catch(() => null)) as {
+  const linkRes = await fetchInTime(fetchImpl, ENGINE_WRITE_DEADLINE_MS)(
+    `${baseUrl}${OIDC_LINK_PATH}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ password, ticket }),
+    },
+  );
+  const body = (await jsonInTime(linkRes)) as {
     access_token?: unknown;
     code?: unknown;
   } | null;

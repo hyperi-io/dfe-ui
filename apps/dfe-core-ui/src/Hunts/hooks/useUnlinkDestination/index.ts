@@ -15,8 +15,9 @@ export const useUnlinkDestination = ({
   const { mutate, isPending, error, reset } = useMutation({
     mutationFn: ({ hunt, destination }: THuntDestination) =>
       unlinkDestination({ pathParams: { name: hunt, destination } }),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({
+    // Awaited, so the dialog closes over the refreshed rows.
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.alerts.destinations(),
       });
       onSuccess?.(data as ReviewFields | undefined);

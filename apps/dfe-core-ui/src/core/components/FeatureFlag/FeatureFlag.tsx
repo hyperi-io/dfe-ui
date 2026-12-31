@@ -10,19 +10,23 @@ export interface FeatureFlagProps {
 
 export const FeatureFlagContext = createContext<{
   isEnabled: boolean;
+  /** The engine's flags aren't in yet, so neither branch may mount. */
+  isLoading: boolean;
 }>({
   isEnabled: false,
+  isLoading: false,
 });
 
 export const FeatureFlag = ({ children, feature }: FeatureFlagProps) => {
-  const { isFeatureEnabled } = useFeatureFlags();
+  const { isFeatureEnabled, isLoading } = useFeatureFlags();
   const isEnabled = isFeatureEnabled(feature);
 
   const value = useMemo(
     () => ({
       isEnabled,
+      isLoading,
     }),
-    [isEnabled],
+    [isEnabled, isLoading],
   );
 
   return (

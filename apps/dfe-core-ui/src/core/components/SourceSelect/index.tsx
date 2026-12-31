@@ -1,6 +1,7 @@
+import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useFetchInfiniteFilteredSources } from '@/core/hooks/useFetchInfiniteFilteredSources';
-import { Select, SelectProps } from 'antd';
+import { Button, Select, SelectProps } from 'antd';
 import { useMemo, useState } from 'react';
 
 const SCROLL_LOAD_THRESHOLD = 50;
@@ -20,6 +21,10 @@ export const SourceSelect = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isLoading,
+    isSearchPending,
+    error,
+    refetch,
   } = useFetchInfiniteFilteredSources({
     search,
     status: withDormant ? undefined : 'enabled',
@@ -59,8 +64,27 @@ export const SourceSelect = ({
         <Select
           placeholder="Select source"
           {...props}
-          showSearch={{ onSearch: setSearch }}
+          // The engine matches more than the name, so only a list from before the last keystroke is filtered here.
+          showSearch={{
+            onSearch: setSearch,
+            filterOption: isSearchPending,
+            optionFilterProp: 'label',
+          }}
+          loading={isLoading}
           options={sourcesOptions}
+          popupRender={(menu) => (
+            <>
+              {error && (
+                <div className="flex flex-col gap-2 p-2">
+                  <ApiErrorNotification error={error} />
+                  <Button size="small" onClick={() => void refetch()}>
+                    Try again
+                  </Button>
+                </div>
+              )}
+              {menu}
+            </>
+          )}
           onPopupScroll={handlePopupScroll}
         />
       </RbacProtected.Unrestricted>

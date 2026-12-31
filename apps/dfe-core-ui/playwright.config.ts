@@ -47,6 +47,8 @@ const budgetMs = (name: string, fallback: number): number => {
 
 export default defineConfig({
   testDir: './e2e',
+  // A `.test.ts` under e2e/ is a vitest test of the helpers.
+  testMatch: '**/*.spec.ts',
   timeout: budgetMs('E2E_TEST_TIMEOUT_MS', 120_000),
   expect: { timeout: budgetMs('E2E_EXPECT_TIMEOUT_MS', 5_000) },
   /* Fail the build on CI if you accidentally left test.only in the source code. */

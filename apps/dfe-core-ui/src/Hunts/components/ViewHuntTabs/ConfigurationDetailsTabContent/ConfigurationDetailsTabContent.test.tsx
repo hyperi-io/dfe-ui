@@ -7,7 +7,8 @@ import type { THuntListItem } from '@/core/hooks/useFetchInfiniteFilteredHunts/t
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
-import { render, screen, waitFor } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
@@ -19,6 +20,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { AssociatedRulesTab } from '@/Hunts/components/ViewHuntTabs/AssociatedRulesTab';
 import { ConfigurationDetailsTabContent } from '.';
 
 const server = setupServer();
@@ -186,6 +188,25 @@ describe('ConfigurationDetailsTabContent run state', () => {
     expect(valueOf('Rows Written:')).not.toHaveTextContent('None');
   });
 
+  it('keeps the last run state when it cannot be read again', async () => {
+    listing([listItem({ last_run_rows: 1234 })]);
+    render(<ConfigurationDetailsTabContent {...hunt('0 * * * *')} />, {
+      wrapper,
+    });
+    expect(await screen.findByText('1,234')).toBeInTheDocument();
+    server.use(API_CONFIG_MOCKS.hunts.default.get.error({ status: 500 }));
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    focusManager.setFocused(undefined);
+
+    expect(await screen.findByText(/This is the last answer/)).toHaveClass(
+      'text-error',
+    );
+    expect(screen.getByText('1,234')).toBeInTheDocument();
+  });
+
   it.each(['Never run', 'None', 'Idle'])(
     'gives %s the faded foreground classes for light and dark',
     async (text) => {
@@ -231,5 +252,52 @@ describe('ConfigurationDetailsTabContent next run', () => {
     });
 
     await waitFor(() => expect(valueOf('Next Run:').textContent).toBe(next));
+  });
+});
+
+describe('ConfigurationDetailsTabContent error', () => {
+  const missing = 'No stored rule file for: brute_force';
+
+  it.each([
+    { case: 'as the run state has it', listed: missing, detail: '' },
+    { case: 'as the detail has it', listed: '', detail: missing },
+  ])('says why the hunt cannot fire $case', async ({ listed, detail }) => {
+    listing([listItem({ error: listed })]);
+    render(
+      <ConfigurationDetailsTabContent {...hunt('0 * * * *')} error={detail} />,
+      { wrapper },
+    );
+
+    await waitFor(() => expect(valueOf('Error:')).toHaveTextContent(missing));
+  });
+});
+
+describe('a rule the runner cannot place', () => {
+  const fault = 'the rule names no source table the runner can read';
+  const rules = [
+    { rule_name: 'brute_force', fault },
+    { rule_name: 'port_scan', fault: '' },
+  ];
+
+  it.each([
+    {
+      where: 'the hunt details',
+      shown: (
+        <ConfigurationDetailsTabContent {...hunt('* * * * *')} rules={rules} />
+      ),
+      words: `brute_force: ${fault}`,
+    },
+    {
+      where: 'the associated rules',
+      shown: <AssociatedRulesTab rules={rules} />,
+      words: fault,
+    },
+  ])("warns in the engine's words on $where", ({ shown, words }) => {
+    listing([listItem()]);
+    render(shown, { wrapper });
+
+    const warnings = screen.getAllByRole('alert');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toHaveTextContent(words);
   });
 });

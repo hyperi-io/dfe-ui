@@ -1,4 +1,4 @@
-import { ConfirmTarget } from '@/core/components/ConfirmTarget';
+import { ConfirmTarget } from '@/Settings/components/ConfirmTarget';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useDeleteRole } from '@/Settings/hooks/roles/useDeleteRole';
@@ -78,6 +78,9 @@ export const DeleteRoleModal = ({
         open={open}
         destroyOnHidden
         onCancel={close}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
       >
         <ConfirmTarget name={role_name} />

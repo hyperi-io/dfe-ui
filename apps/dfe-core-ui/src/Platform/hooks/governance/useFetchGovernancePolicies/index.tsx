@@ -3,10 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { governancePoliciesApi } from './api';
 
 export const useFetchGovernancePolicies = () => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.governance.policies(),
     queryFn: () => governancePoliciesApi(),
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

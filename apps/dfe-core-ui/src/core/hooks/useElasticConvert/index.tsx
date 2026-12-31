@@ -6,8 +6,8 @@ export const useElasticConvert = ({
   onSuccess,
   onError,
 }: {
-  onSuccess?: (data: TElasticConvertResponse) => void;
-  onError?: (error: Error) => void;
+  onSuccess?: (data: TElasticConvertResponse, file: File | Blob) => void;
+  onError?: (error: Error, file: File | Blob) => void;
 } = {}) => {
   const { data, mutate, isPending, error, reset } = useMutation({
     mutationFn: async (payload: ElasticConverterFormData) => {
@@ -19,11 +19,11 @@ export const useElasticConvert = ({
 
       return response;
     },
-    onSuccess: (data) => {
-      onSuccess?.(data);
+    onSuccess: (data, { file }) => {
+      onSuccess?.(data, file);
     },
-    onError: (error) => {
-      onError?.(error);
+    onError: (error, { file }) => {
+      onError?.(error, file);
     },
   });
 

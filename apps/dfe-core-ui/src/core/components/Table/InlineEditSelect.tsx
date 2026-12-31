@@ -1,7 +1,7 @@
 import { cn } from '@/core/utils/style';
 import { IconCheck, IconEdit, IconX } from '@repo/dfe-icons';
 import { Button, Select, SelectProps, Tag } from 'antd';
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
 
 interface InlineEditSelectProps extends Omit<SelectProps, 'classNames'> {
   initialValue?: string;
@@ -87,21 +87,12 @@ export const InlineEditSelect = ({
     queueMicrotask(() => setIsEditing(false));
   }, [resolved, resolvedSig]);
 
-  const [search, setSearch] = useState('');
-  const filteredOptions = useMemo(() => {
-    return options?.filter((option) =>
-      option?.label?.toString().toLowerCase().includes(search.toLowerCase()),
-    );
-  }, [options, search]);
-
   const accept = (value: SelectProps['value']) => {
     onChange?.({ target: { value } } as ChangeEvent<HTMLInputElement>);
-    setSearch('');
     setIsEditing(false);
   };
 
   const handleCancel = () => {
-    setSearch('');
     setIsEditing(false);
   };
 
@@ -136,10 +127,8 @@ export const InlineEditSelect = ({
             size="small"
             onChange={acceptOnChange ? accept : (v) => setDraft(v)}
             value={draft}
-            options={filteredOptions}
-            showSearch={{
-              onSearch: setSearch,
-            }}
+            options={options}
+            showSearch={{ optionFilterProp: 'label' }}
             allowClear={allowClear}
           />
           <Button
@@ -154,6 +143,7 @@ export const InlineEditSelect = ({
             <Button
               aria-label="Accept"
               className={classNames?.acceptButton}
+              disabled={props.disabled || undefined}
               icon={<IconCheck />}
               size="small"
               type="text"
@@ -172,6 +162,8 @@ export const InlineEditSelect = ({
             <Button
               aria-label="Edit"
               className={classNames?.editButton}
+              // Opening the editor resets the caller's write, which would drop its answer.
+              disabled={props.disabled || undefined}
               icon={<IconEdit />}
               size="small"
               type="text"

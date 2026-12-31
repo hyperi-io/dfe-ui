@@ -22,12 +22,26 @@ export const formSchema = z.object({
   description: z.string().nullable().optional(),
   inherits: z.string().nullable().optional(),
   // Each pair is the engine's standard_field -> source column, in that order.
-  mappings: z.array(
-    z.tuple([
-      z.string().min(1, { message: 'Standard field is required' }),
-      z.string().min(1, { message: 'Source field is required' }),
-    ]),
-  ),
+  mappings: z
+    .array(
+      z.tuple([
+        z.string().min(1, { message: 'Standard field is required' }),
+        z.string().min(1, { message: 'Source field is required' }),
+      ]),
+    )
+    // The engine keys the map by standard field, so a repeat would replace the earlier pair.
+    .superRefine((mappings, context) => {
+      mappings.forEach(([standard], row) => {
+        const first = mappings.findIndex(([other]) => other === standard);
+        if (standard && first < row) {
+          context.addIssue({
+            code: 'custom',
+            path: [row, 0],
+            message: `Standard field is already mapped in row ${first + 1}`,
+          });
+        }
+      });
+    }),
 });
 /* import-scope-drift-enable */
 
@@ -78,19 +92,20 @@ export const CreateFieldMapForm = ({
         ...initialValues,
       }}
       layout="vertical"
+      disabled={isPending}
       {...props}
     >
       <Form.Item name="standard" label="Standard Name" rules={[formValidation]}>
         <Input
           placeholder="Enter standard"
-          disabled={disabledFields?.standard}
+          disabled={isPending || disabledFields?.standard}
         />
       </Form.Item>
       <Form.Item name="source" label="Source" rules={[formValidation]}>
         <SourceSelect
           placeholder="Select source"
           allowClear
-          disabled={disabledFields?.source}
+          disabled={isPending || disabledFields?.source}
         />
       </Form.Item>
       <Form.Item

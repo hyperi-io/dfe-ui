@@ -1,5 +1,9 @@
 import { CreateSchemaDrawer } from '@/core/components/CreateSchemaDrawer';
-import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import {
+  ADMIN_MOCKED_RESPONSE,
+  server,
+} from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { CloneSchemaModal } from '@/Schemas/components/CloneSchemaModal';
 import { CreateDerivedSchemaDrawer } from '@/Schemas/components/CreateDerivedSchemaDrawer';
@@ -8,7 +12,8 @@ import { DeleteSchemaModal } from '@/Schemas/components/DeleteSchemaModal';
 import { DeleteSchemaVersionModal } from '@/Schemas/components/DeleteSchemaVersionModal';
 import { UpdateCurrentVersionSelect } from '@/Schemas/components/ListSchemaDetail/UpdateCurrentVersionSelect';
 import { UpdateVersionSummaryInput } from '@/Schemas/components/ListSchemaDetail/UpdateVersionSummaryInput';
-import { render, screen } from '@testing-library/react';
+import { ViewSchemaDetails } from '@/Schemas/components/ListSchemaDetail/ViewSchemaDetails';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -23,7 +28,11 @@ import {
   vi,
 } from 'vitest';
 
-const nav = vi.hoisted(() => ({ select: vi.fn(), done: vi.fn() }));
+const nav = vi.hoisted(() => ({
+  select: vi.fn(),
+  done: vi.fn(),
+  version: '1.0.0',
+}));
 const form = vi.hoisted(() => ({
   schema_type: 'meta',
   path: 'network',
@@ -38,9 +47,15 @@ const form = vi.hoisted(() => ({
 
 vi.mock('@/core/contexts/ListSchemasContext', () => ({
   useListSchemasContext: () => ({
+    data: {
+      items: [
+        { name: 'meta/network/dns', current: '1.0.0' },
+        { name: 'meta/network/flow', current: '3.0.0' },
+      ],
+    },
     setSelectedSchema: nav.select,
     selectedSchemaPath: 'meta/network/dns',
-    selectedSchemaVersion: '1.0.0',
+    selectedSchemaVersion: nav.version,
   }),
   ListSchemasProvider: ({ children }: { children: ReactNode }) => children,
 }));
@@ -107,6 +122,7 @@ const { wrapper } = buildTestWrapper()
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
+  nav.version = '1.0.0';
   server.resetHandlers();
   vi.clearAllMocks();
 });
@@ -257,4 +273,195 @@ describe('a schema write held for review', () => {
       expect(screen.queryByText(/successfully/)).toBeNull();
     },
   );
+});
+
+describe('a schema delete that is applied', () => {
+  const removed = () => new HttpResponse(null, { status: 204 });
+
+  it('moves to the next schema and its current version', async () => {
+    server.use(http.delete('/api/v1/schemas/*', removed));
+    render(<DeleteSchemaModal schemaPath="meta/network/dns" />, { wrapper });
+
+    await buttons('Delete meta/network/dns', 'Delete')(userEvent.setup());
+
+    await waitFor(() =>
+      expect(nav.select).toHaveBeenCalledWith({
+        schema_path: 'meta/network/flow',
+        schema_version: '3.0.0',
+      }),
+    );
+  });
+
+  it.each([
+    { version: '1.0.0', cleared: true },
+    { version: '2.0.0', cleared: false },
+  ])(
+    'clears the selection for version $version: $cleared',
+    async ({ version, cleared }) => {
+      server.use(http.delete('/api/v1/schemas/*', removed));
+      render(
+        <DeleteSchemaVersionModal
+          schemaPath="meta/network/dns"
+          version={version}
+          onSuccess={nav.done}
+        />,
+        { wrapper },
+      );
+
+      await buttons('Delete meta/network/dns', 'Delete')(userEvent.setup());
+
+      await waitFor(() => expect(nav.done).toHaveBeenCalled());
+      expect(nav.select).toHaveBeenCalledTimes(cleared ? 1 : 0);
+    },
+  );
+});
+
+it('does not name the source when a held copy has no path', async () => {
+  server.use(
+    http.post('/api/v1/schemas/*', () =>
+      HttpResponse.json({ current: '1.0.0' }, { headers: HELD }),
+    ),
+  );
+  render(
+    <CloneSchemaModal
+      schema={{ name: 'meta/network/dns' } as never}
+      versions={['1.0.0']}
+    />,
+    { wrapper },
+  );
+
+  await buttons('Clone dns', 'Clone')(userEvent.setup());
+
+  expect(
+    await screen.findByText('The copy was sent for review'),
+  ).toBeInTheDocument();
+});
+
+it.each([
+  { permissions: ['schema:write'], enabled: false },
+  { permissions: ['schema:read', 'schema:write'], enabled: true },
+])(
+  'offers a derived schema with $permissions: $enabled',
+  async ({ permissions, enabled }) => {
+    server.use(
+      API_CONFIG_MOCKS.auth.me.get.success({
+        mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
+      }),
+    );
+    render(<CreateDerivedSchemaDrawer />, { wrapper });
+
+    const add = await screen.findByRole('button', {
+      name: /Add Derived Schema/,
+    });
+    await waitFor(() =>
+      enabled ? expect(add).toBeEnabled() : expect(add).toBeDisabled(),
+    );
+  },
+);
+
+it('drops a current version answer that lands after the editor is gone', async () => {
+  let answer = () => {};
+  const answered = vi.fn();
+  server.use(
+    http.patch('/api/v1/schemas/*', async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      answered();
+      return HttpResponse.json(SCHEMA);
+    }),
+  );
+  const view = render(
+    <UpdateCurrentVersionSelect
+      versions={[{ label: '1.0.0', value: '1.0.0' }]}
+      path="meta/network/dns"
+      currentVersion="1.0.0"
+      onSuccess={nav.done}
+    />,
+    { wrapper },
+  );
+  await inlineEdit(userEvent.setup());
+  await waitFor(() => expect(screen.getAllByRole('button')[0]).toBeDisabled());
+
+  view.rerender(<span>another schema</span>);
+  answer();
+
+  await waitFor(() => expect(answered).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(nav.done).not.toHaveBeenCalled();
+});
+
+describe('the version summary editor', () => {
+  const details = (isPlaceholderData = false) => (
+    <ViewSchemaDetails
+      {...({
+        path: 'meta/network/dns',
+        current: '1.0.0',
+        versions: ['1.0.0', '2.0.0'],
+        version: { summary: 'DNS' },
+        items: [],
+      } as never as Parameters<typeof ViewSchemaDetails>[0])}
+      columnFilters={{}}
+      columnFilterResetKey={0}
+      onColumnFilterChange={vi.fn()}
+      onClearAllFilters={vi.fn()}
+      isPlaceholderData={isPlaceholderData}
+    />
+  );
+  const edit = () => screen.queryAllByRole('button', { name: 'Edit' });
+
+  it('drops its draft when another version is selected', async () => {
+    const user = userEvent.setup();
+    const view = render(details(), { wrapper });
+    await waitFor(() => expect(edit()).toHaveLength(2));
+    await user.click(edit()[1]!);
+    await user.type(screen.getByDisplayValue('DNS'), ' draft');
+
+    nav.version = '2.0.0';
+    view.rerender(details(true));
+
+    expect(screen.queryByDisplayValue('DNS draft')).toBeNull();
+    // What is still shown belongs to the version left behind.
+    expect(edit()).toHaveLength(0);
+  });
+
+  it('keeps the draft the engine turned down', async () => {
+    server.use(
+      http.patch('/api/v1/schemas/*', () =>
+        HttpResponse.json({ detail: 'summary is too long' }, { status: 422 }),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <UpdateVersionSummaryInput
+        path="meta/network/dns"
+        version="1.0.0"
+        summary="DNS"
+      />,
+      { wrapper },
+    );
+
+    await user.click(screen.getByRole('button'));
+    await user.type(screen.getByDisplayValue('DNS'), ' draft');
+    await user.click(screen.getAllByRole('button').at(-1) as HTMLElement);
+
+    expect(await screen.findByText(/summary is too long/)).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('DNS draft')).toBeInTheDocument();
+  });
+
+  it('cannot be reopened while its write is in flight', async () => {
+    server.use(
+      http.patch('/api/v1/schemas/*', () => new Promise<never>(() => {})),
+    );
+    render(
+      <UpdateVersionSummaryInput
+        path="meta/network/dns"
+        version="1.0.0"
+        summary="DNS"
+      />,
+      { wrapper },
+    );
+
+    await inlineEdit(userEvent.setup());
+
+    await waitFor(() => expect(edit()[0]).toBeDisabled());
+  });
 });

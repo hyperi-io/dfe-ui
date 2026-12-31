@@ -1,6 +1,7 @@
 import { trackAccessTokenRefresh } from '@/core/auth/accessTokenRefreshFlight';
+import { setCachedSession } from '@/core/auth/cachedSession';
 import { handleApiUnauthorized } from '@/core/config/api/handleApiUnauthorized';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const signOutMock = vi.fn().mockResolvedValue(undefined);
 const executeAccessTokenRefreshMock = vi
@@ -16,6 +17,8 @@ vi.mock('@/core/auth/refreshAccessToken', () => ({
 }));
 
 describe('handleApiUnauthorized', () => {
+  beforeEach(() => setCachedSession(null));
+
   afterEach(() => {
     signOutMock.mockClear();
     executeAccessTokenRefreshMock.mockClear();
@@ -63,6 +66,18 @@ describe('handleApiUnauthorized', () => {
     await handleApiUnauthorized();
     expect(executeAccessTokenRefreshMock).toHaveBeenCalled();
     expect(signOutMock).toHaveBeenCalled();
+  });
+
+  test('ends a recovery session at once, saying so on the sign-in page', async () => {
+    window.history.replaceState({}, '', '/recovery');
+    setCachedSession({ expires: '', user: { id: '' }, recoverySession: true });
+
+    await handleApiUnauthorized();
+
+    expect(executeAccessTokenRefreshMock).not.toHaveBeenCalled();
+    expect(signOutMock).toHaveBeenCalledExactlyOnceWith({
+      callbackUrl: '/login?notice=recovery-ended',
+    });
   });
 
   test('does not sign out on the login page', async () => {

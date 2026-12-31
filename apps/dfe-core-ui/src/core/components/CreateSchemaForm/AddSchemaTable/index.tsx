@@ -123,6 +123,14 @@ const atLeastOneNonBlankSchemaRowRule = (): ValidatorRule => ({
   },
 });
 
+const HIDDEN_FIELDS = [
+  'id',
+  '_field_type',
+  'default',
+  'order',
+  'codec',
+] as const;
+
 export const AddSchemaTable = ({
   initialValues = EMPTY_COLUMNS,
   name = 'columns',
@@ -332,9 +340,12 @@ export const AddSchemaTable = ({
                             ? (event as { target: { value: unknown } }).target
                                 .value
                             : event;
-                        form.setFieldValue(
-                          [name, rowIndex, 'ch_override'],
-                          undefined,
+                        // Each was written for the old type.
+                        ['ch_override', 'default', 'codec'].forEach((field) =>
+                          form.setFieldValue(
+                            [name, rowIndex, field],
+                            undefined,
+                          ),
                         );
                         // An index that does not suit the new type would be refused by the engine.
                         const useCasePath = [name, rowIndex, 'use_case'];
@@ -509,7 +520,7 @@ export const AddSchemaTable = ({
                 );
               },
             },
-            /** Ant Design Form only persists fields registered via Form.Item — `id` / `_field_type` must be stored for list merges and API mapping. */
+            /** Ant Design Form only persists fields registered via Form.Item — the fields no column shows must be stored for list merges and API mapping. */
             {
               title: '',
               key: '__rowId',
@@ -518,16 +529,16 @@ export const AddSchemaTable = ({
                 const { key: _rowKey, name: rowIndex, ...restField } = record;
                 return (
                   <>
-                    <Form.Item {...restField} name={[rowIndex, 'id']} hidden>
-                      <Input type="hidden" />
-                    </Form.Item>
-                    <Form.Item
-                      {...restField}
-                      name={[rowIndex, '_field_type']}
-                      hidden
-                    >
-                      <Input type="hidden" />
-                    </Form.Item>
+                    {HIDDEN_FIELDS.map((field) => (
+                      <Form.Item
+                        {...restField}
+                        key={field}
+                        name={[rowIndex, field]}
+                        hidden
+                      >
+                        <Input type="hidden" />
+                      </Form.Item>
+                    ))}
                   </>
                 );
               },

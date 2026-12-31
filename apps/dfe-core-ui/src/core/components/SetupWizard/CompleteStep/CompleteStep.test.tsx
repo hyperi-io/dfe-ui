@@ -1,8 +1,10 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { confirmReauth } from '@/core/utils/test-utils/confirmReauth';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -131,21 +133,14 @@ describe('CompleteStep', () => {
   });
 
   test('steps the offer down while an issued set waits for review', async () => {
-    window.sessionStorage.setItem(
-      'dfe-recovery-held',
-      JSON.stringify({
-        issued_at: '2026-12-25T00:00:00+00:00',
-        replaces: false,
-        git: {
-          pending: { pr_url: 'https://git.example/pr/1', branch: 'b' },
-        },
-      }),
-    );
     server.use(
       API_CONFIG_MOCKS.auth.setupStatus.get.success({
         mockedResponse: status({}),
       }),
-      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({
+        issued: 0,
+        pending: { pr_url: 'https://git.example/pr/1', branch: 'b' },
+      }),
     );
 
     render(<CompleteStep />, { wrapper });
@@ -159,7 +154,38 @@ describe('CompleteStep', () => {
       screen.getByText('The new recovery tokens are waiting for review'),
     ).toBeInTheDocument();
     expect(offer).not.toHaveClass('ant-btn-primary');
-    window.sessionStorage.clear();
+  });
+
+  test('holds Back and Get started while a set is being issued', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.auth.me.get.success(),
+      API_CONFIG_MOCKS.auth.reauth.post.success(),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
+      http.post(API_CONFIG_MOCKS.recovery.tokens.mockedUrl, () =>
+        delay('infinite'),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<CompleteStep goPrevious={vi.fn()} />, { wrapper });
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Issue recovery tokens' },
+        BACKSTOP,
+      ),
+    );
+
+    await confirmReauth(user);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Get started/ }),
+      ).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: /Back/ })).toBeDisabled();
   });
 
   test('offers no tokens where the deployment cannot keep them', async () => {
@@ -174,6 +200,26 @@ describe('CompleteStep', () => {
 
     await screen.findByText(/stays as your local way in/, {}, BACKSTOP);
     expect(screen.queryByText('Recovery tokens')).toBeNull();
+  });
+
+  test('shows why the token status is unread, with a way to read it again', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.error(503, 'repo_busy'),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    expect(
+      await screen.findByText(
+        "Couldn't check for recovery tokens.",
+        {},
+        BACKSTOP,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
 
   test('offers Back while there is a step to go back to', async () => {

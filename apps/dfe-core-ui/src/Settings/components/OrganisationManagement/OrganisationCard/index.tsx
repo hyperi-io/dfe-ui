@@ -1,4 +1,4 @@
-import { CardTitle } from '@/core/components/CardTitle';
+import { CardTitle } from '@/Settings/components/CardTitle';
 import { DeleteOrganisationModal } from '@/Settings/components/OrganisationManagement/DeleteOrganisationModal';
 import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManagement/EditOrganisationDrawer';
 import { EnableDisableOrganisation } from '@/Settings/components/OrganisationManagement/EnableDisableOrganisation';
@@ -15,8 +15,11 @@ import { Tag } from 'antd';
 
 export const OrganisationCard = ({
   organisation,
+  mayBeYours = false,
 }: {
   organisation: TOrganisationListSummary;
+  /** Your organisation is not known yet, so it can be neither deleted nor disabled. */
+  mayBeYours?: boolean;
 }) => {
   const orgIcon = (organisation.display_name || organisation.name)
     .charAt(0)
@@ -42,11 +45,13 @@ export const OrganisationCard = ({
             display_name={organisation.display_name}
             enabled={organisation.enabled}
             org_name={organisation.name}
+            disabled={mayBeYours && organisation.enabled}
           />,
           <DeleteOrganisationModal
             key="delete-organisation"
             org_name={organisation.name}
             display_name={organisation.display_name}
+            disabled={mayBeYours}
           />,
         ]}
       />

@@ -1,6 +1,8 @@
 import { App, ModalFuncProps } from 'antd';
 import { ReactNode, useCallback, useEffect } from 'react';
 
+const TRAP = 'dfeLeaveTrap';
+
 type UsePreventNavigateOptions = {
   /** When true, warns on tab close/refresh and gates in-app leave via confirmLeave */
   enabled: boolean;
@@ -42,14 +44,22 @@ export const usePreventNavigate = ({
 
     let removePopState: (() => void) | undefined;
     if (blockBrowserBack) {
-      window.history.pushState(null, '', window.location.href);
-
-      const onPopState = () => {
-        window.history.pushState(null, '', window.location.href);
+      // One spare entry takes the Back press, and keeps the router's state.
+      const trap = () => {
+        if (window.history.state?.[TRAP]) return;
+        window.history.pushState(
+          { ...window.history.state, [TRAP]: true },
+          '',
+          window.location.href,
+        );
       };
+      trap();
 
-      window.addEventListener('popstate', onPopState);
-      removePopState = () => window.removeEventListener('popstate', onPopState);
+      window.addEventListener('popstate', trap);
+      removePopState = () => {
+        window.removeEventListener('popstate', trap);
+        if (window.history.state?.[TRAP]) window.history.back();
+      };
     }
 
     return () => {

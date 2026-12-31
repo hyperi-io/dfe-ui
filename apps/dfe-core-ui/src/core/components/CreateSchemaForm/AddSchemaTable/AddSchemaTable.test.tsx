@@ -424,6 +424,21 @@ describe('AddSchemaTable', { timeout: 15_000 }, () => {
     });
   });
 
+  test('keeps the stored fields that no column shows', async () => {
+    const onColumns = vi.fn();
+    const stored = { default: 'now()', order: 3, codec: 'ZSTD(3)' };
+    renderAddSchemaTable(
+      { initialValues: [{ ...validRow({ id: 'kept' }), ...stored }] },
+      { onColumns },
+    );
+
+    await waitFor(() =>
+      expect(onColumns.mock.calls.at(-1)?.[0]).toEqual([
+        expect.objectContaining({ id: 'kept', ...stored }),
+      ]),
+    );
+  });
+
   test('removes a row and forwards the removed snapshot', async () => {
     const user = userEvent.setup();
     const onRemoveRow = vi.fn();

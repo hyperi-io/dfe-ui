@@ -20,6 +20,8 @@ const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
 
 type TExecution = THuntExecutionsResponse['items'][number];
 
+type TAlert = NonNullable<TExecution['alert']>;
+
 const FIRE = 1_764_201_600;
 const EXECUTIONS_URL = API_CONFIG_MOCKS.hunts.huntExecutions.mockedUrl.replace(
   '{name}',
@@ -150,6 +152,57 @@ describe('ExecutionsTab', () => {
       expect(await screen.findAllByText('completed')).toHaveLength(last);
     },
   );
+
+  it.each([
+    {
+      state: 'waiting',
+      label: 'Alert waiting',
+      extra: {
+        error: 'timed out',
+        waiting_for: ['ops-slack'],
+        next_try_time: FIRE + 60,
+      },
+      says: [
+        'Last error: timed out',
+        'Waiting for: ops-slack',
+        `Next try: ${formatEpochSecondsLocal(FIRE + 60)}`,
+      ],
+    },
+    { state: 'sent', label: 'Alert sent', extra: {}, says: [] },
+    {
+      state: 'failed',
+      label: 'Alert failed',
+      extra: { error: 'HTTP 404' },
+      says: ['Last error: HTTP 404'],
+    },
+  ] satisfies {
+    state: TAlert['state'];
+    label: string;
+    extra: Partial<TAlert>;
+    says: string[];
+  }[])(
+    'tags a run whose alert is $state',
+    async ({ state, label, extra, says }) => {
+      const alert = { state, tries: 2, waiting_for: [], ...extra };
+      serve([{ ...completed, alert }]);
+      render(<ExecutionsTab name="hunt" />, { wrapper });
+
+      (await screen.findByText(label)).focus();
+
+      expect(await screen.findByText('Tries: 2')).toBeInTheDocument();
+      for (const line of says) {
+        expect(screen.getByText(line)).toBeInTheDocument();
+      }
+    },
+  );
+
+  it('shows no alert tag on a run that owed none', async () => {
+    serve([{ ...completed, alert: null }]);
+    render(<ExecutionsTab name="hunt" />, { wrapper });
+
+    await screen.findByText('completed');
+    expect(screen.queryByText(/^Alert /)).not.toBeInTheDocument();
+  });
 
   it('says so when the hunt has never run', async () => {
     serve([]);

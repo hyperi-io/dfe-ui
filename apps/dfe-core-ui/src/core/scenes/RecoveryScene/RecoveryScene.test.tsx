@@ -72,7 +72,7 @@ describe('RecoveryScene', () => {
       screen.getByText(/admin and breakglass accounts can't be used here/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/after signing out you need another/),
+      screen.getByText(/used up once a name is accepted/),
     ).toBeInTheDocument();
   });
 
@@ -88,6 +88,34 @@ describe('RecoveryScene', () => {
       await screen.findByText("'bob' is not a local admin."),
     ).toBeInTheDocument();
     expect(signOut).not.toHaveBeenCalled();
+  });
+
+  test('holds the form from the request on, and leaves the way out open', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(ADMIN.mockedUrl, async () => {
+        await answered;
+        return HttpResponse.json({ username: 'ops', action: 'created' });
+      }),
+    );
+    render(<RecoveryScene />, { wrapper });
+    const username = screen.getByLabelText('Username');
+    const signOutButton = screen.getByRole('button', { name: /Sign out/ });
+
+    await submit('ops');
+
+    await waitFor(() => expect(username).toBeDisabled());
+    expect(signOutButton).toBeEnabled();
+    answer();
+    // The mocked sign-out never leaves the page, as a failed one does not.
+    expect(
+      await screen.findByText(/The admin ops is ready/),
+    ).toBeInTheDocument();
+    expect(username).toBeDisabled();
+    expect(signOutButton).toBeEnabled();
   });
 
   test('offers nothing but the form and a way out', () => {

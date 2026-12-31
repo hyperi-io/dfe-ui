@@ -83,7 +83,7 @@ export const SourceProcessingTabContent = ({
         singleApps.flatMap((app) =>
           app.instances.map((instance) => (
             <SourceRoutingCard
-              key={`${app.service}/${instance}`}
+              key={`${app.service}/${instance}/${source}`}
               service={app.service}
               instance={instance}
               source={source}
@@ -93,7 +93,12 @@ export const SourceProcessingTabContent = ({
         )}
 
       {standaloneApps.map((app) => (
-        <SourceAppInstance key={app.service} app={app} source={source} />
+        // Keyed by source too, so no result or open file follows the reader to the next one.
+        <SourceAppInstance
+          key={`${app.service}/${source}`}
+          app={app}
+          source={source}
+        />
       ))}
 
       {transformSlot}

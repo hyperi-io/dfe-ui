@@ -1,4 +1,4 @@
-import { ConfirmTarget } from '@/core/components/ConfirmTarget';
+import { ConfirmTarget } from '@/Settings/components/ConfirmTarget';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useDeleteGroup } from '@/Settings/hooks/groups/useDeleteGroup';
@@ -60,6 +60,9 @@ export const DeleteGroupModal = ({ group_name }: { group_name: string }) => {
         title="Delete group?"
         open={open}
         onCancel={close}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
         destroyOnHidden
       >

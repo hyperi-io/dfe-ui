@@ -170,7 +170,14 @@ describe('transformSourceFormDataToRequestBody', () => {
     });
   });
 
-  test('a blank engine is sent empty, which follows the DFE default', () => {
+  test.each([
+    [
+      'cleared is sent empty, to follow the default',
+      { engine: undefined },
+      { engine: '' },
+    ],
+    ['the form never showed is left out', {}, {}],
+  ])('an engine %s', (_, schema, sent) => {
     const source: CreateUpdateSourceFormData = {
       source: 'source',
 
@@ -178,15 +185,19 @@ describe('transformSourceFormDataToRequestBody', () => {
       archive: false,
       origin: 'receiver',
       match: { field: 'field', value: 'value', operator: 'equals' },
-      schema: { meta_schema: 'meta/a', meta_schema_version: '1.0.0' },
+      schema: {
+        ...schema,
+        meta_schema: 'meta/a',
+        meta_schema_version: '1.0.0',
+      },
     };
 
     const result = transformSourceFormDataToRequestBody(source);
 
-    expect(result.schema).toEqual({
+    expect(result.schema).toStrictEqual({
       meta_schema: 'meta/a',
       meta_schema_version: '1.0.0',
-      engine: '',
+      ...sent,
     });
   });
 
@@ -202,7 +213,6 @@ describe('transformSourceFormDataToRequestBody', () => {
 
     expect(transformSourceFormDataToRequestBody(source).schema).toEqual({
       ttl_days: 30,
-      engine: '',
     });
   });
 

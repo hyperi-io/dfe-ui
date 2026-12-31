@@ -1,5 +1,6 @@
 'use client';
 
+import { ApiError } from '@/core/config/api/client';
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { NotificationCard } from '@/core/components/NotificationCard';
@@ -12,7 +13,7 @@ import { useShowMore } from '@/Settings/hooks/useShowMore';
 import { CreateOrganisationDrawer } from '@/Settings/components/OrganisationManagement/CreateOrganisationDrawer';
 import { IngestListeners } from '@/Settings/components/OrganisationManagement/IngestListeners';
 import { IconInfoCircle } from '@repo/dfe-icons';
-import { Input, Spin } from 'antd';
+import { Button, Input, Spin } from 'antd';
 import { useState } from 'react';
 import { OrganisationCard } from './OrganisationCard';
 import { YourOrganisationBanner } from './YourOrganisationBanner';
@@ -34,7 +35,19 @@ export const OrganisationManagement = () => {
     sort_order: 'asc',
     page_size: paging.pageSize,
   });
-  const { data: yourOrganisation } = useFetchYourOrganisation();
+  const {
+    data: yourOrganisation,
+    isLoading: isLoadingYours,
+    error: yoursError,
+    refetch: refetchYours,
+  } = useFetchYourOrganisation();
+  // The engine answers 403 to a session scoped to an organisation, and says itself what it can't delete.
+  const yoursUnread =
+    yoursError instanceof ApiError && yoursError.status === 403
+      ? null
+      : yoursError;
+  const yoursUnknown =
+    !yourOrganisation && (isLoadingYours || Boolean(yoursUnread));
   // Your organisation has its own banner, so the grid holds the ones you serve.
   const servedOrganisations = organisations.filter(
     (organisation) => organisation.name !== yourOrganisation?.name,
@@ -92,6 +105,16 @@ export const OrganisationManagement = () => {
                   />
                 </>
               )}
+              {!yourOrganisation && yoursUnread && (
+                <GenericErrorCard
+                  title="Couldn't read your organisation"
+                  description={`Delete and Disable are off until it is read. ${yoursUnread.message}`}
+                >
+                  <Button className="mt-3" onClick={() => void refetchYours()}>
+                    Retry
+                  </Button>
+                </GenericErrorCard>
+              )}
               {!isLoading && !error && servedOrganisations.length === 0 && (
                 <NotificationCard
                   className="w-full"
@@ -110,7 +133,10 @@ export const OrganisationManagement = () => {
                   <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {visibleOrganisations.map((organisation) => (
                       <li key={organisation.name} className="min-w-0">
-                        <OrganisationCard organisation={organisation} />
+                        <OrganisationCard
+                          organisation={organisation}
+                          mayBeYours={yoursUnknown}
+                        />
                       </li>
                     ))}
                   </ul>

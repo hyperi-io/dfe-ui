@@ -202,6 +202,7 @@ export const CreateUpdateOrganisationForm = ({
       onFinish={handleFinish}
       onValuesChange={handleValuesChange}
       initialValues={initialValues}
+      disabled={isPending}
     >
       <div className="flex gap-2">
         <Form.Item

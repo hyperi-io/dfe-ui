@@ -267,6 +267,50 @@ describe('a password login the engine does not grant says why', () => {
       'Too many failed attempts; try again in 42 seconds',
     ],
     [
+      'throttles with a blank reason',
+      () =>
+        HttpResponse.json(
+          { detail: ' ' },
+          { status: 429, headers: { 'Retry-After': '42' } },
+        ),
+      'Too many failed attempts; try again in 42 seconds',
+    ],
+    [
+      'throttles with no body',
+      () => new HttpResponse(null, { status: 429 }),
+      'Too many failed attempts; try again later',
+    ],
+    [
+      'has no deploy repo yet',
+      () =>
+        HttpResponse.json(
+          { detail: "The local admin can't sign in yet" },
+          { status: 503 },
+        ),
+      "The local admin can't sign in yet",
+    ],
+    [
+      'has the break-glass account disabled',
+      () =>
+        HttpResponse.json({ detail: 'The account is off' }, { status: 403 }),
+      'The account is off',
+    ],
+    [
+      'is behind a proxy error page',
+      () => new HttpResponse('<html></html>', { status: 502 }),
+      'The engine is unavailable. Try again shortly.',
+    ],
+    [
+      'answers without a token',
+      () => HttpResponse.json({}),
+      'The engine answered without a session',
+    ],
+    [
+      'opens recovery without a lifetime',
+      () => HttpResponse.json({ access_token: 'jwt', recovery_session: true }),
+      'The engine answered without a session',
+    ],
+    [
       'never answers',
       () => new Promise<never>(() => undefined),
       'The engine did not answer in 0.3 s',
@@ -279,6 +323,48 @@ describe('a password login the engine does not grant says why', () => {
       await expect(login()).rejects.toThrow(reason);
     },
   );
+
+  test('the login roles stand when the profile cannot be read', async () => {
+    server.use(
+      http.post(`${ENGINE}/api/v1/auth/login`, () =>
+        HttpResponse.json({ access_token: 'engine-jwt', roles: ['admin'] }),
+      ),
+      http.get(`${ENGINE}/api/v1/auth/me`, () =>
+        HttpResponse.json({}, { status: 503 }),
+      ),
+    );
+
+    await expect(login()).resolves.toMatchObject({ roles: ['admin'] });
+  });
+});
+
+test('the recovery-token provider is registered and sends the caller on', async () => {
+  let forwarded: string | null = null;
+  server.use(
+    http.post(`${ENGINE}/api/v1/auth/recovery/login`, ({ request }) => {
+      forwarded = request.headers.get('x-forwarded-for');
+      return HttpResponse.json({
+        access_token: 'recovery-jwt',
+        user_id: 'recovery',
+        expires_in: 900,
+      });
+    }),
+  );
+  const provider = authOptions.providers.find(
+    ({ options }) => options?.id === 'recovery-token',
+  ) as unknown as { options: CredentialsConfig };
+
+  await provider.options.authorize(
+    { token: 'one-use' },
+    {
+      headers: { 'x-forwarded-for': '203.0.113.7' },
+      body: {},
+      query: {},
+      method: 'POST',
+    },
+  );
+
+  expect(forwarded).toBe('203.0.113.7');
 });
 
 describe('a recovery session', () => {

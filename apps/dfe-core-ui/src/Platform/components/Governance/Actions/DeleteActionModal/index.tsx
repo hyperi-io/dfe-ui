@@ -26,15 +26,19 @@ export const DeleteActionModal = ({
   const [open, setOpen] = useState(false);
   const { notification } = App.useApp();
 
-  const { mutate, isPending, error } = useDeleteGovernanceAction({
+  const { mutate, isPending, error, reset } = useDeleteGovernanceAction({
     onSuccess: (response) => {
       setOpen(false);
       // Main still carries it, so the caller has nothing to move off.
       if (response && awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(action_name), {
-          detail: REVIEW_DETAIL.governanceDelete,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          reviewTitle(`Action ${action_name}`),
+          {
+            detail: REVIEW_DETAIL.governanceDelete,
+            review: response,
+          },
+        );
         return;
       }
       onSuccess?.();
@@ -62,7 +66,10 @@ export const DeleteActionModal = ({
             className="hover:text-error hover:bg-error/5"
             aria-label={`Delete ${action_name}`}
             icon={<IconTrash />}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              reset();
+              setOpen(true);
+            }}
             disabled={disabled}
           >
             Delete Action
@@ -86,6 +93,9 @@ export const DeleteActionModal = ({
         title="Delete Action"
         open={open}
         onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
       >
         <p>

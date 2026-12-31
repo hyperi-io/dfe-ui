@@ -62,7 +62,7 @@ export const transformHuntFormDataToUpdateRequest = (
 ): THuntUpdateRequest => ({
   display_name: values.display_name ?? null,
   cron: cronForRequest(values.cron),
-  log_buffer: values.log_buffer,
+  log_buffer: hunt.log_buffer ?? values.log_buffer,
   ...targetTableField(values),
   global_source_table_name: values.global_source_table_name,
   customers: values.customers,

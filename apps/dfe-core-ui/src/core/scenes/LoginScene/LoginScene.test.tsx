@@ -41,7 +41,7 @@ describe('dark mode', () => {
   test('the card and the logo carry a dark pair, so the form stays readable', () => {
     render(<LoginScene />);
 
-    const card = screen.getByText('login form').parentElement;
+    const card = screen.getByText('login form').closest('.bg-background');
     expect(card).toHaveClass(
       'bg-background',
       'dark:bg-dark-background',

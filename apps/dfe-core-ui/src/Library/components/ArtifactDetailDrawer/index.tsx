@@ -36,12 +36,12 @@ export const ArtifactDetailDrawer = ({
     mutate: deleteArtifact,
     isPending: isDeleting,
     error: deleteError,
+    reset: resetDelete,
   } = useDeleteLibraryArtifact({
-    artifact: artifact ?? '',
-    onSuccess: (response) => {
+    onSuccess: (response, deleted) => {
       onClose();
-      if (artifact && awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(artifact), {
+      if (awaitsReview(response)) {
+        announceAwaitingReview(notification, reviewTitle(deleted), {
           detail: REVIEW_DETAIL.artifactDelete,
           review: response,
         });
@@ -50,14 +50,20 @@ export const ArtifactDetailDrawer = ({
   });
 
   const deleteMessage =
-    getApiErrorResponseBody(deleteError)?.detail ?? deleteError?.message;
+    getApiErrorResponseBody(deleteError)?.detail || deleteError?.message;
+
+  const handleClose = () => {
+    resetDelete();
+    onClose();
+  };
 
   return (
     <Drawer
       title={artifact ?? ''}
       open={artifact !== null}
       size="60%"
-      onClose={onClose}
+      closable={!isDeleting}
+      onClose={handleClose}
     >
       {isLoading && <Spin />}
       {error && (
@@ -80,7 +86,7 @@ export const ArtifactDetailDrawer = ({
                   danger
                   icon={<IconTrash />}
                   loading={isDeleting}
-                  onClick={() => deleteArtifact()}
+                  onClick={() => artifact && deleteArtifact(artifact)}
                 >
                   Delete
                 </Button>

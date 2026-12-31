@@ -1,3 +1,5 @@
+import { ENGINE_READ_DEADLINE_MS } from '@/core/config/engineTimeout';
+import { ENGINE_TIMEOUT_CODE } from '@/core/config/loginRefusal';
 import { OIDC_TOKEN_PROVIDER_ID } from '@/core/config/oidcToken.constants';
 import { authMePath } from '@/core/hooks/useAuthMe/api';
 import { decodeJwt } from 'jose';
@@ -15,6 +17,29 @@ type EngineTokenUser = {
 
 const DEFAULT_EXPIRES_IN = 86400;
 
+const wordTimeout = (error: unknown): never => {
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    throw new Error(ENGINE_TIMEOUT_CODE, { cause: error });
+  }
+  throw error;
+};
+
+/** *fetchImpl* with a deadline, which throws the code the callback page words once it passes. */
+export const fetchInTime =
+  (fetchImpl: typeof fetch, deadlineMs: number): typeof fetch =>
+  (input, init) =>
+    fetchImpl(input, {
+      ...init,
+      signal: AbortSignal.timeout(deadlineMs),
+    }).catch(wordTimeout);
+
+/** The answer's JSON inside the same deadline, null where a proxy answered with a page. */
+export const jsonInTime = (res: Response): Promise<unknown> =>
+  res.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    return wordTimeout(error);
+  });
+
 /* import-scope-drift-disable - (exported for tests) */
 /**
  * Turn an engine token into a session user by asking the engine who it is.
@@ -27,17 +52,21 @@ export async function authorizeEngineToken(
 ): Promise<EngineTokenUser | null> {
   if (!token) return null;
 
-  const meRes = await fetchImpl(`${baseUrl}${authMePath}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  const meRes = await fetchInTime(fetchImpl, ENGINE_READ_DEADLINE_MS)(
+    `${baseUrl}${authMePath}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
   if (
     !meRes.ok ||
     !meRes.headers.get('content-type')?.includes('application/json')
   ) {
     return null;
   }
-  const me = (await meRes.json()) as { user_id?: string; roles?: string[] };
-  if (!me.user_id) return null;
+  const me = (await jsonInTime(meRes)) as {
+    user_id?: string;
+    roles?: string[];
+  } | null;
+  if (!me?.user_id) return null;
 
   let email: string | undefined;
   let expiresIn = DEFAULT_EXPIRES_IN;

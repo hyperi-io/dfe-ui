@@ -171,3 +171,67 @@ describe('CreateUpdateRuleForm name', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('CreateUpdateRuleForm draft', () => {
+  const draft = {
+    name: 'suspicious_logins',
+    user_sql: 'SELECT * FROM t',
+    severity: 'high' as const,
+  };
+
+  test('sends what was typed in advanced settings once they are closed', async () => {
+    server.use(
+      API_CONFIG_MOCKS.hunts.default.get.success(),
+      API_CONFIG_MOCKS.sources.default.get.success(),
+    );
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    render(
+      <CreateUpdateRuleForm
+        onFinish={onFinish}
+        isPending={false}
+        error={null}
+        initialValues={draft}
+      />,
+      { wrapper },
+    );
+    const toggle = screen.getByRole('button', {
+      name: 'Toggle advanced settings',
+    });
+
+    await user.click(toggle);
+    await user.type(screen.getByLabelText('CEL Filter'), 'level > 3');
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: /Save Rule/ }));
+
+    await waitFor(() =>
+      expect(onFinish).toHaveBeenCalledWith(
+        expect.objectContaining({ cel_filter: 'level > 3' }),
+      ),
+    );
+  });
+
+  test.each([
+    { why: 'a save is in flight', isPending: true, blockedReason: undefined },
+    { why: 'the role cannot save', isPending: false, blockedReason: 'No.' },
+  ])('holds the draft while $why', ({ isPending, blockedReason }) => {
+    render(
+      <CreateUpdateRuleForm
+        onFinish={vi.fn()}
+        isPending={isPending}
+        blockedReason={blockedReason}
+        error={null}
+        hideAdvancedSettings
+        initialValues={draft}
+      />,
+      { wrapper },
+    );
+
+    expect(screen.getByRole('button', { name: /Save Rule/ })).toBeDisabled();
+    // Only a save in flight stops the edits; a refused role keeps the draft editable.
+    expect(screen.getByDisplayValue(draft.name)).toHaveProperty(
+      'disabled',
+      isPending,
+    );
+  });
+});

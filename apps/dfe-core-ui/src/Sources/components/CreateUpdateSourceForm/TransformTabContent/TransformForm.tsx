@@ -34,7 +34,7 @@ export const TransformForm = ({
         >
           <Select
             loading={isLoading}
-            disabled={!hasEngines}
+            disabled={!hasEngines || undefined}
             placeholder="Select engine"
             options={engines.map(({ engine, service }) => ({
               label: service,

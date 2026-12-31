@@ -83,6 +83,49 @@ describe('UsageOverviewStrip', () => {
     expect(tile('Events per second')).toHaveTextContent('Not measured');
   });
 
+  it('says a measured metric had no reading in the last 7 days', () => {
+    const overview: TUsageOverview = {
+      orgs: ['acme'],
+      from: '2026-09-25',
+      to: '2026-10-24',
+      highest_7d_label: 'Highest in the last 7 days',
+      metrics: [
+        {
+          metric: 'cores_deployed',
+          label: 'Cores deployed',
+          unit: 'cores',
+          status: 'measured',
+          highest_7d: null,
+          latest: null,
+          series: [],
+        },
+      ],
+    };
+    render(<UsageOverviewTiles overview={overview} />, { wrapper });
+
+    expect(tile('Cores deployed')).toHaveTextContent(
+      'No readingNothing recorded in the last 7 days.',
+    );
+  });
+
+  it('keeps the last numbers when a refresh fails, and says so', async () => {
+    const ownCache = buildTestWrapper().withReactQuery();
+    render(<UsageOverviewStrip />, { wrapper: ownCache.wrapper });
+    await screen.findByRole('list', { name: 'Usage' });
+    server.use(
+      http.get('/api/v1/usage/overview', () =>
+        HttpResponse.json({ detail: 'ClickHouse is away' }, { status: 503 }),
+      ),
+    );
+
+    void ownCache.queryClient.invalidateQueries();
+
+    expect(
+      await screen.findByText(/These are the last numbers read\./),
+    ).toBeInTheDocument();
+    expect(tile('Cores deployed')).toHaveTextContent('12');
+  });
+
   it('shows nothing to a caller who may not read usage, and never asks', async () => {
     let overviewReads = 0;
     server.use(

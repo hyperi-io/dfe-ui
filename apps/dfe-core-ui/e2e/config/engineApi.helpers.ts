@@ -2,8 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { forgetEngineToken, signIn } from './account';
 import { ENGINE_API_URL } from './e2e.client';
-import { adminPassword, suiteUser } from './login.helpers';
+
+export { forgetEngineToken };
 
 /**
  * The engine's own API, as the console's user.
@@ -11,28 +13,7 @@ import { adminPassword, suiteUser } from './login.helpers';
  * The spec asserts through the product's surfaces rather than the stores behind
  * them: what the engine reports is what an operator sees.
  */
-let held: string | undefined;
-
-export const engineToken = async (user = suiteUser()) => {
-  if (held) {
-    return held;
-  }
-  const response = await fetch(`${ENGINE_API_URL}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: user, password: adminPassword() }),
-  });
-  if (!response.ok) {
-    throw new Error(`engine login failed (${response.status})`);
-  }
-  held = (await response.json()).access_token as string;
-  return held;
-};
-
-/** Forget the held token, so a reset that re-mints the account is not answered with a stale one. */
-export const forgetEngineToken = () => {
-  held = undefined;
-};
+export const engineToken = () => signIn(ENGINE_API_URL);
 
 export const engine = async <T>(
   method: string,

@@ -1,6 +1,7 @@
 import { APIRequestContext, expect } from '@playwright/test';
 
 import { ENGINE_API_URL } from '@e2e/config/e2e.client';
+import { ownedBy } from '@e2e/config/ownership';
 
 /** A thin engine API client for the under-the-hood assertions. */
 export const engineClient = (request: APIRequestContext, token: string) => {
@@ -27,13 +28,13 @@ export const apiPrimaryOrganisation = async (
   return primary;
 };
 
-/** Create the rule through the API and return its name. */
+/** Create the rule through the API, to be deleted with *owned*, and return its name. */
 export const apiCreateRule = async (
-  api: ReturnType<typeof engineClient>,
+  owned: ReturnType<typeof ownedBy>,
   name: string,
   extra: Record<string, unknown> = {},
 ) => {
-  const res = await api.post('/rules', {
+  await owned.create('/api/v1/rules', `/api/v1/rules/${name}`, {
     name,
     display_name: name,
     severity: 'medium',
@@ -41,7 +42,6 @@ export const apiCreateRule = async (
     estimate_cost: false,
     ...extra,
   });
-  expect(res.ok(), await res.text()).toBeTruthy();
   return name;
 };
 

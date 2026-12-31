@@ -16,6 +16,42 @@ const STATUS_COLOUR: Record<string, string> = {
   failed: 'red',
 };
 
+const ALERT_TAG = {
+  waiting: { color: 'gold', label: 'Alert waiting' },
+  sent: { color: 'green', label: 'Alert sent' },
+  failed: { color: 'red', label: 'Alert failed' },
+} as const;
+
+const AlertTag = ({
+  alert: { state, tries, error, waiting_for, next_try_time },
+}: {
+  alert: NonNullable<THuntExecutionItem['alert']>;
+}) => (
+  <Tooltip
+    trigger={['hover', 'focus']}
+    title={
+      <div className="flex flex-col break-words">
+        <span>Tries: {tries}</span>
+        {error && <span>Last error: {error}</span>}
+        {/* Empty for a reader who may not see alerts. */}
+        {Boolean(waiting_for?.length) && (
+          <span>Waiting for: {waiting_for?.join(', ')}</span>
+        )}
+        {Boolean(next_try_time) && (
+          <span>
+            Next try: {formatEpochSecondsLocal(Number(next_try_time))}
+          </span>
+        )}
+      </div>
+    }
+  >
+    {/* Focusable, so the keyboard reaches what the tooltip says. */}
+    <Tag tabIndex={0} color={ALERT_TAG[state].color}>
+      {ALERT_TAG[state].label}
+    </Tag>
+  </Tooltip>
+);
+
 const formatDuration = (ms: number) =>
   ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 
@@ -98,6 +134,7 @@ export const ExecutionsTab = ({
               <Tag color={STATUS_COLOUR[execution.status]}>
                 {execution.status}
               </Tag>
+              {execution.alert && <AlertTag alert={execution.alert} />}
               <span className="flex flex-wrap gap-2 min-w-0">
                 <span className="text-foreground/50 dark:text-dark-foreground/50">
                   {execution.execution_id}

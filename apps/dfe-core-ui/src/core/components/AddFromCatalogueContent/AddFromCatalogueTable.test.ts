@@ -16,7 +16,6 @@ describe('toSelectedEntry', () => {
     expect(toSelectedEntry(OKTA_CATALOGUE_ENTRY)).toStrictEqual({
       entry: 'okta',
       name: 'okta',
-      transport: 'bus',
       archive: false,
       intakes: ['beats', 'fetcher'],
       intakeOptions: ['beats', 'fetcher'],

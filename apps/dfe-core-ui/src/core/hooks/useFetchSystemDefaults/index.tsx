@@ -9,7 +9,9 @@ export const useFetchSystemDefaults = () => {
   const setDefaults = useSystemDefaultsStore((state) => state.setDefaults);
   const queryEnabled = defaults == null;
 
-  const { data, isLoading, error } = useFetchDefaults({ queryEnabled });
+  const { data, isLoading, error, refetch } = useFetchDefaults({
+    queryEnabled,
+  });
 
   useEffect(() => {
     if (!queryEnabled || !data) {
@@ -27,5 +29,6 @@ export const useFetchSystemDefaults = () => {
     data: defaults ?? undefined,
     isLoading: queryEnabled && isLoading,
     error: queryEnabled ? error : null,
+    refetch,
   };
 };

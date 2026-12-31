@@ -1,4 +1,7 @@
-import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import {
+  ADMIN_MOCKED_RESPONSE,
+  server,
+} from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import {
@@ -9,6 +12,7 @@ import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ConfigProvider } from 'antd';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { CloneHuntModal } from '.';
@@ -17,7 +21,15 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
-const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
+// jsdom ends no transition, and a closed dialog is torn down when one ends.
+const { wrapper } = buildTestWrapper()
+  .withTheme()
+  .withReactQuery()
+  .withWrapper(({ children }) => (
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      {children}
+    </ConfigProvider>
+  ));
 
 const hunt: THuntDetailResponse = {
   name: 'windows_audit',
@@ -83,4 +95,84 @@ describe('CloneHuntModal name', () => {
       await waitFor(() => expect(sent).toMatchObject({ name: copy }));
     },
   );
+});
+
+describe('CloneHuntModal', () => {
+  test.each([
+    { held: ['hunt:read', 'hunt:write'], offered: true },
+    { held: ['hunt:read', 'rule:write'], offered: false },
+  ])('offers Clone to $held: $offered', async ({ held, offered }) => {
+    server.use(
+      API_CONFIG_MOCKS.auth.me.get.success({
+        mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions: held },
+      }),
+    );
+    render(<CloneHuntModal hunt={hunt} />, { wrapper });
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Clone Windows audit' }),
+      ).toHaveProperty('disabled', !offered),
+    );
+  });
+
+  test('copies every setting the create takes, and names the overrides it cannot', async () => {
+    let sent: unknown;
+    server.use(
+      http.post(
+        API_CONFIG_MOCKS.hunts.default.mockedUrl,
+        async ({ request }) => {
+          sent = await request.json();
+          return HttpResponse.json(hunt);
+        },
+      ),
+    );
+    const settings = {
+      checkpoint_timestamp_field: '_timestamp_load',
+      scheduling_mode: 'auto_level',
+      min_interval_seconds: 90,
+      explain_queries: true,
+    };
+
+    await openClone({
+      ...hunt,
+      ...settings,
+      rules: [{ rule_name: 'brute_force', source: 'auth_events', fault: '' }],
+    });
+
+    expect(
+      screen.getByText(/without their own source.*: brute_force\./),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    await waitFor(() => expect(sent).toMatchObject(settings));
+  });
+
+  test('opens on the next hunt without the last one\u2019s name or refusal', async () => {
+    server.use(
+      http.post(API_CONFIG_MOCKS.hunts.default.mockedUrl, () =>
+        HttpResponse.json({ detail: 'name taken' }, { status: 409 }),
+      ),
+    );
+    const { rerender } = render(<CloneHuntModal hunt={hunt} />, { wrapper });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Clone Windows audit' }),
+    );
+    await userEvent.type(await screen.findByLabelText(/^Name/), '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Clone' }));
+    expect(await screen.findByText(/name taken/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    rerender(
+      <CloneHuntModal
+        hunt={{ ...hunt, name: 'dns_audit', display_name: 'DNS audit' }}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clone DNS audit' }),
+    );
+
+    expect(await screen.findByLabelText(/^Name/)).toHaveValue('dns_audit_copy');
+    expect(screen.queryByText(/name taken/)).toBeNull();
+  });
 });

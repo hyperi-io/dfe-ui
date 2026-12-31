@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { HeldNotice } from './HeldNotice';
 
 const WHAT_FOR =
-  'Each token signs in once, to create or reset a local admin and nothing else. Use one when no admin can sign in.';
+  'Each token creates or resets one local admin and nothing else, which spends it. Use one when no admin can sign in.';
 
 /** What a saved file says about a set that does not work yet. */
 const heldLines = ({ git }: TIssuedRecoveryTokens, replaces: boolean) => [
@@ -38,20 +38,25 @@ const download = (issued: TIssuedRecoveryTokens, replaces: boolean) => {
 };
 
 /**
- * The one time a set can be read. Until it is copied or downloaded, closing it,
- * going back or leaving the page asks first. Mount it with a new set only.
+ * The one time a set can be read. Until it is copied, going back or leaving the
+ * page is held, from the request on. Mount it with each request.
  */
 export const TokensModal = ({
   issued,
+  pending,
   replaces,
   onClose,
 }: {
-  issued: TIssuedRecoveryTokens;
+  issued?: TIssuedRecoveryTokens;
+  /** The set has been asked for and not yet answered. */
+  pending: boolean;
   replaces: boolean;
   onClose: () => void;
 }) => {
   const { modal } = App.useApp();
-  const [saved, setSaved] = useState('');
+  // A browser does not say whether a download was saved, so only a copy counts.
+  const [copied, setCopied] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   // A spare history entry, so Back stays on this page while the question is asked.
   const spare = useRef(false);
   const asking = useRef(false);
@@ -66,9 +71,11 @@ export const TokensModal = ({
     if (asking.current) return;
     asking.current = true;
     modal.confirm({
-      title: 'Close without saving the tokens?',
+      title: downloaded
+        ? 'Is the file saved?'
+        : 'Close without saving the tokens?',
       content: 'They cannot be shown again.',
-      okText: 'Close anyway',
+      okText: downloaded ? 'Yes, close' : 'Close anyway',
       okButtonProps: { danger: true },
       cancelText: 'Keep them open',
       // A second Enter keeps the set.
@@ -81,7 +88,7 @@ export const TokensModal = ({
   };
 
   const requestClose = () => {
-    if (saved) {
+    if (copied) {
       onClose();
       return;
     }
@@ -93,6 +100,8 @@ export const TokensModal = ({
 
   const wentBack = useEffectEvent(() => {
     window.history.pushState(window.history.state, '');
+    // Nothing to give up until the answer is here.
+    if (!issued) return;
     ask(() => {
       spare.current = false;
       onClose();
@@ -101,8 +110,10 @@ export const TokensModal = ({
     });
   });
 
+  const holding = !copied && (pending || !!issued);
+
   useEffect(() => {
-    if (saved) {
+    if (!holding) {
       dropSpare();
       return;
     }
@@ -118,7 +129,9 @@ export const TokensModal = ({
       window.removeEventListener('beforeunload', warn);
       window.removeEventListener('popstate', back);
     };
-  }, [saved]);
+  }, [holding]);
+
+  if (!issued) return null;
 
   return (
     <Modal
@@ -133,12 +146,13 @@ export const TokensModal = ({
             role="status"
             className="mr-auto text-sm text-foreground-muted dark:text-dark-foreground-muted"
           >
-            {saved}
+            {(copied && 'Copied to the clipboard.') ||
+              (downloaded && 'Downloaded.')}
           </span>
           <Button
             onClick={() => {
               download(issued, replaces);
-              setSaved('Downloaded.');
+              setDownloaded(true);
             }}
           >
             Download
@@ -154,12 +168,18 @@ export const TokensModal = ({
         Keep them in a password manager or offline, away from this deployment.
         This is the only time they are shown.
       </p>
-      {!issued.live && <HeldNotice git={issued.git} replaces={replaces} />}
+      {!issued.live && (
+        <HeldNotice
+          pending={issued.git.pending}
+          replaces={replaces}
+          onCopy={() => setCopied(false)}
+        />
+      )}
       {issued.live && replaces && <p>The old set no longer works.</p>}
       <CopyCodeBlock
         code={issued.tokens.join('\n')}
         className="max-h-72 overflow-y-auto text-xs"
-        onCopy={() => setSaved('Copied to the clipboard.')}
+        onCopy={() => setCopied(true)}
         copyFailedText="Couldn't copy. Use Download."
       />
     </Modal>

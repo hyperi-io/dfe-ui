@@ -21,7 +21,7 @@ make e2e-server                # http://localhost:8003, DFE_ENGINE_E2E_SERVER=tr
 
 Each start wipes `tmp/e2e` and every ClickHouse database named `dfe_e2e*`, then serves. `E2E_KEEP=1 make e2e-server` reuses the last workspace, and `make e2e-clean` removes it and drops those databases. ClickHouse has to answer the wipe, so `.env.e2e` supplies `DFE_ENGINE_CLICKHOUSE_USERNAME` and `DFE_ENGINE_CLICKHOUSE_PASSWORD` (against a dfe-docker ClickHouse, the same password as its `CLICKHOUSE_PASSWORD`). If port 8003 is taken, usually by a `dfe-engine` container, stop that listener or run `E2E_PORT=8004 make e2e-server` and point the console and the suite at that port.
 
-`GET /api/e2e/status` confirms the helpers. Every spec then POSTs `/api/e2e/seed-static` with no auth, and the hooks run `reset_all`. That deletes every account and organisation on the engine, not only what the suite seeded, then puts back the local admin and `breakglass` (`src/dfe_engine/api/e2e/seed/base.py` in dfe-engine). It also clears the sources, rules, hunts, schemas, library artefacts and app instances its seeders reach. Some rules, hunts and schemas written through the console outlive it, so `tenantFence.spec.ts` and `commonHeaders.spec.ts` remove their own first, and a clean run needs a fresh engine. The engine's ready check is `GET /readyz`.
+`GET /api/e2e/status` confirms the helpers. The specs outside [the shared-stack ones](#specs-that-share-a-stack) POST `/api/e2e/seed-static` with no auth, and their hooks run `reset_all`. That deletes every account and organisation on the engine, not only what the suite seeded, then puts back the local admin and `breakglass` (`src/dfe_engine/api/e2e/seed/base.py` in dfe-engine). It also clears the sources, rules, hunts, schemas, library artefacts and app instances its seeders reach. Some rules, hunts and schemas written through the console outlive it, so `tenantFence.spec.ts` and `commonHeaders.spec.ts` remove their own first, and a clean run needs a fresh engine. The engine's ready check is `GET /readyz`.
 
 Run the suite only against a disposable engine and datastore. The helpers take no auth, so anyone who can reach an engine with them mounted can wipe it.
 
@@ -38,7 +38,21 @@ A console served from a checkout needs no proxy, because a `test` engine accepts
 
 ## Specs that share a stack
 
-The journeys, `embed.spec.ts`, `sourcesProcessing.spec.ts` and `transformSelector.spec.ts` reset nothing. They make their own objects through the engine's public API and remove them, so they also run against a stack with no e2e helpers once `E2E_USER` names an admin on it. A deleted source leaves its empty ClickHouse table behind.
+The journeys (`e2e/specs/Journeys`), `embed.spec.ts`, `sourcesProcessing.spec.ts` and `transformSelector.spec.ts` never reset a stack that has finished setup. One that has not is seeded with `seed_setup_complete`, which needs the e2e helpers.
+
+They sign in as `E2E_USER` (`initial_user` when unset), an admin with `E2E_ADMIN_PASSWORD` that has changed any issued password already. Every other spec acts as the accounts its seed makes, whatever `E2E_USER` says. A stack with no e2e helpers also has to have finished setup.
+
+They delete only what they created. A name they need that is already taken stops the spec with the name, so remove or rename that object, or what a failed run left, and run again.
+
+What they leave on the stack:
+
+- The empty ClickHouse table of each source they delete. `dataPath.spec.ts` and `createRuleOwnSource.spec.ts` drop their own.
+- The event rows and detections they send.
+- An ingest credential `dfe-e2e-<worker>` on your organisation. One of that name is rotated, which ends its old token.
+- The `jdet-src` source, after a failed run. It is used as it is wherever it already exists.
+- `jset-` accounts, groups, roles and API keys, after a failed settings journey.
+
+`gitops.spec.ts` changes the auto-merge setting and puts it back. The fixtures use fixed names and the deployment's transform instances, so run one suite against a stack at a time.
 
 ## Two passwords, and the names in `.env.local`
 
@@ -48,7 +62,7 @@ The suite loads `apps/dfe-core-ui/.env.local`, then `.env`, and leaves any name 
 
 | Name                                                                 | Required for the folder                                                                                                                                   |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `E2E_USER`                                                           | optional. The account the specs above sign in as, `initial_user` when unset.                                                                              |
+| `E2E_USER`                                                           | optional. The account the [shared-stack specs](#specs-that-share-a-stack) sign in as, `initial_user` when unset.                                          |
 | `E2E_ADMIN_PASSWORD`                                                 | the password seeded accounts sign in with. Falls back to `DFE_ENGINE_AUTH_LOCAL_ADMIN_PASSWORD`. On a stack with the e2e helpers, the well-known e2e one. |
 | `E2E_ADMIN_NEW_PASSWORD`                                             | the password the suite changes an issued one to at the forced first-login change. At least 12 characters, or the engine refuses the change.               |
 | `DFE_OIDC_FIXTURE_PASSWORD`                                          | OIDC login only. A provider with no password is skipped. The user defaults to `dfe-test@dfe-oidc.test`.                                                   |
@@ -64,4 +78,4 @@ A spec or case tagged `@docker-only` (`TAGS.docker` in `apps/dfe-core-ui/e2e/con
 
 Leave `fullyParallel: false` and `workers: 1`. The specs share one engine, and workers race on `seed-static`.
 
-Green lies here in two ways. `yarn test` never runs the Playwright specs: vitest collects `*.test.ts(x)` under `src/` and `eslint/`, the specs live in `e2e/`, and `apps/dfe-core-ui` is the only workspace with a `test` script. And `test:e2e` with nothing running fails on the connection, not on your change.
+Green lies here in two ways. `yarn test` never runs the Playwright specs: vitest collects `*.test.ts(x)` under `src/`, `eslint/` and `e2e/`, the Playwright specs are the `*.spec.ts` files in `e2e/`, and `apps/dfe-core-ui` is the only workspace with a `test` script. And `test:e2e` with nothing running fails on the connection, not on your change.

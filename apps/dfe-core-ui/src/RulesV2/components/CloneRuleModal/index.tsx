@@ -1,7 +1,7 @@
 import { awaitsReview } from '@/core/components/AwaitingReview';
 import { Form } from '@/core/components/Form';
 
-import { FormNotification } from '@/core/components/FormNotification';
+import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { announceRuleAwaitingReview } from '@/core/components/RuleReviewNotice';
@@ -10,6 +10,7 @@ import {
   TRuleCreateRequest,
   TRuleCreateResponse,
 } from '@/core/hooks/useCreateRuleV2/types';
+import { RuleSaveSummary } from '@/RulesV2/components/RuleSaveNotice';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { TRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail/types';
@@ -74,6 +75,7 @@ export const CloneRuleModal = ({
         // The copy keeps the original's display name.
         rule: { name: data.rule.name },
         review: data,
+        children: <RuleSaveSummary response={data} />,
       });
       return;
     }
@@ -84,6 +86,7 @@ export const CloneRuleModal = ({
     mutate: createRuleMutation,
     isPending,
     error,
+    reset,
   } = useCreateRule({
     onSuccess,
     onError,
@@ -99,6 +102,7 @@ export const CloneRuleModal = ({
   };
 
   const handleOpen = () => {
+    reset();
     setOpen(true);
   };
 
@@ -160,18 +164,18 @@ export const CloneRuleModal = ({
         title={`Clone ${rule.display_name ?? rule.name}`}
         open={open}
         onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
         destroyOnHidden
       >
         <Form
           form={form}
+          disabled={isPending}
+          clearOnDestroy
           onFinish={handleCloneRule}
-          initialValues={{
-            name: copyName,
-            display_name: `Copy: ${rule.display_name ?? rule.name}`,
-            severity: rule.severity,
-            cel_filter: rule.cel_filter,
-          }}
+          initialValues={{ name: copyName }}
         >
           <Form.Item
             name="name"
@@ -182,7 +186,7 @@ export const CloneRuleModal = ({
             <Input placeholder={copyName} />
           </Form.Item>
 
-          {error && <FormNotification text={error.message} type="error" />}
+          {error && <ApiErrorNotification error={error} />}
           <div className="flex justify-end gap-x-2">
             <Button
               loading={isPending}

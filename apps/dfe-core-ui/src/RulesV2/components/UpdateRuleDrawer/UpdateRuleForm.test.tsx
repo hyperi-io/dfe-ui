@@ -18,7 +18,19 @@ import { UpdateRuleForm } from './UpdateRuleForm';
 
 // Ace's beautify extension reads a global that only the app shell sets.
 vi.mock('@/core/components/AceEditor', () => ({
-  AceEditor: () => null,
+  AceEditor: ({
+    value,
+    onChange,
+  }: {
+    value?: string;
+    onChange?: (value: string) => void;
+  }) => (
+    <textarea
+      aria-label="SQL text"
+      value={value}
+      onChange={(event) => onChange?.(event.target.value)}
+    />
+  ),
 }));
 
 const server = setupServer();
@@ -48,11 +60,12 @@ describe('UpdateRuleForm', () => {
       'SQL from Search',
       { original_sql: SEARCH_SQL, source_type: 'hyperdx' as const },
       SEARCH_SQL,
+      'hyperdx',
     ],
-    ['a WHERE fragment', {}, 'failures > 5'],
+    ['a WHERE fragment', {}, 'failures > 5', 'raw'],
   ])(
     'opens %s in the SQL editor and saves it as SQL',
-    async (_, source, userSql) => {
+    async (_, source, userSql, type) => {
       let sent: Record<string, unknown> = {};
       server.use(
         http.put(
@@ -71,8 +84,17 @@ describe('UpdateRuleForm', () => {
         screen.getByRole('button', { name: 'Update Rule' }),
       );
 
-      await waitFor(() => expect(sent).toMatchObject({ user_sql: userSql }));
+      await waitFor(() =>
+        expect(sent).toMatchObject({ user_sql: userSql, source_type: type }),
+      );
       expect(sent.match ?? null).toBeNull();
+
+      await userEvent.type(screen.getByLabelText('SQL text'), '0');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Update Rule' }),
+      );
+      await waitFor(() => expect(sent.user_sql).toMatch(/failures > 50$/));
+      expect(sent.source_type).toBe('raw');
     },
   );
 });

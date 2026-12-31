@@ -11,10 +11,16 @@ import { useQueryClient } from '@tanstack/react-query';
 
 interface UpdateRuleFormProps {
   rule: TRuleDetail;
+  /** Called with true as a save starts and false once it ends. */
+  onSavingChange?: (saving: boolean) => void;
   onSuccess?: (response: TRuleUpdateResponse) => void;
 }
 
-export const UpdateRuleForm = ({ rule, onSuccess }: UpdateRuleFormProps) => {
+export const UpdateRuleForm = ({
+  rule,
+  onSavingChange,
+  onSuccess,
+}: UpdateRuleFormProps) => {
   const queryClient = useQueryClient();
 
   const { componentHeight } = useSetComponentHeight({
@@ -28,21 +34,29 @@ export const UpdateRuleForm = ({ rule, onSuccess }: UpdateRuleFormProps) => {
     reset: resetUpdateRule,
   } = useUpdateRule({
     onSuccess: (response) => {
+      onSavingChange?.(false);
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.rulesV2.rule({ name: rule.name }),
       });
       onSuccess?.(response);
     },
+    onError: () => onSavingChange?.(false),
     name: rule.name,
   });
 
   const handleUpdateRule = (values: CreateUpdateRuleFormData) => {
     // Remove the name from the values to avoid updating the rule name
     const { name: _name, ...updateValues } = values;
+    onSavingChange?.(true);
     updateRule({
       ...updateValues,
+      // The stored type describes the stored text, and edited SQL is written by hand.
+      source_type:
+        updateValues.user_sql && updateValues.user_sql === rule.original_sql
+          ? (rule.source_type ?? 'raw')
+          : 'raw',
       match: updateValues.match
-        ? toApiRootMatch(updateValues.match)
+        ? toApiRootMatch(updateValues.match, rule.match)
         : updateValues.match,
     });
   };
@@ -66,6 +80,7 @@ export const UpdateRuleForm = ({ rule, onSuccess }: UpdateRuleFormProps) => {
           source_type: rule.source_type ?? 'raw',
           match: rule.match ? fromApiRootMatch(rule.match) : rule.match,
         }}
+        storedMatch={rule.match}
         onFinish={handleUpdateRule}
         onValuesChange={resetUpdateRule}
         isPending={isUpdatingRule}

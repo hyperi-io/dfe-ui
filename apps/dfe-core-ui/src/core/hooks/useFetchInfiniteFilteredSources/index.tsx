@@ -34,6 +34,8 @@ export const useFetchInfiniteFilteredSources = ({
   page_size,
 }: UseFetchInfiniteFilteredSourcesProps = {}) => {
   const debouncedSearch = useDebounce(search ?? '', SEARCH_DEBOUNCE_MS);
+  // The list still answers the search before the one just typed.
+  const isSearchPending = debouncedSearch !== (search ?? '');
 
   const {
     data,
@@ -43,6 +45,7 @@ export const useFetchInfiniteFilteredSources = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    refetch,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.sources.default({
       search: debouncedSearch,
@@ -117,11 +120,13 @@ export const useFetchInfiniteFilteredSources = ({
   return {
     data: flattenedData,
     isLoading,
+    isSearchPending,
     isError,
     error,
     fetchNextPage,
     hasNextPage,
     loadMoreRef,
     isFetchingNextPage,
+    refetch,
   };
 };

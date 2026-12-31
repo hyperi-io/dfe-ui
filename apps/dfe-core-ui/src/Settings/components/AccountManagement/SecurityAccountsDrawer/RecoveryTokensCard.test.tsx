@@ -1,13 +1,17 @@
 import { Drawer } from '@/core/components/Drawer';
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { createQueryClient } from '@/core/config/api/queryClient';
 import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { confirmReauth } from '@/core/utils/test-utils/confirmReauth';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { App } from 'antd';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { useEffect, useState } from 'react';
 import {
   afterAll,
   afterEach,
@@ -57,11 +61,17 @@ const { wrapper } = buildTestWrapper()
   .withTheme()
   .withWrapper(({ children }) => <App>{children}</App>);
 
+/** The button once the caller is known to be an admin. */
+const issueButton = async () => {
+  // Asked for again each time, because the card draws another once it knows.
+  const button = () => screen.getByRole('button', { name: 'Issue new set' });
+  await waitFor(() => expect(button()).toBeEnabled(), BACKSTOP);
+  return button();
+};
+
 const issue = async () => {
   const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole('button', { name: 'Issue new set' }, BACKSTOP),
-  );
+  await user.click(await issueButton());
   await confirmReauth(user);
   await screen.findByText(/dfe_rt_fake_one/, {}, BACKSTOP);
   return user;
@@ -103,6 +113,25 @@ const downloaded = async (user: UserEvent) => {
 const leavingAsks = () =>
   !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
+/** Stands in for the router: the card shows on its own address only. */
+const Routed = () => {
+  const [path, setPath] = useState(window.location.pathname);
+  useEffect(() => {
+    const follow = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, []);
+  return path === '/settings' ? <RecoveryTokensCard /> : <p>Elsewhere</p>;
+};
+
+const goBack = async () => {
+  const popped = new Promise((resolve) =>
+    window.addEventListener('popstate', resolve, { once: true }),
+  );
+  window.history.back();
+  await popped;
+};
+
 describe('RecoveryTokensCard', () => {
   test('says when the set was issued, by whom and how many are left', async () => {
     render(<RecoveryTokensCard />, { wrapper });
@@ -111,6 +140,27 @@ describe('RecoveryTokensCard', () => {
     expect(screen.getByText('20 Dec 2026, 03:04 UTC')).toBeInTheDocument();
     expect(screen.getByText('7 of 10')).toBeInTheDocument();
     expect(screen.getByText(/stops the old one working/)).toBeInTheDocument();
+  });
+
+  test('a status read that fails once is asked again', async () => {
+    server.use(
+      http.get(
+        TOKENS.mockedUrl,
+        () => new HttpResponse(null, { status: 503 }),
+        {
+          once: true,
+        },
+      ),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <App>
+          <RecoveryTokensCard />
+        </App>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('alice', {}, BACKSTOP)).toBeInTheDocument();
   });
 
   test('issues behind the re-auth grant and asks before an unsaved set is closed', async () => {
@@ -226,6 +276,21 @@ describe('RecoveryTokensCard', () => {
     expect(tokensShown()).toBeInTheDocument();
   });
 
+  test('after a download alone, Done asks whether the file is saved', async () => {
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = await issue();
+    await downloaded(user);
+    expect(leavingAsks()).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findAllByText('Is the file saved?')).not.toHaveLength(
+      0,
+    );
+    await user.click(screen.getByRole('button', { name: 'Yes, close' }));
+
+    await waitFor(() => expect(tokensShown()).toBeNull());
+  });
+
   test('asks before Back drops an unsaved set', async () => {
     render(<RecoveryTokensCard />, { wrapper });
     await issue();
@@ -257,33 +322,183 @@ describe('RecoveryTokensCard', () => {
     expect(text).toContain('dfe_rt_fake_two');
   });
 
-  test('still says a set waits for review on a later visit, without its tokens', async () => {
-    server.use(TOKENS.post.success(HELD));
-    const first = render(<RecoveryTokensCard />, { wrapper });
-    await issue();
-    first.unmount();
+  test.each([
+    [7, /old set keeps working/],
+    [0, /These tokens do not work until a reviewer accepts them/],
+  ])(
+    'with %i tokens unused, a set waiting for review is named to anyone who looks',
+    async (remaining, detail) => {
+      server.use(
+        TOKENS.get.success({
+          issued: 10,
+          remaining,
+          pending: { pr_url: 'https://git.example/pr/1', branch: 'b' },
+        }),
+      );
+
+      render(<RecoveryTokensCard />, { wrapper });
+
+      expect(await screen.findByText(detail, {}, BACKSTOP)).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Open the review request' }),
+      ).toHaveAttribute('href', 'https://git.example/pr/1');
+      expect(
+        screen.getByRole('button', { name: 'Issue new set' }),
+      ).not.toHaveClass('ant-btn-primary');
+    },
+  );
+
+  test('offers no issue to an account writer who is not an admin', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.me.get.success({
+        mockedResponse: {
+          ...ADMIN_MOCKED_RESPONSE,
+          permissions: ['account:read', 'account:write'],
+        },
+      }),
+    );
 
     render(<RecoveryTokensCard />, { wrapper });
 
     expect(
-      await screen.findByText(
-        'The new recovery tokens are waiting for review',
-        {},
-        BACKSTOP,
+      await screen.findByRole('button', { name: 'Issue new set' }, BACKSTOP),
+    ).toBeDisabled();
+  });
+
+  test('an issue whose answer is lost reads the set again, and a failed read holds the button', async () => {
+    let sent = false;
+    server.use(
+      http.get(TOKENS.mockedUrl, () =>
+        sent
+          ? HttpResponse.json(
+              { title: 'Error', detail: 'Deploy repo not answering' },
+              { status: 503 },
+            )
+          : HttpResponse.json({
+              issued: 10,
+              remaining: 7,
+              issued_by: 'alice',
+            }),
       ),
-    ).toBeInTheDocument();
-    expect(window.sessionStorage.getItem('dfe-recovery-held')).not.toContain(
-      'dfe_rt_',
+      http.post(TOKENS.mockedUrl, () => {
+        sent = true;
+        return HttpResponse.error();
+      }),
     );
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = userEvent.setup();
+    await user.click(await issueButton());
+
+    await confirmReauth(user);
+
+    expect(
+      await screen.findByText('Deploy repo not answering', {}, BACKSTOP),
+    ).toBeInTheDocument();
+    expect(screen.getByText('alice')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Issue new set/ }),
+    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  });
+
+  test('a password check cancelled before its answer issues nothing', async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let checked = 0;
+    server.use(
+      http.post(API_CONFIG_MOCKS.auth.reauth.mockedUrl, async () => {
+        await answered;
+        checked += 1;
+        return HttpResponse.json({ grant: 'late', expires_in: 600 });
+      }),
+    );
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = userEvent.setup();
+    await user.click(await issueButton());
+    await confirmReauth(user);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    answer();
+    await waitFor(() => expect(checked).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(grants).toEqual([]);
+  });
+
+  test.each([
+    ['a set', undefined],
+    ['a failure', HttpResponse.error()],
+  ])(
+    'Back and reload are held while the answer is awaited, then %s arrives',
+    async (_, failure) => {
+      window.history.pushState(null, '', '/other');
+      window.history.pushState(null, '', '/settings');
+      let answer = () => {};
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.post(TOKENS.mockedUrl, async () => {
+          await answered;
+          // Nothing returned leaves the request to the handler that issues.
+          return failure;
+        }),
+      );
+      render(<Routed />, { wrapper });
+      const user = userEvent.setup();
+      await user.click(await issueButton());
+      await confirmReauth(user);
+      await waitFor(() => expect(grants).toHaveLength(1));
+
+      expect(leavingAsks()).toBe(true);
+      await goBack();
+      expect(window.location.pathname).toBe('/settings');
+
+      answer();
+      if (!failure) {
+        expect(
+          await screen.findByText(/dfe_rt_fake_one/, {}, BACKSTOP),
+        ).toBeInTheDocument();
+        return;
+      }
+      await waitFor(() => expect(leavingAsks()).toBe(false));
+      // One step is enough again, so no spare entry was left behind.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await goBack();
+      expect(await screen.findByText('Elsewhere')).toBeInTheDocument();
+    },
+  );
+
+  test('copying the review command after the tokens makes Done ask again', async () => {
+    server.use(
+      TOKENS.post.success({
+        ...HELD,
+        git: { ...HELD.git, pending: { command: 'accept b', branch: 'b' } },
+      }),
+    );
+    render(<RecoveryTokensCard />, { wrapper });
+    const user = await issue();
+    const [command, tokens] = screen.getAllByRole('button', {
+      name: 'Copy to clipboard',
+    });
+    await user.click(tokens);
+    await screen.findByText('Copied to the clipboard.');
+
+    await user.click(command);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Keep them open' }),
+    ).toBeInTheDocument();
   });
 
   test('says what re-entering the password does in plain words', async () => {
     const user = userEvent.setup();
     render(<RecoveryTokensCard />, { wrapper });
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Issue new set' }, BACKSTOP),
-    );
+    await user.click(await issueButton());
 
     expect(
       await screen.findByText(

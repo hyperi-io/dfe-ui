@@ -4,15 +4,19 @@ import { BASE_URL } from '@e2e/config/e2e.client';
 import { engineToken } from '@e2e/config/engineApi.helpers';
 import {
   JOURNEY_USER,
+  callAsJourneyUser,
   prepareJourneyStack,
   shot,
 } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
 import { engineClient } from './detection.helpers';
 
 prepareJourneyStack();
+
+const owned = ownedBy(callAsJourneyUser);
 
 /**
  * A user creates a rule, edits it, and deletes it, and the engine agrees after
@@ -35,12 +39,14 @@ test.use({ actionTimeout: 15_000 });
 const openActions = (page: Page) =>
   page.locator('button:has(svg[class*="menu-2"])').first().click();
 
+test.afterAll(owned.removeAll);
+
 test(
   'Rule lifecycle: create, edit, delete',
   { tag: [TAGS.core] },
   async ({ page, request }) => {
     const api = engineClient(request, await engineToken());
-    await api.del(`/rules/${RULE}`);
+    await owned.claim(`/api/v1/rules/${RULE}`);
     await loginAs(page, JOURNEY_USER);
 
     // CREATE

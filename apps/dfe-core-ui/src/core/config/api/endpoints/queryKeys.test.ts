@@ -34,3 +34,17 @@ describe('QUERY_KEYS.sources', () => {
     expect(QUERY_KEYS.sources.default()).toEqual(['sources']);
   });
 });
+
+describe('QUERY_KEYS.library', () => {
+  it.each(['kinds', 'enabled'])(
+    'a search for %s shares no key with another library query',
+    (q) => {
+      expect(QUERY_KEYS.library.default({ q })).not.toEqual(
+        QUERY_KEYS.library.kinds(),
+      );
+      expect(QUERY_KEYS.library.default({ q })).not.toEqual(
+        QUERY_KEYS.library.default({ state: q as 'enabled' }),
+      );
+    },
+  );
+});

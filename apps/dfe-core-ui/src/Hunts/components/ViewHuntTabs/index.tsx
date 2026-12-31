@@ -44,8 +44,9 @@ export const ViewHuntDetailTabs = ({
 
   const activeTab = useMemo(() => {
     const tab = searchParams.get('tab');
-    return isHuntDetailTabKey(tab) ? tab : DEFAULT_HUNT_DETAIL_TAB;
-  }, [searchParams]);
+    const hidden = tab === 'alerts' && !canReadAlerts;
+    return isHuntDetailTabKey(tab) && !hidden ? tab : DEFAULT_HUNT_DETAIL_TAB;
+  }, [searchParams, canReadAlerts]);
 
   const handleTabChange = useCallback(
     (key: string) => {

@@ -1,4 +1,7 @@
-import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
+import {
+  ADMIN_MOCKED_RESPONSE,
+  server,
+} from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { HuntStateTag } from '@/Hunts/components/HuntStateTag';
 import { useFetchHuntDetail } from '@/Hunts/hooks/useFetchHuntDetail';
@@ -108,6 +111,14 @@ describe('HuntDetailActionMenu enable action', () => {
       sent: true,
       notice: 'Hunt Windows audit enabled',
     },
+    {
+      case: 'a stop the detail leaves out',
+      enabled: true,
+      autoDisabledAt: 1_763_300_000,
+      label: 'Re-enable Hunt',
+      sent: true,
+      notice: 'Hunt Windows audit enabled',
+    },
   ])(
     'offers $label for $case and sends enabled: $sent',
     async ({ enabled, autoDisabledAt, label, sent: expected, notice }) => {
@@ -161,7 +172,7 @@ describe('HuntDetailActionMenu enable action', () => {
     });
   });
 
-  it('sends the direction the server state calls for, not the one on the page', async () => {
+  it('sends the direction pressed when another has already made the change', async () => {
     let body: Record<string, unknown> | undefined;
     server.use(
       http.get('/api/v1/hunts/windows_audit', () =>
@@ -179,9 +190,9 @@ describe('HuntDetailActionMenu enable action', () => {
     );
 
     await waitFor(() => expect(body).toBeDefined());
-    expect(body).toMatchObject({ enabled: true });
+    expect(body).toMatchObject({ enabled: false });
     expect(
-      await screen.findByText('Hunt Windows audit enabled'),
+      await screen.findByText('Hunt Windows audit disabled'),
     ).toBeInTheDocument();
   });
 
@@ -222,11 +233,50 @@ describe('HuntDetailActionMenu enable action', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Re-enable Hunt' }),
     );
+    await waitFor(() => expect(stopped).toBe(false));
+    await delay(50);
+    // Still held while the read that shows the change is out.
+    expect(screen.getByRole('button', { name: 'Re-enable Hunt' })).toHaveClass(
+      'ant-btn-loading',
+    );
 
     expect(
       await screen.findByText('Hunt Windows audit enabled'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Auto-disabled')).toBeNull();
+  });
+
+  it('keeps a toggle on the hunt it was clicked on after another is selected', async () => {
+    const other = {
+      ...hunt,
+      name: 'dns_audit',
+      display_name: 'DNS audit',
+      customers: ['globex'],
+    };
+    const puts: { path: string; customers: unknown }[] = [];
+    server.use(
+      http.get('/api/v1/hunts/windows_audit', async () => {
+        await delay(100);
+        return HttpResponse.json(hunt);
+      }),
+      http.put('/api/v1/hunts/:name', async ({ request, params }) => {
+        const body = (await request.json()) as { customers: unknown };
+        puts.push({ path: String(params.name), customers: body.customers });
+        return HttpResponse.json(hunt);
+      }),
+    );
+    const { rerender } = render(<HuntDetailActionMenu hunt={hunt} />, {
+      wrapper,
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Disable Hunt' }),
+    );
+
+    rerender(<HuntDetailActionMenu hunt={other} />);
+
+    await waitFor(() =>
+      expect(puts).toEqual([{ path: 'windows_audit', customers: ['acme'] }]),
+    );
   });
 
   it('reports a failed fresh read and sends no update', async () => {
@@ -250,5 +300,45 @@ describe('HuntDetailActionMenu enable action', () => {
       await screen.findByText('Hunt Windows audit was not disabled'),
     ).toBeInTheDocument();
     expect(putSent).toBe(false);
+  });
+});
+
+describe('HuntDetailActionMenu on a hunt that cannot be trusted', () => {
+  it('turns off every action', async () => {
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+    );
+    render(<HuntDetailActionMenu hunt={hunt} disabled />, { wrapper });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+
+    for (const name of [
+      'Edit Hunt',
+      'Disable Hunt',
+      'Clone Hunt',
+      'Delete Hunt',
+    ]) {
+      expect(await screen.findByRole('button', { name })).toBeDisabled();
+    }
+  });
+});
+
+describe('HuntDetailActionMenu on a hunt written from rule feeds', () => {
+  it('offers no clone', async () => {
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+    );
+    render(<HuntDetailActionMenu hunt={{ ...hunt, name: 'feeds_windows' }} />, {
+      wrapper,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Delete Hunt' }),
+    ).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Clone Hunt' })).toBeNull();
   });
 });

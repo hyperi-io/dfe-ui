@@ -65,12 +65,19 @@ export const getSetupStatus = async (): Promise<TFetchSetupStatusResponse> => {
     );
   }
 
+  let body: TFetchSetupStatusResponse;
   try {
-    return (await response.json()) as TFetchSetupStatusResponse;
+    body = (await response.json()) as TFetchSetupStatusResponse;
   } catch (cause) {
     if (signal.aborted) {
       throw new EngineUnreachableError({ cause, timedOut: true });
     }
     throw cause;
   }
+
+  // Without a yes or no here the login page would render nothing at all.
+  if (typeof body?.initial_setup?.complete !== 'boolean') {
+    throw new Error('The setup status holds no initial_setup.complete');
+  }
+  return body;
 };

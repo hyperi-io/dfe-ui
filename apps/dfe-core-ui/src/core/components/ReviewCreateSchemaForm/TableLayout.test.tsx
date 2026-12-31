@@ -2,8 +2,12 @@ import { CreateSchemaReviewProvider } from '@/core/contexts/CreateSchemaReviewCo
 import { TCreateSchemaRequest } from '@/core/hooks/useCreateSchema/types';
 import { CreateSchemaFormData } from '@/core/validationSchemas/CreateSchemaForm/CreateSchemaForm.schema';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ReviewCreateSchemaForm } from '.';
 import { TableLayout } from './TableLayout';
+
+// The YAML editor needs a browser global the test DOM lacks.
+vi.mock('./YamlLayout', () => ({ YamlLayout: () => null }));
 
 const formValues = {
   name: 'hosts',
@@ -39,5 +43,24 @@ describe('TableLayout', () => {
 
     expect(screen.getAllByText('Cardinality').length).toBeGreaterThan(0);
     expect(screen.getByText('low')).toBeInTheDocument();
+  });
+});
+
+describe('ReviewCreateSchemaForm', () => {
+  it('holds Back and Save while the schema saves', () => {
+    render(
+      <ReviewCreateSchemaForm
+        values={formValues}
+        buttonLabel="Create Schema"
+        transformToReview={() => ({ requestBody })}
+        isPending
+      />,
+      { wrapper: CreateSchemaReviewProvider },
+    );
+
+    expect(screen.getByRole('button', { name: /Back/ })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Create Schema' }),
+    ).toBeDisabled();
   });
 });

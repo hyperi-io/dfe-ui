@@ -89,6 +89,9 @@ export const SwitchTransformModal = ({
       }
       open
       onCancel={onCancel}
+      closable={!isPending}
+      mask={{ closable: !isPending }}
+      keyboard={!isPending}
       // Without this the closed dialog keeps its text in the DOM, where the
       // refusal reads as a second copy of the one on the option.
       destroyOnHidden

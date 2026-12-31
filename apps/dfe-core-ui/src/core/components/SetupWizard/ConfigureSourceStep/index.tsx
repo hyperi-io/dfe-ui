@@ -2,10 +2,11 @@ import { AddFromCatalogueContent } from '@/core/components/AddFromCatalogueConte
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { SkipForNow } from '@/core/components/SetupWizard/SkipForNow';
+import type { TCatalogueBulkSourceResponse } from '@/core/hooks/useCreateBulkSourceFromCatalogue/types';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { IconArrowLeft } from '@repo/dfe-icons';
-import { Button, Card } from 'antd';
-import { useState, useSyncExternalStore } from 'react';
+import { Alert, Button, Card } from 'antd';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   getCreatedSourceCount,
   rememberCreatedSources,
@@ -21,6 +22,20 @@ export const ConfigureSourceStep = ({
   goNext: () => void;
 }) => {
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState<TCatalogueBulkSourceResponse['failed']>(
+    [],
+  );
+  const [isUploading, setIsUploading] = useState(false);
+  // An upload answered after the step was left must not move the wizard.
+  const onStep = useRef(true);
+  useEffect(() => {
+    onStep.current = true;
+    return () => {
+      onStep.current = false;
+    };
+  }, []);
+  // Kept once sources are created, so refused ones can be corrected and sent again.
+  const [pickerShown] = useState(() => getCreatedSourceCount() === null);
   const createdCount = useSyncExternalStore(
     subscribeCreatedSourceCount,
     getCreatedSourceCount,
@@ -46,7 +61,19 @@ export const ConfigureSourceStep = ({
           description={`${createdCount} sources created successfully`}
         />
       )}
-      {createdCount === null && (
+      {failed.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          title="Some sources were not created"
+          description={failed.map(({ entry, message }) => (
+            <p key={entry}>
+              {entry}: {message}
+            </p>
+          ))}
+        />
+      )}
+      {pickerShown && (
         <CustomScrollbar maxHeight={componentHeight}>
           {selectedTags.size === 0 && (
             <TagSelect
@@ -59,15 +86,19 @@ export const ConfigureSourceStep = ({
           {selectedTags.size > 0 && (
             <AddFromCatalogueContent
               filters={{ tags: Array.from(selectedTags) }}
-              onSuccess={() => {
-                return goNext();
+              onPendingChange={setIsUploading}
+              onSuccess={(data) => {
+                if (onStep.current && !data.failed.length) goNext();
               }}
               responseController={{
                 displayEnabled: false,
                 setResponse: (data) => {
+                  setFailed(data.failed);
                   // Held sources are not created yet, so they are not counted.
-                  if (data.created.length || !data.awaiting_review?.length) {
-                    rememberCreatedSources(data.created.length);
+                  if (data.created.length) {
+                    rememberCreatedSources(
+                      (getCreatedSourceCount() ?? 0) + data.created.length,
+                    );
                   }
                 },
               }}
@@ -79,13 +110,14 @@ export const ConfigureSourceStep = ({
         <Button
           type="text"
           className="text-light p-0 pr-2"
+          disabled={isUploading}
           onClick={goPrevious}
         >
           <IconArrowLeft /> Back
         </Button>
 
         <div className="flex flex-row gap-4 ml-auto">
-          <SkipForNow goNext={goNext} />
+          <SkipForNow goNext={goNext} disabled={isUploading} />
         </div>
       </div>
     </Card>

@@ -1,7 +1,10 @@
 import { Page, expect } from '@playwright/test';
 
 import { clickhouse, qualifiedTable } from '@e2e/config/engineApi.helpers';
-import { deleteIfPresent } from '@e2e/specs/Journeys/Sources/sources.helpers';
+import {
+  dropOwnedSource,
+  claimSource,
+} from '@e2e/specs/Journeys/Sources/sources.helpers';
 import {
   addSourceInUi,
   buildAndDeployInUi,
@@ -42,10 +45,9 @@ export const ownBatch = (mark: string, batch: string) => [
   ownEvent(mark, batch, 4, FAILED, 'x', 'crs-agent'),
 ];
 
-export const dropOwnSource = async () => {
-  await deleteIfPresent(SOURCE);
-  await clickhouse(`DROP TABLE IF EXISTS ${await qualifiedTable(SOURCE)}`);
-};
+export const claimOwnSource = () => claimSource(SOURCE);
+
+export const dropOwnSource = () => dropOwnedSource(SOURCE);
 
 /** Create the source in the console, deploy it, and wait until the receiver routes to its table. */
 export const deployOwnSource = async (page: Page) => {

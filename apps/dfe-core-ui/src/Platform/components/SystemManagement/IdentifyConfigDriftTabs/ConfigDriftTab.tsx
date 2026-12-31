@@ -15,7 +15,9 @@ import { ValueMove } from '@/core/components/ValueMove';
 
 const NoDriftTag = () => {
   return (
-    <span className="text-foreground/50 dark:text-foreground/50">No drift</span>
+    <span className="text-foreground/50 dark:text-dark-foreground/50">
+      No drift
+    </span>
   );
 };
 // The engine reads common-header/<name> and <name> as one header, so they compare equal.
@@ -23,14 +25,17 @@ export const asShown = (value: string | number | null) =>
   value?.toString().replace(/^common-header\//, '');
 
 const DriftTag = ({
-  current,
-  defaultValue,
+  value,
 }: {
-  current: string | number | null;
-  defaultValue: string | number | null;
+  value: TDefaultsDriftSourceItem['ttl_days'];
 }) => {
-  const shownCurrent = asShown(current);
-  const shownDefault = asShown(defaultValue);
+  const shownDefault = asShown(value.default);
+  // The deployed table can differ from the default while the stored value matches it.
+  const live =
+    value.live != null && asShown(value.live) !== shownDefault
+      ? value.live
+      : null;
+  const shownCurrent = asShown(live ?? value.stored);
   if (shownCurrent === shownDefault) {
     return <NoDriftTag />;
   }
@@ -49,12 +54,18 @@ export const ConfigDriftTab = ({
   defaultsDriftSources,
   loadMoreRef,
   isFetchingNextPage = false,
+  loading = false,
+  stale = false,
 }: {
   onSuccess?: (response: TApplyDefaultsResponse) => void;
   defaultsDriftSources: TDefaultsDriftSourceItem[];
   /** The element whose arrival in view fetches the next page; the table has no pager of its own. */
   loadMoreRef?: RefObject<HTMLDivElement | null>;
   isFetchingNextPage?: boolean;
+  /** The rows are the last search's, until this one answers. */
+  loading?: boolean;
+  /** The rows couldn't be read again. */
+  stale?: boolean;
 }) => {
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const { notification } = App.useApp();
@@ -99,56 +110,30 @@ export const ConfigDriftTab = ({
     {
       title: 'TTL Days',
       dataIndex: 'ttl_days',
-      render: (ttl_days: {
-        stored: string | number | null;
-        default: string | number | null;
-      }) => {
-        return (
-          <DriftTag current={ttl_days.stored} defaultValue={ttl_days.default} />
-        );
-      },
+      render: (value: TDefaultsDriftSourceItem['ttl_days']) => (
+        <DriftTag value={value} />
+      ),
     },
     {
       title: 'Engine',
       dataIndex: 'engine',
-      render: (engine: {
-        stored: string | number | null;
-        default: string | number | null;
-      }) => {
-        return (
-          <DriftTag current={engine.stored} defaultValue={engine.default} />
-        );
-      },
+      render: (value: TDefaultsDriftSourceItem['engine']) => (
+        <DriftTag value={value} />
+      ),
     },
     {
       title: 'Common Header Type',
       dataIndex: 'common_header_type',
-      render: (common_header_type: {
-        stored: string | number | null;
-        default: string | number | null;
-      }) => {
-        return (
-          <DriftTag
-            current={common_header_type.stored}
-            defaultValue={common_header_type.default}
-          />
-        );
-      },
+      render: (value: TDefaultsDriftSourceItem['common_header_type']) => (
+        <DriftTag value={value} />
+      ),
     },
     {
       title: 'Common Header Version',
       dataIndex: 'common_header_version',
-      render: (common_header_version: {
-        stored: string | number | null;
-        default: string | number | null;
-      }) => {
-        return (
-          <DriftTag
-            current={common_header_version.stored}
-            defaultValue={common_header_version.default}
-          />
-        );
-      },
+      render: (value: TDefaultsDriftSourceItem['common_header_version']) => (
+        <DriftTag value={value} />
+      ),
     },
   ];
 
@@ -158,10 +143,13 @@ export const ConfigDriftTab = ({
         rowKey="source"
         dataSource={defaultsDriftSources}
         columns={columns}
+        loading={loading}
         rowSelection={{
           selectedRowKeys: selectedSources,
           preserveSelectedRowKeys: true,
-          getCheckboxProps: (record) => ({ disabled: record.core }),
+          getCheckboxProps: (record) => ({
+            disabled: record.core || loading || stale,
+          }),
           onChange: (keys) => {
             const coreSources = new Set(
               (defaultsDriftSources ?? [])
@@ -181,13 +169,13 @@ export const ConfigDriftTab = ({
         <NotificationCard type="error" title={applyError?.message} />
       )}
       <div className="flex items-center justify-end gap-3">
-        <span className="text-xs text-foreground/50 dark:text-foreground/50">
+        <span className="text-xs text-foreground/50 dark:text-dark-foreground/50">
           {selectedSources.length} selected
         </span>
         <Button
           type="primary"
           loading={isPending}
-          disabled={selectedSources.length === 0}
+          disabled={selectedSources.length === 0 || loading || stale}
           onClick={() => applyDefaults({ sources: selectedSources })}
         >
           Update Configurations

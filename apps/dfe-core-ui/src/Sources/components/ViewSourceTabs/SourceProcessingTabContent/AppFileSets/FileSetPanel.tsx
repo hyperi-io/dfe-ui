@@ -20,6 +20,7 @@ import { useUpdateAppFile } from '@/core/hooks/apps/files/useUpdateAppFile';
 import { TAppFileSet } from '@/core/hooks/apps/instances/useFetchApps/types';
 import { AnnotatedAceEditor } from '@/core/components/AceEditor/AnnotatedAceEditor';
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { WriteConflictNotice } from '@/core/components/WriteConflictNotice';
 import {
@@ -59,24 +60,37 @@ export const FileSetPanel = ({
   fileSet: TAppFileSet;
 }) => {
   const setName = fileSet.name;
-  const { notification } = App.useApp();
+  const { notification, modal } = App.useApp();
   const [selected, setSelected] = useState<string | typeof NEW_FILE | null>(
     null,
   );
   const [draftName, setDraftName] = useState('');
-  // null means nothing unsaved, so the committed content shows through.
-  const [draft, setDraft] = useState<string | null>(null);
+  // null means nothing unsaved. The etag is the revision the text was typed over.
+  const [draft, setDraft] = useState<{
+    text: string;
+    etag?: string | null;
+  } | null>(null);
+  // The write a review holds, so a second press does not send it again.
+  const [submitted, setSubmitted] = useState<{
+    name: string;
+    content: string;
+  } | null>(null);
 
   const {
     data: files,
     isLoading,
     error,
+    refetch: rereadFiles,
   } = useFetchAppFiles({
     service,
     instance,
     setName,
   });
-  const { data: links } = useFetchAppFileLinks({
+  const {
+    data: links,
+    error: linksError,
+    refetch: rereadLinks,
+  } = useFetchAppFileLinks({
     service,
     instance,
     setName,
@@ -88,6 +102,7 @@ export const FileSetPanel = ({
   const {
     data: file,
     isFetching: isRereading,
+    error: fileError,
     refetch: rereadFile,
   } = useFetchAppFile({
     service,
@@ -98,7 +113,8 @@ export const FileSetPanel = ({
 
   // Repo-wide, so any loaded file guards any write here. A new file has none
   // loaded, which leaves that first write unguarded - the engine allows it.
-  const etag = file?.etag;
+  const etag = draft?.etag ?? file?.etag;
+  const content = draft?.text ?? file?.content ?? '';
 
   const {
     data: writeResult,
@@ -113,12 +129,17 @@ export const FileSetPanel = ({
     filename: selectedName,
     etag,
     onSuccess: (response) => {
-      // A held new file is not there to select.
-      if (isNewFile && !awaitsReview(response)) setSelected(draftName);
+      // A held write is not on main, so the text stays in the editor.
+      if (awaitsReview(response)) {
+        setSubmitted({ name: selectedName, content });
+        return;
+      }
+      if (isNewFile) setSelected(draftName);
       setDraft(null);
     },
   });
   const {
+    data: deleteResult,
     mutate: deleteFile,
     isPending: isDeleting,
     error: deleteError,
@@ -130,13 +151,15 @@ export const FileSetPanel = ({
     etag,
     onSuccess: (response, filename) => {
       if (awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(filename), {
-          detail: REVIEW_DETAIL.appFileDelete,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          reviewTitle(`${instance}/${filename}`),
+          { detail: REVIEW_DETAIL.appFileDelete, review: response },
+        );
         return;
       }
       setSelected(null);
+      setDraft(null);
     },
   });
   const {
@@ -146,52 +169,97 @@ export const FileSetPanel = ({
     error: dryRunError,
     reset: resetDryRun,
   } = useDryRunAppFile({ service, instance, setName });
-  const { mutate: relink, isPending: isRelinking } = useRelinkAppFiles({
+  const {
+    data: relinkResult,
+    mutate: relink,
+    isPending: isRelinking,
+    error: relinkError,
+    reset: resetRelink,
+  } = useRelinkAppFiles({
     service,
     instance,
     setName,
-    etag,
+    etag: file?.etag,
     onSuccess: (response) => {
       if (awaitsReview(response)) {
-        announceAwaitingReview(notification, reviewTitle(setName), {
-          detail: REVIEW_DETAIL.appFileRelink,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          reviewTitle(`${instance}/${setName}`),
+          { detail: REVIEW_DETAIL.appFileRelink, review: response },
+        );
       }
     },
   });
 
-  const content = draft ?? file?.content ?? '';
+  const resetOutcomes = () => {
+    resetWrite();
+    resetDelete();
+    resetRelink();
+    resetDryRun();
+  };
 
   const startNewFile = () => {
-    resetWrite();
-    resetDryRun();
+    resetOutcomes();
+    setSubmitted(null);
     setSelected(NEW_FILE);
     setDraftName('');
-    setDraft('');
+    setDraft({ text: '' });
   };
 
   const openFile = (name: string) => {
-    resetWrite();
-    resetDryRun();
+    resetOutcomes();
+    setSubmitted(null);
     setSelected(name);
     setDraft(null);
   };
 
+  const isSubmitted =
+    submitted?.name === selectedName && submitted.content === content;
+  const isDirty =
+    draft !== null &&
+    !isSubmitted &&
+    draft.text !== (isNewFile ? '' : (file?.content ?? ''));
+  const leaveDraft = (leave: () => void) => {
+    if (!isDirty) {
+      leave();
+      return;
+    }
+    modal.confirm({
+      title: 'Discard unsaved changes?',
+      okText: 'Discard',
+      onOk: leave,
+    });
+  };
+
   const linkFor = (name: string) => links?.find((link) => link.name === name);
-  // Either write can be refused for a stale revision, and both recover the same
+  // Every write can be refused for a stale revision, and all recover the same
   // way, so they share one notice.
-  const conflict =
-    getApiWriteConflict(writeError) ?? getApiWriteConflict(deleteError);
+  const failure = writeError ?? deleteError ?? relinkError;
+  const conflict = getApiWriteConflict(failure);
   const writeMessage = conflict
     ? undefined
-    : (getApiErrorResponseBody(writeError)?.detail ?? writeError?.message);
+    : (getApiErrorResponseBody(failure)?.detail ?? failure?.message);
   const dryRunMessage =
     getApiErrorResponseBody(dryRunError)?.detail ?? dryRunError?.message;
 
   if (isLoading) return <Spin size="small" />;
 
-  if (error) {
+  const isBusy = isWriting || isDeleting || isRelinking;
+  // Writing over a file that was never read would replace it with what the editor shows.
+  const isUnread = !isNewFile && selected !== null && !file;
+  const isStale = !!error || (!isNewFile && !!fileError);
+  const isNameTaken =
+    isNewFile && !!files?.some((entry) => entry.name === draftName);
+
+  const reload = async () => {
+    resetOutcomes();
+    const reread = await rereadFile();
+    setDraft((current) =>
+      current ? { text: current.text, etag: reread.data?.etag } : current,
+    );
+  };
+
+  if (error && !files) {
     return (
       <NotificationCard
         type="error"
@@ -203,6 +271,24 @@ export const FileSetPanel = ({
 
   return (
     <div className="@container flex flex-col gap-3">
+      {error && (
+        <ReadErrorNotice
+          title={`Could not read the ${setName} files`}
+          error={error}
+          onRetry={() => void rereadFiles()}
+        />
+      )}
+      {linksError && (
+        <ReadErrorNotice
+          title={
+            links
+              ? 'Could not read the library links again, so the marks may be old'
+              : 'Could not read the library links, so none are marked'
+          }
+          error={linksError}
+          onRetry={() => void rereadLinks()}
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-foreground/60 dark:text-dark-foreground/60 text-sm">
           {`Read from ${fileSet.directory_setting || 'the app defaults'}. Accepts ${fileSet.suffixes.join(', ')}.`}
@@ -210,7 +296,12 @@ export const FileSetPanel = ({
         <div className="flex gap-2">
           <RbacProtected action={RbacProtected.rbacActions.helmvars_write}>
             <RbacProtected.Unrestricted>
-              <Button size="small" icon={<IconPlus />} onClick={startNewFile}>
+              <Button
+                size="small"
+                icon={<IconPlus />}
+                disabled={isBusy || !!error}
+                onClick={() => leaveDraft(startNewFile)}
+              >
                 New file
               </Button>
               <LinkArtifactDrawer
@@ -223,7 +314,11 @@ export const FileSetPanel = ({
                 size="small"
                 icon={<IconRefresh />}
                 loading={isRelinking}
-                onClick={() => relink()}
+                disabled={isBusy || !!error}
+                onClick={() => {
+                  resetOutcomes();
+                  relink();
+                }}
               >
                 Relink all
               </Button>
@@ -231,6 +326,21 @@ export const FileSetPanel = ({
           </RbacProtected>
         </div>
       </div>
+
+      {selected === null && writeMessage && (
+        <NotificationCard
+          type="error"
+          icon={<IconAlertTriangle />}
+          title={writeMessage}
+        />
+      )}
+      {[deleteResult, relinkResult].map(
+        (result, index) =>
+          result &&
+          !awaitsReview(result) && (
+            <WriteResultFeedback key={index} result={result} />
+          ),
+      )}
 
       {/* Side by side needs room for both, or the editor has no width. */}
       <div className="flex flex-col gap-4 @lg:flex-row">
@@ -241,7 +351,11 @@ export const FileSetPanel = ({
               <li key={entry.name}>
                 <button
                   type="button"
-                  onClick={() => openFile(entry.name)}
+                  disabled={isBusy}
+                  onClick={() => {
+                    if (entry.name === selected) return;
+                    leaveDraft(() => openFile(entry.name));
+                  }}
                   aria-current={selected === entry.name}
                   className="bg-foreground/5 dark:bg-dark-foreground/5 flex w-full flex-col gap-1 rounded-md px-3 py-2 text-left"
                 >
@@ -287,9 +401,27 @@ export const FileSetPanel = ({
               {isNewFile && (
                 <Input
                   value={draftName}
-                  onChange={(event) => setDraftName(event.target.value)}
+                  disabled={isBusy}
+                  status={isNameTaken ? 'error' : undefined}
+                  onChange={(event) => {
+                    resetOutcomes();
+                    setDraftName(event.target.value);
+                  }}
                   placeholder={`filename${fileSet.suffixes[0] ?? ''}`}
                   aria-label="New filename"
+                />
+              )}
+              {isNameTaken && (
+                <NotificationCard
+                  type="error"
+                  title={`${draftName} already exists. Open it from the list to change it.`}
+                />
+              )}
+              {!isNewFile && fileError && (
+                <ReadErrorNotice
+                  title={`Could not read ${selectedName}`}
+                  error={fileError}
+                  onRetry={() => void rereadFile()}
                 />
               )}
 
@@ -298,7 +430,13 @@ export const FileSetPanel = ({
                 mode={aceModeForFile(selectedName, fileSet.language)}
                 height="480px"
                 value={content}
-                onChange={setDraft}
+                readOnly={isBusy || isUnread}
+                onChange={(text) =>
+                  setDraft((current) => ({
+                    text,
+                    etag: current ? current.etag : file?.etag,
+                  }))
+                }
                 downloadFileName={selectedName || undefined}
               />
 
@@ -307,11 +445,7 @@ export const FileSetPanel = ({
                   conflict={conflict}
                   // The draft is deliberately left in the editor - the operator
                   // decides whether it still applies to what landed.
-                  onReload={() => {
-                    resetWrite();
-                    resetDelete();
-                    void rereadFile();
-                  }}
+                  onReload={() => void reload()}
                   isReloading={isRereading}
                 />
               )}
@@ -338,7 +472,7 @@ export const FileSetPanel = ({
                 <Button
                   icon={<IconPlayerPlay />}
                   loading={isDryRunning}
-                  disabled={!selectedName}
+                  disabled={!selectedName || isUnread}
                   onClick={() =>
                     dryRun({
                       name: selectedName,
@@ -361,7 +495,11 @@ export const FileSetPanel = ({
                         danger
                         icon={<IconTrash />}
                         loading={isDeleting}
-                        onClick={() => deleteFile(selectedName)}
+                        disabled={isBusy || isUnread || isStale}
+                        onClick={() => {
+                          resetOutcomes();
+                          deleteFile(selectedName);
+                        }}
                       >
                         Delete
                       </Button>
@@ -369,8 +507,19 @@ export const FileSetPanel = ({
                     <Button
                       type="primary"
                       loading={isWriting}
-                      disabled={!selectedName}
-                      onClick={() => writeFile({ content })}
+                      disabled={
+                        !selectedName ||
+                        isBusy ||
+                        isUnread ||
+                        isStale ||
+                        isNameTaken ||
+                        isSubmitted
+                      }
+                      onClick={() => {
+                        resetDelete();
+                        resetRelink();
+                        writeFile({ content });
+                      }}
                     >
                       Commit file
                     </Button>

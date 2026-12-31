@@ -25,7 +25,8 @@ export const useFetchFeatureFlags = () => {
   }, [data, queryEnabled, setFeatures]);
 
   return {
-    data: flags ?? undefined,
+    // The store follows a render later, and neither side of a flag may mount before it is known.
+    data: flags ?? data,
     isLoading: queryEnabled && isLoading,
     error: queryEnabled ? error : null,
   };

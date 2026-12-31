@@ -15,7 +15,7 @@ export const useFetchJsonPaths = ({
   paths?: string;
   version?: string;
 }) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.schemas.jsonPaths({
       source_name,
       samples,
@@ -35,5 +35,5 @@ export const useFetchJsonPaths = ({
       }),
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

@@ -80,8 +80,8 @@ type SelectSource = ({
   source_version,
   tab,
 }: {
-  source_name: string;
-  source_version: string;
+  source_name: string | null;
+  source_version: string | null;
   tab?: string;
 }) => void;
 
@@ -384,13 +384,19 @@ const sourceSummaryToTreeData = ({
                 {source.resource_type !== RESOURCE_TYPES.CORE && (
                   <DeleteSourceModal
                     source={`${source.name}`}
-                    onSuccess={() =>
+                    onSuccess={() => {
+                      if (selectedSourceName === source.name) {
+                        setSelectedSource({
+                          source_name: null,
+                          source_version: null,
+                        });
+                      }
                       apiNotification.success({
                         title: 'Source deleted successfully',
                         description: `${source.name} has been deleted successfully`,
                         placement: 'bottomLeft',
-                      })
-                    }
+                      });
+                    }}
                   />
                 )}
               </>

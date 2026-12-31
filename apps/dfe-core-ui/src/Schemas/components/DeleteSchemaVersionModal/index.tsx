@@ -27,7 +27,8 @@ export const DeleteSchemaVersionModal = ({
 }: DeleteSchemaVersionModalProps) => {
   const [open, setOpen] = useState(false);
 
-  const { setSelectedSchema, selectedSchemaPath } = useListSchemasContext();
+  const { setSelectedSchema, selectedSchemaPath, selectedSchemaVersion } =
+    useListSchemasContext();
 
   const { notification } = App.useApp();
 
@@ -35,6 +36,7 @@ export const DeleteSchemaVersionModal = ({
     mutate: deleteSchemaMutation,
     isPending: isDeletingSchema,
     error,
+    reset,
   } = useDeleteSchemaVersion({
     onSuccess: (response) => {
       setOpen(false);
@@ -51,7 +53,10 @@ export const DeleteSchemaVersionModal = ({
         description: `${schemaPath} - ${version} has been deleted successfully`,
       });
       onSuccess?.(schemaPath);
-      if (selectedSchemaPath === schemaPath) {
+      if (
+        selectedSchemaPath === schemaPath &&
+        selectedSchemaVersion === version
+      ) {
         setSelectedSchema({
           schema_path: null,
           schema_version: null,
@@ -70,7 +75,10 @@ export const DeleteSchemaVersionModal = ({
               size="small"
               loading={isDeletingSchema}
               disabled={isDeletingSchema}
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                reset();
+                setOpen(true);
+              }}
               aria-label={`Delete ${schemaPath}`}
               icon={<IconTrash />}
             />

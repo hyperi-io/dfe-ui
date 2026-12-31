@@ -1,4 +1,5 @@
 import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
+import { Button } from 'antd';
 import { useFetchYourOrganisation } from '@/core/hooks/useFetchYourOrganisation';
 import {
   TIngestListener,
@@ -75,13 +76,21 @@ export const OpenConsequence = ({
   listener: TIngestListener;
   label: string;
 }) => {
-  const { data: yours } = useFetchYourOrganisation();
+  const { data: yours, error, refetch } = useFetchYourOrganisation();
   return (
     <>
       <p>
         Anyone your network rules let reach this listener can send data without
         a token.
       </p>
+      {!yours && error && (
+        <p>
+          {`Your organisation couldn't be read, so where data sent without a token is stored isn't known. ${error.message} `}
+          <Button size="small" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </p>
+      )}
       {yours && (
         <p>
           {yours.name
@@ -94,6 +103,14 @@ export const OpenConsequence = ({
     </>
   );
 };
+
+/** A credential write by hand needs more than the sign-in. */
+const CredentialSignIn = () => (
+  <p>
+    Send it with an API key. A password sign-in also needs an X-DFE-Reauth
+    header, with a grant from POST /api/v1/auth/reauth of kind credential.
+  </p>
+);
 
 export const CloseConsequence = ({
   listener,
@@ -127,6 +144,7 @@ export const CloseConsequence = ({
         {' to'}
       </p>
       <CopyCodeBlock code={credentialPath('{org}', '{credential}')} />
+      <CredentialSignIn />
       <p>
         You can reopen it here, with your password, as long as no credential has
         been added for it.
@@ -172,8 +190,9 @@ export const Blocked = ({
         <>
           <p>{advice}</p>
           <p>
-            The console has no screen for credentials yet. Send a PUT with the
-            listeners to keep, or a DELETE, to
+            The console has no screen for credentials yet. GET the credential
+            first. Then send a PUT with its ETag in If-Match, keeping its orgs
+            and default_org and changing only listeners, or send a DELETE, to
           </p>
           {holders.map((held) => (
             <CopyCodeBlock
@@ -181,6 +200,7 @@ export const Blocked = ({
               code={credentialPath(held.org, held.name)}
             />
           ))}
+          <CredentialSignIn />
         </>
       )}
     </>

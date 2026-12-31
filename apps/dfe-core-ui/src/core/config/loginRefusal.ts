@@ -47,7 +47,15 @@ const LOGIN_REFUSALS: Record<string, TLoginRefusal> = {
     description:
       'The DFE account changed while you were linking it. Sign in again through your identity provider.',
   },
+  engine_timeout: {
+    title: 'Sign-in timed out',
+    description:
+      'The DFE engine took too long to answer. Sign in again in a moment.',
+  },
 };
+
+/** Thrown in place of a code from the engine when its answer doesn't come in time. */
+export const ENGINE_TIMEOUT_CODE = 'engine_timeout';
 
 const UNRECOGNISED_REFUSAL: TLoginRefusal = {
   title: 'Sign-in failed',

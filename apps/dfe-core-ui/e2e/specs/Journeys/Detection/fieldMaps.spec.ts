@@ -4,15 +4,19 @@ import { BASE_URL } from '@e2e/config/e2e.client';
 import { engineToken } from '@e2e/config/engineApi.helpers';
 import {
   JOURNEY_USER,
+  callAsJourneyUser,
   prepareJourneyStack,
   shot,
 } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { loginAs, textbox } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
 import { dropSource, engineClient, ensureSource } from './detection.helpers';
 
 prepareJourneyStack();
+
+const owned = ownedBy(callAsJourneyUser);
 
 /**
  * A user adds a field map, finds it in the list and reads its mappings, and the
@@ -22,6 +26,7 @@ prepareJourneyStack();
 const expect = baseExpect.configure({ timeout: 20_000 });
 const STANDARD = 'jdetfm';
 const SOURCE = 'jdet-src';
+const FIELD_MAP_PATH = `/api/v1/field-maps/${STANDARD}/${SOURCE}`;
 const MAPPINGS: [string, string][] = [
   ['user.name', 'jdet_user'],
   ['event.action', 'jdet_action'],
@@ -30,13 +35,15 @@ const MAPPINGS: [string, string][] = [
 test.setTimeout(90_000);
 test.use({ actionTimeout: 15_000 });
 
+test.afterAll(owned.removeAll);
+
 test(
   'Field map: add, find, read back',
   { tag: [TAGS.core] },
   async ({ page, request }) => {
     const api = engineClient(request, await engineToken());
+    await owned.claim(FIELD_MAP_PATH);
     const madeSource = await ensureSource(api);
-    await api.del(`/field-maps/${STANDARD}/${SOURCE}`);
     await loginAs(page, JOURNEY_USER);
     await page.goto(`${BASE_URL}/field-maps`);
 

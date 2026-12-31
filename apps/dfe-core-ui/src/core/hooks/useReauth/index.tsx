@@ -30,8 +30,14 @@ export const useReauth = ({
       password: string;
       target: string;
     }) => reauth({ body: { kind, password, target } }),
-    onSuccess: (data) => onSuccess(data.grant),
   });
 
-  return { mutate, isPending, error, reset };
+  return {
+    // A callback given at the call is dropped once the check is reset or its dialog is gone.
+    mutate: (variables: Parameters<typeof mutate>[0]) =>
+      mutate(variables, { onSuccess: (data) => onSuccess(data.grant) }),
+    isPending,
+    error,
+    reset,
+  };
 };

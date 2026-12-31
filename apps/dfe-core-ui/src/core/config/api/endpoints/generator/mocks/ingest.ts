@@ -120,9 +120,11 @@ const listenerWrite = (path: string, closes: boolean) => ({
   success: ({
     appsSyncError = null,
     restartRequired = [],
+    receiverInStep = !appsSyncError,
   }: {
     appsSyncError?: string | null;
     restartRequired?: string[];
+    receiverInStep?: boolean;
   } = {}) =>
     http.post(path, ({ request, params }) => {
       const dryRun =
@@ -134,7 +136,7 @@ const listenerWrite = (path: string, closes: boolean) => ({
         dry_run: dryRun,
         apps_synced: [],
         apps_sync_error: dryRun ? null : appsSyncError,
-        receiver_in_step: dryRun ? null : !appsSyncError,
+        receiver_in_step: dryRun ? null : receiverInStep,
         restart_required: dryRun ? [] : restartRequired,
       });
     }),

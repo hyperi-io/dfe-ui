@@ -36,6 +36,7 @@ export const useFetchInfiniteFilteredSchemas = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    refetch,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.schemas.default({
       search: debouncedSearch,
@@ -116,5 +117,6 @@ export const useFetchInfiniteFilteredSchemas = ({
     hasNextPage,
     loadMoreRef,
     isFetchingNextPage,
+    refetch,
   };
 };

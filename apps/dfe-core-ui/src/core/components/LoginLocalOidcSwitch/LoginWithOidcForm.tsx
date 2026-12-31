@@ -20,11 +20,15 @@ type FormData = z.infer<typeof formSchema>;
 export const LoginWithOidcForm = ({
   oidc_providers,
   callbackUrl = '/',
+  active = true,
 }: {
   oidc_providers: TFetchSetupStatusResponse['oidc_providers'];
   callbackUrl?: string;
+  active?: boolean;
 }) => {
   const [showOidcLoginPopup, setShowOidcLoginPopup] = useState(false);
+  // Its answer leaves for the identity provider, whatever is on screen by then.
+  if (!active && showOidcLoginPopup) setShowOidcLoginPopup(false);
   const [form] = Form.useForm<FormData>();
   const formValidation = useAntdZodResolver<FormData>(formSchema);
 

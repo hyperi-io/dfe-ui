@@ -9,11 +9,11 @@ import { fetchYourOrganisation } from './api';
  */
 export const useFetchYourOrganisation = () => {
   const administeredOrg = useAdministeredOrg();
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.system.organisation(),
     queryFn: () => fetchYourOrganisation(),
     enabled: !administeredOrg,
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

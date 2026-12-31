@@ -1,5 +1,5 @@
 import { ActionsMenu } from '@/core/components/ActionsMenu';
-import { useListRulesContext } from '@/core/contexts/ListRulesContextV2';
+import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { TRuleCreateResponse } from '@/core/hooks/useCreateRuleV2/types';
 import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { CloneRuleModal } from '@/RulesV2/components/CloneRuleModal';
@@ -9,6 +9,7 @@ import { UpdateRuleDrawer } from '@/RulesV2/components/UpdateRuleDrawer';
 import { TRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail/types';
 import { TRuleUpdateResponse } from '@/RulesV2/hooks/useUpdateRule/types';
 import { IconCopy, IconEdit, IconPlayerPlay, IconTrash } from '@repo/dfe-icons';
+import { ruleSaveNotice } from '@/RulesV2/components/RuleSaveNotice';
 import { App, Button } from 'antd';
 
 interface RuleDetailActionMenuProps {
@@ -25,10 +26,7 @@ export const RuleDetailActionMenu = ({
 
   const onCloneSuccess = (response: TRuleCreateResponse) => {
     setSelectedRuleName(response.rule.name);
-    notification.success({
-      title: `Rule ${response.rule.display_name ?? response.rule.name} cloned successfully`,
-      placement: 'bottomLeft',
-    });
+    notification.open(ruleSaveNotice(response, 'cloned'));
   };
 
   const onDeleteSuccess = () => {

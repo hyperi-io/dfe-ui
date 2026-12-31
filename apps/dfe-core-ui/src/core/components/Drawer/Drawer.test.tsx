@@ -6,6 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import { Form } from '@/core/components/Form';
+import { WriteResultFeedback } from '@/core/components/WriteResultFeedback';
 import userEvent from '@testing-library/user-event';
 import { App, Input, Switch } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
@@ -186,6 +187,25 @@ describe('Drawer', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('closes on the X without a warning once what was typed is saved', () => {
+    const onClose = vi.fn();
+    const drawer = (saved: boolean) => (
+      <App>
+        <Drawer title="New artefact" open onClose={onClose}>
+          <input aria-label="Name" />
+          {saved && <WriteResultFeedback result={{ changed: true }} />}
+        </Drawer>
+      </App>
+    );
+    const view = render(drawer(false));
+    edit();
+    view.rerender(drawer(true));
+
+    pressX();
 
     expect(onClose).toHaveBeenCalled();
   });

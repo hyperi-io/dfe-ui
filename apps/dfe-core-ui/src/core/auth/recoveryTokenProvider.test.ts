@@ -1,5 +1,6 @@
 /** @vitest-environment node */
 
+import { ApiTimeoutError } from '@/core/config/api/client';
 import { describe, expect, test, vi } from 'vitest';
 import { authorizeRecoveryToken } from './recoveryTokenProvider';
 
@@ -32,13 +33,37 @@ describe('authorizeRecoveryToken', () => {
     expect(init?.headers).toMatchObject({ 'X-Forwarded-For': '10.0.0.1' });
   });
 
+  const session = { access_token: 'jwt', user_id: 'u', expires_in: 900 };
+
   test.each([
-    ['a used token', 401, { detail: 'That is not an unused recovery token' }],
-    ['a throttled caller', 429, { detail: 'Too many failed attempts' }],
-  ])("throws the engine's reason for %s", async (_case, status, body) => {
+    ['a used token', 401, { detail: 'Not an unused token' }, 'Not an unused'],
+    ['a throttled caller', 429, { detail: 'Too many' }, 'Too many'],
+    ['a problem with a title only', 503, { title: 'Held' }, 'Held'],
+    ['a gateway page', 502, '<html></html>', 'engine is unavailable'],
+    ['an empty detail', 401, { detail: '' }, 'did not accept'],
+    ['no lifetime', 200, { ...session, expires_in: undefined }, 'without a'],
+    ['a page in place of a session', 200, '<html></html>', 'without a'],
+  ])('says why %s opens no session', async (_case, status, body, reason) => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      typeof body === 'string'
+        ? new Response(body, { status })
+        : Response.json(body, { status }),
+    );
+
     await expect(
-      authorizeRecoveryToken('t', 'http://engine', {}, answer(status, body)),
-    ).rejects.toThrow(body.detail);
+      authorizeRecoveryToken('t', 'http://engine', {}, fetchImpl),
+    ).rejects.toThrow(reason);
+  });
+
+  test('reports a deadline passing mid-answer as a timeout', async () => {
+    const response = new Response('{');
+    vi.spyOn(response, 'json').mockRejectedValue(
+      new DOMException('timed out', 'TimeoutError'),
+    );
+
+    await expect(
+      authorizeRecoveryToken('t', 'http://engine', {}, async () => response),
+    ).rejects.toBeInstanceOf(ApiTimeoutError);
   });
 
   test('asks nothing for an empty token', async () => {

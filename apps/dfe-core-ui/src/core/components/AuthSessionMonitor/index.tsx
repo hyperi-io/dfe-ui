@@ -62,24 +62,36 @@ const AuthSessionMonitorInner = () => {
       return;
     }
 
+    // A failed sign-out leaves the guard down, so the next check tries again.
+    const endSession = (callbackUrl: string) => {
+      if (signingOut.current) {
+        return;
+      }
+      signingOut.current = true;
+      void signOut({ callbackUrl })
+        .catch(() => undefined)
+        .finally(() => {
+          signingOut.current = false;
+        });
+    };
+
     // Another tab signed in with a recovery credential: the engine refuses this page and the refresh.
     if (recovery) {
-      if (pathname !== RECOVERY_PATH) {
+      const expired =
+        sessionError === 'AccessTokenExpired' ||
+        (accessTokenExpiresAt !== undefined &&
+          Date.now() >= accessTokenExpiresAt);
+      // A recovery session cannot be renewed, so its form is no use once expired.
+      if (expired) {
+        endSession(loginRedirectPath('/'));
+      } else if (pathname !== RECOVERY_PATH) {
         navigateWithReload(RECOVERY_PATH);
       }
       return;
     }
 
     if (!accessToken) {
-      if (signingOut.current) {
-        return;
-      }
-      signingOut.current = true;
-      void signOut({
-        callbackUrl: loginRedirectPath(callbackPath),
-      }).finally(() => {
-        signingOut.current = false;
-      });
+      endSession(loginRedirectPath(callbackPath));
       return;
     }
 
@@ -106,15 +118,7 @@ const AuthSessionMonitorInner = () => {
         knownExpiresAt.current = renewed.accessTokenExpiresAt;
       })
       .catch(() => {
-        if (signingOut.current) {
-          return;
-        }
-        signingOut.current = true;
-        void signOut({
-          callbackUrl: loginRedirectPath(callbackPath),
-        }).finally(() => {
-          signingOut.current = false;
-        });
+        endSession(loginRedirectPath(callbackPath));
       })
       .finally(() => {
         refreshInFlight.current = false;

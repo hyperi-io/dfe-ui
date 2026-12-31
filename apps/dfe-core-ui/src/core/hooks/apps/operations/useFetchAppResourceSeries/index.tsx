@@ -30,7 +30,7 @@ export const useFetchAppResourceSeries = ({
   queryEnabled?: boolean;
   refetchInterval?: number | false;
 }) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, isPlaceholderData } = useQuery({
     queryKey: QUERY_KEYS.apps.metricsSeries({
       service,
       instance,
@@ -57,5 +57,5 @@ export const useFetchAppResourceSeries = ({
     retry: false,
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, isPlaceholderData };
 };

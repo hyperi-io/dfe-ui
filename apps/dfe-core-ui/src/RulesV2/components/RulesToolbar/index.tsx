@@ -5,7 +5,7 @@ import { CreateCustomRuleDrawer as CreateCustomRuleDrawerV1 } from '@/core/compo
 import { FeatureFlag } from '@/core/components/FeatureFlag';
 import { Toolbar } from '@/core/components/Toolbar';
 import { ListRulesProvider as ListRulesProviderV1 } from '@/core/contexts/ListRulesContext';
-import { ListRulesProvider } from '@/core/contexts/ListRulesContextV2';
+import { ListRulesProvider } from '@/RulesV2/contexts/ListRulesContextV2';
 import { cn } from '@/core/utils/style';
 import { CreateCustomRuleDrawer } from '@/RulesV2/components/CreateCustomRuleDrawer';
 import Link from 'next/link';

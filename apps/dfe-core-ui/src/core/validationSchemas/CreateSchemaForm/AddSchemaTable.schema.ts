@@ -12,6 +12,10 @@ export const rowSchema = z.object({
   use_case: z.string().optional(),
   expr: z.string().optional(),
   comment: z.string().optional(),
+  /** The form shows none of these three. A new version sends them back. */
+  default: z.string().optional(),
+  order: z.number().optional(),
+  codec: z.string().optional(),
   /** Used for form control of uploaded schema */
   id: z.string(),
 });

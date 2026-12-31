@@ -7,8 +7,10 @@ import { CreateOrganisationDrawer } from '@/Settings/components/OrganisationMana
 import { DeleteOrganisationModal } from '@/Settings/components/OrganisationManagement/DeleteOrganisationModal';
 import { EditOrganisationDrawer } from '@/Settings/components/OrganisationManagement/EditOrganisationDrawer';
 import { EnableDisableOrganisation } from '@/Settings/components/OrganisationManagement/EnableDisableOrganisation';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useDeleteOrganisation } from '@/Settings/hooks/organisations/useDeleteOrganisation';
 import { useUpdateOrganisation } from '@/Settings/hooks/organisations/useUpdateOrganisation';
+import { useQuery } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
@@ -536,19 +538,192 @@ describe('the notice for what organisation saves left undone', () => {
     await reads(1, ['Organisation Globex disabled, but the apps'], []);
   });
 
-  it('stays away after a clean save in the drawer it stepped aside for', async () => {
-    const user = start();
-    await save(user, 'Save acme', BUSY);
-    await openDrawer(user);
-    await reads(0, [], []);
+  it.each([
+    { edited: 'the IDs', field: /Organisation IDs/, typed: 'two,', count: 0 },
+    { edited: 'the name alone', field: /Display Name/, typed: '2', count: 1 },
+  ])(
+    'leaves $count after a clean drawer save of $edited',
+    async ({ field, typed, count }) => {
+      const user = start();
+      await save(user, 'Save acme', BUSY);
+      await openDrawer(user);
+      await reads(0, [], []);
 
-    answers.push(CLEAN);
-    await click(user, 'Save');
+      answers.push(CLEAN);
+      await click(user, 'Advanced Settings');
+      await user.type(screen.getByLabelText(field), typed);
+      await click(user, 'Save');
 
-    expect(
-      await screen.findByText('Organisation updated successfully'),
-    ).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(notices()).toHaveLength(0);
+      expect(
+        await screen.findByText('Organisation updated successfully'),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await reads(count, count ? ['did not follow'] : [], []);
+    },
+  );
+});
+
+const Reads = ({ read }: { read: (name: string) => null }) => {
+  useQuery({
+    queryKey: QUERY_KEYS.orgs.default(),
+    queryFn: () => read('organisations'),
   });
+  useQuery({
+    queryKey: QUERY_KEYS.system.organisation(),
+    queryFn: () => read('yours'),
+  });
+  useQuery({
+    queryKey: QUERY_KEYS.ingest.listeners(),
+    queryFn: () => read('listeners'),
+  });
+  return null;
+};
+
+describe('the reads behind an organisation write', () => {
+  const ALL = ['organisations', 'yours', 'listeners'];
+
+  it.each([
+    { write: 'update', element: <Update />, status: 200, reread: ALL },
+    { write: 'update', element: <Update />, status: 503, reread: ALL },
+    {
+      write: 'delete',
+      element: <Remove />,
+      status: 500,
+      reread: ['organisations', 'listeners'],
+    },
+  ])(
+    'are read again after a $write answered $status',
+    async ({ element, status, reread }) => {
+      const answer = () =>
+        HttpResponse.json(
+          status < 300 ? ACME : { status, detail: 'The groups are left' },
+          { status },
+        );
+      server.use(
+        http.put('/api/v1/orgs/acme', answer),
+        http.delete('/api/v1/orgs/acme', answer),
+      );
+      const read = vi.fn((_name: string) => null);
+      render(
+        <>
+          <Reads read={read} />
+          {element}
+        </>,
+        { wrapper },
+      );
+      const count = (name: string) =>
+        read.mock.calls.filter(([called]) => called === name).length;
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Write' }));
+
+      await waitFor(() =>
+        expect(reread.map(count)).toEqual(reread.map(() => 2)),
+      );
+      if (element.type !== Remove) return;
+      expect(
+        await screen.findByText('Deleting organisation acme did not finish'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('The groups are left')).toBeInTheDocument();
+    },
+  );
+});
+
+/** A response held until it is released. */
+const gate = () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { held, release };
+};
+
+describe('an organisation write in flight', () => {
+  it.each(screens.filter(({ write }) => write !== 'enable'))(
+    'keeps the $write dialog and its fields as they are',
+    async ({ element, submit }) => {
+      const { held, release } = gate();
+      const answer = async () => {
+        await held;
+        return HttpResponse.json(ACME);
+      };
+      server.use(
+        API_CONFIG_MOCKS.auth.reauth.post.success(),
+        http.get('/api/v1/auth/accounts', () =>
+          HttpResponse.json({
+            items: [],
+            total_size: 0,
+            next_page_token: null,
+          }),
+        ),
+        http.post('/api/v1/orgs', answer),
+        http.put('/api/v1/orgs/acme', answer),
+        http.delete('/api/v1/orgs/acme', async () => {
+          await held;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const user = userEvent.setup();
+      render(element, { wrapper });
+
+      await submit(user);
+      await waitFor(() =>
+        expect(
+          document.querySelector('[role="dialog"] .ant-btn-loading'),
+        ).not.toBeNull(),
+      );
+      await user.keyboard('{Escape}');
+
+      const dialog = within(screen.getByRole('dialog'));
+      const close = dialog.queryByRole('button', { name: 'Close' });
+      if (close) expect(close).toBeDisabled();
+      dialog
+        .queryAllByRole('textbox')
+        .forEach((field) => expect(field).toBeDisabled());
+      release();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    },
+  );
+
+  it.each(
+    screens.filter(({ write }) =>
+      ['delete', 'disable', 'enable'].includes(write),
+    ),
+  )(
+    'sends no $write when cancelled during the password check',
+    async ({ element, submit }) => {
+      const { held, release } = gate();
+      const writes: string[] = [];
+      let answered = false;
+      server.use(
+        http.get('/api/v1/auth/accounts', () =>
+          HttpResponse.json({
+            items: [],
+            total_size: 0,
+            next_page_token: null,
+          }),
+        ),
+        http.post('/api/v1/auth/reauth', async () => {
+          await held;
+          answered = true;
+          return HttpResponse.json({ grant: 'reauth-grant' });
+        }),
+        http.all('/api/v1/orgs/acme', ({ request }) => {
+          writes.push(request.method);
+          return HttpResponse.json(ACME);
+        }),
+      );
+      const user = userEvent.setup();
+      render(element, { wrapper });
+
+      await submit(user);
+      await click(user, 'Cancel');
+      release();
+      await waitFor(() => expect(answered).toBe(true));
+      // The answer reaches the client a turn after the handler returns it.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(writes).toEqual([]);
+    },
+  );
 });

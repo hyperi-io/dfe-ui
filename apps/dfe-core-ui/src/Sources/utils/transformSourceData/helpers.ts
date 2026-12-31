@@ -9,13 +9,8 @@ export const objectArrayToObject = <V = string>(
   if (!entries?.length) {
     return undefined;
   }
-  return entries.reduce(
-    (acc, { key, value }) => {
-      acc[key] = value;
-      return acc;
-    },
-    {} as Record<string, V>,
-  );
+  // fromEntries makes every key the record's own, `__proto__` included.
+  return Object.fromEntries(entries.map(({ key, value }) => [key, value]));
 };
 
 export const objectToObjectArray = <V = string>(

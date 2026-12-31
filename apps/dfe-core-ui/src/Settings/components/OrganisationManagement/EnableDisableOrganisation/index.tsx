@@ -1,5 +1,5 @@
 import { awaitsReview } from '@/core/components/AwaitingReview';
-import { ConfirmTarget } from '@/core/components/ConfirmTarget';
+import { ConfirmTarget } from '@/Settings/components/ConfirmTarget';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -15,10 +15,12 @@ export const EnableDisableOrganisation = ({
   display_name,
   enabled,
   org_name,
+  disabled,
 }: {
   display_name: string;
   enabled: boolean;
   org_name: string;
+  disabled?: boolean;
 }) => {
   const [confirming, setConfirming] = useState(false);
   const [notify, notices] = notification.useNotification();
@@ -81,6 +83,7 @@ export const EnableDisableOrganisation = ({
           icon={icon}
           loading={isPending && !confirming}
           onClick={handleClick}
+          disabled={disabled}
         >
           {actionTitle}
         </Button>
@@ -89,6 +92,9 @@ export const EnableDisableOrganisation = ({
           open={confirming}
           destroyOnHidden
           onCancel={closeConfirm}
+          closable={!isPending}
+          mask={{ closable: !isPending }}
+          keyboard={!isPending}
           footer={null}
         >
           <ConfirmTarget name={org_name} />

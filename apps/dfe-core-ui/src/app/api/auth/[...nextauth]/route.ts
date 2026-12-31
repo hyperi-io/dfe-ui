@@ -7,6 +7,9 @@ import {
   engineTokenCookieFor,
   expiredEngineTokenCookies,
 } from '@/core/config/engineTokenCookie';
+import { createLogger } from '@/core/server/logger';
+
+const authLogger = createLogger('dfe-ui.auth');
 
 type TRouteContext = { params: Promise<{ nextauth: string[] }> };
 
@@ -44,9 +47,6 @@ async function plantRenewedEngineToken(
     req: new NextRequest(req.url, { headers: { cookie: pairs.join('; ') } }),
     secret: process.env.NEXTAUTH_SECRET,
   });
-  if (renewed?.error !== undefined) {
-    return;
-  }
   const cookie = engineTokenCookieFor(
     renewed,
     req.nextUrl.protocol === 'https:',
@@ -91,7 +91,9 @@ async function POST(
     .some((cookie) => SESSION_CLEARED.test(cookie));
   const accessToken = session?.accessToken;
   if (signedOut && typeof accessToken === 'string' && accessToken !== '') {
-    await endEngineSessions(accessToken, engineBaseUrl);
+    if (!(await endEngineSessions(accessToken, engineBaseUrl))) {
+      authLogger.warn('The engine did not end the sessions at sign-out');
+    }
   }
   for (const cookie of expiredEngineTokenCookies(
     req.nextUrl.protocol === 'https:',

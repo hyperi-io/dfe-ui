@@ -60,10 +60,12 @@ const UsageTile = ({
       ) : (
         <>
           <span className={cn('text-2xl font-semibold', mutedText)}>
-            Not measured
+            {metric.status === 'measured' ? 'No reading' : 'Not measured'}
           </span>
           <span className={cn('text-xs', mutedText)}>
-            No reading in the last 30 days.
+            {metric.status === 'measured'
+              ? 'Nothing recorded in the last 7 days.'
+              : 'No reading in the last 30 days.'}
           </span>
         </>
       )}
@@ -119,6 +121,7 @@ const UsageOverviewBody = () => {
       {isLoading && <Skeleton active paragraph={{ rows: 2 }} title={false} />}
       {error && (
         <p className={cn('m-0 text-sm', mutedText)}>
+          {data && 'These are the last numbers read. '}
           {`Usage could not be read: ${error.message}`}
         </p>
       )}

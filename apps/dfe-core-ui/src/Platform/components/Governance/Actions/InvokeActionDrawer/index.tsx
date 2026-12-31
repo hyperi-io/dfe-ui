@@ -1,7 +1,10 @@
 import { AceEditor } from '@/core/components/AceEditor';
 import { Drawer } from '@/core/components/Drawer';
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { RbacProtected } from '@/core/components/RbacProtected';
+import { isUserAuthorized } from '@/core/components/RbacProtected/hooks/useRbac.helpers';
+import { Tooltip } from '@/core/components/Tooltip';
+import { useAuthMe } from '@/core/hooks/useAuthMe';
+import { useFetchGovernanceActionDetail } from '@/Platform/hooks/governance/useFetchGovernanceActionDetail';
 import { useInvokeGovernanceAction } from '@/Platform/hooks/governance/useInvokeGovernanceAction';
 
 import { IconArrowUpRight } from '@repo/dfe-icons';
@@ -23,6 +26,14 @@ export const InvokeActionDrawer = ({ name }: { name: string }) => {
     error,
   } = useInvokeGovernanceAction();
 
+  // The engine gates an invocation on the permission the action itself names.
+  const { data: action, error: unread } = useFetchGovernanceActionDetail({
+    name,
+  });
+  const { data: { permissions = [] } = {} } = useAuthMe();
+  const allowed =
+    !!action && isUserAuthorized(new Set(permissions), action.required_action);
+
   const handleInvokeGovernanceAction = () => {
     invokeGovernanceAction({ name });
     setIsOpen(true);
@@ -30,32 +41,33 @@ export const InvokeActionDrawer = ({ name }: { name: string }) => {
 
   return (
     <>
-      <RbacProtected action={RbacProtected.rbacActions.governance_write}>
-        <RbacProtected.Unrestricted>
+      <Tooltip
+        title={
+          action && !allowed
+            ? `Needs ${action.required_action}`
+            : !action && unread?.message
+        }
+      >
+        <span className="flex w-full">
           <Button
             type="text"
-            disabled={isPending}
+            disabled={!allowed || isPending}
             loading={isPending}
             onClick={handleInvokeGovernanceAction}
             icon={<IconArrowUpRight />}
           >
             Invoke Action
           </Button>
-        </RbacProtected.Unrestricted>
-        <RbacProtected.Restricted
-          tooltip={{ show: true, placement: 'bottomRight' }}
-        >
-          <Button type="text" disabled icon={<IconArrowUpRight />}>
-            Invoke Action
-          </Button>
-        </RbacProtected.Restricted>
-      </RbacProtected>
+        </span>
+      </Tooltip>
 
       <Drawer
         title="Invoke Action"
         open={isOpen}
+        closable={!isPending}
         onClose={() => setIsOpen(false)}
       >
+        {isPending && <p role="status">Waiting for the engine.</p>}
         {error && (
           <NotificationCard
             title="Error"
@@ -79,6 +91,14 @@ export const InvokeActionDrawer = ({ name }: { name: string }) => {
               <dt className={dataListTermStyle}>PR URL</dt>
               <dd>{data.pr_url || <EmptyText />}</dd>
             </dl>
+
+            {data.not_shown.length > 0 && (
+              <NotificationCard
+                type="warning"
+                title="The diff is not the whole change"
+                description={`You may not read: ${data.not_shown.join(', ')}`}
+              />
+            )}
 
             {data.diff && (
               <div className="flex flex-col gap-2">

@@ -94,7 +94,7 @@ flowchart LR
 
 ## How data flows
 
-1. The **Proxy** takes every request for a signed-in page. It checks the session, then the forced password change, then asks the engine for the setup status. It reuses a finished answer for 30 seconds, so a reset or silent engine can take that long to be noticed. When the engine doesn't answer it rewrites the request to the engine-unavailable page.
+1. The **Proxy** takes every request for a signed-in page. It checks the session, holds a recovery session or a forced password change on its own screen, then asks the engine for the setup status. It reuses a finished answer for 30 seconds, so a reset or silent engine can take that long to be noticed. When the engine doesn't answer it rewrites the request to the engine-unavailable page.
 2. The **Console pages** render the domain the operator opened, one feature directory per domain.
 3. **Authentication** signs the operator in, renews the session and signs out, all against the engine.
 4. Every engine call from feature code goes through the **API client**. Feature code makes no raw fetch.
@@ -107,7 +107,7 @@ The calls that skip the client all run on the server: the NextAuth sign-in and s
 | Part           | Role                                                                                                                                  | Page                                           |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | Proxy          | `src/proxy.ts`: the auth guard, the setup redirect, the `dfe_token` cookie and the Content-Security-Policy                             | this page                                      |
-| Console pages  | `src/app`: route group `(auth)` for the signed-in app, `(no-auth)` for login, first-run setup, the forced password change and outage | [console-and-the-flow.md](console-and-the-flow.md) |
+| Console pages  | `src/app`: route group `(auth)` for the signed-in app, `(no-auth)` for login, setup, forced password change, recovery and outage     | [console-and-the-flow.md](console-and-the-flow.md) |
 | Authentication | `src/app/api/auth/[...nextauth]/route.ts` and `src/core/config/auth.ts`: sign-in, renewal and sign-out against the engine             | [authentication.md](authentication.md)         |
 | API client     | `src/core/config/api`: the one typed client, with TanStack Query hooks per endpoint                                                    | [engine-api-client.md](engine-api-client.md)   |
 | Observe page   | `src/app/(auth)/observe/[[...feature]]/page.tsx`: frames dfe-hyperdx in chromeless mode                                              | [observe-embed.md](observe-embed.md)           |
@@ -137,7 +137,7 @@ dfe-hyperdx sits on its own subdomain. The `dfe_token` cookie is set on the shar
 | Aspect      | How it is handled                                                                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Security    | The proxy sets the Content-Security-Policy and guards every signed-in page. Scope gating (`RbacProtected`) hides routes and single buttons the operator's role lacks. Identity always comes from the engine |
-| Reliability | A failed setup-status call goes to the engine-unavailable page, never read as setup complete                                                                                          |
+| Reliability | An engine that doesn't answer the setup-status call gets the engine-unavailable page, and no failure reads as setup complete                                                          |
 | Operations  | `/livez`, `/readyz` and `/metrics` on port 3000 sit outside the proxy, so a probe without a session gets a real answer                                                              |
 | Performance | A large schema import pages its rendering and validates every row ([create-schema-form.md](create-schema-form.md))                                                                    |
 

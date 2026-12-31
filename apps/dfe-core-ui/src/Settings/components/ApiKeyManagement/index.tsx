@@ -6,12 +6,13 @@ import { formatDateToString } from '@/core/helpers/date.helpers';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { useFetchInfiniteFilteredApiKeys } from '@/Settings/hooks/apiKeys/useFetchInfiniteFilteredApiKeys';
 import { TApiKeysItemSummary } from '@/Settings/hooks/apiKeys/useFetchInfiniteFilteredApiKeys/types';
-import { IconCheck, IconX } from '@repo/dfe-icons';
-import { Input } from 'antd';
+import { IconCheck, IconCopy, IconX } from '@repo/dfe-icons';
+import { Button, Input } from 'antd';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { CloneApiKeyDrawer } from './CloneApiKeyDrawer';
 import { CreateApiKeyDrawer } from './CreateApiKeyDrawer';
+import type { CreateApiKeyFormSchema } from './CreateApiKeyForm';
 import { RevokeApiKeyModal } from './RevokeApiKeyModal';
 
 const API_KEYS_LIMIT = 10;
@@ -21,6 +22,9 @@ const EmptyText = () => (
 );
 export const ApiKeyManagement = () => {
   const [search, setSearch] = useState('');
+  // Held outside the table, so the drawer stays when its row leaves the list.
+  const [cloning, setCloning] = useState<CreateApiKeyFormSchema>();
+  const stopCloning = useCallback(() => setCloning(undefined), []);
   const pageSizeParam = useSearchParams().get('page_size');
   const parsedPageSize = pageSizeParam
     ? Number.parseInt(pageSizeParam, 10)
@@ -99,13 +103,34 @@ export const ApiKeyManagement = () => {
       align: 'center' as const,
       render: (_: unknown, record: TApiKeysItemSummary) => (
         <span className="flex items-center gap-2">
-          <CloneApiKeyDrawer
-            initialValues={{
-              name: `${record.name}_clone`,
-              description: record.description,
-              groups: record.groups,
-            }}
-          />
+          <RbacProtected action={RbacProtected.rbacActions.api_key_write}>
+            <RbacProtected.Unrestricted>
+              <Button
+                type="default"
+                aria-label="Clone API Key"
+                icon={<IconCopy />}
+                onClick={() =>
+                  setCloning({
+                    name: `${record.name}_clone`,
+                    description: record.description,
+                    groups: record.groups,
+                  })
+                }
+                size="small"
+                shape="circle"
+              />
+            </RbacProtected.Unrestricted>
+            <RbacProtected.Restricted tooltip={{ show: true }}>
+              <Button
+                type="default"
+                aria-label="Clone API Key"
+                icon={<IconCopy />}
+                disabled
+                size="small"
+                shape="circle"
+              />
+            </RbacProtected.Restricted>
+          </RbacProtected>
           <RevokeApiKeyModal
             shortToken={record.short_token}
             name={record.name}
@@ -136,6 +161,7 @@ export const ApiKeyManagement = () => {
 
   return (
     <>
+      <CloneApiKeyDrawer initialValues={cloning} onClose={stopCloning} />
       <SectionCard
         title="Create a new API key linked to groups or scopes"
         rightTitleSlot={<CreateApiKeyDrawer />}

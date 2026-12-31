@@ -24,7 +24,8 @@ export const CompatBindingsInput = ({
   profiles,
   value,
   onChange,
-  disabled = false,
+  // Left unset it follows the form, which an explicit false would beat.
+  disabled,
   'aria-label': ariaLabel = 'Compatibility profiles',
 }: {
   profiles: TCompatProfileSummary[];
@@ -118,7 +119,7 @@ export const CompatBindingsInput = ({
                 size="small"
                 className="w-40"
                 aria-label={`${profile.title} version`}
-                disabled={disabled || !bound}
+                disabled={disabled || !bound || undefined}
                 value={binding?.version ?? CURRENT}
                 options={[
                   { value: CURRENT, label: `Current (${profile.current})` },

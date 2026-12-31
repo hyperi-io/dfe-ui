@@ -2,7 +2,11 @@
 
 import { consumeOidcLoginNonce } from '@/core/auth/oidcLoginNonce';
 import { safeRedirectPath } from '@/core/config/loginCallback';
-import { loginRefusal, type TLoginRefusal } from '@/core/config/loginRefusal';
+import {
+  ENGINE_TIMEOUT_CODE,
+  loginRefusal,
+  type TLoginRefusal,
+} from '@/core/config/loginRefusal';
 import {
   OIDC_TOKEN_PROVIDER_ID,
   readLinkFragment,
@@ -104,6 +108,8 @@ export const OidcCallbackGate = ({
           setFailure(NO_TOKEN);
         } else if (!startedHere) {
           setFailure(NOT_THIS_TAB);
+        } else if (res?.error === ENGINE_TIMEOUT_CODE) {
+          setFailure(loginRefusal(ENGINE_TIMEOUT_CODE));
         } else {
           setFailure(TOKEN_REFUSED);
         }

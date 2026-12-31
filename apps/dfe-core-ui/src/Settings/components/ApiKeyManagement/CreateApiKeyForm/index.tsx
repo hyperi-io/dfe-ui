@@ -105,7 +105,7 @@ export const CreateApiKeyForm = ({
   const formValidation = useAntdZodResolver(createApiKeyFormSchema);
 
   const [form] = Form.useForm<CreateApiKeyFormSchema>();
-  const { data: yourOrg } = useFetchYourOrganisation();
+  const { data: yourOrg, refetch: readYourOrg } = useFetchYourOrganisation();
 
   const handleAccept = useCallback(() => {
     form.resetFields();
@@ -117,6 +117,21 @@ export const CreateApiKeyForm = ({
     org_choice,
     ...values
   }: CreateApiKeyFormSchema) => {
+    // An empty name would make the key belong to no organisation.
+    if (org_choice === 'own' && !yourOrg?.name) {
+      if (!yourOrg) void readYourOrg();
+      form.setFields([
+        {
+          name: 'org_choice',
+          errors: [
+            yourOrg
+              ? 'No organisation is named as yours'
+              : "Your organisation couldn't be read. Try again shortly.",
+          ],
+        },
+      ]);
+      return;
+    }
     const body = {
       ...values,
       // A key bound to your organisation names it, unlike a root account.
@@ -176,6 +191,7 @@ export const CreateApiKeyForm = ({
       {!data && (
         <Form
           form={form}
+          disabled={isPending}
           onFinish={handleOnFinish}
           initialValues={{
             name: '',

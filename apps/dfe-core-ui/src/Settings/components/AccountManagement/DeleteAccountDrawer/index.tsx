@@ -1,4 +1,4 @@
-import { ConfirmTarget } from '@/core/components/ConfirmTarget';
+import { ConfirmTarget } from '@/Settings/components/ConfirmTarget';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Tooltip } from '@/core/components/Tooltip';
@@ -104,6 +104,9 @@ export const DeleteAccountDrawer = ({
         title="Delete account?"
         open={open}
         onCancel={handleClose}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
         destroyOnHidden
       >

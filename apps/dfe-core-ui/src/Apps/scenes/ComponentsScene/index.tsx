@@ -16,6 +16,19 @@ import { useState } from 'react';
 
 const SETTINGS_PATH = '/settings/platform/components';
 
+type Pools = ReturnType<typeof useComponentPools>['pools'];
+
+const poolsMatching = (pools: Pools, search: string) => {
+  const needle = search.trim().toLowerCase();
+  return needle
+    ? pools.filter(
+        (pool) =>
+          pool.label.toLowerCase().includes(needle) ||
+          pool.service.toLowerCase().includes(needle),
+      )
+    : pools;
+};
+
 /**
  * The fleet-wide pools: one deployment serving every source.
  *
@@ -78,18 +91,19 @@ export const ComponentsScene = () => {
     );
   }
 
-  const needle = search.trim().toLowerCase();
-  const visiblePools = needle
-    ? pools.filter(
-        (pool) =>
-          pool.label.toLowerCase().includes(needle) ||
-          pool.service.toLowerCase().includes(needle),
-      )
-    : pools;
-  // A search that hides the open component shows the first match
+  const visiblePools = poolsMatching(pools, search);
   const selectedKey =
     visiblePools.find((pool) => pool.key === activeKey)?.key ??
     visiblePools[0]?.key;
+
+  // A search that hides the open component opens the first match, URL included
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    const matches = poolsMatching(pools, value);
+    if (matches[0] && !matches.some((pool) => pool.key === activeKey)) {
+      openPool(matches[0].key);
+    }
+  };
 
   return (
     <MainContentCard className="pl-0 @container">
@@ -102,7 +116,7 @@ export const ComponentsScene = () => {
               aria-label="Search components"
               placeholder="Search components"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => changeSearch(event.target.value)}
             />
           </div>
           {visiblePools.length === 0 ? (
@@ -118,13 +132,13 @@ export const ComponentsScene = () => {
               // Too narrow for both side by side, the list sits above its pane.
               classNames={{
                 root: cn(
-                  'min-h-0 @max-md:flex-col!',
-                  '@max-md:[&_.ant-tabs-body-holder]:min-h-0',
-                  '@max-md:[&_.ant-tabs-body]:h-full',
+                  'min-h-0 @max-4xl:flex-col!',
+                  '@max-4xl:[&_.ant-tabs-body-holder]:min-h-0',
+                  '@max-4xl:[&_.ant-tabs-body]:h-full',
                 ),
                 header:
-                  'w-full max-w-68 shrink-0 @max-md:max-h-56 @max-md:max-w-none',
-                content: 'min-w-0 flex-1 pl-6 @max-md:h-full @max-md:min-h-0',
+                  'w-full max-w-68 shrink-0 @max-4xl:max-h-56 @max-4xl:max-w-none',
+                content: 'min-w-0 flex-1 pl-6 @max-4xl:h-full @max-4xl:min-h-0',
               }}
               items={visiblePools.map((pool) => ({
                 key: pool.key,
@@ -143,7 +157,7 @@ export const ComponentsScene = () => {
                 children: (
                   // Only the pane scrolls, so every tab stays in view
                   <CustomScrollbar
-                    className="@max-md:h-full!"
+                    className="@max-4xl:h-full!"
                     height={componentHeight}
                   >
                     {pool.process ? (

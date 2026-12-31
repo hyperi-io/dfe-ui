@@ -4,7 +4,7 @@ import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
@@ -23,10 +23,11 @@ import {
 import { ViewHuntDetailTabs } from '..';
 import { AlertsConfigTab } from '.';
 
+const address = vi.hoisted(() => ({ query: '' }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/hunts',
   useRouter: () => ({ replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(address.query),
 }));
 
 class MockIntersectionObserver {
@@ -166,6 +167,12 @@ const serve = (
   );
   return asked;
 };
+
+/** The dialog with this title, where another is open under it. */
+const dialogSaying = async (title: string) =>
+  (await screen.findAllByText(title))[0].closest(
+    '[role="dialog"]',
+  ) as HTMLElement;
 
 const writes = (asked: ReturnType<typeof serve>) =>
   asked.filter((call) => call.method !== 'GET');
@@ -390,6 +397,14 @@ describe('.AlertsConfigTab', () => {
       expect(
         screen.queryAllByText(/stays on this hunt until a reviewer/),
       ).toHaveLength(left);
+
+      // Accepted, so neither its row nor a note is left.
+      list([]);
+      await refocus();
+      expect(await screen.findByText('No destinations')).toBeInTheDocument();
+      expect(
+        screen.queryByText(/stays on this hunt until a reviewer/),
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -478,8 +493,7 @@ describe('.AlertsConfigTab', () => {
       if (disable) await user.click(screen.getByRole('switch'));
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
-      const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent(`${action} ops-slack for 2 hunts?`);
+      const dialog = await dialogSaying(`${action} ops-slack for 2 hunts?`);
       expect(dialog).toHaveTextContent('audit, logins');
       expect(writes(asked)).toEqual([]);
       await user.click(within(dialog).getByRole('button', { name: action }));
@@ -594,9 +608,19 @@ describe('.AlertsConfigTab when something goes wrong', () => {
       await screen.findByText("This list couldn't be brought up to date"),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
+    for (const name of [
+      'Add destination',
+      'Edit ops-slack',
+      'Remove from this hunt: ops-slack',
+      'Delete everywhere: ops-slack',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
 
     list([stored]);
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    for (const retry of screen.getAllByRole('button', { name: 'Try again' })) {
+      await user.click(retry);
+    }
     await waitFor(() =>
       expect(
         screen.queryByText("This list couldn't be brought up to date"),
@@ -698,7 +722,7 @@ describe('.AlertsConfigTab when something goes wrong', () => {
     );
   });
 
-  it.each(['Cancel', 'Collapse ops-slack'])(
+  it.each(['Cancel', 'Close'])(
     'asks before "%s" throws away an edit',
     async (name) => {
       serve(['*']);
@@ -846,10 +870,127 @@ describe('.AlertsConfigTab before a shared destination is changed', () => {
     await screen.findByLabelText('URL');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByRole('dialog')).toHaveTextContent(
-      'Save ops-slack for 2 hunts?',
-    );
+    expect(
+      await dialogSaying('Save ops-slack for 2 hunts?'),
+    ).toBeInTheDocument();
     expect(writes(asked)).toEqual([]);
+  });
+
+  it('opens an edit with the settings stored now, not those on the row', async () => {
+    serve(['*']);
+    const user = show();
+    await screen.findByTestId('signed-in');
+    const edit = await screen.findByRole('button', { name: 'Edit ops-slack' });
+    list([{ ...stored, enabled: false, description: 'Paused' }]);
+    await user.click(edit);
+
+    expect(await screen.findByLabelText('Description')).toHaveValue('Paused');
+    expect(screen.getByRole('switch')).not.toBeChecked();
+  });
+
+  it.each([
+    {
+      found: 'it was disabled meanwhile',
+      answer: () => list([{ ...stored, enabled: false }]),
+      words: 'This destination changed while the form was open',
+    },
+    {
+      found: 'it cannot be checked',
+      answer: () => server.use(http.get(LIST, () => failing())),
+      words: 'engine down',
+    },
+  ])('saves nothing where $found', async ({ answer, words }) => {
+    const asked = serve(['*']);
+    const user = await press('Edit ops-slack');
+    await user.type(await screen.findByLabelText('Description'), ' typed');
+    answer();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(writes(asked)).toEqual([]);
+  });
+
+  it('stays open while the check before a save runs', async () => {
+    const asked = serve(['*']);
+    const user = await press('Edit ops-slack');
+    const description = await screen.findByLabelText('Description');
+    await user.type(description, ' at night');
+    const { shut, open } = gate();
+    server.use(
+      http.get(LIST, async () => {
+        await shut;
+        return HttpResponse.json({ items: [stored], total_size: 1 });
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(description).toBeDisabled());
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText(DISCARD)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    open();
+    await waitFor(() => expect(writes(asked)).toHaveLength(1));
+  });
+
+  it('keeps the form locked while its save runs', async () => {
+    serve(['*']);
+    const { shut, open } = gate();
+    server.use(
+      http.put(ONE, async () => {
+        await shut;
+        return failing(422);
+      }),
+    );
+    const user = await press('Edit ops-slack');
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Description')).toBeDisabled(),
+    );
+    open();
+  });
+
+  it('says a held add is waiting where its row is on no loaded page', async () => {
+    serve(['*'], { items: [] });
+    server.use(
+      http.post(LIST, () =>
+        HttpResponse.json(
+          { ...stored, name: 'pager', url: MASK },
+          { status: 201, headers: HELD_HEADERS },
+        ),
+      ),
+    );
+    await add('pager');
+
+    expect(
+      await screen.findByRole('link', { name: 'Open the review request' }),
+    ).toHaveAttribute('href', PR);
+  });
+
+  it('does not delete one whose removal is all that is left of it', async () => {
+    serve(['*']);
+    const user = show();
+    await screen.findByTestId('signed-in');
+    const remove = await screen.findByRole('button', {
+      name: 'Delete everywhere: ops-slack',
+    });
+    server.use(
+      http.get(LIST, ({ request }) => {
+        const hunt = new URL(request.url).searchParams.get('hunt');
+        const items = hunt ? [{ name: 'ops-slack' }] : [];
+        return HttpResponse.json({ items, total_size: items.length });
+      }),
+    );
+    await user.click(remove);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('ops-slack is no longer stored'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('button', { name: 'Delete' }),
+    ).toBeDisabled();
   });
 
   it('names the other hunts of one this hunt has dropped since', async () => {
@@ -1055,7 +1196,7 @@ describe('.AlertsConfigTab for each role and reader', () => {
     const user = await press('Edit new');
     await screen.findByLabelText('URL');
     await user.click(screen.getByRole('button', { name: 'Add destination' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await dialogSaying('Add alert destination');
     await within(dialog).findByLabelText('URL');
 
     const ids = [...document.querySelectorAll('input[id]')].map((el) => el.id);
@@ -1115,5 +1256,44 @@ describe('the hunt tab for destinations', () => {
     expect(
       screen.queryAllByRole('tab', { name: 'Alert Destinations' }),
     ).toHaveLength(tabs);
+  });
+});
+
+describe('a destination read that has not answered', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('claims no empty list while the browser holds the read back', async () => {
+    serve(['*']);
+    onlineManager.setOnline(false);
+    show();
+
+    expect(
+      await screen.findByText('Loading alert destinations'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No destinations')).not.toBeInTheDocument();
+  });
+});
+
+describe('a link to the destinations tab', () => {
+  afterEach(() => {
+    address.query = '';
+  });
+
+  it('opens the configuration for a role that cannot read alerts', async () => {
+    serve(['hunt:read']);
+    address.query = 'tab=alerts';
+    render(
+      <>
+        <ViewHuntDetailTabs selectedHuntName="audit" {...HUNT} />
+        <SignedIn action={RbacProtected.rbacActions.hunt_read} />
+      </>,
+      { wrapper: mounted() },
+    );
+    await screen.findByTestId('signed-in');
+
+    expect(
+      screen.getByRole('tab', { name: 'Configuration Details' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('File Pathname:')).toBeVisible();
   });
 });

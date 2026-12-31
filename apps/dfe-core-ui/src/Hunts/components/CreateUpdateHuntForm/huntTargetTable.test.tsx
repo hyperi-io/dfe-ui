@@ -107,9 +107,15 @@ const hunt: THuntDetailResponse = {
 };
 
 /** Records the body of the one write the form sends, and answers it. */
-const captureWrite = (method: 'post' | 'put', path: string) => {
+const captureWrite = (
+  method: 'post' | 'put',
+  path: string,
+  stored: THuntDetailResponse = hunt,
+) => {
   const sent: { body?: RequestBody } = {};
   server.use(
+    // An edit reads the hunt again before it writes.
+    http.get('/api/v1/hunts/windows_audit', () => HttpResponse.json(stored)),
     http[method](path, async ({ request }) => {
       sent.body = (await request.json()) as RequestBody;
       return HttpResponse.json(hunt, { status: method === 'post' ? 201 : 200 });
@@ -293,7 +299,10 @@ describe('Edit Hunt enabled', () => {
     'names enabled only when it changed: $case',
     { timeout: TEST_TIMEOUT_MS },
     async ({ stored, clicks, sent: expected }) => {
-      const sent = captureWrite('put', '/api/v1/hunts/windows_audit');
+      const sent = captureWrite('put', '/api/v1/hunts/windows_audit', {
+        ...hunt,
+        enabled: stored,
+      });
       render(<UpdateHuntDrawer hunt={{ ...hunt, enabled: stored }} />, {
         wrapper,
       });

@@ -3,7 +3,12 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 import { BASE_URL } from '@e2e/config/e2e.client';
-import { prepareJourneyStack, shot } from '@e2e/config/journey.helpers';
+import {
+  callAsJourneyUser,
+  prepareJourneyStack,
+  shot,
+} from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { TAGS } from '@e2e/config/tags.constants';
 
 import {
@@ -12,7 +17,6 @@ import {
   columnsOf,
   engineAll,
   fillIdentity,
-  forgetSchema,
   openAddSchema,
   reviewAndCreate,
   scrollRowsIn,
@@ -21,6 +25,9 @@ import {
 } from './schemas.helpers';
 
 prepareJourneyStack();
+
+const owned = ownedBy(callAsJourneyUser);
+const SCHEMA_PATH = '/api/v1/schemas/definitions/meta/jsch_elastic';
 
 /**
  * A meta schema read from an Elastic index template: what the console shows,
@@ -34,16 +41,14 @@ test.beforeEach(async ({ page }) => {
   await page.goto(`${BASE_URL}${SCHEMAS}`);
 });
 
-test.afterEach(async ({ request }) => {
-  await forgetSchema(request, 'meta/jsch_elastic');
-});
+test.afterEach(owned.removeAll);
 
 test.describe('', { tag: [TAGS.core, TAGS.schema] }, () => {
   test('jsch-meta: a schema read from an Elastic template matches the engine and loads every column', async ({
     page,
     request,
   }) => {
-    await forgetSchema(request, 'meta/jsch_elastic');
+    await owned.claim(SCHEMA_PATH, `${SCHEMA_PATH}/export`);
     const drawer = await openAddSchema(page);
     await fillIdentity(drawer, {
       name: 'jsch_elastic',
@@ -53,11 +58,13 @@ test.describe('', { tag: [TAGS.core, TAGS.schema] }, () => {
     await drawer
       .locator('input[type="file"]')
       .setInputFiles(path.join(MOCKS, 'templateUpload.json'));
-    await expect(drawer.getByText('tags', { exact: true })).toBeVisible({
+    await expect(
+      drawer.getByText('destination_bytes', { exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await shot(page, 'meta-elastic-filled');
-    await reviewAndCreate(page, 'tags', 'meta-elastic');
+    await reviewAndCreate(page, 'destination_bytes', 'meta-elastic');
     await expect(page.getByText('meta/jsch_elastic.yml')).toBeVisible({
       timeout: 30_000,
     });
@@ -86,6 +93,6 @@ test.describe('', { tag: [TAGS.core, TAGS.schema] }, () => {
     const { count } = await scrollRowsIn(page, columns.total);
     await shot(page, 'meta-elastic-scrolled');
     expect(count).toBe(columns.total);
-    await forgetSchema(request, 'meta/jsch_elastic');
+    await owned.remove(SCHEMA_PATH);
   });
 });

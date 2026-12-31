@@ -68,6 +68,9 @@ export const RevokeApiKeyModal = ({
         destroyOnHidden
         open={open}
         onCancel={close}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
       >
         <ReauthPanel

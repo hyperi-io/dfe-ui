@@ -1,3 +1,4 @@
+import { DrawerSavedContext } from '@/core/components/Drawer/DrawerChangeContext';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import {
   IconAlertTriangle,
@@ -6,6 +7,7 @@ import {
   IconGitPullRequest,
 } from '@repo/dfe-icons';
 import { Tag } from 'antd';
+import { useContext, useEffect } from 'react';
 
 /**
  * How a change reaches the running process. The engine sends this on every
@@ -41,6 +43,7 @@ type TWriteResult = {
   review_required?: boolean;
   pr_url?: string | null;
   reload?: string | null;
+  restart_required?: string[] | null;
   version?: number | null;
 };
 
@@ -59,6 +62,11 @@ export const WriteResultFeedback = ({
   result: TWriteResult;
   className?: string;
 }) => {
+  const markDrawerSaved = useContext(DrawerSavedContext);
+  useEffect(() => {
+    markDrawerSaved?.();
+  }, [markDrawerSaved, result]);
+
   if (result.review_required) {
     return (
       <NotificationCard
@@ -87,6 +95,7 @@ export const WriteResultFeedback = ({
     );
   }
 
+  const restarts = result.restart_required ?? [];
   const disruptive = !!result.reload && DISRUPTIVE_RELOAD.has(result.reload);
 
   return (
@@ -108,6 +117,15 @@ export const WriteResultFeedback = ({
             <span className="text-sm">
               {RELOAD_LABEL[result.reload] ?? result.reload}
             </span>
+          )}
+          {restarts.length > 0 && (
+            <ul className="m-0 w-full list-none p-0">
+              {restarts.map((command) => (
+                <li key={command} className="font-mono text-xs wrap-anywhere">
+                  {command}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       }

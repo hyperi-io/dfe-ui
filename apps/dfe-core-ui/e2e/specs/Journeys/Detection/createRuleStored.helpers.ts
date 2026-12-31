@@ -3,6 +3,8 @@ import { Page, expect } from '@playwright/test';
 import { clickhouse, engine } from '@e2e/config/engineApi.helpers';
 import { ingestToken } from '@e2e/config/ingestToken.helpers';
 import { RECEIVER_URL } from '@e2e/config/filebeatCorpus.helpers';
+import { callAsJourneyUser } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 
 import { engineClient } from './detection.helpers';
 
@@ -71,18 +73,20 @@ export const expectLanded = (table: string, mark: string, n: number) =>
     )
     .toBe(n);
 
+const hunts = ownedBy(callAsJourneyUser);
+
+const huntPath = (hunt: string) => `/api/v1/hunts/${hunt}`;
+
 /**
  * A hunt over one rule. It reads forward from its checkpoint, so the events it
  * should find are sent after it exists.
  */
 export const createHunt = async (
-  api: Api,
   hunt: string,
   rule: StoredRule,
   customer: string,
 ) => {
-  await api.del(`/hunts/${hunt}`);
-  const made = await api.post('/hunts', {
+  await hunts.create('/api/v1/hunts', huntPath(hunt), {
     name: hunt,
     display_name: hunt,
     cron: '*/15 * * * *',
@@ -90,8 +94,10 @@ export const createHunt = async (
     global_source_table_name: rule.source_table,
     rules: [rule.name],
   });
-  expect(made.ok(), await made.text()).toBeTruthy();
 };
+
+/** Delete the hunts this run created. */
+export const dropHunts = hunts.removeAll;
 
 /**
  * Run the hunt on demand once no event of the run sits in the current second:

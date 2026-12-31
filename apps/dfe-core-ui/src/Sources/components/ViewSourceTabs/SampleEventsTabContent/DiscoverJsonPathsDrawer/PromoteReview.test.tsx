@@ -110,7 +110,7 @@ describe('a promotion wizard write held for review', () => {
     },
     {
       write: 'field promotion',
-      element: <NonMainSourcePromoteWizard />,
+      element: <NonMainSourcePromoteWizard isWriting={false} />,
       presses: ['Preview', 'Promote Fields'],
       title: 'okta is waiting for review',
       detail:
@@ -121,7 +121,7 @@ describe('a promotion wizard write held for review', () => {
     async ({ element, presses, title, detail }) => {
       server.use(
         http.post('/api/v1/schemas/*', () =>
-          HttpResponse.json(SCHEMA, { headers: HELD }),
+          HttpResponse.json({ ...SCHEMA, results: [] }, { headers: HELD }),
         ),
       );
       const user = userEvent.setup();

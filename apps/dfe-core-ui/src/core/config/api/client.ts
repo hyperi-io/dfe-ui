@@ -38,6 +38,17 @@ const isAbort = (error: unknown): boolean =>
   error instanceof Error &&
   (error.name === 'AbortError' || error.name === 'TimeoutError');
 
+/** Gives up one caller's wait on `work`, which carries on for any other. */
+const unlessAborted = <T>(work: T | Promise<T>, signal?: AbortSignal | null) =>
+  new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal?.reason);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort, { once: true });
+    Promise.resolve(work)
+      .then(resolve, reject)
+      .finally(() => signal?.removeEventListener('abort', abort));
+  });
+
 /** Replaces {param} segments in path with values from params. */
 function applyPathParams(
   path: string,
@@ -156,38 +167,47 @@ export function createApiClient(config: ApiClientConfig) {
 
     const hasJsonBody = body !== undefined && method !== 'get';
 
+    // One deadline for the session, the headers and the body, so a silent peer
+    // ends in an error rather than a spinner.
+    const allowedMs =
+      deadlineMs ??
+      (method === 'get' ? ENGINE_READ_DEADLINE_MS : ENGINE_WRITE_DEADLINE_MS);
+    const deadline = AbortSignal.timeout(allowedMs);
+    const abortSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    const timedOut = (error: unknown) =>
+      deadline.aborted && !signal?.aborted && isAbort(error)
+        ? new ApiTimeoutError(allowedMs, { cause: error })
+        : error;
+
+    const session = await unlessAborted(getAuthHeaders?.(), abortSignal).catch(
+      (error: unknown) => {
+        throw timedOut(error);
+      },
+    );
+
     const headers: HeadersInit = {
       ...(hasJsonBody &&
         formDataBody === undefined && { 'Content-Type': 'application/json' }),
-      ...(await getAuthHeaders?.()),
+      ...session,
       // Last, so an operation's own declared header wins. Only headers the spec
       // declares on that operation are expressible, so this cannot shadow
       // Authorization by accident.
       ...definedHeaders(headerParams as Record<string, unknown> | undefined),
     };
 
-    // One deadline for the headers and the body, so an engine that accepts the
-    // connection and then says nothing ends in an error rather than a spinner.
-    const allowedMs =
-      deadlineMs ??
-      (method === 'get' ? ENGINE_READ_DEADLINE_MS : ENGINE_WRITE_DEADLINE_MS);
-    const deadline = AbortSignal.timeout(allowedMs);
     const init: RequestInit = {
       method: method.toUpperCase(),
       headers,
       ...(hasJsonBody && {
         body: formDataBody ?? JSON.stringify(body),
       }),
-      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+      signal: abortSignal,
     };
 
     try {
       return await exchange<Path, Method>(url, init, resolvedPath);
     } catch (error) {
-      if (deadline.aborted && !signal?.aborted && isAbort(error)) {
-        throw new ApiTimeoutError(allowedMs, { cause: error });
-      }
-      throw error;
+      throw timedOut(error);
     }
   }
 
@@ -208,6 +228,19 @@ export function createApiClient(config: ApiClientConfig) {
       DfeClientOperationFor<Path, Method>
     >;
     const empty = { data: undefined as unknown as Body, headers: res.headers };
+
+    // The browser follows the proxy's login redirect itself, so a response that
+    // was redirected answered for a request the engine never saw.
+    if (res.ok && res.redirected) {
+      throw new ApiError(
+        res.status,
+        res.statusText,
+        invalidResponse(
+          res.status,
+          `The request was redirected to ${res.url} and never reached the engine.`,
+        ),
+      );
+    }
 
     // 204 No Content - no body to parse
     if (res.status === 204) {
@@ -236,7 +269,7 @@ export function createApiClient(config: ApiClientConfig) {
       if (res.status === 401) {
         const isAuthRefreshRequest = resolvedPath.endsWith('/auth/refresh');
         if (!isAuthRefreshRequest) {
-          await onUnauthorized?.();
+          await unlessAborted(onUnauthorized?.(), init.signal);
         }
       }
 
@@ -254,19 +287,6 @@ export function createApiClient(config: ApiClientConfig) {
       }
 
       throw error;
-    }
-
-    // The browser follows the proxy's login redirect itself, so a response that
-    // was redirected answered for a request the engine never saw.
-    if (res.redirected) {
-      throw new ApiError(
-        res.status,
-        res.statusText,
-        invalidResponse(
-          res.status,
-          `The request was redirected to ${res.url} and never reached the engine.`,
-        ),
-      );
     }
 
     const contentType = res.headers.get('Content-Type');
@@ -527,12 +547,27 @@ export function getApiErrorResponseBody(
  * refused.
  */
 export function getApiErrorFieldMessages(error: unknown): string[] {
-  const errors = getApiErrorResponseBody(error)?.errors;
+  const body = getApiErrorResponseBody(error);
+  const errors = Array.isArray(body?.errors) ? body.errors : [];
+  return [
+    ...errors
+      .filter((detail) => typeof detail?.detail === 'string' && detail.detail)
+      .map((detail) =>
+        detail.field ? `${detail.field}: ${detail.detail}` : detail.detail,
+      ),
+    ...sqlErrorMessages(body),
+  ];
+}
+
+/** What is wrong with a rule's SQL, which the engine gives beside the summary. */
+function sqlErrorMessages(body: ApiErrorResponseBody | null): string[] {
+  const errors: unknown = body?.sql_errors;
   if (!Array.isArray(errors)) return [];
   return errors
-    .filter((detail) => typeof detail?.detail === 'string' && detail.detail)
-    .map((detail) =>
-      detail.field ? `${detail.field}: ${detail.detail}` : detail.detail,
+    .map((error) => (error as { message?: unknown } | null)?.message)
+    .filter(
+      (message): message is string =>
+        typeof message === 'string' && !!message && message !== body?.detail,
     );
 }
 
@@ -543,7 +578,12 @@ export function getApiErrorSummary(error: unknown): {
 } {
   const body = getApiErrorResponseBody(error);
   return {
-    message: body?.detail ?? 'An unexpected error occurred',
+    // A timeout or a network failure has no body, and a problem may carry only a title.
+    message:
+      body?.detail ||
+      body?.title ||
+      (error instanceof Error && error.message) ||
+      'An unexpected error occurred',
     errors: (body?.errors ?? []).map(({ detail }) => ({ message: detail })),
   };
 }

@@ -102,5 +102,8 @@ export const listItemFromPartial = (
     use_case,
     expr,
     comment,
+    ...(column.default ? { default: column.default } : {}),
+    ...(typeof column.order === 'number' ? { order: column.order } : {}),
+    ...(column.codec ? { codec: column.codec } : {}),
   };
 };

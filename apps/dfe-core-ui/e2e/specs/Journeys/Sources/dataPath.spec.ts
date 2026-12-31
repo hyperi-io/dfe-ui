@@ -15,7 +15,7 @@ import {
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
-import { deleteIfPresent, envelope } from './sources.helpers';
+import { dropOwnedSource, envelope, claimSource } from './sources.helpers';
 import { addSourceInUi, buildAndDeployInUi, submitDrawer } from './ui.helpers';
 
 prepareJourneyStack();
@@ -27,12 +27,8 @@ const DATASET = 'jsrc_datapath.log';
 
 test.setTimeout(240_000);
 
-const wipe = async () => {
-  await deleteIfPresent(SOURCE);
-  await clickhouse(`DROP TABLE IF EXISTS ${await qualifiedTable(SOURCE)}`);
-};
-test.beforeAll(wipe);
-test.afterAll(wipe);
+test.beforeAll(() => claimSource(SOURCE));
+test.afterAll(() => dropOwnedSource(SOURCE));
 
 test(
   'a source created in the console takes data from the receiver to its table',

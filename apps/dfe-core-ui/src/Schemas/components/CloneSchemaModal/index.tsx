@@ -74,11 +74,11 @@ export const CloneSchemaModal = ({
     onSuccess: (response) => {
       if (awaitsReview(response)) {
         setOpen(false);
-        const made = response.path ?? schema.name;
-        announceAwaitingReview(notification, sentForReviewTitle(made), {
-          detail: REVIEW_DETAIL.schemaCreate,
-          review: response,
-        });
+        announceAwaitingReview(
+          notification,
+          sentForReviewTitle(response.path ?? 'The copy'),
+          { detail: REVIEW_DETAIL.schemaCreate, review: response },
+        );
         return;
       }
       setSelectedSchema({
@@ -143,11 +143,15 @@ export const CloneSchemaModal = ({
         title={`Clone ${name}`}
         open={open}
         onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
         destroyOnHidden
       >
         <Form
           form={form}
+          disabled={isPending}
           onFinish={handleCloneSchema}
           initialValues={{
             path,

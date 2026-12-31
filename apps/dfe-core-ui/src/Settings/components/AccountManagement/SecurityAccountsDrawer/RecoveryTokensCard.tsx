@@ -1,16 +1,20 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
-import { RbacProtected } from '@/core/components/RbacProtected';
 import { IssueRecoveryTokens } from '@/core/components/RecoveryTokens/IssueRecoveryTokens';
 import { SectionCard } from '@/core/components/SectionCard';
+import { Tooltip } from '@/core/components/Tooltip';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { formatDateToString } from '@/core/helpers/date.helpers';
+import { useAuthMe } from '@/core/hooks/useAuthMe';
 import { useFetchRecoveryTokens } from '@/core/hooks/useRecovery';
 import { IconKey, IconRefresh, IconShield } from '@repo/dfe-icons';
 import { Button } from 'antd';
 import type { ReactNode } from 'react';
 
 export const RecoveryTokensCard = () => {
-  const { data, error } = useFetchRecoveryTokens();
+  const { data, error, refetch, isFetching } = useFetchRecoveryTokens();
+  const { data: me } = useAuthMe();
+  // The engine issues only to a caller who could grant the admin role.
+  const isAdmin = !!me?.permissions?.includes('*');
   const unavailable =
     getApiErrorResponseBody(error)?.code === 'recovery_tokens_unavailable';
   const hasSet = !!data && data.issued > 0;
@@ -23,8 +27,8 @@ export const RecoveryTokensCard = () => {
       description={
         <>
           <p>
-            Each token signs in once, to create or reset a local admin. A new
-            set stops the old one working.
+            Each token opens a recovery session that creates or resets one local
+            admin, which spends it. A new set stops the old one working.
           </p>
           {unavailable && (
             <p>
@@ -49,7 +53,14 @@ export const RecoveryTokensCard = () => {
       }
       rightTitleSlot={action}
     >
-      {!unavailable && <ApiErrorNotification error={error} />}
+      {!unavailable && error && (
+        <div className="flex flex-col items-start gap-2">
+          <ApiErrorNotification className="w-full" error={error} />
+          <Button loading={isFetching} onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
       {outcome}
     </SectionCard>
   );
@@ -60,28 +71,30 @@ export const RecoveryTokensCard = () => {
 
   return (
     <IssueRecoveryTokens hasSet={hasSet}>
-      {({ issue, pending, outcome }) =>
-        card(
-          <RbacProtected action={RbacProtected.rbacActions.account_write}>
-            <RbacProtected.Unrestricted>
-              <Button
-                type="primary"
-                icon={icon}
-                loading={pending}
-                onClick={issue}
-              >
-                {label}
-              </Button>
-            </RbacProtected.Unrestricted>
-            <RbacProtected.Restricted>
-              <Button type="primary" icon={icon} disabled>
-                {label}
-              </Button>
-            </RbacProtected.Restricted>
-          </RbacProtected>,
+      {({ issue, pending, waiting, outcome }) => {
+        const button = (
+          <Button
+            type={waiting ? 'default' : 'primary'}
+            icon={icon}
+            loading={pending}
+            // What the card shows may be out of date while the last read failed.
+            disabled={!isAdmin || !!error}
+            onClick={issue}
+          >
+            {label}
+          </Button>
+        );
+        return card(
+          isAdmin ? (
+            button
+          ) : (
+            <Tooltip title="Only an admin can issue recovery tokens.">
+              {button}
+            </Tooltip>
+          ),
           outcome,
-        )
-      }
+        );
+      }}
     </IssueRecoveryTokens>
   );
 };

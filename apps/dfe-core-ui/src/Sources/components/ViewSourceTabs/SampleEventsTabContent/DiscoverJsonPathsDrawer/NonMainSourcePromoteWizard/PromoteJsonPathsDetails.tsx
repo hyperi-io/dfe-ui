@@ -2,7 +2,6 @@ import { SCHEMA_FIELD_TYPES } from '@/core/components/CreateSchemaForm/fieldType
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
-import { usePromoteRowsContext } from '@/Sources/components/ViewSourceTabs/contexts/PromoteRows.context';
 import { JsonPromoteColumnsTable } from '@/Sources/components/ViewSourceTabs/SampleEventsTabContent/DiscoverJsonPathsDrawer/JsonPromoteColumnsTable';
 import { TJsonPathsResponse } from '@/Sources/hooks/useFetchJsonPaths/types';
 import { usePromoteFields } from '@/Sources/hooks/usePromoteFields';
@@ -26,7 +25,6 @@ export const PromoteJsonPaths = ({
   attachedSchemaPath?: string | null;
   data: TPromoteFieldResponse | null;
 }) => {
-  const { handleClearFieldsToPromote } = usePromoteRowsContext();
   const {
     mutate: promoteFieldsMutation,
     isPending: isPromotingFields,
@@ -34,10 +32,7 @@ export const PromoteJsonPaths = ({
   } = usePromoteFields({
     source_name: selectedSourceName,
     source_version: selectedSourceVersion,
-    onSuccess: (response) => {
-      handleClearFieldsToPromote();
-      onSuccess?.(response);
-    },
+    onSuccess,
   });
 
   const handlePromoteFields = () => {

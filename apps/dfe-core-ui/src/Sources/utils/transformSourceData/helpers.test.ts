@@ -23,6 +23,11 @@ describe('customMappingsTransform', () => {
     });
   });
 
+  test('customMappingsEntriesToRecord keeps a __proto__ key as a key', () => {
+    const record = objectArrayToObject([{ key: '__proto__', value: 'x' }]);
+    expect(Object.entries(record ?? {})).toEqual([['__proto__', 'x']]);
+  });
+
   test('customMappingsEntriesToRecord returns undefined for empty input', () => {
     expect(objectArrayToObject([])).toBeUndefined();
     expect(objectArrayToObject(undefined)).toBeUndefined();

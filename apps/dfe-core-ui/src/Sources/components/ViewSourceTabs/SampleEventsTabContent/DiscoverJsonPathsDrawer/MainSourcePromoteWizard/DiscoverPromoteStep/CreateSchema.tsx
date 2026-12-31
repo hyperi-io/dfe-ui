@@ -4,6 +4,7 @@ import {
   REVIEW_DETAIL,
   sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
+import { Form } from '@/core/components/Form';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { CreateSchemaForm } from '@/core/components/CreateSchemaForm';
 import { useCreateSchema } from '@/core/hooks/useCreateSchema';
@@ -42,6 +43,7 @@ export const CreateSchemaBase = ({
   const [held, setHeld] = useState<TCreateSchemaResponse>();
   const {
     isReviewing,
+    drawerTitle,
     buttonLabel,
     reviewValues,
     handleReview,
@@ -106,7 +108,6 @@ export const CreateSchemaBase = ({
     <div className={className}>
       <div className={isReviewing ? 'hidden' : undefined}>
         <CreateSchemaForm
-          key={`${columns.length}`}
           buttonLabel="Review Schema Version"
           onFinish={handleReview}
           isPending={isCreatingSchema}
@@ -134,11 +135,18 @@ export const CreateSchemaBase = ({
         />
       </div>
       {isReviewing && (
-        <ReviewCreateSchemaForm
-          values={reviewValues}
-          buttonLabel={buttonLabel}
-          onFinish={handleSubmit}
-        />
+        <Form
+          component={false}
+          disabled={isCreatingSchema || !!jsonPaths.error}
+        >
+          {drawerTitle}
+          <ReviewCreateSchemaForm
+            values={reviewValues}
+            buttonLabel={buttonLabel}
+            onFinish={handleSubmit}
+            isPending={isCreatingSchema}
+          />
+        </Form>
       )}
     </div>
   );

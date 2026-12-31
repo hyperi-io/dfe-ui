@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { forgetAccounts } from './account';
 import { SeedRequest } from './e2e.client.types';
 
 export const BASE_URL =
@@ -33,4 +34,7 @@ export const e2eClient = async ({
   expect(response.ok).toBeTruthy();
   const responseBody = (await response.json()) as { success?: boolean };
   expect(responseBody.success).toBeTruthy();
+  if (seedScript === 'reset_all' || seedScript === 'seed_setup_complete') {
+    forgetAccounts();
+  }
 };

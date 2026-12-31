@@ -855,14 +855,17 @@ export const QUERY_KEYS = Object.freeze({
       state,
       label,
       q,
-    }: TLibraryArtifactFilters = {}) => [
-      'library',
-      ...(kind ? [kind] : []),
-      ...(group ? [group] : []),
-      ...(state ? [state] : []),
-      ...(label?.length ? [label.join(',')] : []),
-      ...(q ? [q] : []),
-    ],
+    }: TLibraryArtifactFilters = {}) => {
+      // Each value is named, so no search can spell another query's key.
+      const filters = [
+        ...(kind ? ['kind', kind] : []),
+        ...(group ? ['group', group] : []),
+        ...(state ? ['state', state] : []),
+        ...(label?.length ? ['label', label.join(',')] : []),
+        ...(q ? ['q', q] : []),
+      ];
+      return ['library', ...(filters.length ? ['list', ...filters] : [])];
+    },
     kinds: () => ['library', 'kinds'],
     artifact: ({ artifact }: { artifact?: string | null } = {}) => [
       'library',

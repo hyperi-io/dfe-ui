@@ -213,5 +213,44 @@ describe('SetupWizard', () => {
       ]);
       expect(screen.queryByText(/Re-enter your password/)).toBeNull();
     });
+
+    test('a failed sign-in after the create offers only the sign-in again', async () => {
+      const user = userEvent.setup();
+      const { created } = serveEngine();
+      vi.mocked(signIn).mockClear();
+      vi.mocked(signIn).mockResolvedValueOnce({
+        error: 'The engine is unavailable. Try again shortly.',
+        ok: false,
+        status: 401,
+        url: null,
+      });
+      stepParamRef.current = 'configureUser';
+      renderWelcome('configureOrganisation');
+
+      await user.type(await screen.findByLabelText(/^Username/), 'first-user');
+      await user.type(screen.getByLabelText(/^Email/), 'first@example.com');
+      await user.type(screen.getByLabelText(/^Name/), 'First User');
+      await user.click(screen.getByLabelText(/^Password/));
+      await user.paste('a-long-enough-password');
+      await user.click(screen.getByRole('button', { name: 'Create Account' }));
+      await user.type(
+        await screen.findByLabelText('Your password'),
+        'the-admin-password',
+      );
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      expect(
+        await screen.findByText(
+          'The engine is unavailable. Try again shortly.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Create Account' }),
+      ).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Sign in again' }));
+
+      await waitFor(() => expect(signIn).toHaveBeenCalledTimes(2));
+      expect(created).toHaveLength(1);
+    });
   });
 });

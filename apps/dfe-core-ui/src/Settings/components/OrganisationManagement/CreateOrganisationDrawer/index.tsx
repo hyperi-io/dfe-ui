@@ -69,6 +69,7 @@ export const CreateOrganisationDrawer = () => {
         title="Create Organisation"
         open={isOpen}
         onClose={close}
+        closable={!isPending}
         submitOnEnter
       >
         <CreateUpdateOrganisationForm

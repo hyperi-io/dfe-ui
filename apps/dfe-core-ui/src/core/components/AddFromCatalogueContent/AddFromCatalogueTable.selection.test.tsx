@@ -1,6 +1,7 @@
+import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AddFromCatalogueFormValues } from './AddFromCatalogueForm';
 import { AddFromCatalogueTable } from './AddFromCatalogueTable';
 
@@ -11,6 +12,9 @@ class MockIntersectionObserver {
   disconnect = vi.fn();
 }
 vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'bypass' }));
+afterAll(() => server.close());
 
 const { wrapper } = buildTestWrapper().withTheme().withReactQuery();
 
@@ -24,7 +28,7 @@ const selected = (count: number): AddFromCatalogueFormValues[] =>
   }));
 
 describe('AddFromCatalogueTable selection limit', () => {
-  it('lets a selection of 50 continue to review', () => {
+  it('lets a selection of 50 continue to review', async () => {
     render(<AddFromCatalogueTable selectedEntries={selected(50)} />, {
       wrapper,
     });
@@ -33,11 +37,11 @@ describe('AddFromCatalogueTable selection limit', () => {
       screen.queryByText('At most 50 entries can be created at once'),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Review Catalogues' }),
+      await screen.findByRole('button', { name: 'Review Catalogues' }),
     ).toBeEnabled();
   });
 
-  it('warns and holds review when more than 50 entries are selected', () => {
+  it('warns and holds review when more than 50 entries are selected', async () => {
     const onUpload = vi.fn();
     render(
       <AddFromCatalogueTable
@@ -51,7 +55,7 @@ describe('AddFromCatalogueTable selection limit', () => {
       screen.getByText('At most 50 entries can be created at once'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Review Catalogues' }),
+      await screen.findByRole('button', { name: 'Review Catalogues' }),
     ).toBeDisabled();
   });
 });

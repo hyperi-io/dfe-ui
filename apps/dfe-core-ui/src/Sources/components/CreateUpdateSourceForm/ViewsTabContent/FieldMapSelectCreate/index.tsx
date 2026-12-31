@@ -23,6 +23,9 @@ export const FieldMapSelectCreate = ({
     onChange?.(value);
   };
 
+  // A new view holds '' until its standard is picked; a stored view naming none holds nothing.
+  const unpicked = standard === '';
+
   return (
     <RbacProtected action={RbacProtected.rbacActions.fieldmap_read}>
       <RbacProtected.Unrestricted>
@@ -33,10 +36,12 @@ export const FieldMapSelectCreate = ({
             standard={standard}
             className="w-full"
             placeholder={
-              standard ? 'Select field map' : 'Select a standard first'
+              unpicked ? 'Select a standard first' : 'Select field map'
             }
-            disabled={props.disabled || !standard}
+            disabled={props.disabled || unpicked || undefined}
             onChange={handleChange}
+            // A pin belongs to one standard, so without one it can only be cleared.
+            open={standard ? undefined : false}
             allowClear
           />
 
@@ -58,7 +63,14 @@ export const FieldMapSelectCreate = ({
               }}
             />
           ) : (
-            <Tooltip destroyOnHidden title="Select a standard first">
+            <Tooltip
+              destroyOnHidden
+              title={
+                unpicked
+                  ? 'Select a standard first'
+                  : 'Pick a standard to create a map for it'
+              }
+            >
               <span className="inline-block">
                 <CreateFieldMapDrawer title={CREATE_LABEL} disabled />
               </span>

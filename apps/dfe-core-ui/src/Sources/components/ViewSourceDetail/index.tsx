@@ -1,5 +1,7 @@
+import { RESOURCE_TYPES } from '@/core/components/CreateSchemaForm/fieldType.constants';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { ApiError } from '@/core/config/api/client';
 import { ViewSourceDetailTabs } from '@/Sources/components/ViewSourceTabs';
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
@@ -22,6 +24,7 @@ export const ViewSourceDetail = () => {
     sourceDetail: sourceDetailData,
     isLoadingSourceDetail,
     errorSourceDetail,
+    refetchSourceDetail,
     isDeployed,
   } = useSourceDetailsContext();
 
@@ -36,7 +39,7 @@ export const ViewSourceDetail = () => {
     isDefaultSelection &&
     errorSourceDetail instanceof ApiError &&
     errorSourceDetail.status === 404;
-  if (errorSourceDetail && !isMissingDefault)
+  if (errorSourceDetail && !isMissingDefault && !sourceDetailData)
     return (
       <GenericErrorCard
         title="Error fetching source detail"
@@ -65,15 +68,30 @@ export const ViewSourceDetail = () => {
             </span>
             {sourceDetailData.display_name || sourceDetailData.source}
             <SourceEnabledTag
+              key={sourceDetailData.source}
+              readOnly={
+                !!errorSourceDetail ||
+                sourceDetailData.resource_type === RESOURCE_TYPES.CORE
+              }
               className="ml-auto mr-2 text-sm font-normal max-h-6"
               enabled={sourceDetailData.enabled}
               state={sourceDetailData.state}
               sourceName={sourceDetailData.source}
             />
           </h4>
-          <SourceDetailActionMenu source={sourceDetailData} />
+          <SourceDetailActionMenu
+            source={sourceDetailData}
+            disabled={!!errorSourceDetail}
+          />
         </div>
         <div className="shrink-0 flex flex-col gap-2">
+          {errorSourceDetail && (
+            <ReadErrorNotice
+              title="Error fetching source detail"
+              error={errorSourceDetail}
+              onRetry={refetchSourceDetail}
+            />
+          )}
           {((!isDeployed && !isCurrentSharedTable) ||
             (isActiveChanges && !isCurrentSharedTable)) &&
             !isMainSource && (

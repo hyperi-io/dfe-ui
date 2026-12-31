@@ -1,13 +1,22 @@
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { createQueryClient } from '@/core/config/api/queryClient';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import {
   TIngestListener,
   TListenerCredential,
 } from '@/Settings/hooks/ingestListeners/types';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -152,7 +161,12 @@ const open = () => listener({ token_required: false });
 
 describe('IngestListeners', () => {
   test.each([
-    ['HTTP', 'Closed', '0 ingest credentials', /rejected until it is opened/],
+    [
+      'HTTP',
+      'Closed',
+      '0 ingest credentials',
+      /rejected until it is opened.*synthetic data still gets in/,
+    ],
     [
       'gRPC',
       'Token required',
@@ -402,6 +416,9 @@ describe('IngestListeners', () => {
         ),
       ).toBeInTheDocument();
       expect(dialog.getByText(advice)).toBeInTheDocument();
+      expect(
+        dialog.getByText(/in If-Match, keeping its orgs and default_org/),
+      ).toBeInTheDocument();
       expect(dialog.getByRole('code').textContent).toBe(
         `/api/v1/orgs/acme/ingest-credentials/${held.name}`,
       );
@@ -601,7 +618,9 @@ describe('IngestListeners', () => {
         "May still be open. The engine can't confirm the receiver has this.",
       ),
     ).toBeInTheDocument();
-    expect(listed.queryByText(/deploy repo/)).not.toBeInTheDocument();
+    expect(
+      listed.getByText('the deploy repo could not be brought into step'),
+    ).toBeInTheDocument();
     expect(screen.queryByText('HTTP listener closed')).not.toBeInTheDocument();
 
     server.use(
@@ -672,6 +691,13 @@ describe('IngestListeners', () => {
     await closeHttp(user);
 
     expect(await screen.findByText(shown)).toBeInTheDocument();
+
+    server.use(API_CONFIG_MOCKS.auth.reauth.post.error());
+    await user.type(screen.getByLabelText('Your password'), 'mistyped');
+    await user.click(screen.getByRole('button', { name: 'Close listener' }));
+
+    expect(await screen.findByText('Invalid password')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument();
   });
 
   test('counts the credentials it can not name, and offers no path for them', async () => {
@@ -707,10 +733,204 @@ describe('IngestListeners', () => {
     await openHttp(user);
 
     expect(await screen.findByText('Invalid password')).toBeInTheDocument();
-    expect(
-      screen.getByText('Nothing was changed. Enter your password again.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Nothing was changed.')).toBeInTheDocument();
     expect(sent).toEqual([]);
+  });
+
+  test.each([
+    ['the receiver is not confirmed', { receiverInStep: false }, {}],
+    ['credentials still send', {}, covered(EDGE)],
+  ])('announces nothing closed where %s', async (_case, answer, held) => {
+    const user = userEvent.setup();
+    server.use(
+      listeners.get.success({
+        listeners: [listener({ ...held, receiver_in_step: false })],
+      }),
+    );
+    draw();
+    await screen.findByText('Close not confirmed');
+    server.use(listenerClose.post.success(answer));
+    await confirm(user, 'Retry closing the HTTP listener', 'Close listener');
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText('HTTP listener closed')).not.toBeInTheDocument();
+    expect(screen.queryByText('HTTP listener requires a token') !== null).toBe(
+      'credential_count' in held,
+    );
+  });
+
+  test('drops the restart its write asked for once the list does', async () => {
+    const user = userEvent.setup();
+    server.use(listeners.get.success({ listeners: [open()] }));
+    draw();
+    await screen.findByRole('button', { name: 'Close the HTTP listener' });
+    server.use(
+      listenerClose.post.success({ restartRequired: [COMMAND] }),
+      listeners.get.success({
+        listeners: [docker({ restart_required: [COMMAND] })],
+      }),
+    );
+    await closeHttp(user);
+    const listed = await row('HTTP');
+    server.use(listeners.get.success({ listeners: [docker()] }));
+    await user.click(
+      await listed.findByRole('button', { name: 'Check again' }),
+    );
+
+    expect(await listed.findByText('Closed')).toBeInTheDocument();
+  });
+
+  test('shows what the write answered when the list cannot be read after it', async () => {
+    const user = userEvent.setup();
+    server.use(listeners.get.success({ listeners: [open()] }));
+    draw();
+    await screen.findByRole('button', { name: 'Close the HTTP listener' });
+    server.use(listeners.get.error());
+    await closeHttp(user);
+
+    expect(
+      await screen.findByText("Couldn't read the listeners again"),
+    ).toBeInTheDocument();
+    const listed = await row('HTTP');
+    expect(listed.getByText('Closed')).toBeInTheDocument();
+    expect(
+      listed.getByRole('button', { name: 'Open the HTTP listener' }),
+    ).toBeDisabled();
+  });
+
+  test.each([
+    [
+      'cannot be read again',
+      listeners.get.error(),
+      "The list couldn't be read again, so it may be out of date.",
+    ],
+    [
+      'turns out unreadable',
+      listeners.get.success({
+        listeners: [listener({ closed_reason: 'Fix the list file.' })],
+      }),
+      'Fix the list file.',
+    ],
+  ])(
+    'asks for no password to open where the list %s',
+    async (_case, reread, says) => {
+      const user = userEvent.setup();
+      draw();
+      const button = await screen.findByRole('button', {
+        name: 'Open the HTTP listener',
+      });
+      server.use(reread);
+      await user.click(button);
+
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(await dialog.findByText(says)).toBeInTheDocument();
+      expect(dialog.queryByLabelText('Your password')).not.toBeInTheDocument();
+    },
+  );
+
+  test('stays open until a write it sent is answered', async () => {
+    let answer = () => {};
+    server.use(
+      listeners.get.success({ listeners: [open()] }),
+      http.post('/api/v1/ingest/listeners/http/close', async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json(
+          { title: 'Unavailable', detail: 'The engine could not save' },
+          { status: 503 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    draw();
+    await closeHttp(user);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await user.keyboard('{Escape}');
+
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('button', {
+        name: 'Close',
+      }),
+    ).not.toBeInTheDocument();
+    answer();
+    expect(
+      await screen.findByText(/The engine could not save/),
+    ).toBeInTheDocument();
+  });
+
+  test('takes no password for a retry whose direction has changed', async () => {
+    const user = userEvent.setup();
+    const behind = { receiver_in_step: false, restart_required: [COMMAND] };
+    server.use(listeners.get.success({ listeners: [docker(behind)] }));
+    draw();
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Retry closing the HTTP listener',
+      }),
+    );
+    await screen.findByLabelText('Your password');
+    server.use(
+      listeners.get.success({
+        listeners: [docker({ ...behind, token_required: false })],
+      }),
+    );
+    fireEvent.click(screen.getByText('Check again'));
+
+    expect(
+      await screen.findByText(
+        'Someone else changed this. Reload to see the current state.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your password')).not.toBeInTheDocument();
+  });
+
+  test('says where open data lands is unknown, and looks again', async () => {
+    const user = userEvent.setup();
+    server.use(API_CONFIG_MOCKS.system.organisation.get.error({ status: 503 }));
+    draw();
+    await user.click(
+      await screen.findByRole('button', { name: 'Open the HTTP listener' }),
+    );
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText(/is stored isn't known/)).toBeInTheDocument();
+    server.use(
+      API_CONFIG_MOCKS.system.organisation.get.success({
+        mockedResponse: { name: 'acme', display_name: 'Acme Pty Ltd' },
+      }),
+    );
+    await user.click(again);
+
+    expect(
+      await screen.findByText(/stored under Acme Pty Ltd/),
+    ).toBeInTheDocument();
+  });
+
+  test('reads the list again after a refused token is renewed', async () => {
+    let reads = 0;
+    server.use(
+      http.get(listeners.mockedUrl, () =>
+        ++reads === 1
+          ? HttpResponse.json({ title: 'Unauthorized' }, { status: 401 })
+          : HttpResponse.json({ items: [listener()] }),
+      ),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <App>
+          <IngestListeners />
+        </App>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByRole(
+        'listitem',
+        { name: 'HTTP listener' },
+        { timeout: 5_000 },
+      ),
+    ).toBeInTheDocument();
   });
 
   test('cancelling writes nothing', async () => {
@@ -725,4 +945,37 @@ describe('IngestListeners', () => {
     expect(sent).toEqual([]);
     expect(screen.queryByText('HTTP listener opened')).not.toBeInTheDocument();
   });
+
+  test.each([
+    ['open', openHttp, listener()],
+    ['close', closeHttp, open()],
+  ])(
+    'sends no %s when cancelled during the password check',
+    async (_change, submit, state) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let answered = false;
+      server.use(
+        listeners.get.success({ listeners: [state] }),
+        http.post('/api/v1/auth/reauth', async () => {
+          await held;
+          answered = true;
+          return HttpResponse.json({ grant: 'reauth-grant' });
+        }),
+      );
+      const user = userEvent.setup();
+      draw();
+
+      await submit(user);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      release();
+      await waitFor(() => expect(answered).toBe(true));
+      // The answer reaches the client a turn after the handler returns it.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(sent).toEqual([]);
+    },
+  );
 });

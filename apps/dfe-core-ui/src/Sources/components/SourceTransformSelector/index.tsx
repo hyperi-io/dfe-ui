@@ -3,7 +3,7 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { SectionCard } from '@/core/components/SectionCard';
-import { getApiErrorResponseBody } from '@/core/config/api/client';
+import { ApiError, getApiErrorResponseBody } from '@/core/config/api/client';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useFetchApps } from '@/core/hooks/apps/instances/useFetchApps';
 import { cn } from '@/core/utils/style';
@@ -19,12 +19,16 @@ import {
   awaitsReview,
 } from '@/core/components/AwaitingReview';
 import { TSourceUpdateResponse } from '@/Sources/hooks/useUpdateSource/types';
+import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import { transformSourceRequestBodyToFormData } from '@/Sources/utils/transformSourceData/transformSourceRequestBodyToFormData';
 import { useQueryClient } from '@tanstack/react-query';
-import { Radio, Tag } from 'antd';
+import { App, Radio, Tag } from 'antd';
 import { useState } from 'react';
 import { SwitchTransformModal } from './SwitchTransformModal';
+
+/** Statuses that refuse the engine itself, so asking again gets the same answer. */
+const PERMANENT_REFUSALS = new Set([400, 409, 422]);
 
 /** The tag and the line under each option, for one option's state. */
 const optionState = (
@@ -83,14 +87,20 @@ const optionState = (
 export const SourceTransformSelector = ({
   source,
   sourceDetail,
+  stale = false,
   onSourceUpdated,
 }: {
   source: string;
   sourceDetail?: TSourceVersionDetail;
+  /** The last read failed, so the choice may be out of date. */
+  stale?: boolean;
   onSourceUpdated?: (response: TSourceUpdateResponse) => void;
 }) => {
   const queryClient = useQueryClient();
+  const { notification } = App.useApp();
   const [pendingEngine, setPendingEngine] = useState<string | null>(null);
+  // The source as the dialog opened on it, however often it is read again.
+  const [opened, setOpened] = useState(sourceDetail);
   const [held, setHeld] = useState<{
     source: string;
     service: string;
@@ -119,8 +129,10 @@ export const SourceTransformSelector = ({
     error,
     reset,
   } = useUpdateSource({
+    openedOn: opened,
     onSuccess: (response) => {
       setPendingEngine(null);
+      announceNotApplied(notification, response);
       // Main still carries the old transform, so nothing on screen moves.
       if (awaitsReview(response)) {
         setHeld({
@@ -138,7 +150,9 @@ export const SourceTransformSelector = ({
       onSourceUpdated?.(response);
     },
     onError: (refused) => {
-      if (!pendingEngine) return;
+      const permanent =
+        refused instanceof ApiError && PERMANENT_REFUSALS.has(refused.status);
+      if (!pendingEngine || !permanent) return;
       setRefusals((held) => ({
         ...held,
         [pendingEngine]:
@@ -153,13 +167,13 @@ export const SourceTransformSelector = ({
   };
 
   const confirmSwitch = (variant: string | null) => {
-    if (!sourceDetail || !pendingEngine) return;
+    if (!opened || !pendingEngine) return;
     // The same round trip the edit drawer writes with, so this carries every
     // field that form carries rather than a body assembled a second way. The
     // form itself submits only its own fields; picking them here is what keeps
     // the identity and version keys out, which the engine refuses on a write.
     const written = transformSourceFormDataToRequestBody(
-      transformSourceRequestBodyToFormData(sourceDetail),
+      transformSourceRequestBodyToFormData(opened),
     );
     updateSource({
       source: written.source,
@@ -171,7 +185,10 @@ export const SourceTransformSelector = ({
       schema: written.schema,
       views: written.views,
       match: written.match,
-      fetcher: written.fetcher,
+      when: written.when,
+      // As stored: the form holds the config as text and would parse it again.
+      fetcher: written.fetcher && opened.version.fetcher,
+      external: written.external,
       transport: written.transport,
       archive: written.archive,
       // The dialog settles the variant against the incoming engine's programs.
@@ -182,7 +199,19 @@ export const SourceTransformSelector = ({
   // An engine-owned source is rendered from the deployment, and every write
   // path refuses it, so the choice is shown and never offered.
   const engineOwned = sourceDetail?.resource_type === 'core';
-  const switchDisabled = !canWriteSource || !sourceDetail || engineOwned;
+  // A write lands on the current version, whichever one the page shows.
+  const notCurrent =
+    !!sourceDetail && sourceDetail.selected !== sourceDetail.current;
+  const switchDisabled =
+    !canWriteSource || !sourceDetail || engineOwned || notCurrent || stale;
+  let choiceNote = 'Choosing another replaces the one that runs here.';
+  if (notCurrent) {
+    choiceNote = `Switch it from the current version, ${sourceDetail.current}.`;
+  }
+  if (engineOwned) {
+    choiceNote =
+      'This source is engine-owned, so its choice is read-only here.';
+  }
 
   // A deployment whose manifest catalogues no transform has no choice to offer,
   // and the Processing tab says so for the per-source apps as a whole.
@@ -196,17 +225,14 @@ export const SourceTransformSelector = ({
             Transform
           </h2>
         }
-        description={
-          engineOwned
-            ? 'One transform per source. This source is engine-owned, so its choice is read-only here.'
-            : 'One transform per source. Choosing another replaces the one that runs here.'
-        }
+        description={`One transform per source. ${choiceNote}`}
       >
         <Radio.Group
           value={engine}
           disabled={switchDisabled}
           onChange={(event) => {
             setHeld(null);
+            setOpened(sourceDetail);
             setPendingEngine(event.target.value);
           }}
           className="w-full"
@@ -304,7 +330,7 @@ export const SourceTransformSelector = ({
             from={selected?.service ?? null}
             to={pending.service}
             engine={pending.engine}
-            storedVariant={sourceDetail?.version?.transform?.variant ?? null}
+            storedVariant={opened?.version?.transform?.variant ?? null}
             isPending={isPending}
             // Once the deployment has refused this engine, repeating the write
             // only repeats the refusal.

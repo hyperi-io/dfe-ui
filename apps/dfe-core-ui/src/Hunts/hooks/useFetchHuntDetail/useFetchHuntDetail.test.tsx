@@ -59,6 +59,7 @@ describe('.useFetchHuntDetail', () => {
           data: response,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
     });
@@ -76,6 +77,7 @@ describe('.useFetchHuntDetail', () => {
           data: undefined,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
     });
@@ -90,6 +92,7 @@ describe('.useFetchHuntDetail', () => {
           data: undefined,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
     });

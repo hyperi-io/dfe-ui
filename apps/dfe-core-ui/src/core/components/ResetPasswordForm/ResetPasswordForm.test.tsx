@@ -186,4 +186,19 @@ describe('ResetPasswordForm', () => {
       screen.getByText('Too many failed attempts; try again in 30 seconds'),
     ).toBeInTheDocument();
   });
+
+  test('holds its fields while the change is in flight', () => {
+    render(<ResetPasswordForm askUsername askCurrentPassword isPending />, {
+      wrapper,
+    });
+
+    for (const label of [
+      'Username',
+      'Current Password',
+      'New Password',
+      'Confirm Password',
+    ]) {
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
+  });
 });

@@ -3,6 +3,8 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { CreateApiKeyForm } from '@/Settings/components/ApiKeyManagement/CreateApiKeyForm';
 import { TApiKeyCreateResponse } from '@/Settings/hooks/apiKeys/useCreateApiKey/types';
 import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
+import { CREATE_API_KEY_MUTATION } from '@/Settings/hooks/apiKeys/useCreateApiKey';
+import { useIsMutating } from '@tanstack/react-query';
 import { Button } from 'antd';
 import { useCallback, useState } from 'react';
 
@@ -11,6 +13,8 @@ export const CreateApiKeyDrawer = () => {
   const [data, setData] = useState<TApiKeyCreateResponse | null>(null);
 
   const mustAcknowledgeCopy = open && data != null;
+  const generating =
+    useIsMutating({ mutationKey: CREATE_API_KEY_MUTATION }) > 0;
 
   const handleAccept = useCallback(() => {
     setOpen(false);
@@ -18,15 +22,22 @@ export const CreateApiKeyDrawer = () => {
   }, []);
 
   const { confirmLeave } = usePreventNavigate({
-    enabled: mustAcknowledgeCopy,
+    enabled: mustAcknowledgeCopy || (open && generating),
     blockBrowserBack: true,
-    modal: {
-      title: 'Have you copied the API key?',
-      message: 'You will not be able to retrieve it later.',
-      okText: 'I have copied the API key',
-      cancelText: 'Cancel',
-      okButtonProps: { danger: false },
-    },
+    modal: data
+      ? {
+          title: 'Have you copied the API key?',
+          message: 'You will not be able to retrieve it later.',
+          okText: 'I have copied the API key',
+          cancelText: 'Cancel',
+          okButtonProps: { danger: false },
+        }
+      : {
+          title: 'The API key is still being generated',
+          message: 'It is shown once, here. Leave now and it is lost.',
+          okText: 'Leave',
+          cancelText: 'Stay',
+        },
   });
 
   const handleSuccess = useCallback((data: TApiKeyCreateResponse) => {
@@ -57,9 +68,10 @@ export const CreateApiKeyDrawer = () => {
         open={open}
         onClose={handleClose}
         keyboard={!mustAcknowledgeCopy}
-        preventClickaway={{
-          enabled: false,
-        }}
+        // The key comes back once, to the form that asked for it.
+        closable={!generating}
+        // Once a key is shown, closing asks about the copy instead.
+        preventClickaway={data ? { enabled: false } : undefined}
       >
         <CreateApiKeyForm onSuccess={handleSuccess} onAccept={handleAccept} />
       </Drawer>

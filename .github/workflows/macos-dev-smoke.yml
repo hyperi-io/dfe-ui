@@ -144,6 +144,17 @@ jobs:
         with:
           node-version: '26'
 
+      # Node 25 and later ship no corepack, so this installs the version the Dockerfile pins.
+      - name: Install Corepack
+        env:
+          COREPACK_TARBALL: ${{ runner.temp }}/corepack-0.37.0.tgz
+          COREPACK_SHA256: 6d6d915f2ff791d251248003ba839842735be525adec278f7058755c51f5ef60
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "${COREPACK_TARBALL}" https://registry.npmjs.org/corepack/-/corepack-0.37.0.tgz
+          echo "${COREPACK_SHA256}  ${COREPACK_TARBALL}" | shasum -a 256 -c -
+          npm install -g "${COREPACK_TARBALL}"
+
       # google-re2 has no cp315 wheel, so its source build needs the RE2 and abseil prefix this installs.
       - name: Set up the runtime and dfe-engine's native deps
         if: runner.os == 'Linux'

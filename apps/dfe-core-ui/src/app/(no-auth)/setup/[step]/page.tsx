@@ -30,6 +30,11 @@ export default async function SetupStepPage({
   if (initial_setup.complete && step !== 'complete') {
     redirect('/');
   }
+  if (!initial_setup.complete && step === 'complete') {
+    redirect(
+      `/setup/${getFirstPendingWizardStep(initial_setup.pending_steps)}`,
+    );
+  }
 
   const userCreated =
     initial_setup?.completed_steps?.includes('first_user') ?? false;

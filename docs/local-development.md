@@ -17,7 +17,7 @@ NEXTAUTH_SECRET=any-dev-value \
 yarn workspace dfe-core-ui dev --port 3000
 ```
 
-If either fails with `EACCES` (a system-installed node cannot write to `/usr`), run every yarn command through `npx corepack` instead (`npx corepack yarn install`), which installs nothing. Skipping corepack and using a yarn 1 from your PATH runs the wrong yarn against this lockfile.
+If either fails with `EACCES` (a system-installed node cannot write to `/usr`), run `npm install -g --prefix ~/.local corepack` and put `~/.local/bin` at the front of your PATH. Skipping corepack and using a yarn 1 from your PATH runs the wrong yarn against this lockfile.
 
 The app answers on <http://localhost:3000>. Port 3000 is not a habit -- the CORS allowlist a dev engine falls back to breaks the console on any other port (see the gotchas). `yarn dev` (turbo) runs the same app when you do not need to pass a port.
 

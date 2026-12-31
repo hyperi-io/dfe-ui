@@ -10,7 +10,7 @@ import { TSqlValidationResponse } from '@/core/hooks/useValidateRule/types';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { IconDeviceFloppy } from '@repo/dfe-icons';
-import { Button, FormProps } from 'antd';
+import { Alert, Button, FormProps } from 'antd';
 import { useEffect, useMemo } from 'react';
 import z from 'zod';
 import { AdvancedSettings } from './AdvancedSettings';
@@ -62,6 +62,8 @@ type CreateUpdateRuleFormProps = FormProps<CreateUpdateRuleFormData> & {
   disabledFields?: DisabledFields;
   hideAdvancedSettings?: boolean;
   onValidateSuccess?: (data: TSqlValidationResponse) => void;
+  /** Says why this draft can't be saved, and holds the save button. */
+  blockedReason?: string;
 };
 
 const CreateUpdateRuleFormBase = ({
@@ -74,6 +76,7 @@ const CreateUpdateRuleFormBase = ({
   disabledFields,
   onValidateSuccess,
   hideAdvancedSettings = false,
+  blockedReason,
   ...props
 }: CreateUpdateRuleFormProps) => {
   const [form] = Form.useForm<CreateUpdateRuleFormData>();
@@ -124,6 +127,7 @@ const CreateUpdateRuleFormBase = ({
     <Form
       form={form}
       onFinish={onFinish}
+      disabled={isPending}
       initialValues={{ estimate_cost: DEFAULT_ESTIMATE_COST, ...initialValues }}
       {...props}
     >
@@ -145,6 +149,7 @@ const CreateUpdateRuleFormBase = ({
         >
           <AceEditor
             value={initialValues?.user_sql}
+            readOnly={isPending}
             height={`${componentHeight}px`}
             mode="sql"
           />
@@ -157,6 +162,7 @@ const CreateUpdateRuleFormBase = ({
         )}
 
         {error && <ApiErrorNotification error={error} />}
+        {blockedReason && <Alert type="warning" title={blockedReason} />}
 
         <div className="flex gap-x-2 ml-auto! mt-2">
           <RbacProtected action={RbacProtected.rbacActions.rule_validate}>
@@ -182,7 +188,7 @@ const CreateUpdateRuleFormBase = ({
             htmlType="submit"
             type="primary"
             icon={<IconDeviceFloppy className="size-4" />}
-            disabled={isPending}
+            disabled={isPending || !!blockedReason}
           >
             {buttonLabel}
           </Button>

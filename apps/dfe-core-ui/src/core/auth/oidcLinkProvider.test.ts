@@ -27,6 +27,27 @@ const engine =
   };
 
 describe('authorizeLink', () => {
+  test('gives up with its own code when the engine does not answer in time', async () => {
+    const silent = async (_: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    };
+    await expect(
+      authorizeLink('ticket-1', 'pw', BASE, {}, silent),
+    ).rejects.toThrow('engine_timeout');
+  });
+
+  test('gives up with the same code when the answer stops part way', async () => {
+    const stalled = jsonResponse(200, {});
+    stalled.json = () =>
+      Promise.reject(
+        Object.assign(new Error('timed out'), { name: 'TimeoutError' }),
+      );
+    await expect(
+      authorizeLink('ticket-1', 'pw', BASE, {}, async () => stalled),
+    ).rejects.toThrow('engine_timeout');
+  });
+
   test('redeems the ticket with the password and signs in as the account', async () => {
     const seen: TSeen = { urls: [] };
     const user = await authorizeLink(

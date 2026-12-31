@@ -100,6 +100,17 @@ describe('renewEngineSession', () => {
     expect(token.accessTokenExpiresAt).toBe(exp * 1000);
   });
 
+  test('expires the session where /auth/me refuses the renewed token', async () => {
+    const { fetchImpl } = engine(
+      jsonResponse(200, { access_token: 'renewed-jwt', roles: ['admin'] }),
+      jsonResponse(401, { title: 'Unauthorized' }),
+    );
+
+    const token = await renewEngineSession(SESSION, BASE, fetchImpl);
+
+    expect(token.error).toBe('AccessTokenExpired');
+  });
+
   test('keeps the engine refresh roles when /auth/me cannot answer', async () => {
     const { fetchImpl } = engine(
       jsonResponse(200, {

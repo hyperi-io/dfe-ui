@@ -2,6 +2,8 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { SourceDetailsProvider } from '@/Sources/contexts/SourceDetailsContext';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
+import { delay, http } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -49,6 +51,7 @@ afterAll(() => server.close());
 const { wrapper } = buildTestWrapper()
   .withTheme()
   .withReactQuery()
+  .withWrapper(({ children }) => <App>{children}</App>)
   .withListSourcesProvider({})
   .withWrapper(({ children }) => (
     <SourceDetailsProvider>{children}</SourceDetailsProvider>
@@ -88,6 +91,27 @@ describe('EditSourceDrawer', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { held: true, notice: 'shared-probe changes awaiting review' },
+    { held: false, notice: 'shared-probe updated successfully' },
+  ])('keeps "$notice" up once the drawer is gone', async (row) => {
+    saveAnswer.heldForReview = row.held;
+    const user = userEvent.setup();
+    const view = render(<EditSourceDrawer open />, { wrapper });
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Update Source' },
+        { timeout: 15_000 },
+      ),
+    );
+    await screen.findByText(row.notice, {}, { timeout: 10_000 });
+
+    view.rerender(<></>);
+
+    expect(screen.getByText(row.notice)).toBeInTheDocument();
+  });
+
   it('reports the update and hands over when it was applied', async () => {
     saveAnswer.heldForReview = false;
     const onSuccess = vi.fn();
@@ -102,5 +126,47 @@ describe('EditSourceDrawer', () => {
       ),
     ).toBeInTheDocument();
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  });
+});
+
+describe('EditSourceDrawer during a save', () => {
+  type User = ReturnType<typeof userEvent.setup>;
+
+  it.each([
+    {
+      way: 'the close button',
+      leave: (user: User) =>
+        user.click(screen.getByRole('button', { name: 'Close' })),
+    },
+    {
+      way: 'the mask',
+      leave: (user: User) => {
+        const mask = document.querySelector('.ant-drawer-mask');
+        if (!mask) throw new Error('the drawer has no mask');
+        return user.click(mask);
+      },
+    },
+    { way: 'Escape', leave: (user: User) => user.keyboard('{Escape}') },
+  ])('stays open on $way', async ({ leave }) => {
+    server.use(
+      http.put('/api/v1/sources/shared-probe', () => delay('infinite')),
+    );
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<EditSourceDrawer open onClose={onClose} />, { wrapper });
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Update Source' },
+        { timeout: 15_000 },
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Description/)).toBeDisabled(),
+    );
+
+    await leave(user);
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

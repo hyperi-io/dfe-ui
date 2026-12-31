@@ -4,15 +4,19 @@ import { BASE_URL } from '@e2e/config/e2e.client';
 import { engine } from '@e2e/config/engineApi.helpers';
 import {
   JOURNEY_USER,
+  callAsJourneyUser,
   prepareJourneyStack,
   shot,
 } from '@e2e/config/journey.helpers';
+import { ownedBy } from '@e2e/config/ownership';
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
-import { deleteIfPresent } from './sources.helpers';
+import { sourcePath } from './sources.helpers';
 
 prepareJourneyStack();
+
+const owned = ownedBy(callAsJourneyUser);
 
 // The Add From Catalogue drawer: counts against the API, then create two
 // entries and read them back.
@@ -34,17 +38,7 @@ const cat = (q: string) =>
 
 test.setTimeout(240_000);
 test.use({ actionTimeout: 15_000 });
-// A catalogue entry already created cannot be selected again, so the entries
-// this spec picks are cleared first.
-const created: string[] = [];
-test.beforeAll(async () => {
-  for (const e of (await cat('search=okta')).items) {
-    await deleteIfPresent(e.name);
-  }
-});
-test.afterAll(async () => {
-  for (const n of created) await deleteIfPresent(n);
-});
+test.afterAll(owned.removeAll);
 
 test(
   'catalogue drawer: filter, page, and what can be selected',
@@ -137,11 +131,13 @@ test(
   'catalogue drawer: select two entries, review, create them',
   { tag: [TAGS.core, TAGS.source, '@kafka-only'] },
   async ({ page }) => {
-    const entries = (await cat('search=okta')).items;
+    // Stored and hand-written ones too, because creating needs both names free.
+    const entries = (await cat('search=okta&include_stored=true')).items;
     test.skip(
       entries.length !== 2 || entries.some((e) => !e.runnable),
       `the engine says this deployment cannot run the okta entries: ${entries.find((e) => !e.runnable)?.runnable_reason ?? `${entries.length} found, 2 expected`}`,
     );
+    for (const { name } of entries) await owned.claim(sourcePath(name));
     await loginAs(page, JOURNEY_USER);
     await page.goto(`${BASE_URL}/sources`);
     await page
@@ -159,19 +155,20 @@ test(
       .click();
     await shot(page, '24-catalogue-review');
     const picked = entries;
-    const posted = page.waitForResponse((r) =>
-      r.url().includes('/sources/from-catalogue'),
+    const posted = page.waitForResponse(
+      (r) => r.url().includes('/sources/from-catalogue'),
+      { timeout: 120_000 },
     );
     await drawer
       .getByRole('button', { name: 'Upload Catalogues', exact: true })
       .click();
-    await posted;
+    const response = await posted;
+    expect(response.ok(), await response.text()).toBe(true);
     await page
       .getByRole('button', { name: 'Toggle failed sources' })
       .click()
       .catch(() => undefined);
     await shot(page, '25-catalogue-result');
-    created.push(...picked.map((e) => e.name));
     await expect(drawer.getByText(/2 sources? created/)).toBeVisible({
       timeout: 30_000,
     });

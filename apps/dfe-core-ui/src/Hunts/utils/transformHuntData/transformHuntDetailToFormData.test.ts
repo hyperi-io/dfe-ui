@@ -112,6 +112,18 @@ describe('transformHuntFormDataToUpdateRequest', () => {
     ).toEqual(expectedRequest);
   });
 
+  it('keeps the stored log buffer, which the form has no field for', () => {
+    const { log_buffer: _unshown, ...formValues } =
+      transformHuntDetailToFormData(huntDetail);
+
+    const request = transformHuntFormDataToUpdateRequest(
+      formValues as CreateUpdateHuntFormData,
+      huntDetail,
+    );
+
+    expect(request.log_buffer).toBe(120);
+  });
+
   it('sends the tables as edited in the form', () => {
     const formValues = transformHuntDetailToFormData(huntDetail);
     formValues.global_source_table_name = 'dns_audit';

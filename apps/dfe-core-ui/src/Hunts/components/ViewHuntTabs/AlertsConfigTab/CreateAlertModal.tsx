@@ -1,5 +1,5 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
-import { awaitsReview } from '@/core/components/AwaitingReview';
+import { awaitsReview, REVIEW_DETAIL } from '@/core/components/AwaitingReview';
 import { Modal } from '@/core/components/Modal';
 import { useAllDestinations } from '@/Hunts/hooks/useAllDestinations';
 import { useCreateAlert } from '@/Hunts/hooks/useCreateAlert';
@@ -7,6 +7,7 @@ import { useLinkDestination } from '@/Hunts/hooks/useLinkDestination';
 import { usePreventNavigate } from '@/core/hooks/usePreventNavigate';
 import { App, Button, Radio, Select, Spin } from 'antd';
 import { useState } from 'react';
+import type { TDestinationHeld } from '.';
 import {
   CreateUpdateAlertForm,
   EditAlertCardFormData,
@@ -20,6 +21,7 @@ type TAddProps = {
   onCancel: () => void;
   /** A write is running, or has ended. */
   onBusy: (busy: boolean) => void;
+  onHeld: (held: TDestinationHeld) => void;
 };
 
 const NewDestination = ({
@@ -27,6 +29,7 @@ const NewDestination = ({
   onDone,
   onCancel,
   onBusy,
+  onHeld,
   onTyped,
 }: TAddProps & { onTyped: () => void }) => {
   const { notification } = App.useApp();
@@ -38,8 +41,10 @@ const NewDestination = ({
       { ...values, hunt_name: huntName },
       {
         onSuccess: (data) => {
-          // A held link says so on the destination's own row.
-          if (!awaitsReview(data)) {
+          if (awaitsReview(data)) {
+            const detail = REVIEW_DETAIL.alertAdd;
+            onHeld({ name: values.name, detail, review: data });
+          } else {
             notification.success({
               title: `Destination ${values.name} added`,
               placement: 'bottomLeft',
@@ -70,10 +75,19 @@ const ExistingDestination = ({
   onDone,
   onCancel,
   onBusy,
-}: TAddProps & { names: string[] }) => {
-  const [chosen, setChosen] = useState<string>();
+  onHeld,
+  stale,
+}: TAddProps & {
+  names: string[];
+  /** The names couldn't be read again. */
+  stale: boolean;
+}) => {
+  const [picked, setChosen] = useState<string>();
   const { notification } = App.useApp();
   const { mutate, isPending, error } = useLinkDestination();
+  // One linked or deleted since it was picked is no longer offered.
+  const chosen =
+    picked && (isPending || names.includes(picked)) ? picked : undefined;
 
   const link = () => {
     if (!chosen) return;
@@ -82,7 +96,10 @@ const ExistingDestination = ({
       { hunt: huntName, destination: chosen },
       {
         onSuccess: (data) => {
-          if (!awaitsReview(data)) {
+          if (data && awaitsReview(data)) {
+            const detail = REVIEW_DETAIL.alertAdd;
+            onHeld({ name: chosen, detail, review: data });
+          } else {
             notification.success({
               title: `Destination ${chosen} added`,
               placement: 'bottomLeft',
@@ -103,7 +120,8 @@ const ExistingDestination = ({
         className="w-full"
         showSearch
         placeholder="Choose a destination"
-        value={chosen}
+        value={chosen ?? null}
+        disabled={isPending || stale}
         onChange={setChosen}
         options={names.map((name) => ({ value: name, label: name }))}
         notFoundContent="No other destination to add."
@@ -119,7 +137,7 @@ const ExistingDestination = ({
         <Button
           type="primary"
           loading={isPending}
-          disabled={isPending || !chosen}
+          disabled={isPending || stale || !chosen}
           onClick={link}
         >
           Add to this hunt
@@ -131,7 +149,6 @@ const ExistingDestination = ({
 
 /** Mounted only while the dialog is open, so a refusal is gone on the next open. */
 const AddDestination = ({
-  listed,
   canCreate,
   canLink,
   busy,
@@ -139,7 +156,6 @@ const AddDestination = ({
   onLeave,
   ...form
 }: TAddProps & {
-  listed: string[];
   canCreate: boolean;
   canLink: boolean;
   busy: boolean;
@@ -148,7 +164,8 @@ const AddDestination = ({
   onLeave: (then: () => void) => void;
 }) => {
   const [shown, setShown] = useState<TMode>();
-  const all = useAllDestinations({ enabled: canLink });
+  const huntName = form.huntName;
+  const all = useAllDestinations({ huntName, enabled: canLink });
 
   // Only before the form is up: a later read must not take it away.
   if (shown === undefined && all.isLoading) {
@@ -161,11 +178,7 @@ const AddDestination = ({
       </>
     );
   }
-  // `listed` adds the waiting ones, and the loaded pages alone are not all of them.
-  const names = (all.data ?? [])
-    .filter((alert) => !alert.hunts?.includes(form.huntName))
-    .map((alert) => alert.name)
-    .filter((name) => !listed.includes(name));
+  const names = all.data ?? [];
   // With nothing to choose from, only a role that can't make one is offered the list.
   const offerExisting = canLink && (names.length > 0 || !canCreate);
   const mode: TMode = shown ?? (offerExisting ? 'existing' : 'new');
@@ -194,7 +207,13 @@ const AddDestination = ({
         />
       )}
       {mode === 'existing' ? (
-        all.data && <ExistingDestination {...form} names={names} />
+        all.data && (
+          <ExistingDestination
+            {...form}
+            names={names}
+            stale={Boolean(all.error)}
+          />
+        )
       ) : (
         <NewDestination {...form} onTyped={onTyped} />
       )}
@@ -204,13 +223,14 @@ const AddDestination = ({
 
 export const CreateAlertModal = ({
   huntName,
-  listed,
+  disabled,
+  onHeld,
   canCreate,
   canLink,
 }: {
   huntName: string;
-  /** The destinations already on the hunt's list. */
-  listed: string[];
+  disabled: boolean;
+  onHeld: (held: TDestinationHeld) => void;
   canCreate: boolean;
   canLink: boolean;
 }) => {
@@ -234,7 +254,7 @@ export const CreateAlertModal = ({
 
   return (
     <>
-      <Button type="primary" onClick={() => setOpen(true)}>
+      <Button type="primary" disabled={disabled} onClick={() => setOpen(true)}>
         Add destination
       </Button>
       <Modal
@@ -247,7 +267,7 @@ export const CreateAlertModal = ({
       >
         <AddDestination
           huntName={huntName}
-          listed={listed}
+          onHeld={onHeld}
           canCreate={canCreate}
           canLink={canLink}
           busy={busy}

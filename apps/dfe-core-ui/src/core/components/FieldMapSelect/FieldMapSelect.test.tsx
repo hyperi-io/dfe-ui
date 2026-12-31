@@ -1,5 +1,6 @@
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FieldMapSelect, fieldMapLabel, fieldMapPin } from '.';
 
@@ -103,5 +104,23 @@ describe('fieldMapPin and fieldMapLabel', () => {
   ])('$pin reads as $label', ({ map, pin, label }) => {
     expect(fieldMapPin(map)).toBe(pin);
     expect(fieldMapLabel(map)).toBe(label);
+  });
+});
+
+describe('FieldMapSelect read failure', () => {
+  it('says why and reads again on request', async () => {
+    const refetch = vi.fn();
+    useFetchMaps.mockReturnValue({
+      ...loadedPage([]),
+      error: new Error('map registry offline'),
+      refetch,
+    });
+    const user = userEvent.setup();
+    render(<FieldMapSelect />, { wrapper });
+
+    expect(screen.getByText('map registry offline')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

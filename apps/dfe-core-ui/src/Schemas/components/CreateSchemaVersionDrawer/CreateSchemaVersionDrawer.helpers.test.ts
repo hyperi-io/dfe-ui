@@ -1,6 +1,10 @@
 import { SCHEMA_FIELD_TYPES } from '@/core/components/CreateSchemaForm/fieldType.constants';
 import { describe, expect, test } from 'vitest';
-import { metaSchemaDetailToCreateVersionFormInitialValues } from './CreateSchemaVersionDrawer.helpers';
+import { rowSchema } from '@/core/validationSchemas/CreateSchemaForm/AddSchemaTable.schema';
+import {
+  metaSchemaDetailToCreateVersionFormInitialValues,
+  transformFormDataToRequestBody,
+} from './CreateSchemaVersionDrawer.helpers';
 
 describe('metaSchemaDetailToCreateVersionFormInitialValues', () => {
   test('maps version metadata and columns into form defaults', () => {
@@ -45,5 +49,42 @@ describe('metaSchemaDetailToCreateVersionFormInitialValues', () => {
       _field_type: SCHEMA_FIELD_TYPES.BASE,
     });
     expect(result.uploadedColumns?.[0]?.id).toBeTruthy();
+  });
+
+  test('sends back the default, order and codec the form does not show', () => {
+    const hidden = { default: "''", order: 0, codec: 'ZSTD(1)' };
+    const initial = metaSchemaDetailToCreateVersionFormInitialValues(
+      {
+        resource_type: 'custom',
+        current: '1.0.0',
+        selected: '1.0.0',
+        path: 'aws/cloudtrail',
+        versions: ['1.0.0'],
+        version: { date: '2024-01-01', type: 'model', summary: 'CloudTrail' },
+        items: [
+          {
+            name: 'event_id',
+            type: 'String',
+            _field_type: SCHEMA_FIELD_TYPES.BASE,
+            ...hidden,
+          },
+        ],
+        total_size: 1,
+        next_page_token: null,
+      } as unknown as Parameters<
+        typeof metaSchemaDetailToCreateVersionFormInitialValues
+      >[0],
+      { path: 'aws', name: 'cloudtrail' },
+    );
+    const uploadedColumns = initial.uploadedColumns?.map((row) =>
+      rowSchema.parse(row),
+    );
+
+    const { columns } = transformFormDataToRequestBody({
+      ...initial,
+      uploadedColumns,
+    } as Parameters<typeof transformFormDataToRequestBody>[0]);
+
+    expect(columns[0]).toMatchObject({ name: 'event_id', ...hidden });
   });
 });

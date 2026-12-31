@@ -6,7 +6,7 @@ const ADMIN_MOCKED_RESPONSE: TAuthMeResponse = {
   org_id: 'string',
   user_id: 'string',
   roles: ['role'],
-  permissions: ['*'],
+  permissions: [],
   groups: ['group'],
   external: false,
   blocked: false,
@@ -19,10 +19,13 @@ const ADMIN_MOCKED_RESPONSE: TAuthMeResponse = {
 
 export const COMPONENT = { service: 'dfe-ui', instance: 'default' };
 
-export const server = setupServer(
+export const meWith = (permissions: string[]) =>
   API_CONFIG_MOCKS.auth.me.get.success({
-    mockedResponse: ADMIN_MOCKED_RESPONSE,
-  }),
+    mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
+  });
+
+export const server = setupServer(
+  meWith(['*']),
   API_CONFIG_MOCKS.apps.metrics.get.success(COMPONENT),
   API_CONFIG_MOCKS.apps.metricsSeries.get.success(COMPONENT),
   API_CONFIG_MOCKS.apps.metricsTotals.get.success(COMPONENT),

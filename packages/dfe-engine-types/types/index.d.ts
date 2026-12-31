@@ -3321,6 +3321,7 @@ export interface paths {
          *     (rows the last run wrote, and the ``error`` of a newest fire that failed). Next due is
          *     derived, not stored. A hunt naming a rule with no stored rule file carries
          *     ``missing_rules``, and an ``error`` where the runner can't fire it without the rule.
+         *     One whose file doesn't read is listed by its name, with an ``error``.
          */
         get: operations["hunts.list"];
         put?: never;
@@ -3482,8 +3483,9 @@ export interface paths {
          *     A hunt with no rate schedule is not something the runner ticks, so a queued run
          *     for one sits unclaimed. That is the schedule's shape, not a failure here.
          *
-         *     503 is reserved for ClickHouse actually being unreachable. Any other failure to
-         *     write the request is a 500, so a bug here never reads as an outage. 403
+         *     503 is reserved for ClickHouse being unreachable or short of the replicas a write
+         *     needs, and the request can be sent again. Any other failure to write the request is
+         *     a 500, so a bug here never reads as an outage. 403
          *     ``org_not_granted`` where the hunt reads an org the caller may not run it for.
          */
         post: operations["hunts.run"];
@@ -5740,7 +5742,8 @@ export interface paths {
          *     ``action_forbidden`` where it changes the orgs a hunt reads. 409 ``setting_refused``
          *     where it sets dfe-fetcher's ``signed_files.sites`` or a mapping that holds it, or moves
          *     a ``deploy.service`` to or from dfe-fetcher, and the caller has no ``org:read`` over
-         *     every org.
+         *     every org. 409 ``file_unreadable`` where the stored action of that name can't be loaded,
+         *     so delete it first.
          */
         post: operations["governance.admin.actions"];
         delete?: never;
@@ -5761,7 +5764,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Action
-         * @description Remove a defined action.
+         * @description Remove a defined action, one that can't be loaded included.
          */
         delete: operations["governance.admin.actions.delete"];
         options?: never;
@@ -7157,6 +7160,12 @@ export interface components {
              */
             pending_change?: ("add" | "remove") | null;
         };
+        /**
+         * AlertStatus
+         * @description What a run shows for its alert.
+         * @enum {string}
+         */
+        AlertStatus: "waiting" | "sent" | "failed";
         /**
          * AlertsDestinationsOrderBy
          * @description One alerts.destinations order_by item, ascending unless it ends in desc
@@ -9769,6 +9778,34 @@ export interface components {
             events?: components["schemas"]["DryRunEventModel"][];
         };
         /**
+         * ExecutionAlert
+         * @description What became of the alert a fire owed.
+         */
+        ExecutionAlert: {
+            /** @description waiting to be tried again, sent to every destination, or failed: at least one destination was given up on */
+            state: components["schemas"]["AlertStatus"];
+            /**
+             * Tries
+             * @description How many times it was tried
+             */
+            tries: number;
+            /**
+             * Error
+             * @description Why a destination last missed it, in fixed words, each after the destination's name where the caller may see it (alert:read). Null when there is none
+             */
+            error?: string | null;
+            /**
+             * Waiting For
+             * @description The destinations that haven't taken it yet. Empty once it is sent or failed, and for a caller without alert:read
+             */
+            waiting_for: string[];
+            /**
+             * Next Try Time
+             * @description Epoch seconds when it is next tried. Null unless it is waiting
+             */
+            next_try_time?: number | null;
+        };
+        /**
          * ExternalConnectionModel
          * @description What the customer's own pipeline connects with. Never a secret.
          */
@@ -10916,6 +10953,8 @@ export interface components {
              */
             cost_window_minutes: number;
             cost_estimate: components["schemas"]["CostEstimate"];
+            /** @description The alert of the whole hunt fire, or null where it owed none. One message covers every rule of the hunt that matched, so a rule's list can show an alert for a fire in which that rule matched nothing */
+            alert?: components["schemas"]["ExecutionAlert"] | null;
         };
         /**
          * HuntRuleEntry
@@ -15393,6 +15432,8 @@ export interface components {
              */
             cost_window_minutes: number;
             cost_estimate: components["schemas"]["CostEstimate"];
+            /** @description The alert of the whole hunt fire, or null where it owed none. One message covers every rule of the hunt that matched, so a rule's list can show an alert for a fire in which that rule matched nothing */
+            alert?: components["schemas"]["ExecutionAlert"] | null;
             /**
              * Hunt Name
              * @description Hunt whose fire this is
@@ -15533,7 +15574,7 @@ export interface components {
             idle: number;
             /**
              * To Decide
-             * @description Those a person has to decide on for one of its orgs or more: noisy, unmeasured, version_waiting or name_taken in /rule-decisions. Each is in running, held or idle as well. Null while the rules are being worked out, as after a restart or a change, and while /rule-decisions answers an error. A later read has the count
+             * @description Those a person has to decide on for one of its orgs or more: noisy, unmeasured, version_waiting or name_taken in /rule-decisions. Each is in running, held or idle as well. It is the last count worked out, so it can be behind a recent edit. Null until one is worked out, and from when a change is seen until the new one is
              */
             to_decide: number | null;
         };

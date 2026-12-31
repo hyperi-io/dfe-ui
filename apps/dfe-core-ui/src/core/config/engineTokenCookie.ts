@@ -35,8 +35,9 @@ export function expiredEngineTokenCookies(secure: boolean): string[] {
 
 /**
  * The dfe_token cookie a session's engine token earns, or null when it earns
- * none: no token, an account that must still change its issued password, or a
- * recovery session. The cookie lives exactly as long as the token does.
+ * none: no token, an expired session, an account that must still change its
+ * issued password, or a recovery session. The cookie lives exactly as long as
+ * the token does.
  */
 export function engineTokenCookieFor(token: JWT | null, secure: boolean) {
   const accessToken = token?.accessToken;
@@ -44,6 +45,7 @@ export function engineTokenCookieFor(token: JWT | null, secure: boolean) {
     return null;
   }
   if (
+    token?.error !== undefined ||
     token?.passwordChangeRequired === true ||
     token?.recoverySession === true
   ) {

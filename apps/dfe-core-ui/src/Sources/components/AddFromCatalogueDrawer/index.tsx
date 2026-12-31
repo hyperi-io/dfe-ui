@@ -11,6 +11,7 @@ const TITLE = 'Add from catalogue';
 
 export const AddFromCatalogueDrawer = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   return (
     <>
@@ -32,8 +33,9 @@ export const AddFromCatalogueDrawer = () => {
         open={isOpen}
         size="80%"
         onClose={() => setIsOpen(false)}
+        closable={!isUploading}
       >
-        <AddFromCatalogueContent />
+        <AddFromCatalogueContent onPendingChange={setIsUploading} />
       </Drawer>
     </>
   );

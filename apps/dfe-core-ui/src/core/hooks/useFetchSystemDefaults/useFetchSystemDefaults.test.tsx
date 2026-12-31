@@ -47,6 +47,7 @@ describe('.useFetchSystemDefaults', () => {
           data: expectedDefaults,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
 
@@ -66,6 +67,7 @@ describe('.useFetchSystemDefaults', () => {
         data: expectedDefaults,
         isLoading: false,
         error: null,
+        refetch: expect.any(Function),
       });
     });
   });

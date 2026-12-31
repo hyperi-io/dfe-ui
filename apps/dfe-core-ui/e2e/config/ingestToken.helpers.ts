@@ -1,8 +1,8 @@
 import { expect } from '@playwright/test';
 
+import { currentUser, passwordFor } from './account';
 import { ENGINE_API_URL } from './e2e.client';
 import { engineToken } from './engineApi.helpers';
-import { adminPassword } from './login.helpers';
 
 // The receiver re-reads its bearer tokens every 60 seconds.
 const TOKEN_WAIT_MS = 150_000;
@@ -46,7 +46,7 @@ const reauthHeader = async (
     body: JSON.stringify({
       kind: 'credential',
       target,
-      password: adminPassword(),
+      password: passwordFor(currentUser()),
     }),
   });
   const body = await earned.text();

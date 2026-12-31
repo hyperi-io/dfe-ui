@@ -32,6 +32,11 @@ test.beforeEach(async ({ playwright }) => {
   await e2eClient({ playwright, seedScript: 'reset_all' });
 });
 
+// The last test finishes setup as its own user, which the specs after this one can't sign in as.
+test.afterAll(async ({ playwright }) => {
+  await e2eClient({ playwright, seedScript: 'reset_all' });
+});
+
 // Sign in with the password the DEPLOYMENT minted, never a literal: the wizard
 // runs on authenticated engine calls, so a wrong password here fails setup the
 // same way a baked-in one did in the product (dfe-ui#206).

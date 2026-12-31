@@ -11,13 +11,15 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { SectionCard } from '@/core/components/SectionCard';
 import { Table } from '@/core/components/Table';
 import { Tooltip } from '@/core/components/Tooltip';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useHyperdxUrl } from '@/core/contexts/HyperdxContext';
 import { formatEpochSecondsLocal } from '@/core/helpers/date.helpers';
 import { formatBytes } from '@/core/helpers/format.helpers';
 import { IconChevronDown } from '@repo/dfe-icons';
-import { Dropdown, Spin, Tag } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Dropdown, Spin, Tag } from 'antd';
 import Link from 'next/link';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { ArgoSyncStatus } from './ArgoSyncStatus';
 import {
   CPU_SECONDS,
@@ -51,6 +53,8 @@ const WHOLE_RETENTION = 0;
 const ONE_BUCKET = 0;
 // Fits "0.033 cores" and "805.31 MB" with room to spare
 const VALUE_COLUMN_WIDTH = 160;
+// Three value columns and a readable metric name
+const TABLE_MIN_WIDTH = 3 * VALUE_COLUMN_WIDTH + 160;
 // Apps report about once a minute, so faster gains nothing
 const LIVE_REFRESH_MS = 30_000;
 
@@ -186,14 +190,21 @@ const rangeTitle = ({
   );
 };
 
-// Usage is two reads, so the notice names the part that's missing
+// Usage is two reads, so the notice names the part that failed.
 const unreadTitle = ({
   seriesError,
   totalsError,
+  hasSeries,
+  hasTotals,
 }: {
   seriesError: Error | null;
   totalsError: Error | null;
+  hasSeries: boolean;
+  hasTotals: boolean;
 }) => {
+  if ((seriesError && hasSeries) || (totalsError && hasTotals)) {
+    return 'Showing the last usage read';
+  }
   if (seriesError && totalsError) return 'Usage is not available';
   return seriesError
     ? 'Resources are not available'
@@ -273,11 +284,7 @@ export const AppOperationalCard = ({
   const [rangeSeconds, setRangeSeconds] = useState(HOUR_SECONDS);
   const hyperdxUrl = useHyperdxUrl();
   const refetchInterval = live ? LIVE_REFRESH_MS : false;
-  const {
-    data: status,
-    isLoading: isLoadingStatus,
-    error: statusError,
-  } = useFetchAppStatus({
+  const { data: status, error: statusError } = useFetchAppStatus({
     service,
     instance,
     process,
@@ -290,7 +297,11 @@ export const AppOperationalCard = ({
     process,
     refetchInterval,
   });
-  const { data: series, error: seriesError } = useFetchAppResourceSeries({
+  const {
+    data: series,
+    error: seriesError,
+    isPlaceholderData: isOldSeries,
+  } = useFetchAppResourceSeries({
     service,
     instance,
     process,
@@ -298,7 +309,11 @@ export const AppOperationalCard = ({
     bucketSeconds: ONE_BUCKET,
     refetchInterval,
   });
-  const { data: counted, error: totalsError } = useFetchAppTotals({
+  const {
+    data: counted,
+    error: totalsError,
+    isPlaceholderData: isOldTotals,
+  } = useFetchAppTotals({
     service,
     instance,
     process,
@@ -306,22 +321,48 @@ export const AppOperationalCard = ({
     refetchInterval,
   });
 
+  // Only the status is polled during a start, so the other reads are stale when it ends.
+  const queryClient = useQueryClient();
+  const starting = Boolean(status?.start_command);
+  const wasStarting = useRef(starting);
+  useEffect(() => {
+    if (wasStarting.current && !starting) {
+      // The key with no instance is the prefix of the metrics, series and totals.
+      void queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.apps.metrics(),
+      });
+    }
+    wasStarting.current = starting;
+  }, [queryClient, starting]);
+
+  const retry = () => {
+    for (const queryKey of [
+      QUERY_KEYS.apps.status(),
+      QUERY_KEYS.apps.metrics(),
+    ]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+  const retryButton = <Button onClick={retry}>Try again</Button>;
+
   // The engine answers 503 when it cannot reach the telemetry store. That is
   // "we do not know", not "the app is down", and it must not read as the
   // latter.
-  if (statusError) {
+  if (statusError && !status) {
     return (
       <SectionCard title="Status">
         <NotificationCard
           type="info"
           title="Telemetry is not available"
           description={statusError.message}
+          action={retryButton}
         />
       </SectionCard>
     );
   }
 
-  if (isLoadingStatus) {
+  // Also covers a first read paused offline, which is not yet an answer.
+  if (!status) {
     return (
       <SectionCard title="Status">
         <Spin size="small" />
@@ -330,15 +371,17 @@ export const AppOperationalCard = ({
   }
 
   const gauges = metrics?.gauges ?? {};
-  const resourceRows = (series?.buckets ?? [])
+  // Each read's last range would show as the newly picked one's.
+  const shownTotals = isOldTotals ? undefined : counted?.totals;
+  const resourceRows = (isOldSeries ? [] : (series?.buckets ?? []))
     .filter((row) => row.metric !== MEMORY_LIMIT)
     .sort((a, b) =>
       formatResourceName(a.metric).localeCompare(formatResourceName(b.metric)),
     );
-  const cpuTotal = counted?.totals?.[CPU_SECONDS];
+  const cpuTotal = shownTotals?.[CPU_SECONDS];
   // CPU time rides on its table row, as a tag only where the table has none
   const cpuInTable = resourceRows.some((row) => row.metric === CPU_SECONDS);
-  const totals = Object.entries(counted?.totals ?? {})
+  const totals = Object.entries(shownTotals ?? {})
     .filter(([name]) => !(name === CPU_SECONDS && cpuInTable))
     .map(([name, value]) => ({
       description: describeMetric(name),
@@ -369,6 +412,10 @@ export const AppOperationalCard = ({
   const startTime = status?.started_epoch ?? gauges[START_TIME];
   const uptime = status?.uptime_seconds;
   const usageError = seriesError ?? totalsError;
+  const usageMessages = [
+    ...new Set([seriesError?.message, totalsError?.message].filter(Boolean)),
+  ].join('. ');
+  const isChangingRange = isOldSeries || isOldTotals;
   const hasStopped = status?.last_seen_epoch != null;
   // An empty range is only known once both reads have answered
   const nothingReported =
@@ -377,8 +424,16 @@ export const AppOperationalCard = ({
   return (
     <>
       <SectionCard title="Status">
+        {statusError && (
+          <NotificationCard
+            type="info"
+            title="Showing the last status read"
+            description={statusError.message}
+            action={retryButton}
+          />
+        )}
         <p className="text-foreground/60 dark:text-dark-foreground/60 text-sm">
-          {`Telemetry name: ${status?.telemetry_name ?? '-'}`}
+          {`Telemetry name: ${status.telemetry_name ?? '-'}`}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <ReportingTag
@@ -396,10 +451,16 @@ export const AppOperationalCard = ({
               Uptime {uptime == null ? 'unknown' : formatDuration(uptime)}
             </Tag>
           </Tooltip>
-          {hyperdxUrl && status?.telemetry_name && (
-            <Link href={logsHref(status.telemetry_name)}>
-              <Tag className="cursor-pointer hover:underline">View Logs</Tag>
-            </Link>
+          {hyperdxUrl && status.telemetry_name && (
+            <RbacProtected action={RbacProtected.rbacActions.dashboard_read}>
+              <RbacProtected.Unrestricted>
+                <Link href={logsHref(status.telemetry_name)}>
+                  <Tag className="cursor-pointer hover:underline">
+                    View Logs
+                  </Tag>
+                </Link>
+              </RbacProtected.Unrestricted>
+            </RbacProtected>
           )}
           {settingsHref && (
             <RbacProtected action={RbacProtected.rbacActions.helmvars_read}>
@@ -436,8 +497,13 @@ export const AppOperationalCard = ({
           <NotificationCard
             type="info"
             variant="subtle"
-            title="Metrics are not available"
+            title={
+              metrics
+                ? 'Showing the last metrics read'
+                : 'Metrics are not available'
+            }
             description={metricsError.message}
+            action={retryButton}
           />
         )}
 
@@ -465,10 +531,18 @@ export const AppOperationalCard = ({
           <NotificationCard
             type="info"
             variant="subtle"
-            title={unreadTitle({ seriesError, totalsError })}
-            description={usageError.message}
+            title={unreadTitle({
+              seriesError,
+              totalsError,
+              hasSeries: !!series,
+              hasTotals: !!counted,
+            })}
+            description={usageMessages}
+            action={retryButton}
           />
         )}
+
+        {isChangingRange && <Spin size="small" />}
 
         {totals.length > 0 && <MetricTags items={totals} title="Totals" />}
 
@@ -484,13 +558,13 @@ export const AppOperationalCard = ({
               dataSource={resourceRows}
               // Fixed columns hold still as values and the range change
               tableLayout="fixed"
-              // A few rows never need the wrapper's scrolling body
-              scroll={undefined}
+              // A narrow pane scrolls sideways rather than cutting the values off
+              scroll={{ x: TABLE_MIN_WIDTH }}
             />
           </div>
         )}
 
-        {!usageError && nothingReported && (
+        {!usageError && !isChangingRange && nothingReported && (
           <p className="text-foreground/60 dark:text-dark-foreground/60 text-sm">
             Nothing reported in this range
           </p>

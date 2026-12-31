@@ -5,6 +5,7 @@ import {
   reviewTitle,
 } from '@/core/components/AwaitingReview';
 import { App } from 'antd';
+import { useEffect, useRef } from 'react';
 import { InlineEditSelect } from '@/core/components/Table/InlineEditSelect';
 import { useUpdateSchema } from '@/Schemas/hooks/useUpdateSchema';
 import { TMetaSchemaUpdateResponse } from '@/Schemas/hooks/useUpdateSchema/types';
@@ -24,12 +25,28 @@ export const UpdateCurrentVersionSelect = ({
   editable = true,
 }: UpdateCurrentVersionSelectProps) => {
   const { notification } = App.useApp();
+  const onScreen = useRef(false);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
   const {
     mutate: updateSchema,
     error,
     isPending: isUpdatingSchema,
     reset,
   } = useUpdateSchema({
+    // The refusal shows here, unless the reader has moved on.
+    onError: (refusal) => {
+      if (onScreen.current) return;
+      notification.error({
+        title: `${path} was not saved`,
+        description: refusal.message,
+        placement: 'bottomLeft',
+      });
+    },
     onSuccess: (values) => {
       // The control shows the stored value, which a held change leaves as it was.
       if (awaitsReview(values)) {
@@ -37,9 +54,7 @@ export const UpdateCurrentVersionSelect = ({
           detail: REVIEW_DETAIL.schemaUpdate,
           review: values,
         });
-        return;
       }
-      onSuccess?.(values);
     },
   });
 
@@ -53,14 +68,18 @@ export const UpdateCurrentVersionSelect = ({
         editable={editable}
         disabled={isUpdatingSchema}
         onChange={(e) => {
-          updateSchema({
-            schema: {
-              current: e.target.value,
+          updateSchema(
+            {
+              schema: { current: e.target.value },
+              parameters: { schema_path: path },
             },
-            parameters: {
-              schema_path: path,
+            {
+              // Dropped once another schema is on screen, whose version it isn't.
+              onSuccess: (values) => {
+                if (!awaitsReview(values)) onSuccess?.(values);
+              },
             },
-          });
+          );
         }}
         onEdit={() => {
           reset();

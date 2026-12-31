@@ -9,6 +9,7 @@ import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useListSchemasContext } from '@/core/contexts/ListSchemasContext';
+import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { useDeleteSchema } from '@/Schemas/hooks/useDeleteSchema';
 import { IconTrash } from '@repo/dfe-icons';
 import { App, Button } from 'antd';
@@ -25,13 +26,15 @@ export const DeleteSchemaModal = ({
 }: DeleteSchemaModalProps) => {
   const [open, setOpen] = useState(false);
 
-  const { setSelectedSchema, selectedSchemaPath } = useListSchemasContext();
+  const { data, setSelectedSchema, selectedSchemaPath } =
+    useListSchemasContext();
   const { notification } = App.useApp();
 
   const {
     mutate: deleteSchemaMutation,
     isPending: isDeletingSchema,
     error,
+    reset,
   } = useDeleteSchema({
     onSuccess: (response) => {
       setOpen(false);
@@ -45,9 +48,11 @@ export const DeleteSchemaModal = ({
       }
       onSuccess?.(schemaPath);
       if (selectedSchemaPath === schemaPath) {
+        const next = nameAfterDelete(data.items, schemaPath);
         setSelectedSchema({
-          schema_path: null,
-          schema_version: null,
+          schema_path: next,
+          schema_version:
+            data.items.find((schema) => schema.name === next)?.current ?? null,
         });
       }
     },
@@ -63,7 +68,10 @@ export const DeleteSchemaModal = ({
               size="small"
               loading={isDeletingSchema}
               disabled={isDeletingSchema}
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                reset();
+                setOpen(true);
+              }}
               aria-label={`Delete ${schemaPath}`}
               icon={<IconTrash />}
             />

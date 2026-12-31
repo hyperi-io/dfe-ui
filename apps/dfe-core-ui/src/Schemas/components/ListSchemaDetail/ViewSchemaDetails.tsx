@@ -34,6 +34,8 @@ interface ViewSchemaDetailsProps extends TMetaSchemaDetailResponse {
   onSuccess?: () => void;
   isLoading?: boolean;
   onScroll?: UIEventHandler<HTMLDivElement>;
+  /** The shown schema is the last one read, while the selected one loads. */
+  isPlaceholderData?: boolean;
   showSearchableColumns?: {
     searchableColumnsOptions: {
       label: string;
@@ -60,6 +62,7 @@ export const ViewSchemaDetails = ({
   onSuccess,
   isLoading,
   onScroll,
+  isPlaceholderData = false,
   onClearAllFilters,
   showSearchableColumns,
   resource_type,
@@ -253,8 +256,8 @@ export const ViewSchemaDetails = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex w-full justify-between @max-md/detail:flex-wrap @max-md/detail:gap-4">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+      <div className="flex w-full flex-wrap justify-between gap-4">
+        <dl className="grid min-w-0 flex-1 basis-80 grid-cols-[auto_1fr] gap-x-6 gap-y-1">
           <dt className="font-medium text-foreground/40 dark:text-dark-foreground/40">
             File pathname:
           </dt>
@@ -269,6 +272,8 @@ export const ViewSchemaDetails = ({
             <RbacProtected action={RbacProtected.rbacActions.schema_write}>
               <RbacProtected.Unrestricted>
                 <UpdateCurrentVersionSelect
+                  key={path}
+                  editable={!isPlaceholderData}
                   versions={versions}
                   path={path}
                   currentVersion={currentVersion}
@@ -299,11 +304,13 @@ export const ViewSchemaDetails = ({
             <RbacProtected action={RbacProtected.rbacActions.schema_write}>
               <RbacProtected.Unrestricted>
                 <UpdateVersionSummaryInput
+                  // A draft belongs to the version it was opened on.
+                  key={`${path}@${selectedSchemaVersion}`}
                   path={path}
                   version={selectedSchemaVersion ?? ''}
                   summary={selectedVersion.summary}
                   onSuccess={onSuccess}
-                  editable={!coreResource}
+                  editable={!coreResource && !isPlaceholderData}
                 />
               </RbacProtected.Unrestricted>
               <RbacProtected.Restricted className="opacity-100">

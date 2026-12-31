@@ -85,6 +85,7 @@ export const CreateGroupDrawer = () => {
         title="Create Group"
         open={isOpen}
         onClose={closeDrawer}
+        closable={!isPending}
         submitOnEnter
       >
         <CreateUpdateGroupForm

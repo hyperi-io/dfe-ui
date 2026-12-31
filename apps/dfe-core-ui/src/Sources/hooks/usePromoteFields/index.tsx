@@ -28,12 +28,19 @@ export const usePromoteFields = ({
         queryParams: { dry_run },
         body: fieldValues,
       }),
-    onSuccess: (data) => {
-      void queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.sources.source({
-          name: source_name,
-          version: source_version,
-        }),
+    onSuccess: (data, { dry_run }) => {
+      // A dry run writes nothing, while a commit changes the list and the sample rows too.
+      const stale =
+        dry_run === false
+          ? [QUERY_KEYS.sources.default(), QUERY_KEYS.schemas.default()]
+          : [
+              QUERY_KEYS.sources.source({
+                name: source_name,
+                version: source_version,
+              }),
+            ];
+      stale.forEach((queryKey) => {
+        void queryClient.invalidateQueries({ queryKey });
       });
       onSuccess?.(data);
     },
