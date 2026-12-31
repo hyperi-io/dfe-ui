@@ -1,3 +1,10 @@
+import {
+  announceAwaitingReview,
+  REVIEW_DETAIL,
+  reviewTitle,
+} from '@/core/components/AwaitingReview';
+import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
 import { useBulkActionSources } from '@/core/hooks/useBulkActionSources';
 import {
@@ -15,13 +22,27 @@ export const BuildDeployTab = ({
   onSuccess?: (response?: TBulkActionSourcesResponse) => void;
 }) => {
   const { notification } = App.useApp();
+  const [refused, setRefused] = useState<Record<string, string>[]>([]);
   const { mutate: bulkActionDeploy, isPending } = useBulkActionSources({
     onSuccess: (response) => {
-      notification.success({
-        title: 'Deployments successfully queued',
-        placement: 'bottomLeft',
-      });
-      onSuccess?.(response);
+      const held = response.awaiting_review ?? [];
+      if (held.length > 0) {
+        announceAwaitingReview(notification, reviewTitle(...held), {
+          detail: REVIEW_DETAIL.sourceDeploy,
+          review: response,
+        });
+      }
+      if (response.succeeded?.length) {
+        notification.success({
+          title: `Deployments queued for ${response.succeeded.join(', ')}`,
+          placement: 'bottomLeft',
+        });
+      }
+      setRefused(response.failed ?? []);
+      // The drawer stays open while it has refusals to show.
+      if (!response.failed?.length) {
+        onSuccess?.(response);
+      }
     },
     onError: (error) => {
       notification.error({
@@ -62,24 +83,42 @@ export const BuildDeployTab = ({
           },
         }}
       />
+      {refused.length > 0 && (
+        <NotificationCard
+          type="error"
+          title="Some sources were not deployed"
+          description={refused
+            .map((entry) => `${entry.name}: ${entry.message}`)
+            .join('; ')}
+        />
+      )}
       <div className="flex items-center justify-end gap-3">
         <span className="text-xs text-foreground/50 dark:text-foreground/50">
           {selectedSources.length} selected
         </span>
-        <Button
-          type="primary"
-          loading={isPending}
-          disabled={selectedSources.length === 0}
-          onClick={() =>
-            bulkActionDeploy({
-              sources: selectedSources,
-              dry_run: false,
-              action: 'deploy',
-            })
-          }
-        >
-          Update Configurations
-        </Button>
+        <RbacProtected action={RbacProtected.rbacActions.source_deploy}>
+          <RbacProtected.Unrestricted>
+            <Button
+              type="primary"
+              loading={isPending}
+              disabled={selectedSources.length === 0}
+              onClick={() =>
+                bulkActionDeploy({
+                  sources: selectedSources,
+                  dry_run: false,
+                  action: 'deploy',
+                })
+              }
+            >
+              Update Configurations
+            </Button>
+          </RbacProtected.Unrestricted>
+          <RbacProtected.Restricted tooltip={{ show: true }}>
+            <Button type="primary" disabled>
+              Update Configurations
+            </Button>
+          </RbacProtected.Restricted>
+        </RbacProtected>
       </div>
     </div>
   );

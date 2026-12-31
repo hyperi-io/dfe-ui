@@ -34,7 +34,7 @@ const formatNotificationCardTitleAndDescription = (step: CurrentStep) => {
       return {
         title: 'Config Drift Identified',
         description:
-          'Apply pins the defaults on each selected source, so later default changes stop moving it. TTL and missing header columns reach the deployed table straight away unless the change waits for review, and an engine change needs a table rebuild.',
+          'Apply pins the defaults on each selected source, so later default changes stop moving it. A deployed version is not rewritten: the values land on a new version, and the table takes them when you deploy it. A source whose deployed version already carries the values is altered at once, unless the change waits for review.',
       };
   }
 };
@@ -75,8 +75,19 @@ export const IdentifyConfigDriftTabs = ({
   }, [appliedSources.length, onPendingDeployCountChange]);
 
   const handleConfigDriftSuccess = (sources: TApplyDefaultsResponse) => {
-    const nextAppliedSources = [...appliedSources, ...sources.updated];
-    const nextUnchangedSources = [...unchangedSources, ...sources.unchanged];
+    // A source applied again replaces what the earlier Apply reported for it.
+    const latest = [...sources.updated, ...sources.unchanged];
+    const again = new Set([
+      ...latest.map((entry) => entry.source),
+      ...(sources.awaiting_review ?? []),
+    ]);
+    const kept = (entries: typeof appliedSources) =>
+      entries.filter((entry) => !again.has(entry.source));
+    const nextAppliedSources = [...kept(appliedSources), ...sources.updated];
+    const nextUnchangedSources = [
+      ...kept(unchangedSources),
+      ...sources.unchanged,
+    ];
 
     setAppliedSources(nextAppliedSources);
     setUnchangedSources(nextUnchangedSources);
@@ -123,6 +134,7 @@ export const IdentifyConfigDriftTabs = ({
     !error &&
     defaultsDriftSources != null &&
     !hasDriftSources &&
+    !search &&
     appliedSources.length === 0;
 
   return (
@@ -146,7 +158,7 @@ export const IdentifyConfigDriftTabs = ({
       )}
       {!isLoading &&
         !error &&
-        (hasDriftSources || appliedSources.length > 0) && (
+        (hasDriftSources || appliedSources.length > 0 || search) && (
           <div className="flex flex-col gap-4">
             <NotificationCard
               title={
@@ -172,14 +184,15 @@ export const IdentifyConfigDriftTabs = ({
               <NotificationCard title={appliedSuccessMessage} type="success" />
             )}
             {liveResults.length > 0 && <LiveApplyResult live={liveResults} />}
-            {currentStep === 'config-drift' && (
+            {/* Hidden, not unmounted, so it keeps its selection and the paging observer. */}
+            <div hidden={currentStep !== 'config-drift'}>
               <ConfigDriftTab
                 onSuccess={handleConfigDriftSuccess}
                 defaultsDriftSources={defaultsDriftSources ?? []}
                 loadMoreRef={loadMoreRef}
                 isFetchingNextPage={isFetchingNextPage}
               />
-            )}
+            </div>
             {currentStep === 'build-deploy' && (
               <BuildDeployTab
                 appliedSources={appliedSources}
