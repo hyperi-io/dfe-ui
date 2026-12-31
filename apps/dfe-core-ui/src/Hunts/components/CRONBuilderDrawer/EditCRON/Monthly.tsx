@@ -1,9 +1,11 @@
+import { TagsBox } from '@/core/components/TagsBox';
 import { useCRONBuilderContext } from '@/Hunts/components/CRONBuilderDrawer/CRONBuilder.context';
 import {
   parseCronExpression,
   resetCronExpression,
 } from '@/Hunts/components/CRONBuilderDrawer/CRONBuilder.helpers';
-import { InputNumber, Radio, Select } from 'antd';
+import { InputNumber, Radio } from 'antd';
+import uniq from 'lodash/uniq';
 import { useState } from 'react';
 
 type MonthlyType = 'day' | 'last' | 'lastweekday' | 'before' | 'custom';
@@ -106,17 +108,16 @@ export const Monthly = () => {
       )}
 
       {monthlyType === 'custom' && (
-        <Select
-          mode="tags"
+        <TagsBox
           options={Array.from({ length: 31 }, (_, i) => ({
             label: (i + 1).toString(),
             value: (i + 1).toString(),
           }))}
           value={Array.from(customDays).map(String)}
           onChange={(vals) => {
-            const days = vals
-              .map((value) => parseInt(value, 10))
-              .filter((day) => !Number.isNaN(day) && day >= 1 && day <= 31);
+            const days = uniq(
+              vals.filter((value) => /^\d+$/.test(value)).map(Number),
+            ).filter((day) => day >= 1 && day <= 31);
             setCustomDays(new Set(days));
             updateCronExpression({
               atomic: { day: days.join(',') },
@@ -129,7 +130,6 @@ export const Monthly = () => {
               raw: resetCronExpression('monthly'),
             });
           }}
-          tokenSeparators={[',']}
           placeholder="e.g. 1,15,28"
         />
       )}

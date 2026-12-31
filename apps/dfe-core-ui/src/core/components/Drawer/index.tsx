@@ -4,7 +4,13 @@ import {
   Button,
   type DrawerProps as AntdDrawerProps,
 } from 'antd';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useSubmitOnEnter } from '@/core/hooks/useSubmitOnEnter';
 import { ClickawayModal } from './ClickawayModal';
@@ -66,6 +72,13 @@ export const Drawer = ({
   const markChanged = useCallback(() => {
     changed.current = true;
   }, []);
+
+  const markTyped = ({ target }: FormEvent<HTMLDivElement>) => {
+    // Searching a list edits nothing.
+    if (!(target instanceof HTMLInputElement && target.type === 'search')) {
+      markChanged();
+    }
+  };
 
   useEffect(() => {
     if (props.open) changed.current = false;
@@ -167,11 +180,7 @@ export const Drawer = ({
             icon={<IconX />}
             onClick={(event) => {
               event.stopPropagation();
-              if (preventClickaway.enabled && preventClickaway.explicit) {
-                requestClose('button');
-                return;
-              }
-              closeDrawer();
+              requestClose('button');
             }}
           />
         }
@@ -179,7 +188,7 @@ export const Drawer = ({
       >
         <DrawerChangeContext.Provider value={markChanged}>
           {/* `contents` keeps the wrapper out of the layout. Native input events catch editors outside a form. */}
-          <div ref={body} className="contents" onInput={markChanged}>
+          <div ref={body} className="contents" onInput={markTyped}>
             {children}
           </div>
         </DrawerChangeContext.Provider>

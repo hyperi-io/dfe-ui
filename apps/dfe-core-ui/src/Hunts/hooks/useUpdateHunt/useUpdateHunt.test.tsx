@@ -74,6 +74,7 @@ describe('.useUpdateHunt', () => {
         rules: [
           {
             rule_name: 'string',
+            fault: '',
             target_table_name: 'string',
             source: 'string',
             initial_checkpoint_lookback_minutes: 0,

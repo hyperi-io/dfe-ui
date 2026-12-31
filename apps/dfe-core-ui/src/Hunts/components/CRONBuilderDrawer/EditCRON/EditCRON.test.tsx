@@ -1,6 +1,6 @@
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { CRONBuilderProvider } from '@/Hunts/components/CRONBuilderDrawer/CRONBuilder.context';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EditCRON } from '.';
@@ -297,6 +297,40 @@ describe('EditCron', () => {
       await user.click(screen.getByText('Last day of every month'));
 
       expect(generatedExpression()).toHaveValue('0 1 * L * ?');
+    });
+
+    it('leaves the custom days alone on Tab', async () => {
+      const user = userEvent.setup();
+      renderEditCron();
+
+      await user.click(screen.getByRole('tab', { name: 'Monthly' }));
+      await user.click(screen.getByText('Custom days of every month'));
+      await user.click(screen.getByRole('combobox'));
+      expect(await screen.findByTitle('2')).toBeInTheDocument();
+      const picked = (generatedExpression() as HTMLInputElement).value;
+      // Keys go by `keyCode`, which user-event leaves unset.
+      fireEvent.keyDown(screen.getByRole('combobox'), {
+        key: 'Tab',
+        keyCode: 9,
+      });
+
+      expect(generatedExpression()).toHaveValue(picked);
+    });
+
+    it('takes pasted days, each once, and leaves out what is no day', async () => {
+      const user = userEvent.setup();
+      renderEditCron();
+
+      await user.click(screen.getByRole('tab', { name: 'Monthly' }));
+      await user.click(screen.getByText('Custom days of every month'));
+      const days = screen.getByRole('combobox');
+      await user.click(days);
+      fireEvent.paste(days, {
+        clipboardData: { getData: () => '05,5,2e3,32,0,7' },
+      });
+      fireEvent.change(days, { target: { value: '05,5,2e3,32,0,7' } });
+
+      expect(generatedExpression()).toHaveValue('0 1 1,5,7 * *');
     });
   });
 

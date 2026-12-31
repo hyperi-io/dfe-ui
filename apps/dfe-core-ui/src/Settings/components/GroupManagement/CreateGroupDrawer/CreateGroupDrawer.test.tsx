@@ -248,6 +248,7 @@ describe('CreateGroupDrawer', { timeout: GROUP_DRAWER_TEST_TIMEOUT_MS }, () => {
     ).toBeInTheDocument();
 
     await closeDrawer(user);
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
     await user.click(
       screen.getByRole('button', { name: /Configure New Group/ }),
     );

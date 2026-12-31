@@ -5,6 +5,7 @@ import {
   type TIssuerBuilder,
   useIssuerBuilder,
 } from '@/core/components/IssuerField';
+import { TagsBox } from '@/core/components/TagsBox';
 import {
   ENTRA_API_SECRET_HINT,
   ENTRA_TOKEN_CLAIM_HINT,
@@ -190,13 +191,7 @@ const TrustedEmailDomainsField = ({
         rules={[rule]}
         tooltip={TRUSTED_EMAIL_DOMAINS_HINT}
       >
-        <Select
-          mode="tags"
-          placeholder="corp.com"
-          tokenSeparators={[' ', ',']}
-          open={false}
-          suffixIcon={null}
-        />
+        <TagsBox placeholder="corp.com" tokenSeparators={[' ', ',']} />
       </Form.Item>
       {isEmpty && (
         <Alert
@@ -284,13 +279,10 @@ export const OidcLoginFields = ({
         name="scopes"
         rules={[rule]}
       >
-        <Select
-          mode="tags"
+        <TagsBox
           // An emptied edit keeps the stored scopes, so no default hint.
           placeholder={hasStoredScopes ? undefined : SCOPES_PLACEHOLDER}
           tokenSeparators={[' ', ',']}
-          open={false}
-          suffixIcon={null}
         />
       </Form.Item>
       <TrustedEmailDomainsField rule={rule} suggestedDomain={suggestedDomain} />

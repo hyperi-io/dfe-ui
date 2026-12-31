@@ -113,6 +113,18 @@ export const API_CONFIG = Object.freeze({
     huntExecutions: '/api/v1/hunts/{name}/executions',
     alertDestination: '/api/v1/hunts/{name}/alert-destinations/{destination}',
   },
+  ruleFeeds: {
+    feeds: '/api/v1/feeds',
+    sync: '/api/v1/feeds/{name}/sync',
+    items: '/api/v1/feeds/{name}/items',
+    item: '/api/v1/feeds/{name}/items/{item}',
+    choice: '/api/v1/feeds/{name}/items/{item}/choice',
+    groups: '/api/v1/rule-groups',
+    group: '/api/v1/rule-groups/{name}',
+    groupPreview: '/api/v1/rule-groups/preview',
+    decisions: '/api/v1/rule-decisions',
+    operation: '/api/v1/operations/{operation}',
+  },
   oidc: {
     login: '/api/v1/auth/oidc/{provider}/login',
     callback: '/api/v1/auth/oidc/{provider}/callback',

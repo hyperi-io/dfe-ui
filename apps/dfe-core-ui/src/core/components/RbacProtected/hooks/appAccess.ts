@@ -19,6 +19,9 @@ export const APP_ACCESS_ACTIONS: readonly UI_DISPLAY_ACTIONS_TYPE[] = [
   UI_DISPLAY_ACTIONS.schema_read,
   // Rules.
   UI_DISPLAY_ACTIONS.rule_read,
+  // Rule feeds.
+  UI_DISPLAY_ACTIONS.rule_groups_read,
+  UI_DISPLAY_ACTIONS.feeds_read,
   // Hunts.
   UI_DISPLAY_ACTIONS.hunt_read,
   // Field maps.

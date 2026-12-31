@@ -16,6 +16,13 @@ const COPY_SUFFIX = '_copy';
 const withCopySuffix = (base: string) =>
   `${base.slice(0, MAX_NAME_LENGTH - COPY_SUFFIX.length)}${COPY_SUFFIX}`;
 
+/** The rule for a rule feed's name. */
+export const FEED_NAME_VALIDATOR = {
+  regex: /^[A-Za-z0-9_-]{1,128}$/,
+  maxLength: 128,
+  message: 'Use letters, digits, - and _ only, at most 128 characters',
+};
+
 /** The engine's account, group, API key, OIDC provider and role name rule (openapi.json CreateGroupRequest.name and siblings). */
 export const STORE_NAME_VALIDATOR = {
   regex: new RegExp(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,${MAX_NAME_LENGTH - 1}}$`),

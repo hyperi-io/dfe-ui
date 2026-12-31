@@ -9,9 +9,9 @@ import {
   GITOPS_NAME_VALIDATOR,
   LIBRARY_TOKEN_VALIDATOR,
 } from '@/core/validationSchemas/utils';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterAll, afterEach, beforeAll, describe, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { CreateArtifactDrawer } from '.';
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -58,4 +58,21 @@ describe('CreateArtifactDrawer', () => {
       });
     },
   );
+
+  test('closes on its X once the artefact is created', async () => {
+    await openDrawer();
+    server.use(API_CONFIG_MOCKS.library.default.post.success());
+    await userEvent.type(await screen.findByLabelText(/^Name/), 'syslog-parse');
+    await userEvent.click(screen.getByLabelText(/^Kind/));
+    await userEvent.click(await screen.findByTitle('vrl (.vrl)'));
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(await screen.findByText('Committed')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('.ant-drawer-open')).toBeNull(),
+    );
+  });
 });
