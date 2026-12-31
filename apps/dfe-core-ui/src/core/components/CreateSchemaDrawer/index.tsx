@@ -19,7 +19,7 @@ import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { transformFormDataToRequestBody } from '@/core/hooks/useCreateSchema/useCreateSchema.helpers';
 import { CreateSchemaFormData } from '@/core/validationSchemas/CreateSchemaForm/CreateSchemaForm.schema';
 import { IconPlus } from '@repo/dfe-icons';
-import { App, Button } from 'antd';
+import { App, Button, ConfigProvider } from 'antd';
 import { useState } from 'react';
 
 interface CreateSchemaDrawerProps {
@@ -125,6 +125,7 @@ const CreateSchemaDrawerBase = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isCreatingSchema}
       >
         <div className={isReviewing ? 'hidden' : undefined}>
           <CreateSchemaForm
@@ -144,11 +145,13 @@ const CreateSchemaDrawerBase = ({
           />
         </div>
         {isReviewing && (
-          <ReviewCreateSchemaForm
-            values={reviewValues}
-            buttonLabel={buttonLabel}
-            onFinish={handleSubmit}
-          />
+          <ConfigProvider componentDisabled={isCreatingSchema}>
+            <ReviewCreateSchemaForm
+              values={reviewValues}
+              buttonLabel={buttonLabel}
+              onFinish={handleSubmit}
+            />
+          </ConfigProvider>
         )}
       </Drawer>
     </>

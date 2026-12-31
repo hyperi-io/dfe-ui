@@ -310,3 +310,33 @@ describe('ViewsTabContent with what only the API writes', () => {
     expect(values.views).toEqual([stored]);
   });
 });
+
+describe('ViewsTabContent field-map pin', () => {
+  it('drops a pin of the old standard when the standard changes', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    render(
+      <Harness
+        views={[
+          { standard: 'ecs', field_map: 'ecs/winlog' },
+          { standard: 'ocsf', field_map: 'ocsf/winlog' },
+        ]}
+        onFinish={onFinish}
+      />,
+      { wrapper },
+    );
+    const picker = screen.getAllByRole('combobox')[0];
+    if (!picker) throw new Error('the view has no standard picker');
+
+    await user.click(picker);
+    await user.click(await screen.findByTitle('Common Information Model'));
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(onFinish).toHaveBeenCalled());
+    const sent = onFinish.mock.calls[0]?.[0] as CreateUpdateSourceFormData;
+    expect(sent.views?.map((view) => view.field_map)).toEqual([
+      undefined,
+      'ocsf/winlog',
+    ]);
+  });
+});

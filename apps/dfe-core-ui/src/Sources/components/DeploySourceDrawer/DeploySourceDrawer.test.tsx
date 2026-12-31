@@ -36,22 +36,43 @@ vi.mock('@/Sources/hooks/useDeploySource', () => ({
   },
 }));
 
+const { plan } = vi.hoisted(() => ({
+  plan: { data: undefined as object | undefined },
+}));
+
 vi.mock('@/Sources/hooks/usePlanSource', () => ({
   usePlanSource: () => ({
     mutate: vi.fn(),
-    data: undefined,
+    data: plan.data,
     isPending: false,
     error: null,
   }),
 }));
 
-vi.mock('@/core/components/RbacProtected', () => {
-  const Passthrough = ({ children }: { children: ReactNode }) => children;
-  const RbacProtected = Object.assign(Passthrough, {
-    Unrestricted: Passthrough,
-    Restricted: () => null,
-    rbacActions: { source_deploy: 'source_deploy' },
-  });
+const { granted } = vi.hoisted(() => ({
+  granted: new Set(['source_deploy', 'source_write']),
+}));
+
+vi.mock('@/core/components/RbacProtected', async () => {
+  const { createContext, useContext } = await import('react');
+  const Allowed = createContext(true);
+  const RbacProtected = Object.assign(
+    ({ action, children }: { action: string; children: ReactNode }) => (
+      <Allowed.Provider value={granted.has(action)}>
+        {children}
+      </Allowed.Provider>
+    ),
+    {
+      Unrestricted: ({ children }: { children: ReactNode }) =>
+        useContext(Allowed) ? children : null,
+      Restricted: ({ children }: { children: ReactNode }) =>
+        useContext(Allowed) ? null : children,
+      rbacActions: {
+        source_deploy: 'source_deploy',
+        source_write: 'source_write',
+      },
+    },
+  );
   return { RbacProtected };
 });
 
@@ -162,5 +183,30 @@ describe('a deploy held for review', () => {
     ).toHaveAttribute('href', PR);
     expect(screen.queryByText(/Unable to apply/)).toBeNull();
     expect(screen.queryByText('DDL Executed')).toBeNull();
+  });
+});
+
+describe('confirming a plan', () => {
+  it.each([
+    { role: 'writes and deploys', write: true },
+    { role: 'deploys only', write: false },
+  ])('is offered to a role that $role: $write', async ({ write }) => {
+    plan.data = { ready: true, source_name: 'okta', version: '1.0.0' };
+    if (!write) granted.delete('source_write');
+    const user = userEvent.setup();
+    render(<DeploySourceDrawer source_name="okta" version="1.0.0" />, {
+      wrapper,
+    });
+
+    await user.click(screen.getByRole('button', { name: /Deploy/ }));
+
+    const [, confirm] = screen.getAllByRole('button', {
+      name: /Deploy/,
+      hidden: true,
+    });
+    expect((confirm as HTMLButtonElement).disabled).toBe(!write);
+
+    plan.data = undefined;
+    granted.add('source_write');
   });
 });

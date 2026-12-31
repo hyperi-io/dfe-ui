@@ -16,9 +16,13 @@ vi.mock('@/Sources/components/CloneSourceDrawer', () => ({
 
 // DeleteSourceModal reaches RBAC and the API; what is under test is whether the node mounts it.
 vi.mock('@/Sources/components/DeleteSourceModal', () => ({
-  DeleteSourceModal: ({ source }: { source: string }) => (
-    <button aria-label={`Delete ${source}`} />
-  ),
+  DeleteSourceModal: ({
+    source,
+    onSuccess,
+  }: {
+    source: string;
+    onSuccess?: () => void;
+  }) => <button aria-label={`Delete ${source}`} onClick={onSuccess} />,
 }));
 
 const baseSource = (
@@ -189,6 +193,34 @@ describe('useTransformSourceToTree', () => {
     expect(keys).toEqual(['source:test', 'dir:test']);
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it.each([
+    { selected: 'syslog', cleared: 1 },
+    { selected: 'other', cleared: 0 },
+  ])(
+    'clears the selection $cleared time(s) when syslog is deleted with $selected open',
+    async ({ selected, cleared }) => {
+      const user = userEvent.setup();
+      const setSelectedSource = vi.fn();
+      const { result } = renderHook(() =>
+        useTransformSourceToTree({
+          sourceObjects: {
+            items: [baseSource({ name: 'syslog', versions: [] })],
+          },
+          setSelectedSource,
+          selectedSourceName: selected,
+          ...defaultSelection,
+        }),
+      );
+      const { getByLabelText } = renderSourceNodeTitle(result.current.tree[0]);
+
+      await user.click(getByLabelText('Delete syslog'));
+
+      expect(setSelectedSource.mock.calls).toEqual(
+        Array(cleared).fill([{ source_name: null, source_version: null }]),
+      );
+    },
+  );
 
   it('offers a delete action on a custom source node', () => {
     const { result } = renderHook(() =>

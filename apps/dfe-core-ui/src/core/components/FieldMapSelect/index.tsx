@@ -1,5 +1,6 @@
 import { useFetchInfiniteFilteredFieldMaps } from '@/core/hooks/useFetchInfiniteFilteredFieldMaps';
-import { Select, SelectProps } from 'antd';
+import { NotificationCard } from '@/core/components/NotificationCard';
+import { Button, Select, SelectProps } from 'antd';
 import { useMemo, useState } from 'react';
 
 const SCROLL_LOAD_THRESHOLD = 50;
@@ -47,6 +48,8 @@ export const FieldMapSelect = ({ standard, ...props }: FieldMapSelectProps) => {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    error,
+    refetch,
   } = useFetchInfiniteFilteredFieldMaps({
     search: search,
     standard: standard || undefined,
@@ -73,13 +76,27 @@ export const FieldMapSelect = ({ standard, ...props }: FieldMapSelectProps) => {
   }, [fieldMaps]);
 
   return (
-    <Select
-      placeholder="Select field map"
-      labelRender={renderPinLabel}
-      {...props}
-      showSearch={{ onSearch: setSearch }}
-      options={fieldMapsOptions}
-      onPopupScroll={handlePopupScroll}
-    />
+    <>
+      <Select
+        placeholder="Select field map"
+        labelRender={renderPinLabel}
+        {...props}
+        showSearch={{ onSearch: setSearch }}
+        options={fieldMapsOptions}
+        onPopupScroll={handlePopupScroll}
+      />
+      {error && (
+        <NotificationCard
+          type="error"
+          title="Error fetching field maps"
+          description={error.message}
+          action={
+            <Button size="small" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+    </>
   );
 };

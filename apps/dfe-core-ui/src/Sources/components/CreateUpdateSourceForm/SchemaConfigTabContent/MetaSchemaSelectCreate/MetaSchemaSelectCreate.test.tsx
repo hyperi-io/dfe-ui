@@ -1,9 +1,9 @@
 import { server } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { MetaSchemaSelectCreate } from '.';
@@ -89,4 +89,68 @@ it('shows a held schema beside the select it was added from', async () => {
   expect(
     inline.getByRole('link', { name: 'Open the review request' }),
   ).toHaveAttribute('href', PR);
+});
+
+it('keeps the schema drawer while the schema is being created', async () => {
+  server.use(
+    http.get('/api/v1/schemas', () =>
+      HttpResponse.json({ items: [], next_page_token: null }),
+    ),
+    http.post('/api/v1/schemas/*', () => delay('infinite')),
+  );
+  const user = userEvent.setup();
+  render(<MetaSchemaSelectCreate />, { wrapper });
+
+  await user.click(await screen.findByRole('button', { name: /Add Schema/ }));
+  await user.click(screen.getByRole('button', { name: 'Save schema' }));
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled(),
+  );
+});
+
+it('says why the schemas could not be read and reads them again', async () => {
+  let asked = 0;
+  server.use(
+    http.get('/api/v1/schemas', () => {
+      asked += 1;
+      return asked === 1
+        ? HttpResponse.json({ detail: 'registry offline' }, { status: 500 })
+        : HttpResponse.json({ items: [], next_page_token: null });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<MetaSchemaSelectCreate />, { wrapper });
+
+  await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+  await waitFor(() =>
+    expect(screen.queryByText('Error fetching schemas')).toBeNull(),
+  );
+  expect(asked).toBe(2);
+});
+
+it('gets the versions of a selected schema beyond the first page', async () => {
+  const name = 'meta/network/late';
+  server.use(
+    http.get('/api/v1/schemas', ({ request }) => {
+      const wanted = new URL(request.url).searchParams.get('search') === name;
+      return HttpResponse.json({
+        items: wanted ? [{ name, versions: ['1.0.0', '2.0.0'] }] : [],
+        next_page_token: null,
+      });
+    }),
+  );
+  const onChange = vi.fn();
+  render(<MetaSchemaSelectCreate value={name} onChange={onChange} />, {
+    wrapper,
+  });
+
+  await waitFor(() =>
+    expect(onChange).toHaveBeenCalledWith(
+      name,
+      { versions: ['1.0.0', '2.0.0'] },
+      '_load',
+    ),
+  );
 });

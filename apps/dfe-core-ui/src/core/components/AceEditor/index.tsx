@@ -3,6 +3,7 @@
 import type { FormControlAria } from '@/core/components/Form/formControlAria';
 import { useTheme } from '@/core/contexts/ClientContext/ThemeContext';
 import type { Editor } from 'ace-builds';
+import { ConfigProvider } from 'antd';
 import * as aceBeautify from 'ace-builds/src-noconflict/ext-beautify';
 import ReactAceEditor from 'react-ace';
 
@@ -64,9 +65,12 @@ export const AceEditor = ({
   editorProps,
   mode = 'json',
   onLoad,
+  readOnly,
   ...props
 }: AceEditorProps) => {
   const { colorMode } = useTheme();
+  // Ace is not an Ant Design control, so a disabled form reaches it only here.
+  const { componentDisabled } = ConfigProvider.useConfig();
   const editorRef = useRef<Editor | null>(null);
   const invalid = ariaValue(ariaInvalid);
   const required = ariaValue(ariaRequired);
@@ -137,6 +141,7 @@ export const AceEditor = ({
       enableLiveAutocompletion
       mode={mode}
       onLoad={handleOnLoad}
+      readOnly={readOnly || componentDisabled}
       {...props}
     />
   );

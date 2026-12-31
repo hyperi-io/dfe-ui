@@ -60,12 +60,14 @@ const StandardFormItem = ({
   standard,
   options,
   formValidation,
+  onStandardChange,
 }: {
   name: FormListFieldData['name'];
   restField: Omit<FormListFieldData, 'key' | 'name'>;
   standard: string | null | undefined;
   options: SelectProps['options'];
   formValidation: FormRule;
+  onStandardChange: (next: string) => void;
 }) => {
   const hiddenStandard = HIDDEN_STANDARD_OPTIONS.find(
     (option) => option.value === standard,
@@ -83,6 +85,7 @@ const StandardFormItem = ({
       }
     >
       <Select
+        onChange={onStandardChange}
         options={hiddenStandard ? [hiddenStandard] : options}
         optionRender={renderStandardOption}
         disabled={!!hiddenStandard || undefined}
@@ -116,6 +119,15 @@ export const ViewsTabContent = ({
     value: standard.value,
     disabled: selectedStandards?.includes(standard.value),
   }));
+
+  // A field-map pin is `{standard}/{source}`, so it belongs to one standard only.
+  const dropForeignPin = (view: number, standard: string) => {
+    const path = ['views', view, 'field_map'] as const;
+    const pin = form.getFieldValue([...path]) as string | null | undefined;
+    if (pin && !pin.startsWith(`${standard}/`)) {
+      form.setFieldValue([...path], undefined);
+    }
+  };
 
   return (
     <Form.List name="views">
@@ -182,6 +194,7 @@ export const ViewsTabContent = ({
                       standard={standard}
                       options={standardsOptions}
                       formValidation={formValidation}
+                      onStandardChange={(next) => dropForeignPin(name, next)}
                     />
                     <Form.Item
                       {...restField}

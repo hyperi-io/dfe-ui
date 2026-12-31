@@ -1,5 +1,6 @@
 import { AceEditor } from '@/core/components/AceEditor';
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { SimpleCollapse } from '@/core/components/SimpleCollapse';
 import { TSourcePlanResponse } from '@/Sources/hooks/usePlanSource/types';
 import { IconCircleCheck, IconCircleX, IconRocket } from '@repo/dfe-icons';
@@ -51,15 +52,31 @@ export const PlanSourceDetails = ({
             <NotificationCard
               title="Review Deploy Plan"
               description="Review the planned schema before deploying."
+              // Planning needs source:deploy, and the engine asks source:write to deploy.
               action={
-                <Button
-                  loading={isPending}
-                  className="flex items-center gap-2"
-                  type="primary"
-                  onClick={() => handleDeploySource()}
-                >
-                  Deploy <IconRocket />
-                </Button>
+                <RbacProtected action={RbacProtected.rbacActions.source_write}>
+                  <RbacProtected.Unrestricted>
+                    <Button
+                      loading={isPending}
+                      className="flex items-center gap-2"
+                      type="primary"
+                      onClick={() => handleDeploySource()}
+                    >
+                      Deploy <IconRocket />
+                    </Button>
+                  </RbacProtected.Unrestricted>
+                  <RbacProtected.Restricted
+                    tooltip={{ show: true, placement: 'bottom' }}
+                  >
+                    <Button
+                      className="flex items-center gap-2"
+                      type="primary"
+                      disabled
+                    >
+                      Deploy <IconRocket />
+                    </Button>
+                  </RbacProtected.Restricted>
+                </RbacProtected>
               }
               type="action"
             />

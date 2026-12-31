@@ -114,3 +114,21 @@ describe('AceEditor aria attributes', () => {
     expect(textbox).not.toHaveAttribute('aria-required');
   });
 });
+
+describe('AceEditor in a disabled form', () => {
+  it.each([true, false])(
+    'is read-only as the form is disabled: %s',
+    (disabled) => {
+      render(
+        <Form disabled={disabled}>
+          <AceEditor name="config" mode="yaml" height="100px" />
+        </Form>,
+        { wrapper },
+      );
+
+      expect(screen.getByRole<HTMLTextAreaElement>('textbox').readOnly).toBe(
+        disabled,
+      );
+    },
+  );
+});

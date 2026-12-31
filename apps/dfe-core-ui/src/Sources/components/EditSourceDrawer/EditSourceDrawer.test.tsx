@@ -2,6 +2,8 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { SourceDetailsProvider } from '@/Sources/contexts/SourceDetailsContext';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { App } from 'antd';
+import { delay, http } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -49,6 +51,7 @@ afterAll(() => server.close());
 const { wrapper } = buildTestWrapper()
   .withTheme()
   .withReactQuery()
+  .withWrapper(({ children }) => <App>{children}</App>)
   .withListSourcesProvider({})
   .withWrapper(({ children }) => (
     <SourceDetailsProvider>{children}</SourceDetailsProvider>
@@ -102,5 +105,47 @@ describe('EditSourceDrawer', () => {
       ),
     ).toBeInTheDocument();
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  });
+});
+
+describe('EditSourceDrawer during a save', () => {
+  type User = ReturnType<typeof userEvent.setup>;
+
+  it.each([
+    {
+      way: 'the close button',
+      leave: (user: User) =>
+        user.click(screen.getByRole('button', { name: 'Close' })),
+    },
+    {
+      way: 'the mask',
+      leave: (user: User) => {
+        const mask = document.querySelector('.ant-drawer-mask');
+        if (!mask) throw new Error('the drawer has no mask');
+        return user.click(mask);
+      },
+    },
+    { way: 'Escape', leave: (user: User) => user.keyboard('{Escape}') },
+  ])('stays open on $way', async ({ leave }) => {
+    server.use(
+      http.put('/api/v1/sources/shared-probe', () => delay('infinite')),
+    );
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<EditSourceDrawer open onClose={onClose} />, { wrapper });
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Update Source' },
+        { timeout: 15_000 },
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^Description/)).toBeDisabled(),
+    );
+
+    await leave(user);
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

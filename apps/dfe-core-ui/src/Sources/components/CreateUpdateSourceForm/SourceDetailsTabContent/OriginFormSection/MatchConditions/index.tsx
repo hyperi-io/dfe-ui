@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { DrawerChangeContext } from '@/core/components/Drawer/DrawerChangeContext';
 import { Form } from '@/core/components/Form';
 import { Tooltip } from '@/core/components/Tooltip';
 import { cn } from '@/core/utils/style';
@@ -347,8 +349,11 @@ const ConditionGroup = ({
 export const MatchConditions = ({ form, formValidation }: EditorProps) => {
   const root = Form.useWatch('match', { form, preserve: true }) as
     TMatchFormNode | undefined;
+  const markDrawerChanged = useContext(DrawerChangeContext);
 
   const setRoot = (next: TMatchFormNode | null) => {
+    // A value set on the form raises no change event, so the drawer is told here.
+    markDrawerChanged?.();
     const onlyPart = next?.parts?.length === 1 ? next.parts[0] : undefined;
     const collapses =
       !!next &&

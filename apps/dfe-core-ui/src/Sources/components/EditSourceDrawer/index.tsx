@@ -1,5 +1,6 @@
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { UPDATE_SOURCE_MUTATION_KEY } from '@/Sources/hooks/useUpdateSource';
 import { TSourceUpdateResponse } from '@/Sources/hooks/useUpdateSource/types';
 import {
   announceAwaitingReview,
@@ -7,7 +8,8 @@ import {
 } from '@/core/components/AwaitingReview';
 import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
 import { IconEdit } from '@repo/dfe-icons';
-import { Button, ButtonProps, notification } from 'antd';
+import { useIsMutating } from '@tanstack/react-query';
+import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useState } from 'react';
 import { EditSourceForm } from './EditSourceForm';
 
@@ -25,8 +27,12 @@ export const EditSourceDrawer = ({
   onSuccess,
 }: EditSourceDrawerProps) => {
   const title = 'Edit Source';
-  const [api, contextHolder] = notification.useNotification();
+  // The app's holder, so a notice outlives this drawer.
+  const { notification: api } = App.useApp();
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
+  // The form owns the save, and the drawer stays open until it is answered.
+  const isSaving =
+    useIsMutating({ mutationKey: UPDATE_SOURCE_MUTATION_KEY }) > 0;
 
   const handleClose = () => {
     setIsDrawerVisible(false);
@@ -57,7 +63,6 @@ export const EditSourceDrawer = ({
 
   return (
     <>
-      {contextHolder}
       <RbacProtected action={RbacProtected.rbacActions.source_write}>
         <RbacProtected.Unrestricted>
           {trigger ? (
@@ -111,6 +116,7 @@ export const EditSourceDrawer = ({
         open={isDrawerVisible}
         size="60%"
         onClose={handleClose}
+        closable={!isSaving}
         classNames={{ body: 'pt-0' }}
       >
         <EditSourceForm onSuccess={handleOnSuccess} />

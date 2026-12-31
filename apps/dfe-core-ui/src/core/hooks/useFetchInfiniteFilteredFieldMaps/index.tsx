@@ -31,6 +31,7 @@ export const useFetchInfiniteFilteredFieldMaps = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    refetch,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.fieldMaps.default({
       search,
@@ -103,5 +104,6 @@ export const useFetchInfiniteFilteredFieldMaps = ({
     hasNextPage,
     loadMoreRef,
     isFetchingNextPage,
+    refetch,
   };
 };

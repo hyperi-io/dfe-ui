@@ -1,3 +1,4 @@
+import { DrawerChangeContext } from '@/core/components/Drawer/DrawerChangeContext';
 import { Form } from '@/core/components/Form';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { CreateUpdateSourceFormData } from '@/Sources/components/CreateUpdateSourceForm/sourceForm.schema';
@@ -229,5 +230,34 @@ describe('MatchConditions', () => {
         { field: 'b', operator: 'equals', value: '2' },
       ],
     });
+  });
+});
+
+describe('MatchConditions in a drawer', () => {
+  it('counts a removed condition as a change', async () => {
+    const user = userEvent.setup();
+    const markChanged = vi.fn();
+    render(
+      <DrawerChangeContext.Provider value={markChanged}>
+        <Harness
+          onFinish={vi.fn()}
+          match={{
+            join: 'all',
+            parts: [
+              { field: 'a', operator: 'equals', value: '1' },
+              { field: 'b', operator: 'equals', value: '2' },
+            ],
+          }}
+        />
+      </DrawerChangeContext.Provider>,
+      { wrapper },
+    );
+    expect(markChanged).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Remove condition 2' }),
+    );
+
+    expect(markChanged).toHaveBeenCalled();
   });
 });
