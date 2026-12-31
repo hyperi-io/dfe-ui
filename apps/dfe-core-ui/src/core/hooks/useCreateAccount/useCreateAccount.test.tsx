@@ -75,6 +75,7 @@ describe('.useCreateAccount', () => {
       await waitFor(() => {
         expect(result.current).toEqual({
           isPending: false,
+          isSuccess: true,
           error: null,
           mutate: expect.any(Function),
           reset: expect.any(Function),
