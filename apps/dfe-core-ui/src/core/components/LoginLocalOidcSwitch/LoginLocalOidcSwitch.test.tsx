@@ -129,4 +129,20 @@ describe('LoginLocalOidcSwitch', () => {
       screen.queryByRole('checkbox', { name: REMEMBER_LABEL }),
     ).not.toBeInTheDocument();
   });
+
+  test('says when the sign-in options could not be read', async () => {
+    server.use(
+      http.get(
+        API_CONFIG_MOCKS.auth.setupStatus.mockedUrl,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+
+    render(<LoginLocalOidcSwitch callbackUrl="/" />, { wrapper });
+
+    expect(
+      await screen.findByText('Could not load the sign-in options'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Username or Email')).toBeInTheDocument();
+  });
 });

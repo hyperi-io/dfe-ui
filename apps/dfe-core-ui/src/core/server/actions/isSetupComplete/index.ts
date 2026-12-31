@@ -9,7 +9,11 @@ declare global {
 let asking: Promise<boolean> | null = null;
 
 const askEngine = async (): Promise<boolean> => {
-  const { initial_setup } = await getSetupStatus();
+  // A failed ask drops the held "yes", so no page reads the engine as set up.
+  const { initial_setup } = await getSetupStatus().catch((error: unknown) => {
+    globalThis.setupCompleteUntil = 0;
+    throw error;
+  });
   // The proxy and the pages are built apart, so only globalThis is common to both.
   globalThis.setupCompleteUntil = initial_setup.complete
     ? performance.now() + SETUP_COMPLETE_TTL_MS

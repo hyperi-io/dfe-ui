@@ -39,10 +39,14 @@ const isFresh = (lastFetchedAt: number | null) =>
   lastFetchedAt != null &&
   Date.now() - lastFetchedAt < SESSION_AUTH_REFRESH_INTERVAL_MS;
 
+// Moves on at each reset, so an answer asked for an earlier account is dropped.
+let generation = 0;
+
 export const useAuthStore = create<AuthStoreState>((set, get) => ({
   ...initialState,
 
   reset: () => {
+    generation += 1;
     resetCachedSession();
     set({ ...initialState, refreshInFlight: null });
   },
@@ -53,6 +57,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       return;
     }
 
+    const asked = generation;
     const isInitialLoad = me == null;
     if (isInitialLoad) {
       set({ meLoading: true, meError: null });
@@ -62,17 +67,19 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
 
     try {
       const nextMe = await fetchAuthMe();
+      if (asked !== generation) return;
       set({
         me: nextMe,
         meLastFetchedAt: Date.now(),
         meError: null,
       });
     } catch (error) {
+      if (asked !== generation) return;
       set({
         meError: error instanceof Error ? error : new Error(String(error)),
       });
     } finally {
-      if (isInitialLoad) {
+      if (isInitialLoad && asked === generation) {
         set({ meLoading: false });
       }
     }

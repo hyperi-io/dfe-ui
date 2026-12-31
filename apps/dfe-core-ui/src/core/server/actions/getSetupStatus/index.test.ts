@@ -185,6 +185,15 @@ describe('getSetupStatus', () => {
     expect(error).toBeInstanceOf(SyntaxError);
   });
 
+  test.each(['{}', '{"initial_setup":{}}', 'null'])(
+    'refuses a setup status of %s',
+    async (body) => {
+      vi.stubEnv('INTERNAL_API_URL', await engineAnswering(200, body));
+
+      await expect(getSetupStatus()).rejects.toThrow('initial_setup.complete');
+    },
+  );
+
   test('keeps a missing engine URL apart from an unreachable engine', async () => {
     vi.stubEnv('INTERNAL_API_URL', '');
     vi.stubEnv('NEXT_PUBLIC_API_URL', '');
