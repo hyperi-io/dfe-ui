@@ -489,6 +489,36 @@ describe('CreateSchemaFormProvider', () => {
   });
 
   describe('handleUpdateUploadedSchemaColumns', () => {
+    test.each([
+      ['every uploaded row is valid', [] as RowSchema[]],
+      ['another row is invalid', [invalidZodRow('bad')]],
+    ])(
+      'keeps the rows a search hides when %s',
+      (_case, others: RowSchema[]) => {
+        const { result } = renderContext();
+        act(() => {
+          result.current.handleSetUploadedSchemaColumns([
+            validRow('a'),
+            validRow('b'),
+            ...others,
+          ]);
+        });
+
+        setUploadedFormRows(result.current.form, [
+          validRow('b', { comment: 'edited' }),
+        ]);
+        act(() => {
+          result.current.handleUpdateUploadedSchemaColumns({
+            uploadedColumns: [{ comment: 'edited' }],
+          });
+        });
+
+        const held = result.current.uploadedSchemaColumns;
+        expect(held.map((row) => row.id)).toContain('a');
+        expect(held.find((row) => row.id === 'b')?.comment).toBe('edited');
+      },
+    );
+
     test('returns when changed values do not mention uploaded columns tree', () => {
       const { result } = renderContext();
       const getFieldValue = vi.spyOn(result.current.form, 'getFieldValue');

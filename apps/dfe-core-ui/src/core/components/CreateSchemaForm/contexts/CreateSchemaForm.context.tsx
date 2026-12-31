@@ -346,17 +346,17 @@ export const CreateSchemaFormProvider = ({
       }
 
       const invalid = invalidUploadedSchemaColumnsRef.current;
-      const uploaded = uploadedSchemaColumnsRef.current;
+      const invalidIds = new Set(invalid.map((inv) => inv.data.id));
+      const byId = new Map(
+        (uploadedFormRows as UploadedSchemaRow[]).map((row) => [row?.id, row]),
+      );
+      // A search narrows the form to some rows, so each is matched by id and the rest stay.
+      const nextUploaded = uploadedSchemaColumnsRef.current.map((column) =>
+        invalidIds.has(column.id) ? column : (byId.get(column.id) ?? column),
+      );
+      setUploadedSchemaColumns(nextUploaded);
+      uploadedSchemaColumnsRef.current = nextUploaded;
       if (invalid.length === 0) {
-        const nextUploaded = uploadedFormRows as UploadedSchemaRow[];
-        if (
-          nextUploaded.length === 0 &&
-          uploadedSchemaColumnsRef.current.length > 0
-        ) {
-          return;
-        }
-        setUploadedSchemaColumns(nextUploaded);
-        uploadedSchemaColumnsRef.current = nextUploaded;
         return;
       }
 
@@ -364,13 +364,12 @@ export const CreateSchemaFormProvider = ({
         const id = inv.data.id;
         if (!id) continue;
 
-        const byFormId = uploadedFormRows.find(
-          (r: { id?: string }) => typeof r?.id === 'string' && r.id === id,
-        );
-        const rowIdx = uploaded.findIndex((u) => u.id === id);
+        // By position only for a row with no id, since one with an id is some other row.
+        const sameIndex =
+          uploadedFormRows[nextUploaded.findIndex((u) => u.id === id)];
         const formRow =
-          byFormId ?? (rowIdx >= 0 ? uploadedFormRows[rowIdx] : undefined);
-        if (!formRow || typeof formRow !== 'object') continue;
+          byId.get(id) ?? (sameIndex && !sameIndex.id ? sameIndex : undefined);
+        if (!formRow) continue;
 
         const merged = { ...inv.data, ...formRow, id };
         const parsed = rowSchema.safeParse(merged);
