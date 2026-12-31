@@ -82,4 +82,17 @@ describe('the framed HyperDX and the console theme', () => {
 
     expect(addressTheme()).toBe('dark');
   });
+
+  it('reopens a view it left before the next one loaded in the theme now in force', () => {
+    const { rerender } = render(<ObservePage />);
+    fireEvent.load(frame());
+
+    shown.colorMode = 'dark';
+    shown.feature = 'chart';
+    rerender(<ObservePage />);
+    shown.feature = 'search';
+    rerender(<ObservePage />);
+
+    expect(addressTheme()).toBe('dark');
+  });
 });
