@@ -66,8 +66,8 @@ config:
 ---
 flowchart TB
   accTitle: L4 Detail -- API client
-  accDescr: openapi-typescript turns the copied engine spec into the paths types. The endpoint map is checked against those types, the API client sends requests from the map, and the TanStack Query hooks in each feature directory call the client.
-  subgraph gen["Generated at build"]
+  accDescr: openapi-typescript turns the copied engine spec into the paths types. The endpoint map is checked against those types, and the TanStack Query hooks in each feature directory take their paths from the map and call the API client.
+  subgraph gen["Generated and committed"]
     direction LR
     spec[("<b>Engine spec copy</b><br/><span>OpenAPI document</span>")]
     types("<b>Paths types</b><br/><span>from openapi-typescript</span>")
@@ -76,9 +76,9 @@ flowchart TB
   subgraph run["Called at runtime"]
     direction LR
     map("<b>Endpoint map</b><br/><span>checked against types</span>")
-    client("<b>API client</b><br/><span>sends from the map</span>")
+    client("<b>API client</b><br/><span>sends the request</span>")
     hooks("<b>Query hooks</b><br/><span>one per feature</span>")
-    map -->|routes| client -->|calls| hooks
+    map -->|paths| hooks -->|calls| client
   end
   gen -->|types| run
   class spec store

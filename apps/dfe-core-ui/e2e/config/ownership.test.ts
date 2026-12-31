@@ -41,6 +41,19 @@ describe('ownedBy', () => {
     expect(calls).not.toContain('DELETE /sources/okta');
   });
 
+  it('shows the engine reason for a 409 on a name nothing holds', async () => {
+    const refusal = { code: 'match_conflict' };
+    const owned = ownedBy(async (method) =>
+      method === 'POST'
+        ? { status: 409, json: refusal }
+        : { status: 404, json: {} },
+    );
+
+    await expect(
+      owned.create('/sources', '/sources/a', { name: 'a' }),
+    ).rejects.toThrow(`POST /sources -> 409: ${JSON.stringify(refusal)}`);
+  });
+
   it('deletes what it created or adopted, newest first', async () => {
     const { held, calls, owned } = stack(['/rules/theirs', '/hunts/typed']);
 

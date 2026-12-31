@@ -67,7 +67,8 @@ export const ownedBy = (send: Send) => {
     create: async (collection: string, item: string, body: unknown) => {
       await remove(item);
       const reply = await send('POST', collection, body);
-      if (reply.status === 409) {
+      // A 409 is not always a taken name, so ask whether anything holds this one.
+      if (reply.status === 409 && (await send('GET', item)).status === 200) {
         throw taken(item, `: ${JSON.stringify(reply.json)}`);
       }
       if (reply.status >= 200 && reply.status < 300) made.add(item);
