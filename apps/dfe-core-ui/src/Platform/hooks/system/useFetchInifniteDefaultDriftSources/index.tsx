@@ -1,6 +1,6 @@
 import { getNextPageToken } from '@/core/config/api/pagination';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { defaultsDriftSources } from './api';
 import { UseFetchInfiniteDefaultsDriftSourcesProps } from './types';
@@ -34,6 +34,8 @@ export const useFetchInfiniteDefaultsDriftSources = ({
       }),
     getNextPageParam: getNextPageToken,
     initialPageParam: undefined as string | undefined,
+    // A new search keeps the table, and its selection, while it loads.
+    placeholderData: keepPreviousData,
   });
 
   const flattenedData = useMemo(() => {

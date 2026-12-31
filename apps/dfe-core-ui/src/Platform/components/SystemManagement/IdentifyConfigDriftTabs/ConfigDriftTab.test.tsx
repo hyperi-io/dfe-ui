@@ -225,7 +225,7 @@ describe('applying defaults held for review', () => {
     render(<IdentifyConfigDriftTabs />, { wrapper });
     expect(
       await screen.findByText(
-        /straight away unless the change waits for review/,
+        /altered at once, unless the change waits for review/,
       ),
     ).toBeInTheDocument();
 
@@ -243,4 +243,73 @@ describe('applying defaults held for review', () => {
     if (count) expect(screen.getByText(count)).toBeInTheDocument();
     else expect(screen.queryByText(/^Applied/)).toBeNull();
   });
+});
+
+test('shows drift for a deployed table that differs from the default', () => {
+  render(
+    <ConfigDriftTab
+      defaultsDriftSources={[
+        {
+          ...driftSource('custom_source', false),
+          ttl_days: { stored: '90', default: '90', live: 14 },
+        },
+      ]}
+    />,
+    { wrapper },
+  );
+
+  expect(screen.getByText('current 14, default 90')).toBeInTheDocument();
+});
+
+describe('deploying applied sources', () => {
+  test.each([
+    { permissions: ['source:deploy'], allowed: true },
+    { permissions: ['system:write'], allowed: false },
+  ])(
+    'offers the deploy to $permissions: $allowed and lists what was refused',
+    async ({ permissions, allowed }) => {
+      const user = userEvent.setup();
+      const onSuccess = vi.fn();
+      server.use(
+        http.get('/api/v1/auth/me', () => HttpResponse.json({ permissions })),
+        http.post(API_CONFIG_MOCKS.system.applyDefaults.mockedUrl, () =>
+          HttpResponse.json({
+            updated: [{ source: 'custom_source', version: '2.0.0' }],
+            unchanged: [],
+            live: [],
+          }),
+        ),
+        http.post('/api/v1/sources/bulk', () =>
+          HttpResponse.json({
+            action: 'deploy',
+            succeeded: [],
+            failed: [{ name: 'custom_source', message: 'table is locked' }],
+          }),
+        ),
+      );
+      render(<IdentifyConfigDriftTabs onSuccess={onSuccess} />, { wrapper });
+      const lastBox = async () =>
+        (await screen.findAllByRole('checkbox')).at(-1) as HTMLElement;
+      const submit = () =>
+        screen.getByRole('button', { name: 'Update Configurations' });
+
+      await user.click(await lastBox());
+      await user.type(screen.getByLabelText('Search sources'), 'x');
+      await waitFor(() => expect(submit()).toBeEnabled());
+      await user.click(submit());
+      await screen.findByText('Source Configs Updated');
+      await user.click(await lastBox());
+
+      if (!allowed) {
+        await waitFor(() => expect(submit()).toBeDisabled());
+        return;
+      }
+      await waitFor(() => expect(submit()).toBeEnabled());
+      await user.click(submit());
+      expect(
+        await screen.findByText('custom_source: table is locked'),
+      ).toBeInTheDocument();
+      expect(onSuccess).not.toHaveBeenCalled();
+    },
+  );
 });
