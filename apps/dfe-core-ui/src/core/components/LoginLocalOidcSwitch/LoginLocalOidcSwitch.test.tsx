@@ -1,8 +1,8 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import {
   afterAll,
@@ -144,5 +144,25 @@ describe('LoginLocalOidcSwitch', () => {
       await screen.findByText('Could not load the sign-in options'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Username or Email')).toBeInTheDocument();
+  });
+
+  test('keeps what was typed while the sign-in options are read again', async () => {
+    let requests = 0;
+    server.use(
+      http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, async () => {
+        requests += 1;
+        if (requests > 1) await delay('infinite');
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<LoginLocalOidcSwitch callbackUrl="/" />, { wrapper });
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    await user.type(screen.getByLabelText('Username or Email'), 'kaz');
+
+    await user.click(retry);
+
+    await waitFor(() => expect(requests).toBe(2));
+    expect(screen.getByLabelText('Username or Email')).toHaveValue('kaz');
   });
 });

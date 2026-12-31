@@ -1,6 +1,18 @@
+import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { delay, http, HttpResponse } from 'msw';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { useFetchSetupStatus } from '.';
 import { TFetchSetupStatusResponse } from './types';
 import { server } from './useFetchSetupStatus.mocks';
@@ -48,5 +60,65 @@ describe('.useFetchSetupStatus', () => {
         refetch: expect.any(Function),
       });
     });
+  });
+
+  const renderFresh = (queryEnabled = true) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(QUERY_KEYS.auth.setupStatus(), {
+      admin_username: 'cached',
+    });
+    return renderHook(
+      () => useFetchSetupStatus({ fresh: true, queryEnabled }),
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+  };
+
+  test('a fresh read that fails gives no answer cached in the same millisecond', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    server.use(
+      http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, () =>
+        HttpResponse.json({ message: 'unavailable' }, { status: 503 }),
+      ),
+    );
+
+    const { result } = renderFresh();
+
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.data).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  test('a fresh read that is switched off is not loading and gives nothing', () => {
+    const { result } = renderFresh(false);
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.data).toBeUndefined();
+  });
+
+  test('a fresh read sends its own request while an earlier one is open', async () => {
+    let requests = 0;
+    server.use(
+      http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, async () => {
+        requests += 1;
+        await delay('infinite');
+      }),
+    );
+    const client = new QueryClient();
+    renderHook(
+      () => [useFetchSetupStatus(), useFetchSetupStatus({ fresh: true })],
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+
+    await waitFor(() => expect(requests).toBe(2));
   });
 });

@@ -126,6 +126,39 @@ describe('the API key drawers', () => {
   );
 
   test.each(drawers)(
+    '$drawer holds Back while a key is shown and then drops its history entry',
+    async (row) => {
+      server.use(
+        http.post(API_CONFIG_MOCKS.apiKeys.default.mockedUrl, () =>
+          HttpResponse.json({ name: 'ci-new', full_key: 'k' }),
+        ),
+      );
+      window.history.pushState({ page: 'keys' }, '', window.location.href);
+      const user = userEvent.setup();
+      draw();
+      await openAndFill(user, row);
+      await user.click(screen.getByRole('radio', { name: /^No organisation/ }));
+      await user.click(screen.getByRole('button', { name: 'Generate' }));
+      await screen.findByText('API Key: ci-new');
+
+      await new Promise((resolve) => {
+        window.addEventListener('popstate', resolve, { once: true });
+        window.history.back();
+      });
+      expect(window.history.state).toMatchObject({ page: 'keys' });
+      expect(screen.getByText('API Key: ci-new')).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', { name: 'I have copied the API key' }),
+      );
+
+      await waitFor(() =>
+        expect(window.history.state).toEqual({ page: 'keys' }),
+      );
+    },
+  );
+
+  test.each(drawers)(
     '$drawer warns before Escape drops what was typed',
     async (row) => {
       const user = userEvent.setup();
