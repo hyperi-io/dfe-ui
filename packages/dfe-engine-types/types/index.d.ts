@@ -11492,7 +11492,7 @@ export interface components {
             apps_synced?: string[];
             /**
              * Apps Sync Error
-             * @description Why the app overlays were not brought into step, or after an edit or a rotate the receiver's bearer secrets, if not
+             * @description Why the app overlays were not brought into step, or after an edit or a rotate the receiver's bearer secrets, if not. After a create, also that no dfe-receiver is deployed to take the credential
              */
             apps_sync_error?: string | null;
             /**
@@ -15533,9 +15533,9 @@ export interface components {
             idle: number;
             /**
              * To Decide
-             * @description Those a person has to decide on for one of its orgs or more: noisy, unmeasured, version_waiting or name_taken in /rule-decisions. Each is in running, held or idle as well
+             * @description Those a person has to decide on for one of its orgs or more: noisy, unmeasured, version_waiting or name_taken in /rule-decisions. Each is in running, held or idle as well. Null while the rules are being worked out, as after a restart or a change, and while /rule-decisions answers an error. A later read has the count
              */
-            to_decide: number;
+            to_decide: number | null;
         };
         /**
          * RuleGroupItem

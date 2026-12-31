@@ -128,6 +128,9 @@ export const Groups = () => {
                   <>
                     {row.name}
                     {mark && <SavedNote mark={mark} reads={[groups]} />}
+                    {row.counts?.to_decide === null && (
+                      <div>To decide: working it out</div>
+                    )}
                     {!!row.counts?.to_decide && (
                       <div>
                         <TextLink onClick={() => setTab('decide')}>

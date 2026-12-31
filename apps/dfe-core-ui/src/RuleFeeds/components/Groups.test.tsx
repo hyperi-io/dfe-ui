@@ -41,6 +41,7 @@ afterEach(() => {
   server.resetHandlers();
   useAuthStore.getState().reset();
   replace.mockClear();
+  vi.useRealTimers();
 });
 afterAll(() => server.close());
 
@@ -184,6 +185,35 @@ describe('Groups', () => {
     expect(replace.mock.calls).toEqual(
       links.map(() => ['/rule-feeds?tab=decide', { scroll: false }]),
     );
+  });
+
+  it('reads again every 30 s until the rules to decide are counted', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    server.use(
+      as(ANALYST),
+      http.get('/api/v1/rule-groups', ({ request }) => {
+        reads += 1;
+        const to_decide = reads < 3 ? null : 24;
+        const counts = { ...ROW.counts, to_decide };
+        return HttpResponse.json(pageOf([{ ...ROW, counts }], request));
+      }),
+    );
+    renderGroups();
+
+    expect(
+      await screen.findByText('To decide: working it out'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /to decide$/ })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await waitFor(() => expect(reads).toBe(2));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(
+      await screen.findByRole('button', { name: '24 to decide' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('To decide: working it out')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(reads).toBe(3);
   });
 
   it.each([

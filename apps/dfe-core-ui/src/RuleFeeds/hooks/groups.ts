@@ -10,6 +10,7 @@ import type { RuleGroup, RuleGroupWrite } from '@/RuleFeeds/utils/group';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const GROUP_PAGE = 20;
+const COUNT_AGAIN_MS = 30_000;
 
 /** The engine takes group writes and previews from a platform account alone. */
 export const useCanWriteGroups = () => {
@@ -28,6 +29,11 @@ export const useGroups = (page: number) =>
         queryParams: { page_size: GROUP_PAGE, skip: (page - 1) * GROUP_PAGE },
         signal,
       }),
+    // Null while the engine works the rules out.
+    refetchInterval: ({ state }) =>
+      state.data?.items.some(({ counts }) => counts?.to_decide === null)
+        ? COUNT_AGAIN_MS
+        : false,
   });
 
 /** One group with its ETag, which a caller bound to orgs is not given. */
