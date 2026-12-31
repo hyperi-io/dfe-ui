@@ -139,4 +139,57 @@ describe('EditOrganisationDrawer', () => {
     expect(sent[1]).toBeTruthy();
     expect(screen.queryByText('Confirm it is you')).not.toBeInTheDocument();
   });
+
+  test.each([
+    { edit: 'nothing', field: null, typed: '', body: {} },
+    {
+      edit: 'the display name',
+      field: 'Display Name',
+      typed: ' Ltd',
+      body: { display_name: 'Globex Ltd' },
+    },
+    {
+      edit: 'the IDs',
+      field: 'Organisation IDs',
+      typed: 'test2,',
+      body: { org_ids: ['globex', 'test2'] },
+    },
+  ])(
+    'sends only what was edited, with $edit edited and the stored values moved',
+    async ({ field, typed, body }) => {
+      const sent: unknown[] = [];
+      server.use(
+        http.put('/api/v1/orgs/globex', async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json(GLOBEX);
+        }),
+      );
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <EditOrganisationDrawer organisation={GLOBEX} />,
+        { wrapper },
+      );
+      await user.click(screen.getByRole('button', { name: 'Edit Globex' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Advanced Settings' }),
+      );
+      // Another writer's change arrives with the list while the drawer is open.
+      rerender(
+        <EditOrganisationDrawer
+          organisation={{
+            ...GLOBEX,
+            display_name: 'Moved',
+            org_ids: ['moved'],
+            enabled: false,
+          }}
+        />,
+      );
+      if (field) {
+        await user.type(screen.getByLabelText(new RegExp(field)), typed);
+      }
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(sent).toEqual([body]));
+    },
+  );
 });

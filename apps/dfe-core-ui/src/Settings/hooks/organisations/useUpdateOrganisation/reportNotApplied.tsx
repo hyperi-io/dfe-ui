@@ -27,12 +27,15 @@ export const reportNotApplied = (
     org,
     label,
     done,
+    reconciled,
     write,
   }: {
     org: string;
     /** The display name the notice calls it by. */
     label: string;
     done: string;
+    /** Whether the save reconciled the apps. */
+    reconciled: boolean;
     write: TAppsWrite;
   },
 ) => {
@@ -41,10 +44,12 @@ export const reportNotApplied = (
     from: new Map<string, string>(),
   };
   const did = `Organisation ${label} ${done}`;
-  // A save reconciles every app, so one with no error leaves none behind.
-  held.failed = write.apps_sync_error
-    ? { done: did, error: write.apps_sync_error }
-    : undefined;
+  // A reconcile covers every app, so one with no error leaves none behind.
+  if (reconciled || write.apps_sync_error) {
+    held.failed = write.apps_sync_error
+      ? { done: did, error: write.apps_sync_error }
+      : undefined;
+  }
   // A save that changes no file names no command, run or not, so earlier ones stay.
   if (write.restart_required?.length) {
     held.commands = [...new Set([...held.commands, ...write.restart_required])];

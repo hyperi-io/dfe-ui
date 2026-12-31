@@ -23,6 +23,8 @@ export const EditOrganisationDrawer = ({
   buttonType?: ButtonProps['type'];
 }) => {
   const [open, setOpen] = useState(false);
+  // The values the form opened with, which a list read behind it must not move.
+  const [opened, setOpened] = useState<CreateUpdateOrganisationFormData>();
   const [api, contextHolder] = notification.useNotification();
 
   const queryClient = useQueryClient();
@@ -58,13 +60,27 @@ export const EditOrganisationDrawer = ({
     reset();
   }
 
+  function show() {
+    const { name, display_name, org_ids } = organisation;
+    // The engine stamps an org with no IDs with its name, so show that.
+    setOpened({
+      name,
+      display_name,
+      org_ids: org_ids?.length ? org_ids : [name],
+    });
+    setOpen(true);
+  }
+
   const handleUpdateOrganisation = (
     values: CreateUpdateOrganisationFormData,
   ) => {
+    // A field left as it was keeps what is stored, which another writer may have changed.
     const body = {
-      display_name: values.display_name,
-      org_ids: values.org_ids,
-      enabled: organisation.enabled,
+      ...(values.display_name !== opened?.display_name && {
+        display_name: values.display_name,
+      }),
+      ...(JSON.stringify(values.org_ids) !==
+        JSON.stringify(opened?.org_ids) && { org_ids: values.org_ids }),
     };
     // The engine refuses a clashing ID before it asks for the password, so the password is asked for only when the engine says the change needs it.
     updateOrganisation(body, {
@@ -86,7 +102,7 @@ export const EditOrganisationDrawer = ({
             type={buttonType}
             aria-label={`Edit ${organisation.display_name}`}
             icon={<IconEdit />}
-            onClick={() => setOpen(true)}
+            onClick={show}
           >
             Edit Organisation
           </Button>
@@ -108,16 +124,11 @@ export const EditOrganisationDrawer = ({
         title="Edit Organisation"
         open={open}
         onClose={close}
+        closable={!isPending}
         submitOnEnter
       >
         <CreateUpdateOrganisationForm
-          initialValues={{
-            ...organisation,
-            // The engine stamps an org with no IDs with its name, so show that.
-            org_ids: organisation.org_ids?.length
-              ? organisation.org_ids
-              : [organisation.name],
-          }}
+          initialValues={opened}
           onFinish={handleUpdateOrganisation}
           error={error}
           isPending={isPending}

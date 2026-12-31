@@ -12,12 +12,14 @@ import { DeleteOrganisationForm } from './DeleteOrganisationForm';
 interface DeleteOrganisationModalProps {
   org_name: string;
   display_name: string;
+  disabled?: boolean;
   onSuccess?: () => void;
 }
 
 export const DeleteOrganisationModal = ({
   org_name,
   display_name,
+  disabled,
   onSuccess,
 }: DeleteOrganisationModalProps) => {
   const [open, setOpen] = useState(false);
@@ -60,6 +62,7 @@ export const DeleteOrganisationModal = ({
             aria-label={`Delete ${display_name}`}
             icon={<IconTrash />}
             onClick={() => setOpen(true)}
+            disabled={disabled}
           >
             Delete Organisation
           </Button>
@@ -83,6 +86,9 @@ export const DeleteOrganisationModal = ({
         open={open}
         destroyOnHidden
         onCancel={close}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
       >
         <ConfirmTarget name={org_name} />

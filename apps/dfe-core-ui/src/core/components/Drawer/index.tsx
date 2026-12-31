@@ -56,6 +56,7 @@ export const Drawer = ({
   onClose,
   submitOnEnter = false,
   title,
+  closable,
   ...props
 }: DrawerProps) => {
   const body = useRef<HTMLDivElement>(null);
@@ -83,7 +84,7 @@ export const Drawer = ({
   };
 
   // A caller holds the drawer open with closable={false} while a write is in flight.
-  const held = props.closable === false;
+  const held = closable === false;
 
   const closeDrawer = () => {
     if (held) return;

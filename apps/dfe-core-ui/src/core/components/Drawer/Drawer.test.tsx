@@ -144,6 +144,21 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it.each([true, false])(
+    'keeps one close button with closable %s',
+    (closable) => {
+      render(
+        <App>
+          <Drawer open title="Title" closable={closable}>
+            body
+          </Drawer>
+        </App>,
+      );
+
+      expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+    },
+  );
+
   it('closes on the X when clickaway protection is off', () => {
     const onClose = vi.fn();
     render(

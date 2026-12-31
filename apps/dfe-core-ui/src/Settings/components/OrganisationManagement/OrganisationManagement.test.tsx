@@ -1,6 +1,6 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -102,4 +102,42 @@ describe('OrganisationManagement', () => {
       await screen.findByRole('listitem', { name: 'HTTP listener' }),
     ).toHaveTextContent('Closed');
   });
+
+  test.each([
+    { read: 'still loading', status: null },
+    { read: 'refused', status: 503 },
+  ])(
+    'offers neither Delete nor Disable while your organisation is $read',
+    async ({ status }) => {
+      server.use(
+        http.get('/api/v1/system/organisation', () =>
+          status
+            ? HttpResponse.json({ detail: 'Engine busy' }, { status })
+            : new Promise<never>(() => {}),
+        ),
+      );
+      const user = userEvent.setup();
+      render(<OrganisationManagement />, { wrapper });
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Acme actions' }),
+      );
+      expect(
+        await screen.findByRole('button', { name: 'Delete Acme' }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Disable Acme' }),
+      ).toBeDisabled();
+
+      if (!status) return;
+      server.resetHandlers();
+      await user.click(screen.getByRole('button', { name: 'Retry' }));
+      // Once read, your organisation leaves the grid.
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Acme actions' }),
+        ).not.toBeInTheDocument(),
+      );
+    },
+  );
 });

@@ -940,4 +940,37 @@ describe('IngestListeners', () => {
     expect(sent).toEqual([]);
     expect(screen.queryByText('HTTP listener opened')).not.toBeInTheDocument();
   });
+
+  test.each([
+    ['open', openHttp, listener()],
+    ['close', closeHttp, open()],
+  ])(
+    'sends no %s when cancelled during the password check',
+    async (_change, submit, state) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let answered = false;
+      server.use(
+        listeners.get.success({ listeners: [state] }),
+        http.post('/api/v1/auth/reauth', async () => {
+          await held;
+          answered = true;
+          return HttpResponse.json({ grant: 'reauth-grant' });
+        }),
+      );
+      const user = userEvent.setup();
+      draw();
+
+      await submit(user);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      release();
+      await waitFor(() => expect(answered).toBe(true));
+      // The answer reaches the client a turn after the handler returns it.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      expect(sent).toEqual([]);
+    },
+  );
 });

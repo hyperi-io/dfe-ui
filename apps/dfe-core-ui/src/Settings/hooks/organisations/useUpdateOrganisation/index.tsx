@@ -64,6 +64,8 @@ export const useUpdateOrganisation = ({
         org: org_name,
         label: data.display_name || org_name,
         done: onlySwitched ? switched : 'saved',
+        // The engine reconciles the apps only for a save of the IDs or the switch.
+        reconciled: sent.org_ids != null || sent.enabled != null,
         write: data,
       });
       onSuccess?.(data);
