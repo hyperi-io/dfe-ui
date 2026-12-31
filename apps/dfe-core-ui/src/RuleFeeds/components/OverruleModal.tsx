@@ -26,7 +26,7 @@ const HEADINGS: Record<Overrule['kind'], string> = {
   allow: 'Allow',
   stop: 'Stop',
   clear: 'Remove the override',
-  off: 'Turn off',
+  off: 'Turn off everywhere',
   on: 'Turn on',
 };
 

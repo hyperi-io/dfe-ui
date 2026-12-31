@@ -170,8 +170,9 @@ const Items = ({
   if (!found.data) return failed || <Spin />;
   const { items, total_size, unreachable } = found.data;
 
+  // Ant Design indents a table that is its parent's only child in an expanded row.
   return (
-    <div className="flex flex-col gap-2">
+    <>
       {failed}
       <Unreachable files={unreachable} />
       {items.length === 0 && page === 1 ? (
@@ -212,7 +213,7 @@ const Items = ({
           ]}
         />
       )}
-    </div>
+    </>
   );
 };
 

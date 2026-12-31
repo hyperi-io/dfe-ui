@@ -16,12 +16,15 @@ export const TO_DECIDE = [
   'name_taken',
 ];
 
+/** A held count its limit now covers, which the engine's next pass applies. */
+export const awaitsPass = (matches?: number | null, limit?: number | null) =>
+  typeof matches === 'number' && typeof limit === 'number' && matches <= limit;
+
 export const overLimit = (matches?: number | null, limit?: number | null) => {
   const found =
     typeof matches === 'number' ? `${count(matches)} matches a day` : 'matches';
   if (typeof limit !== 'number') return `${found}, over its limit`;
-  // The engine reports a new limit before the pass that applies it.
-  return typeof matches === 'number' && matches <= limit
+  return awaitsPass(matches, limit)
     ? `${found}, within the limit of ${count(limit)}, not applied yet`
     : `${found}, over the limit of ${count(limit)}`;
 };

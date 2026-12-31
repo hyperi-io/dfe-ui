@@ -420,7 +420,7 @@ describe('To decide', () => {
 
     expect(
       await screen.findByRole('dialog', {
-        name: 'Turn off: Encoded PowerShell',
+        name: 'Turn off everywhere: Encoded PowerShell',
       }),
     ).toBeInTheDocument();
   });
@@ -428,7 +428,7 @@ describe('To decide', () => {
   it.each([
     ['Allow', () => 'Allow Encoded PowerShell for acme'],
     ['Stop', () => 'Stop Encoded PowerShell for acme'],
-    ['Turn off', null],
+    ['Turn off everywhere', null],
   ])(
     'keeps a notice after %s, linking to where it is undone',
     async (confirm, button) => {
@@ -505,7 +505,9 @@ describe('To decide', () => {
     const user = renderScene();
 
     await turnOff(user);
-    const confirm = await screen.findByRole('button', { name: 'Turn off' });
+    const confirm = await screen.findByRole('button', {
+      name: 'Turn off everywhere',
+    });
     await waitFor(() => expect(confirm).toBeEnabled());
     await user.click(confirm);
 

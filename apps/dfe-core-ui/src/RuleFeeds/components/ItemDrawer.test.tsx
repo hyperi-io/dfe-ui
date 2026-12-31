@@ -5,12 +5,20 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
 import type { QueryClient } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { ItemDrawer } from './ItemDrawer';
 
 const server = setupServer();
@@ -26,6 +34,13 @@ const as = (permissions: string[]) =>
   API_CONFIG_MOCKS.auth.me.get.success({
     mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
   });
+
+/** The dialog's own button, which can share its name with the drawer's. */
+const confirmButton = async (name: string) => {
+  const title = await screen.findByText(new RegExp(`^${name}: `));
+  const dialog = title.closest<HTMLElement>('[role="dialog"]');
+  return within(dialog ?? document.body).getByRole('button', { name });
+};
 
 const RUN = {
   source: 'wef',
@@ -216,7 +231,7 @@ describe('ItemDrawer', () => {
       'turns it off',
       null,
       'Turn off everywhere',
-      'Turn off',
+      'Turn off everywhere',
       { off: true, sources: {} },
       true,
     ],
@@ -233,7 +248,7 @@ describe('ItemDrawer', () => {
     const user = renderDrawer();
 
     await user.click(await screen.findByRole('button', { name: open }));
-    const button = await screen.findByRole('button', { name: confirm });
+    const button = await confirmButton(confirm);
     await waitFor(() => expect(button).toBeEnabled());
     expect(button.classList.contains('ant-btn-dangerous')).toBe(destructive);
     await user.click(button);
@@ -244,7 +259,7 @@ describe('ItemDrawer', () => {
   it.each([
     [
       'Turn off everywhere',
-      'Turn off',
+      'Turn off everywhere',
       ['Turn off everywhere', 'Stop for acme on wef'],
     ],
     ['Stop for acme on wef', 'Stop', ['Stop for acme on wef']],
@@ -260,7 +275,7 @@ describe('ItemDrawer', () => {
       );
       const user = renderDrawer();
       await user.click(await screen.findByRole('button', { name: open }));
-      const button = await screen.findByRole('button', { name: confirm });
+      const button = await confirmButton(confirm);
       await waitFor(() => expect(button).toBeEnabled());
       server.use(http.get(URL, () => delay('infinite')));
       await user.click(button);
@@ -275,6 +290,38 @@ describe('ItemDrawer', () => {
       }
     },
   );
+
+  it.each([
+    ['reads the rule again until a new limit applies', 4500, 'Runs'],
+    [
+      'reads a rule over its limit once',
+      100,
+      'Held: 4,210 matches a day, over the limit of 100',
+    ],
+  ])('%s', async (_, limit, words) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    server.use(
+      as(ANALYST),
+      http.get(URL, () => {
+        reads += 1;
+        const state = reads > 1 ? 'running' : 'noisy';
+        return HttpResponse.json({
+          ...ITEM,
+          runs: [{ ...RUN, state, limit }],
+        });
+      }),
+      ...read(),
+    );
+    renderDrawer();
+    expect(await screen.findByText(/^Held: 4,210/)).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(reads).toBe(words === 'Runs' ? 2 : 1);
+    vi.useRealTimers();
+  });
 
   it('removes the last override with its ETag', async () => {
     const sent: unknown[] = [];

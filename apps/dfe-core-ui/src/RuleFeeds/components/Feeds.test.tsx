@@ -163,7 +163,11 @@ describe('Feeds', () => {
     expect(
       await screen.findByText('0123456789abcdef0123456789abcdef01234567'),
     ).toBeInTheDocument();
-    expect(await screen.findByText('Rule 10')).toBeInTheDocument();
+    const rule = await screen.findByText('Rule 10');
+    // Ant Design indents an expanded row's table that has no sibling.
+    expect(rule.closest('.ant-table-wrapper')?.matches(':only-child')).toBe(
+      false,
+    );
     expect(screen.queryByText('Rule 11')).toBeNull();
     expect(screen.getAllByText('High')).toHaveLength(10);
     await user.click(screen.getByTitle('2'));
