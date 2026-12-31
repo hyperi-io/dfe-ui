@@ -1,3 +1,4 @@
+import { RuleFault } from '@/Hunts/components/ViewHuntTabs/RuleFault';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { IconExternalLink } from '@repo/dfe-icons';
 import { Card } from 'antd';
@@ -27,6 +28,7 @@ export const AssociatedRulesTab = ({
               <p className="text-sm text-foreground/60 dark:text-dark-foreground/60">
                 {rule.description || 'No description'}
               </p>
+              <RuleFault rule={rule} />
             </Card>
           </Link>
         </li>

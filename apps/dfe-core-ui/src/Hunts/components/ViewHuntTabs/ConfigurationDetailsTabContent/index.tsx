@@ -2,6 +2,7 @@ import {
   formatEpochSecondsAgo,
   formatEpochSecondsLocal,
 } from '@/core/helpers/date.helpers';
+import { RuleFault } from '@/Hunts/components/ViewHuntTabs/RuleFault';
 import { cn } from '@/core/utils/style';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { useFetchHuntRunState } from '@/Hunts/hooks/useFetchHuntRunState';
@@ -108,6 +109,7 @@ export const ConfigurationDetailsTabContent = ({
   error,
 }: THuntDetailResponse) => {
   const rulesList = rules?.map((rule) => rule.rule_name);
+  const faulted = rules?.filter((rule) => rule.fault) ?? [];
   const cronText = Array.isArray(cron) ? cron.join(', ') : cron;
   return (
     <div className="relative h-full min-h-0">
@@ -168,7 +170,9 @@ export const ConfigurationDetailsTabContent = ({
           ) : (
             <EmptyData />
           )}
-
+          {faulted.map((rule) => (
+            <RuleFault key={rule.rule_name} rule={rule} named />
+          ))}
         </dd>
       </dl>
     </div>
