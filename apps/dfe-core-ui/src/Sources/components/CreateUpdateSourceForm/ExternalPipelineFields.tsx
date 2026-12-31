@@ -1,8 +1,9 @@
 import { Form } from '@/core/components/Form';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { OrganisationSelect } from '@/core/components/OrganisationSelect';
+import { TagsBox } from '@/core/components/TagsBox';
 import { IconInfoCircle } from '@repo/dfe-icons';
-import { FormRule, Input, Select } from 'antd';
+import { FormRule, Input } from 'antd';
 
 /**
  * What the customer's own pipeline is held to, as the origin or the transform.
@@ -45,12 +46,9 @@ export const ExternalPipelineFields = ({
         rules={[formValidation]}
         extra="For a pipeline that carries its own customers' records. Any other _org_id is replaced."
       >
-        <Select
-          mode="tags"
-          open={false}
-          suffixIcon={null}
+        <TagsBox
           placeholder="Type a tenant id and press Enter"
-          tokenSeparators={[' ']}
+          tokenSeparators={[',', ' ', '\n']}
         />
       </Form.Item>
     </div>
@@ -61,12 +59,9 @@ export const ExternalPipelineFields = ({
       rules={[formValidation]}
       extra="A record naming one of these in _source lands in that source's table. Any other _source is replaced with this source."
     >
-      <Select
-        mode="tags"
-        open={false}
-        suffixIcon={null}
+      <TagsBox
         placeholder="Type a source name and press Enter"
-        tokenSeparators={[' ']}
+        tokenSeparators={[',', ' ', '\n']}
       />
     </Form.Item>
   </>

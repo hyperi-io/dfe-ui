@@ -79,6 +79,9 @@ const request = (path: string) => new NextRequest(`http://localhost${path}`);
 const rewriteOf = (response: Response) =>
   response.headers.get('x-middleware-rewrite');
 
+const toldTimedOut = (response: Response) =>
+  response.headers.get('x-middleware-request-x-dfe-engine-timed-out');
+
 const passesThrough = (response: Response) =>
   response.headers.get('x-middleware-next') === '1' &&
   rewriteOf(response) === null;
@@ -113,6 +116,7 @@ describe('proxy with the engine unreachable', () => {
 
       expect(response.status).toBe(503);
       expect(rewriteOf(response)).toBe('http://localhost/engine-unavailable');
+      expect(toldTimedOut(response)).toBe('false');
       expect(authMiddleware).not.toHaveBeenCalled();
     },
   );
@@ -194,6 +198,7 @@ describe('proxy with an engine that accepts the connection and never answers', (
 
       expect(response.status).toBe(503);
       expect(rewriteOf(response)).toBe('http://localhost/engine-unavailable');
+      expect(toldTimedOut(response)).toBe('true');
       expect(Date.now() - started).toBeLessThan(NO_TIMEOUT_FAILS_AFTER_MS);
     },
   );

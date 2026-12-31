@@ -1,6 +1,7 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { Form } from '@/core/components/Form';
 import { FormNotification } from '@/core/components/FormNotification';
+import { TagsBox } from '@/core/components/TagsBox';
 import { useFetchInfiniteFilteredHunts } from '@/core/hooks/useFetchInfiniteFilteredHunts';
 import { useFetchInfiniteFilteredOrganisations } from '@/core/hooks/useFetchInfiniteFilteredOrganisations';
 import { cn } from '@/core/utils/style';
@@ -10,7 +11,7 @@ import {
   ORG_NAME_VALIDATOR,
 } from '@/core/validationSchemas/utils';
 import { IconChevronDown, IconChevronUp } from '@repo/dfe-icons';
-import { Button, Input, Select } from 'antd';
+import { Button, Input } from 'antd';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import z from 'zod';
@@ -259,12 +260,9 @@ export const CreateUpdateOrganisationForm = ({
         >
           {/* Tenant IDs matched against the data's _org_id values - free
               entry, NOT a pick-an-organisation control. */}
-          <Select
-            mode="tags"
+          <TagsBox
             placeholder="Enter organisation IDs (matches _org_id in data)"
             tokenSeparators={[',', ' ']}
-            open={false}
-            suffixIcon={null}
             // Enter adds a typed ID as a tag, so with nothing typed it saves instead.
             onInputKeyDown={(event) => {
               if (

@@ -92,6 +92,8 @@ export const CreateArtifactDrawer = () => {
         open={isOpen}
         size="40%"
         onClose={() => setIsOpen(false)}
+        // It stays open to say what was created, with nothing left to lose.
+        {...(result && { preventClickaway: { enabled: false } })}
       >
         <Form form={form} onFinish={handleFinish}>
           <Form.Item name="name" label="Name" rules={[formValidation]}>

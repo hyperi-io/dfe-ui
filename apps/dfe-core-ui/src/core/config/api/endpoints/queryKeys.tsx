@@ -30,6 +30,37 @@ export const QUERY_KEYS = Object.freeze({
     permissions: () => ['auth', 'permissions'],
     reauth: () => ['auth', 'reauth'],
   },
+  ruleFeeds: {
+    feeds: () => ['feeds'],
+    sync: (feed?: string) => ['feeds', feed ?? '{name}', 'sync'],
+    items: (feed?: string, page?: number) => [
+      'feeds',
+      feed ?? '{name}',
+      'items',
+      ...(page ? [page] : []),
+    ],
+    item: (feed?: string, item?: string) => [
+      'feeds',
+      feed ?? '{name}',
+      'items',
+      item ?? '{item}',
+    ],
+    choice: (feed?: string, item?: string) => [
+      'feeds',
+      feed ?? '{name}',
+      'items',
+      item ?? '{item}',
+      'choice',
+    ],
+    groups: () => ['rule-groups'],
+    group: (name?: string) => ['rule-groups', name ?? '{name}'],
+    groupPreview: () => ['rule-groups', 'preview'],
+    decisions: () => ['rule-decisions'],
+    operation: (operation?: string) => [
+      'operations',
+      operation ?? '{operation}',
+    ],
+  },
   recovery: {
     admin: () => ['auth', 'recovery', 'admin'],
     login: () => ['auth', 'recovery', 'login'],

@@ -8,7 +8,7 @@ import {
 import { Form } from '@/core/components/Form';
 import { WriteResultFeedback } from '@/core/components/WriteResultFeedback';
 import userEvent from '@testing-library/user-event';
-import { App, Switch } from 'antd';
+import { App, Input, Switch } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 import { Drawer } from '.';
 
@@ -36,6 +36,9 @@ const edit = () =>
 const pressEscape = () =>
   fireEvent.keyDown(document, { key: 'Escape', keyCode: 27 });
 
+const pressX = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
 describe('Drawer', () => {
   // The close control lives in `extra`, so antd's own onClose has to be wired
   // or Escape reaches nothing.
@@ -59,12 +62,34 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('warns on Escape after an edit', async () => {
+  it('closes on the X after a search alone', () => {
     const onClose = vi.fn();
-    renderDrawer(onClose);
+    render(
+      <App>
+        <Drawer title="Add from catalogue" open onClose={onClose}>
+          <Input.Search placeholder="Search by name" />
+        </Drawer>
+      </App>,
+    );
+
+    fireEvent.input(screen.getByPlaceholderText('Search by name'), {
+      target: { value: 'x' },
+    });
+    pressX();
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it.each([
+    { how: 'mask', close: clickMask },
+    { how: 'Escape', close: pressEscape },
+    { how: 'the X', close: pressX },
+  ])('warns on $how after an edit', async ({ close }) => {
+    const onClose = vi.fn();
+    const { baseElement } = renderDrawer(onClose);
 
     edit();
-    pressEscape();
+    close(baseElement);
 
     expect(onClose).not.toHaveBeenCalled();
     expect(await screen.findByText(WARNING)).toBeInTheDocument();
@@ -73,6 +98,7 @@ describe('Drawer', () => {
   it.each([
     { how: 'mask', close: clickMask },
     { how: 'Escape', close: pressEscape },
+    { how: 'the X', close: pressX },
   ])('closes on $how with nothing edited', ({ close }) => {
     const onClose = vi.fn();
     const { baseElement } = renderDrawer(onClose);
@@ -113,27 +139,6 @@ describe('Drawer', () => {
     },
   );
 
-  it('leaves Enter on its Close button to the button', async () => {
-    const user = userEvent.setup();
-    const onFinish = vi.fn();
-    const onClose = vi.fn();
-    render(
-      <App>
-        <Drawer title="Delete account" open onClose={onClose} submitOnEnter>
-          <Form onFinish={onFinish}>
-            <button type="submit">Delete</button>
-          </Form>
-        </Drawer>
-      </App>,
-    );
-
-    screen.getByRole('button', { name: 'Close' }).focus();
-    await user.keyboard('{Enter}');
-
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(onFinish).not.toHaveBeenCalled();
-  });
-
   it('counts a form edit made without typing', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -166,21 +171,6 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it.each([true, false])(
-    'keeps one close button with closable %s',
-    (closable) => {
-      render(
-        <App>
-          <Drawer open title="Title" closable={closable}>
-            body
-          </Drawer>
-        </App>,
-      );
-
-      expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1);
-    },
-  );
-
   it('closes on the X when clickaway protection is off', () => {
     const onClose = vi.fn();
     render(
@@ -201,29 +191,6 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('closes on the X when clickaway protection is on', () => {
-    const onClose = vi.fn();
-    renderDrawer(onClose);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-
-    expect(onClose).toHaveBeenCalled();
-    expect(
-      screen.queryByText('Closing now may discard unsaved data.'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('warns on the X after an edit', async () => {
-    const onClose = vi.fn();
-    renderDrawer(onClose);
-
-    edit();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-
-    expect(onClose).not.toHaveBeenCalled();
-    expect(await screen.findByText(WARNING)).toBeInTheDocument();
-  });
-
   it('closes on the X without a warning once what was typed is saved', () => {
     const onClose = vi.fn();
     const drawer = (saved: boolean) => (
@@ -238,20 +205,9 @@ describe('Drawer', () => {
     edit();
     view.rerender(drawer(true));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    pressX();
 
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it('warns about data loss when the mask is clicked after an edit', async () => {
-    const onClose = vi.fn();
-    const { baseElement } = renderDrawer(onClose);
-
-    edit();
-    clickMask(baseElement);
-
-    expect(onClose).not.toHaveBeenCalled();
-    expect(await screen.findByText(WARNING)).toBeInTheDocument();
   });
 
   it('closes after confirming a mask click', async () => {

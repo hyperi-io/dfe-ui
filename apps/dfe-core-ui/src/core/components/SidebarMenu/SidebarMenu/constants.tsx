@@ -9,6 +9,7 @@ import {
   IconDatabase,
   IconLayoutGrid,
   IconRadar,
+  IconRss,
   IconServer2,
   IconShieldCheck,
   IconTable,
@@ -146,6 +147,12 @@ export const buildSidebarMenuGroups = (
           rbacActions.rule_write,
           rbacActions.rule_delete,
         ],
+      },
+      {
+        key: '/rule-feeds',
+        label: 'Rule feeds',
+        icon: <IconRss />,
+        actions: [rbacActions.rule_groups_read, rbacActions.feeds_read],
       },
       {
         key: '/hunts',

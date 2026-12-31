@@ -6,7 +6,10 @@ import {
   cspSources,
 } from '@/core/config/contentSecurityPolicy';
 import { engineTokenCookieFor } from '@/core/config/engineTokenCookie';
-import { ENGINE_UNAVAILABLE_PATH } from '@/core/config/engineUnavailable';
+import {
+  ENGINE_TIMED_OUT_HEADER,
+  ENGINE_UNAVAILABLE_PATH,
+} from '@/core/config/engineUnavailable';
 import {
   LOGIN_CALLBACK_PATH_HEADER,
   pathWithSearch,
@@ -64,7 +67,8 @@ const authMiddleware = withAuth({
   pages: { signIn: '/login' },
 });
 
-type SetupProbe = 'complete' | 'incomplete' | 'unreachable' | 'unknown';
+type SetupProbe =
+  'complete' | 'incomplete' | 'unknown' | EngineUnreachableError;
 
 // Only an engine that did not answer is answered here, with the unavailable page. A
 // missing URL passes through for the login page or the authenticated layout to
@@ -73,7 +77,7 @@ async function probeSetup({ fresh = false } = {}): Promise<SetupProbe> {
   try {
     return (await isSetupComplete({ fresh })) ? 'complete' : 'incomplete';
   } catch (error) {
-    return error instanceof EngineUnreachableError ? 'unreachable' : 'unknown';
+    return error instanceof EngineUnreachableError ? error : 'unknown';
   }
 }
 
@@ -145,8 +149,13 @@ function nextWithPolicy(
 }
 
 // Rewritten, not redirected: the URL stays, so a reload retries the page the user asked for.
-function engineUnavailable(req: NextRequest): NextResponse {
-  const { policy, request } = policyFor(req);
+function engineUnavailable(
+  req: NextRequest,
+  { timedOut }: EngineUnreachableError,
+): NextResponse {
+  const { policy, request } = policyFor(req, {
+    [ENGINE_TIMED_OUT_HEADER]: String(timedOut),
+  });
   const url = req.nextUrl.clone();
   url.pathname = ENGINE_UNAVAILABLE_PATH;
   url.search = '';
@@ -173,11 +182,11 @@ export default async function proxy(
 
   if (isSelfGuardedPage(pathname)) {
     // Sign-in and the wizard follow a sign-out or a reset, so neither takes a remembered answer.
-    if (
-      readsSetupStatusOnRender(pathname) &&
-      (await probeSetup({ fresh: true })) === 'unreachable'
-    ) {
-      return engineUnavailable(req);
+    if (readsSetupStatusOnRender(pathname)) {
+      const probe = await probeSetup({ fresh: true });
+      if (probe instanceof EngineUnreachableError) {
+        return engineUnavailable(req, probe);
+      }
     }
     return nextWithPolicy(req);
   }
@@ -205,8 +214,8 @@ export default async function proxy(
 
   // Authenticated from here, so the setup status is worth the engine round trip.
   const setup = await probeSetup();
-  if (setup === 'unreachable') {
-    return engineUnavailable(req);
+  if (setup instanceof EngineUnreachableError) {
+    return engineUnavailable(req, setup);
   }
   if (setup === 'incomplete') {
     const url = req.nextUrl.clone();
