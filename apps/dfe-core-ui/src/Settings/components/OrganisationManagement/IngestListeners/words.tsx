@@ -104,6 +104,14 @@ export const OpenConsequence = ({
   );
 };
 
+/** A credential write by hand needs more than the sign-in. */
+const CredentialSignIn = () => (
+  <p>
+    Send it with an API key. A password sign-in also needs an X-DFE-Reauth
+    header, with a grant from POST /api/v1/auth/reauth of kind credential.
+  </p>
+);
+
 export const CloseConsequence = ({
   listener,
   label,
@@ -136,6 +144,7 @@ export const CloseConsequence = ({
         {' to'}
       </p>
       <CopyCodeBlock code={credentialPath('{org}', '{credential}')} />
+      <CredentialSignIn />
       <p>
         You can reopen it here, with your password, as long as no credential has
         been added for it.
@@ -191,6 +200,7 @@ export const Blocked = ({
               code={credentialPath(held.org, held.name)}
             />
           ))}
+          <CredentialSignIn />
         </>
       )}
     </>

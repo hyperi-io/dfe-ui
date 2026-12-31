@@ -75,6 +75,9 @@ const ToggleHuntEnabled = ({
   );
 };
 
+/** The engine keeps this start of a name for the hunts it writes from rule feeds. */
+const FEED_HUNT = 'feeds_';
+
 const HuntActions = ({
   hunt,
   onEditSuccess: onEditSuccessProp,
@@ -142,22 +145,24 @@ const HuntActions = ({
         onSuccess={onEditSuccess}
         disabled={disabled}
       />
-      <CloneHuntModal
-        key="clone-hunt"
-        hunt={hunt}
-        trigger={
-          <Button
-            className="flex items-center justify-start"
-            type="text"
-            icon={<IconCopy />}
-            aria-label="Clone Hunt"
-            disabled={disabled}
-          >
-            Clone Hunt
-          </Button>
-        }
-        onSuccess={onCloneSuccess}
-      />
+      {!hunt.name.startsWith(FEED_HUNT) && (
+        <CloneHuntModal
+          key="clone-hunt"
+          hunt={hunt}
+          trigger={
+            <Button
+              className="flex items-center justify-start"
+              type="text"
+              icon={<IconCopy />}
+              aria-label="Clone Hunt"
+              disabled={disabled}
+            >
+              Clone Hunt
+            </Button>
+          }
+          onSuccess={onCloneSuccess}
+        />
+      )}
 
       <DeleteHuntModal
         key="delete-hunt"

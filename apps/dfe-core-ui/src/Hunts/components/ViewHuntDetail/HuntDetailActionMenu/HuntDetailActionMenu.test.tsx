@@ -323,3 +323,22 @@ describe('HuntDetailActionMenu on a hunt that cannot be trusted', () => {
     }
   });
 });
+
+describe('HuntDetailActionMenu on a hunt written from rule feeds', () => {
+  it('offers no clone', async () => {
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+    );
+    render(<HuntDetailActionMenu hunt={{ ...hunt, name: 'feeds_windows' }} />, {
+      wrapper,
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Delete Hunt' }),
+    ).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Clone Hunt' })).toBeNull();
+  });
+});
