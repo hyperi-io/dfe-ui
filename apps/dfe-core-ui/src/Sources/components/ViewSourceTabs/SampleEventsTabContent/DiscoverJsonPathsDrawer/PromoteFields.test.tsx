@@ -6,7 +6,7 @@ import {
 } from '@/Sources/components/ViewSourceTabs/contexts/PromoteRows.context';
 import { SampleEventsTabContent } from '@/Sources/components/ViewSourceTabs/SampleEventsTabContent';
 import { SourceDetailsProvider } from '@/Sources/contexts/SourceDetailsContext';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { http, HttpResponse } from 'msw';
@@ -270,7 +270,11 @@ describe('a schema being written from main', () => {
     await startSchema(user);
 
     reads.extra = ['source.ip'];
-    await refetch();
+    await act(async () => {
+      await refetch();
+      // The query hands its new answer to the page on the next tick.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
 
     expect(screen.getByRole('textbox', { name: /Path/ })).toHaveValue(
       'network',
