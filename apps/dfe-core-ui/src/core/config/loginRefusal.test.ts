@@ -10,6 +10,7 @@ describe('loginRefusal', () => {
     ['email_held', 'Email already in use'],
     ['email_untrusted', 'Email domain not trusted'],
     ['service_unavailable', 'Sign-in not recorded'],
+    ['engine_timeout', 'Sign-in timed out'],
     ['unauthorized', 'Sign-in failed'],
   ])('the engine code %j reads as %j', (code, title) => {
     expect(loginRefusal(code).title).toBe(title);
