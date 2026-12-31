@@ -98,6 +98,15 @@ const press = async (
   await user.click(button);
 };
 
+const turnOff = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(
+    await screen.findByRole('button', { name: 'More for Encoded PowerShell' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Turn off everywhere' }),
+  );
+};
+
 describe('To decide', () => {
   it.each([
     [NOISY, 'Held: 4,210 matches a day, over the limit of 100'],
@@ -196,7 +205,7 @@ describe('To decide', () => {
     );
     expect(
       await screen.findByText(
-        'This rule may match up to 4,300 events a day for acme on wef.',
+        'This rule may match up to 4,300 events a day for acme on wef. To undo it, open the rule from its group, then Remove override.',
       ),
     ).toBeInTheDocument();
     const confirm = screen.getByRole('button', { name: 'Allow' });
@@ -355,7 +364,7 @@ describe('To decide', () => {
     for (const name of [
       'Allow Encoded PowerShell for acme',
       'Stop Encoded PowerShell for acme',
-      'Turn off Encoded PowerShell',
+      'More for Encoded PowerShell',
     ]) {
       expect(screen.getByRole('button', { name })).toBeDisabled();
     }
@@ -366,7 +375,7 @@ describe('To decide', () => {
       await screen.findByText("Saved, but the list couldn't be read again"),
     ).toBeInTheDocument();
     const off = screen.getByRole('button', {
-      name: 'Turn off Encoded PowerShell',
+      name: 'More for Encoded PowerShell',
     });
     expect(off).toBeDisabled();
     server.use(decisions([NOISY]));
@@ -380,7 +389,6 @@ describe('To decide', () => {
   it.each([
     ['Allow Encoded PowerShell for acme', 'Allow for acme on wef'],
     ['Stop Encoded PowerShell for acme', 'Stop for acme on wef'],
-    ['Turn off Encoded PowerShell', 'Turn off for every organisation'],
   ])('says in a tooltip what %s reaches', async (name, reach) => {
     server.use(as(ANALYST), decisions([NOISY]));
     const user = renderScene();
@@ -388,6 +396,82 @@ describe('To decide', () => {
     await user.hover(await screen.findByRole('button', { name }));
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(reach);
+  });
+
+  it('words Allow and Stop, and keeps Turn off everywhere behind more', async () => {
+    server.use(as(ANALYST), decisions([NOISY]), noChoice);
+    const user = renderScene();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Allow Encoded PowerShell for acme',
+      }),
+    ).toHaveTextContent('Allow');
+    expect(
+      screen.getByRole('button', { name: 'Stop Encoded PowerShell for acme' }),
+    ).toHaveTextContent('Stop');
+    expect(screen.queryByText('Turn off everywhere')).toBeNull();
+
+    await turnOff(user);
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Turn off: Encoded PowerShell',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Allow', () => 'Allow Encoded PowerShell for acme'],
+    ['Stop', () => 'Stop Encoded PowerShell for acme'],
+    ['Turn off', null],
+  ])(
+    'keeps a notice after %s, linking to where it is undone',
+    async (confirm, button) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      search.value = 'tab=decide';
+      server.use(
+        as(ANALYST),
+        decisions([NOISY]),
+        noChoice,
+        http.put(CHOICE, () =>
+          HttpResponse.json({ feed: 'sigmahq', item: 'r1', choice: {} }),
+        ),
+      );
+      const user = renderScene();
+
+      if (button) {
+        await user.click(await screen.findByRole('button', { name: button() }));
+      } else {
+        await turnOff(user);
+      }
+      const save = await screen.findByRole('button', { name: confirm });
+      await waitFor(() => expect(save).toBeEnabled());
+      await user.click(save);
+      await screen.findByText('Saved Encoded PowerShell');
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+      expect(
+        screen.getByRole('link', { name: 'Open the rule to undo this' }),
+      ).toHaveAttribute('href', '/rule-feeds?tab=decide&feed=sigmahq&item=r1');
+      vi.useRealTimers();
+    },
+  );
+
+  it('shows the start of the id only where two rows share a name', async () => {
+    server.use(
+      as(ANALYST),
+      decisions([
+        { ...NOISY, item: '1a2b3c4d-0000' },
+        { ...NOISY, item: '9f8e7d6c-0000' },
+        { ...NOISY, item: '55555555-0000', title: 'Whoami' },
+      ]),
+    );
+    renderScene();
+
+    expect(await screen.findByText('Id 1a2b3c4d')).toBeInTheDocument();
+    expect(screen.getByText('Id 9f8e7d6c')).toBeInTheDocument();
+    expect(screen.queryByText('Id 55555555')).toBeNull();
   });
 
   it('says a write is waiting for review', async () => {
@@ -404,7 +488,10 @@ describe('To decide', () => {
     );
     const user = renderScene();
 
-    await press(user, 'Turn off Encoded PowerShell', 'Turn off');
+    await turnOff(user);
+    const confirm = await screen.findByRole('button', { name: 'Turn off' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
 
     expect(
       await screen.findByText('Encoded PowerShell is waiting for review'),
@@ -448,6 +535,9 @@ describe('tabs', () => {
         open,
       ),
     );
+    expect(
+      screen.getByText(/^Feeds supply rules, and groups choose which/),
+    ).toBeInTheDocument();
   });
 });
 

@@ -481,6 +481,54 @@ describe('Feeds', () => {
   );
 
   it.each([
+    ['overflows', 500, 1],
+    ['fits', 200, 0],
+  ])(
+    'says what a held fetch does, and that a list which %s scrolls',
+    async (_, height, notes) => {
+      const tall = vi
+        .spyOn(Element.prototype, 'scrollHeight', 'get')
+        .mockReturnValue(height);
+      const shown = vi
+        .spyOn(Element.prototype, 'clientHeight', 'get')
+        .mockReturnValue(240);
+      server.use(
+        as(ADMIN),
+        listed([
+          {
+            ...FEED,
+            last_fetch: {
+              state: 'held',
+              at: '2026-12-01T10:30:00Z',
+              stops: ['wef_one', 'wef_two'],
+              stops_hash: 'abc',
+            },
+          },
+        ]),
+        catalogue,
+      );
+      const user = renderFeeds();
+
+      await user.click(
+        await screen.findByRole('button', {
+          name: 'Review the held fetch of sigmahq',
+        }),
+      );
+
+      expect(
+        await screen.findByText(
+          'They stop, and run again if a later fetch brings them back, unless they then match too much.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryAllByText('2 rules, scroll for the rest.'),
+      ).toHaveLength(notes);
+      tall.mockRestore();
+      shown.mockRestore();
+    },
+  );
+
+  it.each([
     [409, 'feed_off', "Feed 'sigmahq' is switched off"],
     [503, 'not_configured', 'This engine runs no fetches'],
   ])('says why a fetch got %s', async (status, code, detail) => {

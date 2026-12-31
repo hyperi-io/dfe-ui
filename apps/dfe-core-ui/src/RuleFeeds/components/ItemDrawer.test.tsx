@@ -215,7 +215,7 @@ describe('ItemDrawer', () => {
     [
       'turns it off',
       null,
-      'Turn off rule',
+      'Turn off everywhere',
       'Turn off',
       { off: true, sources: {} },
       true,
@@ -242,7 +242,11 @@ describe('ItemDrawer', () => {
   });
 
   it.each([
-    ['Turn off rule', 'Turn off', ['Turn off rule', 'Stop for acme on wef']],
+    [
+      'Turn off everywhere',
+      'Turn off',
+      ['Turn off everywhere', 'Stop for acme on wef'],
+    ],
     ['Stop for acme on wef', 'Stop', ['Stop for acme on wef']],
   ])(
     'marks what %s changed while the rule is read again',
@@ -264,7 +268,7 @@ describe('ItemDrawer', () => {
       expect(
         await screen.findByText('Saved, waiting for the new list'),
       ).toBeInTheDocument();
-      for (const name of ['Turn off rule', 'Stop for acme on wef']) {
+      for (const name of ['Turn off everywhere', 'Stop for acme on wef']) {
         expect(
           screen.getByRole('button', { name }).hasAttribute('disabled'),
         ).toBe(off.includes(name));
@@ -306,7 +310,7 @@ describe('ItemDrawer', () => {
     renderDrawer();
 
     for (const name of [
-      'Turn off rule',
+      'Turn off everywhere',
       'Allow for acme on wef',
       'Stop for acme on wef',
     ]) {

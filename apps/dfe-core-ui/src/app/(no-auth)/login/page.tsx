@@ -45,7 +45,7 @@ export default async function Login({
     }
     // The proxy meets this first, so here the engine stopped answering after its check.
     if (error instanceof EngineUnreachableError) {
-      return <EngineUnavailableScene />;
+      return <EngineUnavailableScene timedOut={error.timedOut} />;
     }
     throw error;
   });

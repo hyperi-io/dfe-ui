@@ -93,7 +93,7 @@ const Body = ({
           disabled={!canWrite || Boolean(allMark)}
           onClick={() => act({ kind: rule.off ? 'on' : 'off' })}
         >
-          {rule.off ? 'Turn on rule' : 'Turn off rule'}
+          {rule.off ? 'Turn on rule' : 'Turn off everywhere'}
         </Button>
       </div>
       {rule.off && (
@@ -223,7 +223,7 @@ const Body = ({
                     {mark && !allMark && (
                       <SavedNote mark={mark} reads={reads} />
                     )}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex gap-2">
                       {allow && (
                         <Button
                           size="small"

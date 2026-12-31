@@ -98,14 +98,20 @@ describe('Login page', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  test('shows the unavailable page for an engine that stopped answering', async () => {
-    getSetupStatusMock.mockRejectedValue(new EngineUnreachableError());
+  test.each([false, true])(
+    'shows the unavailable page for an engine that stopped answering (timed out: %s)',
+    async (timedOut) => {
+      getSetupStatusMock.mockRejectedValue(
+        new EngineUnreachableError({ timedOut }),
+      );
 
-    const element = await page();
+      const element = await page();
 
-    expect(element).toHaveProperty('type', EngineUnavailableScene);
-    expect(redirect).not.toHaveBeenCalled();
-  });
+      expect(element).toHaveProperty('type', EngineUnavailableScene);
+      expect(element).toHaveProperty('props.timedOut', timedOut);
+      expect(redirect).not.toHaveBeenCalled();
+    },
+  );
 
   test('still throws for any other failure', async () => {
     const failure = new Error('Failed to fetch setup status (500)');

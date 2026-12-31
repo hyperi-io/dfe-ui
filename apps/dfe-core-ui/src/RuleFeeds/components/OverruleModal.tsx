@@ -11,6 +11,8 @@ import { useChoice, useSaveChoice } from '@/RuleFeeds/hooks/choice';
 import { nextChoice, type Overrule } from '@/RuleFeeds/utils/choice';
 import { count, roundedLimit } from '@/RuleFeeds/utils/words';
 import { App, Button, InputNumber, Spin } from 'antd';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
 export interface OverruleTarget {
@@ -28,6 +30,20 @@ const HEADINGS: Record<Overrule['kind'], string> = {
   on: 'Turn on',
 };
 
+const UNDO = ' To undo it, open the rule from its group, then Remove override.';
+
+/** A link to the rule from any page, since its notice stays until closed. */
+const UndoLink = ({ feed, item }: { feed: string; item: string }) => {
+  const tab = useSearchParams().get('tab');
+  const params = new URLSearchParams({ ...(tab && { tab }), feed, item });
+
+  return (
+    <Link href={`/rule-feeds?${params}`} scroll={false}>
+      Open the rule to undo this
+    </Link>
+  );
+};
+
 const explain = (action: Overrule, limit: number | null) => {
   switch (action.kind) {
     case 'allow':
@@ -37,13 +53,13 @@ const explain = (action: Overrule, limit: number | null) => {
         typeof action.matches === 'number'
           ? ''
           : ' The limit applies once the engine can count the matches.'
-      }`;
+      }${UNDO}`;
     case 'stop':
       return `This rule will not run for ${action.org} on ${action.source} until the override is removed.${
         action.state === 'version_waiting'
           ? ' The version running now stops too.'
           : ''
-      } To undo it, open the rule from its group, then Remove override.`;
+      }${UNDO}`;
     case 'clear':
       return `The engine decides again for ${action.org} on ${action.source}.`;
     case 'off':
@@ -91,7 +107,14 @@ const Body = ({
               review: response,
             });
           } else {
-            notification.success({ title: `Saved ${title}` });
+            const undoable = ['allow', 'stop', 'off'].includes(action.kind);
+            notification.success({
+              title: `Saved ${title}`,
+              ...(undoable && {
+                duration: false,
+                description: <UndoLink feed={feed} item={item} />,
+              }),
+            });
           }
           onClose();
         },

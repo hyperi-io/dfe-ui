@@ -19,9 +19,16 @@ export class MissingApiUrlError extends Error {
  * 504. The message carries no address, because it can reach the screen.
  */
 export class EngineUnreachableError extends Error {
-  constructor(options?: ErrorOptions) {
+  /** Whether the wait ran out, as it does for an engine that is still starting. */
+  readonly timedOut: boolean;
+
+  constructor({
+    timedOut = false,
+    ...options
+  }: ErrorOptions & { timedOut?: boolean } = {}) {
     super('The DFE engine did not answer', options);
     this.name = 'EngineUnreachableError';
+    this.timedOut = timedOut;
   }
 }
 
@@ -45,7 +52,7 @@ export const getSetupStatus = async (): Promise<TFetchSetupStatusResponse> => {
       signal,
     });
   } catch (cause) {
-    throw new EngineUnreachableError({ cause });
+    throw new EngineUnreachableError({ cause, timedOut: signal.aborted });
   }
 
   if (GATEWAY_UNAVAILABLE_STATUSES.has(response.status)) {
@@ -62,7 +69,7 @@ export const getSetupStatus = async (): Promise<TFetchSetupStatusResponse> => {
     return (await response.json()) as TFetchSetupStatusResponse;
   } catch (cause) {
     if (signal.aborted) {
-      throw new EngineUnreachableError({ cause });
+      throw new EngineUnreachableError({ cause, timedOut: true });
     }
     throw cause;
   }

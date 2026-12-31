@@ -66,6 +66,11 @@ const Base = () => {
 
   return (
     <>
+      <p className="m-0">
+        Feeds supply rules, and groups choose which of them run for which
+        organisations. A rule that would match too much is held here until a
+        person decides.
+      </p>
       <Tabs
         activeKey={items.some(({ key }) => key === tab) && tab ? tab : usual}
         onChange={setTab}

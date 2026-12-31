@@ -21,7 +21,7 @@ import {
 import { count, isWebLink, severity } from '@/RuleFeeds/utils/words';
 import type { components } from '@repo/dfe-engine-types';
 import { Button, Spin } from 'antd';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 export type FeedRecord = components['schemas']['FeedResponse'];
 
@@ -49,6 +49,11 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
   const { name, feed, last_fetch } = record;
   const sync = useSyncFeed(name);
   const [confirming, setConfirming] = useState(false);
+  const [scrolls, setScrolls] = useState(false);
+  // A stable ref, so the list is measured once, as it mounts.
+  const measure = useCallback((list: HTMLUListElement | null) => {
+    if (list) setScrolls(list.scrollHeight > list.clientHeight);
+  }, []);
   const administered = useAdministeredOrg();
   const canWrite =
     RbacProtected.useRbac({ action: RbacProtected.rbacActions.feeds_write })
@@ -115,11 +120,18 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
         <p>
           This fetch would stop {count(held?.stops?.length ?? 0)} running rules:
         </p>
-        <ul className="max-h-60 overflow-auto">
+        <ul ref={measure} className="max-h-60 overflow-auto">
           {held?.stops?.map((rule) => (
             <li key={rule}>{held.stops_titles?.[rule] || rule}</li>
           ))}
         </ul>
+        {scrolls && (
+          <p>{count(held?.stops?.length ?? 0)} rules, scroll for the rest.</p>
+        )}
+        <p>
+          They stop, and run again if a later fetch brings them back, unless
+          they then match too much.
+        </p>
         <div className="flex justify-end gap-2">
           <Button onClick={() => setConfirming(false)}>Cancel</Button>
           <Button
