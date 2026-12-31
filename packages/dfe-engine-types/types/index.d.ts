@@ -10002,6 +10002,11 @@ export interface components {
             name: string;
             feed: components["schemas"]["Feed"];
             /**
+             * Pack
+             * @description The installed pack it came with. Null where no record that can be read lists it, and where GET /packs wouldn't show the caller that pack
+             */
+            pack?: string | null;
+            /**
              * Dry Run
              * @default false
              */
@@ -11061,7 +11066,7 @@ export interface components {
              * @description The branch carrying the write, while it awaits review
              */
             review_branch?: string | null;
-            /** @description simple: each hunt fires at a fixed point inside its interval. auto_level: a beta that moves those points to spread the load */
+            /** @description simple: each hunt fires at a fixed point inside its interval. auto_level: moves those points to spread the load */
             mode: components["schemas"]["ScheduleMode"];
             /**
              * Mode Error
@@ -13333,6 +13338,19 @@ export interface components {
             topics_left?: string[];
         };
         /**
+         * PackContent
+         * @description One object a pack installed, or would install.
+         */
+        PackContent: {
+            /**
+             * Kind
+             * @description Its content directory, such as feeds or console/dashboards, or helmvars for an app's settings that came with an installed pack
+             */
+            kind: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * PackDetail
          * @description One pack in full.
          */
@@ -13379,6 +13397,13 @@ export interface components {
              * @description Why the shipped folder or the install record can't be used
              */
             problem?: string | null;
+            /** @description The newest review opened for the pack and not yet merged, null where there is none. One closed without merging counts until its branch is deleted */
+            review?: components["schemas"]["PackReview"] | null;
+            /**
+             * Contents
+             * @description What the pack installed, from its install record, whatever the engine ships now. For a pack not installed, the content its install would bring. Null where the record or the shipped folder can't be read, and for a caller who doesn't read every org
+             */
+            contents?: components["schemas"]["PackContent"][] | null;
             /**
              * Needs Dfe
              * @description The DFE versions. Null for a caller who doesn't read every org
@@ -13547,6 +13572,24 @@ export interface components {
             change?: components["schemas"]["ChangeName"] | null;
         };
         /**
+         * PackReview
+         * @description The open review that holds a change of a pack.
+         */
+        PackReview: {
+            /**
+             * Branch
+             * @description The review branch
+             */
+            branch: string;
+            /** @description What merging it does to the pack */
+            change: components["schemas"]["ChangeName"];
+            /**
+             * Url
+             * @description The review PR. Null in the list, and where the forge gives no open one
+             */
+            url?: string | null;
+        };
+        /**
          * PackSummary
          * @description One pack, shipped or installed.
          */
@@ -13593,6 +13636,8 @@ export interface components {
              * @description Why the shipped folder or the install record can't be used
              */
             problem?: string | null;
+            /** @description The newest review opened for the pack and not yet merged, null where there is none. One closed without merging counts until its branch is deleted */
+            review?: components["schemas"]["PackReview"] | null;
         };
         /**
          * PackUpdateRequest
@@ -15637,6 +15682,11 @@ export interface components {
             /** Name */
             name: string;
             group: components["schemas"]["RuleGroup"];
+            /**
+             * Pack
+             * @description The installed pack it came with. Null where no record that can be read lists it, and where GET /packs wouldn't show the caller that pack
+             */
+            pack?: string | null;
             /** @description Given on a read alone */
             counts?: components["schemas"]["RuleGroupCounts"] | null;
             /**
