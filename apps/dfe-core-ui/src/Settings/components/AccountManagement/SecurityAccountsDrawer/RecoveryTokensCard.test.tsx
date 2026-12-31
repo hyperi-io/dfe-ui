@@ -63,13 +63,10 @@ const { wrapper } = buildTestWrapper()
 
 /** The button once the caller is known to be an admin. */
 const issueButton = async () => {
-  const button = await screen.findByRole(
-    'button',
-    { name: 'Issue new set' },
-    BACKSTOP,
-  );
-  await waitFor(() => expect(button).toBeEnabled());
-  return button;
+  // Asked for again each time, because the card draws another once it knows.
+  const button = () => screen.getByRole('button', { name: 'Issue new set' });
+  await waitFor(() => expect(button()).toBeEnabled(), BACKSTOP);
+  return button();
 };
 
 const issue = async () => {

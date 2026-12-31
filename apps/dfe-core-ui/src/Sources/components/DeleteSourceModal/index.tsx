@@ -43,7 +43,7 @@ export const DeleteSourceModal = ({
         api.warning({
           title: `${source} was deleted`,
           description: response.message,
-          placement: 'bottomLeft',
+          placement: 'bottomRight',
           duration: 0,
         });
       }
@@ -115,6 +115,9 @@ export const DeleteSourceModal = ({
         title={`Delete ${source}`}
         open={open}
         onCancel={() => setOpen(false)}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={
           <>
             <Button

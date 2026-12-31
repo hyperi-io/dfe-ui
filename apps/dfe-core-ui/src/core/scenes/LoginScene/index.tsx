@@ -75,6 +75,7 @@ const Login = ({
               <LoginLocalOidcSwitch
                 callbackUrl={callbackUrl}
                 className="min-h-45"
+                active={!byToken}
               />
             </div>
             {!byToken && (

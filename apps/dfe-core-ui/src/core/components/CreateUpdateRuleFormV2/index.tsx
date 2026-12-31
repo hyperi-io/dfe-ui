@@ -6,6 +6,7 @@ import {
 } from '@/core/components/MatchCriteriaInput';
 import { useCheckCel } from '@/core/hooks/useCelCheck';
 import { useValidateRule } from '@/core/hooks/useValidateRuleV2';
+import { TRuleCondition } from '@/core/utils/ruleMatch';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import {
   MATCH_NESTING_LIMIT,
@@ -34,6 +35,7 @@ type CreateUpdateRuleFormProps = FormProps<CreateUpdateRuleFormData> & {
   resetFormFields?: boolean;
   buttonLabel?: string;
   disabledFields?: DisabledFields;
+  storedMatch?: TRuleCondition | null;
 };
 
 const CreateUpdateRuleFormBase = ({
@@ -44,6 +46,7 @@ const CreateUpdateRuleFormBase = ({
   resetFormFields,
   buttonLabel = 'Save Rule',
   disabledFields,
+  storedMatch,
   ...props
 }: CreateUpdateRuleFormProps) => {
   const [form] = Form.useForm<CreateUpdateRuleFormData>();
@@ -172,6 +175,7 @@ const CreateUpdateRuleFormBase = ({
     <Form
       form={form}
       onFinish={onFinish}
+      disabled={isPending}
       initialValues={initialValues}
       {...props}
     >
@@ -183,7 +187,10 @@ const CreateUpdateRuleFormBase = ({
           layout="vertical"
           rules={[formValidation]}
         >
-          <Input disabled={disabledFields?.name} className="w-full" />
+          <Input
+            disabled={disabledFields?.name || undefined}
+            className="w-full"
+          />
         </Form.Item>
 
         <Form.Item
@@ -193,7 +200,10 @@ const CreateUpdateRuleFormBase = ({
           layout="vertical"
           rules={[formValidation]}
         >
-          <Input disabled={disabledFields?.name} className="w-full" />
+          <Input
+            disabled={disabledFields?.name || undefined}
+            className="w-full"
+          />
         </Form.Item>
         <Form.Item
           label="Severity"
@@ -226,6 +236,7 @@ const CreateUpdateRuleFormBase = ({
 
       <CriteriaRunPanel
         field={matchCriteriaFormName}
+        storedMatch={storedMatch}
         criteriaReady={criteriaReady}
         onValidateCriteria={() => setShowCriteriaErrors(true)}
         onRun={() => {

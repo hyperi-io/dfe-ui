@@ -185,10 +185,9 @@ describe('ExecutionsTab', () => {
     async ({ state, label, extra, says }) => {
       const alert = { state, tries: 2, waiting_for: [], ...extra };
       serve([{ ...completed, alert }]);
-      const user = userEvent.setup();
       render(<ExecutionsTab name="hunt" />, { wrapper });
 
-      await user.hover(await screen.findByText(label));
+      (await screen.findByText(label)).focus();
 
       expect(await screen.findByText('Tries: 2')).toBeInTheDocument();
       for (const line of says) {

@@ -205,7 +205,9 @@ describe('an app file write held for review', () => {
     renderSets([transforms]);
 
     for (const name of presses) {
-      await user.click(await screen.findByRole('button', { name }));
+      const button = await screen.findByRole('button', { name });
+      await waitFor(() => expect(button).toBeEnabled());
+      await user.click(button);
     }
 
     expect(await screen.findByText(title)).toBeInTheDocument();

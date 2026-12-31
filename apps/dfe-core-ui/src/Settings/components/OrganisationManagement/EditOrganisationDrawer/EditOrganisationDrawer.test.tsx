@@ -141,7 +141,7 @@ describe('EditOrganisationDrawer', () => {
   });
 
   test.each([
-    { edit: 'nothing', field: null, typed: '', body: {} },
+    { edit: 'nothing', field: null, typed: '', body: { org_ids: ['moved'] } },
     {
       edit: 'the display name',
       field: 'Display Name',
@@ -192,4 +192,28 @@ describe('EditOrganisationDrawer', () => {
       await waitFor(() => expect(sent).toEqual([body]));
     },
   );
+
+  test('sends an edit taken back after a save with no answer', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/orgs/globex', async ({ request }) => {
+        sent.push(await request.json());
+        return sent.length === 1
+          ? new HttpResponse(null, { status: 503 })
+          : HttpResponse.json(GLOBEX);
+      }),
+    );
+    const user = userEvent.setup();
+    render(<EditOrganisationDrawer organisation={GLOBEX} />, { wrapper });
+    await user.click(screen.getByRole('button', { name: 'Edit Globex' }));
+    const label = await screen.findByLabelText(/Display Name/);
+    await user.type(label, '!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent).toEqual([{ display_name: 'Globex!' }]));
+
+    await waitFor(() => expect(label).toBeEnabled());
+    await user.type(label, '{Backspace}');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent[1]).toEqual({ display_name: 'Globex' }));
+  });
 });

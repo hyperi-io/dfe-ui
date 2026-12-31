@@ -25,6 +25,7 @@ export const ConfigureSourceStep = ({
   const [failed, setFailed] = useState<TCatalogueBulkSourceResponse['failed']>(
     [],
   );
+  const [isUploading, setIsUploading] = useState(false);
   // An upload answered after the step was left must not move the wizard.
   const onStep = useRef(true);
   useEffect(() => {
@@ -33,6 +34,8 @@ export const ConfigureSourceStep = ({
       onStep.current = false;
     };
   }, []);
+  // Kept once sources are created, so refused ones can be corrected and sent again.
+  const [pickerShown] = useState(() => getCreatedSourceCount() === null);
   const createdCount = useSyncExternalStore(
     subscribeCreatedSourceCount,
     getCreatedSourceCount,
@@ -70,7 +73,7 @@ export const ConfigureSourceStep = ({
           ))}
         />
       )}
-      {createdCount === null && (
+      {pickerShown && (
         <CustomScrollbar maxHeight={componentHeight}>
           {selectedTags.size === 0 && (
             <TagSelect
@@ -83,6 +86,7 @@ export const ConfigureSourceStep = ({
           {selectedTags.size > 0 && (
             <AddFromCatalogueContent
               filters={{ tags: Array.from(selectedTags) }}
+              onPendingChange={setIsUploading}
               onSuccess={(data) => {
                 if (onStep.current && !data.failed.length) goNext();
               }}
@@ -92,7 +96,9 @@ export const ConfigureSourceStep = ({
                   setFailed(data.failed);
                   // Held sources are not created yet, so they are not counted.
                   if (data.created.length) {
-                    rememberCreatedSources(data.created.length);
+                    rememberCreatedSources(
+                      (getCreatedSourceCount() ?? 0) + data.created.length,
+                    );
                   }
                 },
               }}
@@ -104,13 +110,14 @@ export const ConfigureSourceStep = ({
         <Button
           type="text"
           className="text-light p-0 pr-2"
+          disabled={isUploading}
           onClick={goPrevious}
         >
           <IconArrowLeft /> Back
         </Button>
 
         <div className="flex flex-row gap-4 ml-auto">
-          <SkipForNow goNext={goNext} />
+          <SkipForNow goNext={goNext} disabled={isUploading} />
         </div>
       </div>
     </Card>

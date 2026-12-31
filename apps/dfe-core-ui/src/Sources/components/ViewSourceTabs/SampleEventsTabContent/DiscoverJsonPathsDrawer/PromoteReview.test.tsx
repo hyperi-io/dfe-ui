@@ -110,7 +110,7 @@ describe('a promotion wizard write held for review', () => {
     },
     {
       write: 'field promotion',
-      element: <NonMainSourcePromoteWizard />,
+      element: <NonMainSourcePromoteWizard isWriting={false} />,
       presses: ['Preview', 'Promote Fields'],
       title: 'okta is waiting for review',
       detail:

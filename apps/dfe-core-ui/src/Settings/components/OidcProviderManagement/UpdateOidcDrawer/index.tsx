@@ -83,7 +83,12 @@ export const UpdateOidcProviderDrawer = ({
         </RbacProtected.Restricted>
       </RbacProtected>
 
-      <Drawer title="Edit OIDC Provider" open={open} onClose={close}>
+      <Drawer
+        title="Edit OIDC Provider"
+        open={open}
+        onClose={close}
+        closable={!isPending}
+      >
         <OidcProviderDrawerForm
           orgScope="stored"
           initialValues={oidcProvider}

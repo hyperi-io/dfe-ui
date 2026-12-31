@@ -76,12 +76,18 @@ const ExistingDestination = ({
   onCancel,
   onBusy,
   onHeld,
-}: TAddProps & { names: string[] }) => {
+  stale,
+}: TAddProps & {
+  names: string[];
+  /** The names couldn't be read again. */
+  stale: boolean;
+}) => {
   const [picked, setChosen] = useState<string>();
-  // One linked or deleted since it was picked is no longer offered.
-  const chosen = picked && names.includes(picked) ? picked : undefined;
   const { notification } = App.useApp();
   const { mutate, isPending, error } = useLinkDestination();
+  // One linked or deleted since it was picked is no longer offered.
+  const chosen =
+    picked && (isPending || names.includes(picked)) ? picked : undefined;
 
   const link = () => {
     if (!chosen) return;
@@ -115,7 +121,7 @@ const ExistingDestination = ({
         showSearch
         placeholder="Choose a destination"
         value={chosen ?? null}
-        disabled={isPending}
+        disabled={isPending || stale}
         onChange={setChosen}
         options={names.map((name) => ({ value: name, label: name }))}
         notFoundContent="No other destination to add."
@@ -131,7 +137,7 @@ const ExistingDestination = ({
         <Button
           type="primary"
           loading={isPending}
-          disabled={isPending || !chosen}
+          disabled={isPending || stale || !chosen}
           onClick={link}
         >
           Add to this hunt
@@ -201,7 +207,13 @@ const AddDestination = ({
         />
       )}
       {mode === 'existing' ? (
-        all.data && <ExistingDestination {...form} names={names} />
+        all.data && (
+          <ExistingDestination
+            {...form}
+            names={names}
+            stale={Boolean(all.error)}
+          />
+        )
       ) : (
         <NewDestination {...form} onTyped={onTyped} />
       )}
@@ -211,11 +223,13 @@ const AddDestination = ({
 
 export const CreateAlertModal = ({
   huntName,
+  disabled,
   onHeld,
   canCreate,
   canLink,
 }: {
   huntName: string;
+  disabled: boolean;
   onHeld: (held: TDestinationHeld) => void;
   canCreate: boolean;
   canLink: boolean;
@@ -240,7 +254,7 @@ export const CreateAlertModal = ({
 
   return (
     <>
-      <Button type="primary" onClick={() => setOpen(true)}>
+      <Button type="primary" disabled={disabled} onClick={() => setOpen(true)}>
         Add destination
       </Button>
       <Modal

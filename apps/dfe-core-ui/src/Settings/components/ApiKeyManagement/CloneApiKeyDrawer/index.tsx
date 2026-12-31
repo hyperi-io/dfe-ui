@@ -30,15 +30,22 @@ export const CloneApiKeyDrawer = ({
   }, [onClose]);
 
   const { confirmLeave } = usePreventNavigate({
-    enabled: mustAcknowledgeCopy,
+    enabled: mustAcknowledgeCopy || (open && generating),
     blockBrowserBack: true,
-    modal: {
-      title: 'Have you copied the API key?',
-      message: 'You will not be able to retrieve it later.',
-      okText: 'I have copied the API key',
-      cancelText: 'Cancel',
-      okButtonProps: { danger: false },
-    },
+    modal: data
+      ? {
+          title: 'Have you copied the API key?',
+          message: 'You will not be able to retrieve it later.',
+          okText: 'I have copied the API key',
+          cancelText: 'Cancel',
+          okButtonProps: { danger: false },
+        }
+      : {
+          title: 'The API key is still being generated',
+          message: 'It is shown once, here. Leave now and it is lost.',
+          okText: 'Leave',
+          cancelText: 'Stay',
+        },
   });
 
   const handleSuccess = useCallback((data: TApiKeyCreateResponse) => {

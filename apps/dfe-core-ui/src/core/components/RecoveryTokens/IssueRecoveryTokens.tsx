@@ -4,6 +4,7 @@ import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import {
   useFetchRecoveryTokens,
+  type TIssuedRecoveryTokens,
   useIssueRecoveryTokens,
 } from '@/core/hooks/useRecovery';
 import { useQueryClient } from '@tanstack/react-query';
@@ -43,7 +44,14 @@ export const IssueRecoveryTokens = ({
   // The button that was used, to hand focus back to.
   const [button, setButton] = useState<HTMLElement | null>(null);
   // The engine names the review a new set waits on, whoever issued it.
-  const held = status?.pending;
+  // Its status can't name a review it can't read, so the issue's own answer stands until another set goes live.
+  const [asked, setAsked] = useState<{
+    pending: TIssuedRecoveryTokens['git']['pending'];
+    issuedAt: string | null | undefined;
+  }>();
+  const held =
+    status?.pending ??
+    (asked && asked.issuedAt === status?.issued_at ? asked.pending : null);
   const waiting = !!held;
 
   const issue = () => {
@@ -57,6 +65,9 @@ export const IssueRecoveryTokens = ({
   };
 
   const close = () => {
+    if (data && !data.live) {
+      setAsked({ pending: data.git.pending, issuedAt: status?.issued_at });
+    }
     reset();
     void queryClient.invalidateQueries({
       queryKey: QUERY_KEYS.recovery.tokens(),
@@ -75,7 +86,10 @@ export const IssueRecoveryTokens = ({
           <>
             <ApiErrorNotification className="w-full" error={error} />
             {held && !data && (
-              <HeldNotice pending={held} replaces={status.remaining > 0} />
+              <HeldNotice
+                pending={held}
+                replaces={(status?.remaining ?? 0) > 0}
+              />
             )}
           </>
         ),

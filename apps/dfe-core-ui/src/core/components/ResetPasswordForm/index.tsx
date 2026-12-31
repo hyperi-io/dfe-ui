@@ -143,7 +143,7 @@ export const ResetPasswordForm = ({
         {secondaryAction}
 
         {onCancel && (
-          <Button type="default" onClick={onCancel}>
+          <Button type="default" disabled={held} onClick={onCancel}>
             Cancel
           </Button>
         )}

@@ -14,5 +14,6 @@ export const useFetchSource = ({
     queryFn: () => fetchSource(name),
     enabled: queryEnabled,
   });
-  return { data, error, refetch };
+  // An old failure says nothing once the version is known another way.
+  return { data, error: queryEnabled ? error : null, refetch };
 };

@@ -28,6 +28,7 @@ describe('.useFetchGovernanceActions', () => {
         data: response,
         isLoading: false,
         error: null,
+        refetch: expect.any(Function),
       });
     });
   });

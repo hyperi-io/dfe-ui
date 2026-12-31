@@ -50,6 +50,8 @@ export const ActionsMenu = ({
   disabled = false,
 }: ActionsMenuProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // The hidden panel keeps its children, so a dialog open from it stays.
+  if (disabled && isMenuOpen) setIsMenuOpen(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 

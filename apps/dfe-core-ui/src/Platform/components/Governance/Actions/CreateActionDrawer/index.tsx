@@ -62,11 +62,15 @@ export const CreateActionDrawer = ({ trigger }: CreateActionDrawerProps) => {
 
   const [form] = Form.useForm<CreateActionSchema>();
   const formValidation = useAntdZodResolver(createActionSchema);
-  const { data: taken } = useFetchGovernanceActions();
+  const { data: taken, refetch } = useFetchGovernanceActions();
   // A create under a name already in use replaces that action.
   const unusedName = {
     validator: async (_: unknown, name: string) => {
-      if (taken?.includes(name)) {
+      const names = taken ?? (await refetch({ cancelRefetch: false })).data;
+      if (!names) {
+        throw new Error("The actions there are now couldn't be read");
+      }
+      if (names.includes(name)) {
         throw new Error(`An action named ${name} already exists`);
       }
     },

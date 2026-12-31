@@ -15,7 +15,7 @@ import {
 } from './createRuleFromSearch.helpers';
 import {
   createHunt,
-  dropHunt,
+  dropHunts,
   matchedIds,
   expectFilterOnly,
   expectLanded,
@@ -93,8 +93,8 @@ test(
       const earlier = await matchedIds(HUNT, id, MARK, 'before', 'cr_n');
       expect(earlier.filter((value) => !expected.includes(value))).toEqual([]);
     } finally {
-      await dropHunt(HUNT);
-      await api.del(`/rules/${id}`);
+      // The rule goes even where the hunt's delete is refused.
+      await dropHunts().finally(() => api.del(`/rules/${id}`));
     }
   },
 );

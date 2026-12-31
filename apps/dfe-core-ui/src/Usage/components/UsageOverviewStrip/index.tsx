@@ -121,8 +121,8 @@ const UsageOverviewBody = () => {
       {isLoading && <Skeleton active paragraph={{ rows: 2 }} title={false} />}
       {error && (
         <p className={cn('m-0 text-sm', mutedText)}>
+          {data && 'These are the last numbers read. '}
           {`Usage could not be read: ${error.message}`}
-          {data && ' These are the last numbers read.'}
         </p>
       )}
       {data && <UsageOverviewTiles overview={data} />}

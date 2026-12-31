@@ -1,3 +1,4 @@
+import { DrawerSavedContext } from '@/core/components/Drawer/DrawerChangeContext';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import {
   IconAlertTriangle,
@@ -6,6 +7,7 @@ import {
   IconGitPullRequest,
 } from '@repo/dfe-icons';
 import { Tag } from 'antd';
+import { useContext, useEffect } from 'react';
 
 /**
  * How a change reaches the running process. The engine sends this on every
@@ -60,6 +62,11 @@ export const WriteResultFeedback = ({
   result: TWriteResult;
   className?: string;
 }) => {
+  const markDrawerSaved = useContext(DrawerSavedContext);
+  useEffect(() => {
+    markDrawerSaved?.();
+  }, [markDrawerSaved, result]);
+
   if (result.review_required) {
     return (
       <NotificationCard

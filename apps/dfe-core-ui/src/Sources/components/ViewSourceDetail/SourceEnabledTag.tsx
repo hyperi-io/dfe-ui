@@ -70,7 +70,11 @@ export const SourceEnabledTag = ({
     review: Omit<TSourcePatchResponse, 'path'>;
   } | null>(null);
 
-  const { mutate: patchSource, error: errorUpdateSource } = usePatchSource({
+  const {
+    mutate: patchSource,
+    isPending,
+    error: errorUpdateSource,
+  } = usePatchSource({
     onSuccess: (response) => {
       announceNotApplied(notification, response);
       // Main is unchanged until the review merges, so the tag stays as it was.
@@ -91,6 +95,8 @@ export const SourceEnabledTag = ({
     });
   };
   const stateOnly = sourceName === 'main' || readOnly || !canWriteSource;
+  // Shut with the control, so it does not open by itself when that comes back.
+  if (stateOnly && open) setOpen(false);
   return stateOnly ? (
     <div className={chipClassName}>{chipBody}</div>
   ) : (
@@ -107,7 +113,7 @@ export const SourceEnabledTag = ({
               description={<AwaitingReviewNote review={heldHere.review} />}
             />
           ) : (
-            <Button type="text" onClick={handlePatchSource}>
+            <Button type="text" loading={isPending} onClick={handlePatchSource}>
               {enabled ? 'Disable Source' : 'Enable Source'}
             </Button>
           )}

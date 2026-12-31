@@ -12,7 +12,7 @@ export const useDeleteGovernancePolicy = ({
 }) => {
   const queryClient = useQueryClient();
 
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, reset } = useMutation({
     mutationFn: ({ name }: { name: string }) =>
       deleteGovernancePolicyApi({ pathParams: { name: name } }),
     onSuccess: (response) => {
@@ -27,5 +27,5 @@ export const useDeleteGovernancePolicy = ({
     },
   });
 
-  return { mutate, isPending, error };
+  return { mutate, isPending, error, reset };
 };

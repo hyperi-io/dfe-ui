@@ -116,7 +116,7 @@ test.describe(
 
       await expect(
         drawer.getByRole('heading', {
-          name: 'No sources with config drift found in your environment.',
+          name: 'No data found',
         }),
       ).toBeVisible();
       await expect(sourceName(drawer, OTHER)).toBeHidden();

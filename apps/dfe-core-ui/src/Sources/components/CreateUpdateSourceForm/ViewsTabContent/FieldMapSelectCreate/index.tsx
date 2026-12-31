@@ -40,6 +40,8 @@ export const FieldMapSelectCreate = ({
             }
             disabled={props.disabled || unpicked || undefined}
             onChange={handleChange}
+            // A pin belongs to one standard, so without one it can only be cleared.
+            open={standard ? undefined : false}
             allowClear
           />
 

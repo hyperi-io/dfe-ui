@@ -2,7 +2,8 @@ import { NotificationCard } from '@/core/components/NotificationCard';
 import { TBulkActionSourcesRequestBody } from '@/core/hooks/useBulkActionSources/types';
 import { TApplyDefaultsResponse } from '@/Platform/hooks/system/useApplyDefaults/types';
 import { useFetchInfiniteDefaultsDriftSources } from '@/Platform/hooks/system/useFetchInifniteDefaultDriftSources';
-import { Input, Spin, Steps, StepsProps } from 'antd';
+import { Button, Input, Spin, Steps, StepsProps } from 'antd';
+import { uniqBy } from 'lodash';
 import { useEffect, useState } from 'react';
 import { BuildDeployTab } from './BuildDeployTab';
 import { ConfigDriftTab } from './ConfigDriftTab';
@@ -76,18 +77,23 @@ export const IdentifyConfigDriftTabs = ({
 
   const handleConfigDriftSuccess = (sources: TApplyDefaultsResponse) => {
     // A source applied again replaces what the earlier Apply reported for it.
-    const latest = [...sources.updated, ...sources.unchanged];
-    const again = new Set([
-      ...latest.map((entry) => entry.source),
+    const changed = new Set([
+      ...sources.updated.map((entry) => entry.source),
       ...(sources.awaiting_review ?? []),
     ]);
-    const kept = (entries: typeof appliedSources) =>
-      entries.filter((entry) => !again.has(entry.source));
-    const nextAppliedSources = [...kept(appliedSources), ...sources.updated];
-    const nextUnchangedSources = [
-      ...kept(unchangedSources),
-      ...sources.unchanged,
+    const nextAppliedSources = [
+      ...appliedSources.filter((entry) => !changed.has(entry.source)),
+      ...sources.updated,
     ];
+    // One found unchanged keeps its place while its new version waits for a deploy.
+    const elsewhere = new Set([
+      ...changed,
+      ...nextAppliedSources.map((entry) => entry.source),
+    ]);
+    const nextUnchangedSources = uniqBy(
+      [...sources.unchanged, ...unchangedSources],
+      'source',
+    ).filter((entry) => !elsewhere.has(entry.source));
 
     setAppliedSources(nextAppliedSources);
     setUnchangedSources(nextUnchangedSources);
@@ -126,11 +132,14 @@ export const IdentifyConfigDriftTabs = ({
     error,
     loadMoreRef,
     isFetchingNextPage,
+    isPlaceholderData,
+    refetch,
   } = useFetchInfiniteDefaultsDriftSources({ search });
 
   const hasDriftSources = (defaultsDriftSources?.length ?? 0) > 0;
   const renderNotFound =
     !isLoading &&
+    !isPlaceholderData &&
     !error &&
     defaultsDriftSources != null &&
     !hasDriftSources &&
@@ -147,7 +156,12 @@ export const IdentifyConfigDriftTabs = ({
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
-      {error && <NotificationCard type="error" title={error.message} />}
+      {error && (
+        <div className="flex flex-col items-start gap-2">
+          <NotificationCard type="error" title={error.message} />
+          <Button onClick={() => void refetch()}>Try again</Button>
+        </div>
+      )}
       {isLoading && (
         <>
           <Spin /> <p className="sr-only">Loading defaults drift sources</p>
@@ -157,8 +171,9 @@ export const IdentifyConfigDriftTabs = ({
         <NotificationCard title="No sources with config drift found in your environment." />
       )}
       {!isLoading &&
-        !error &&
-        (hasDriftSources || appliedSources.length > 0 || search) && (
+        (hasDriftSources ||
+          appliedSources.length > 0 ||
+          (search && !error)) && (
           <div className="flex flex-col gap-4">
             <NotificationCard
               title={
@@ -191,11 +206,18 @@ export const IdentifyConfigDriftTabs = ({
                 defaultsDriftSources={defaultsDriftSources ?? []}
                 loadMoreRef={loadMoreRef}
                 isFetchingNextPage={isFetchingNextPage}
+                loading={isPlaceholderData}
+                stale={Boolean(error)}
               />
             </div>
             {currentStep === 'build-deploy' && (
               <BuildDeployTab
                 appliedSources={appliedSources}
+                onAccepted={(names) =>
+                  setAppliedSources((applied) =>
+                    applied.filter((entry) => !names.includes(entry.source)),
+                  )
+                }
                 onSuccess={onSuccess}
               />
             )}

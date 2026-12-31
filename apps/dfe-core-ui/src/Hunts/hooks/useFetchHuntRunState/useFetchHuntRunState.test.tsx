@@ -142,15 +142,17 @@ describe('.useFetchHuntRunState polling', () => {
     expect(intervalOf(client, 'audit')()).toBe(12_000);
   });
 
-  it('stops polling when a read fails, though the last good data still says running', async () => {
+  it('keeps the last state after a failed read and reads again slowly', async () => {
     listing([item('audit', { running: true })]);
-    const { client } = await mount('audit');
+    const { client, result } = await mount('audit');
     expect(intervalOf(client, 'audit')()).toBe(RUN_POLL_MS);
 
     server.use(API_CONFIG_MOCKS.hunts.default.get.error({ status: 500 }));
     await client.refetchQueries({ queryKey: ['hunts'] });
 
-    expect(intervalOf(client, 'audit')()).toBe(false);
+    expect(intervalOf(client, 'audit')()).toBe(OVERDUE_POLL_MS);
+    expect(result.current.run?.running).toBe(true);
+    await waitFor(() => expect(result.current.error).toBeTruthy());
   });
 });
 
@@ -199,6 +201,11 @@ describe('.duePollInterval', () => {
       case: 'once the run is due',
       run: { next_due: due },
       wait: 60_000 + RUN_POLL_MS,
+    },
+    {
+      case: 'at the same moment between the run and its read',
+      run: { next_due: due - 62 },
+      wait: RUN_POLL_MS - 2000,
     },
     {
       case: 'at a slow pace while overdue',

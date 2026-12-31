@@ -257,7 +257,7 @@ export const ViewSchemaDetails = ({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex w-full flex-wrap justify-between gap-4">
-        <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+        <dl className="grid min-w-0 flex-1 basis-80 grid-cols-[auto_1fr] gap-x-6 gap-y-1">
           <dt className="font-medium text-foreground/40 dark:text-dark-foreground/40">
             File pathname:
           </dt>
@@ -273,6 +273,7 @@ export const ViewSchemaDetails = ({
               <RbacProtected.Unrestricted>
                 <UpdateCurrentVersionSelect
                   key={path}
+                  editable={!isPlaceholderData}
                   versions={versions}
                   path={path}
                   currentVersion={currentVersion}

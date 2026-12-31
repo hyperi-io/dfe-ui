@@ -50,7 +50,11 @@ export const UpdateRuleForm = ({
     onSavingChange?.(true);
     updateRule({
       ...updateValues,
-      source_type: updateValues.user_sql ? (rule.source_type ?? 'raw') : 'raw',
+      // The stored type describes the stored text, and edited SQL is written by hand.
+      source_type:
+        updateValues.user_sql && updateValues.user_sql === rule.original_sql
+          ? (rule.source_type ?? 'raw')
+          : 'raw',
       match: updateValues.match
         ? toApiRootMatch(updateValues.match, rule.match)
         : updateValues.match,
@@ -76,6 +80,7 @@ export const UpdateRuleForm = ({
           source_type: rule.source_type ?? 'raw',
           match: rule.match ? fromApiRootMatch(rule.match) : rule.match,
         }}
+        storedMatch={rule.match}
         onFinish={handleUpdateRule}
         onValuesChange={resetUpdateRule}
         isPending={isUpdatingRule}

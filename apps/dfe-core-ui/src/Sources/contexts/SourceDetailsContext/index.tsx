@@ -82,12 +82,14 @@ export const SourceDetailsProvider = ({
   const isDeployed = sourceDetail?.deployed_version !== null;
 
   const refetchSourceDetail = useCallback(() => {
-    if (selectedSourceVersion === null) {
-      retrySelectedVersion();
-      return;
-    }
-    void refetch();
-  }, [refetch, retrySelectedVersion, selectedSourceVersion]);
+    if (errorSelectedVersion) retrySelectedVersion();
+    if (selectedSourceVersion !== null) void refetch();
+  }, [
+    errorSelectedVersion,
+    refetch,
+    retrySelectedVersion,
+    selectedSourceVersion,
+  ]);
 
   const value = useMemo<SourceDetailsContextValue>(
     () => ({

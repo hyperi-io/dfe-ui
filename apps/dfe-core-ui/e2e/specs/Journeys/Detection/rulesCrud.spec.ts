@@ -46,7 +46,7 @@ test(
   { tag: [TAGS.core] },
   async ({ page, request }) => {
     const api = engineClient(request, await engineToken());
-    await owned.requireFree(`/api/v1/rules/${RULE}`);
+    await owned.claim(`/api/v1/rules/${RULE}`);
     await loginAs(page, JOURNEY_USER);
 
     // CREATE
@@ -61,7 +61,6 @@ test(
     await page.getByRole('button', { name: 'Save Rule' }).click();
     const created = page.getByRole('dialog', { name: /Rule created/ });
     await expect(created).toBeVisible({ timeout: 30_000 });
-    owned.adopt(`/api/v1/rules/${RULE}`);
     await shot(page, 'rules-created-modal');
     await expect(created.getByText(RULE, { exact: true })).toBeVisible();
 

@@ -83,7 +83,7 @@ export const SourceProcessingTabContent = ({
         singleApps.flatMap((app) =>
           app.instances.map((instance) => (
             <SourceRoutingCard
-              key={`${app.service}/${instance}`}
+              key={`${app.service}/${instance}/${source}`}
               service={app.service}
               instance={instance}
               source={source}

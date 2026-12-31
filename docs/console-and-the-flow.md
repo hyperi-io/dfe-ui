@@ -198,7 +198,7 @@ The stages, transport and targets on that card come from `GET /api/v1/sources/{n
 
 - The card shows the effective transport, never the declared one. A source that names no transport takes the deployment's default, and the card says which.
 - A refusal is the engine's sentence. When a source's stages cannot run as declared (archiving where the archiver does not have the transport, a transform app that does not have it, a transport the deployment does not offer) the resolver answers 422 and the card shows that message verbatim.
-- Engine-managed stages are read-only. A fetcher instance and a transform instance are derived from the source, so the card marks them engine-owned and links to the source's Processing tab rather than offering an edit that would be recompiled away.
+- Engine-managed stages are read-only. A fetcher instance and a transform instance are derived from the source, so the card marks them engine-owned and links to the source's Processing tab, where it has one the user can read, rather than offering an edit that would be recompiled away.
 
 With no source in the URL, the Sources page opens the `main` source, where every record the receiver cannot place lands. So the card draws that default flow before anyone has defined a source.
 

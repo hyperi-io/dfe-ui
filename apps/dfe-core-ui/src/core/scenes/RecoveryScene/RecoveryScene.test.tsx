@@ -71,7 +71,9 @@ describe('RecoveryScene', () => {
     expect(
       screen.getByText(/admin and breakglass accounts can't be used here/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/it can sign you in again/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/used up once a name is accepted/),
+    ).toBeInTheDocument();
   });
 
   test('shows why the engine refused the account and stays signed in', async () => {

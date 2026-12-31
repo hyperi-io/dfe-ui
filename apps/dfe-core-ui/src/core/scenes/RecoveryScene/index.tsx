@@ -60,8 +60,8 @@ export const RecoveryScene = () => {
           </p>
           <p className="text-sm text-foreground-muted dark:text-dark-foreground-muted">
             The built-in admin and breakglass accounts can&apos;t be used here.
-            A recovery token is used up once it creates or resets an admin.
-            Until then it can sign you in again.
+            The recovery token is used up once a name is accepted. If a save
+            fails, try the same name again here before you sign out.
           </p>
         </div>
         {recovered && (

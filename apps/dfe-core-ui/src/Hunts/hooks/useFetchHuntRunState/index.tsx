@@ -42,10 +42,9 @@ export const duePollInterval = (
   if (!run?.next_due || run.enabled === false || run.auto_disabled_at != null) {
     return false;
   }
-  const wait = run.next_due * 1000 - now;
-  return wait > 0
-    ? Math.min(wait + RUN_POLL_MS, IDLE_MAX_POLL_MS)
-    : OVERDUE_POLL_MS;
+  // Counted to the read, not the run, so a render between the two leaves it be.
+  const wait = run.next_due * 1000 + RUN_POLL_MS - now;
+  return wait > 0 ? Math.min(wait, IDLE_MAX_POLL_MS) : OVERDUE_POLL_MS;
 };
 
 /**
@@ -54,9 +53,8 @@ export const duePollInterval = (
  * outside the loaded list page still has its state. Its key sits under the
  * hunt's detail key, so refetching that hunt refetches this too.
  *
- * Polling stops on a failed read, because the last good data still says queued
- * and would keep a failing request going. A window focus, a remount or a trigger
- * reads again, so the page recovers without a reload.
+ * After a failed read the last good state stays, and is read again at the slow
+ * pace. With nothing read yet, only a focus, a remount or a trigger reads again.
  */
 export const useFetchHuntRunState = ({ name }: { name?: string | null }) => {
   const queryClient = useQueryClient();
@@ -72,7 +70,7 @@ export const useFetchHuntRunState = ({ name }: { name?: string | null }) => {
     enabled: !!name,
     refetchInterval: (query) =>
       query.state.status === 'error'
-        ? false
+        ? query.state.data != null && OVERDUE_POLL_MS
         : runPollInterval(
             query.state.data,
             queryClient.getQueryData<number>(huntPollSecondsKey(name)),

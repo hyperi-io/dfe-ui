@@ -5,7 +5,7 @@ import { focusManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import {
@@ -115,9 +115,13 @@ describe('.HuntSchedule', () => {
 
   it('stays open until a save answers, then shows the refusal', async () => {
     serve(['*']);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     server.use(
       http.put(URL, async () => {
-        await delay(200);
+        await held;
         return HttpResponse.json({ detail: 'try later' }, { status: 503 });
       }),
     );
@@ -129,6 +133,7 @@ describe('.HuntSchedule', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Close' }),
     ).toBeDisabled();
+    answer();
 
     expect(await within(dialog).findByText('try later')).toBeInTheDocument();
   });

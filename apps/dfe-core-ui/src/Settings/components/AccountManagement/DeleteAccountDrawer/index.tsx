@@ -104,6 +104,9 @@ export const DeleteAccountDrawer = ({
         title="Delete account?"
         open={open}
         onCancel={handleClose}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
         destroyOnHidden
       >

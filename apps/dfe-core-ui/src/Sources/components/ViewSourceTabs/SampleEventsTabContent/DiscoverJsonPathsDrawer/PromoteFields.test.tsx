@@ -151,7 +151,8 @@ describe('a field promotion the engine did not take whole', () => {
         await user.click(buttons.at(-1) as HTMLElement);
       }
 
-      expect(await screen.findByText(title)).toBeInTheDocument();
+      // In the drawer and in a notice that outlasts it.
+      await waitFor(() => expect(screen.getAllByText(title)).toHaveLength(2));
       for (const path of refused) {
         expect(
           screen.getByText(`: no type for ${path}`, { exact: false }),

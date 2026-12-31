@@ -58,7 +58,10 @@ test.beforeAll(async ({ playwright }) => {
   }
 });
 
-test.afterAll(owned.removeAll);
+test.afterAll(async () => {
+  test.setTimeout(300_000);
+  await owned.removeAll();
+});
 
 const rowNames = (page: Page) =>
   page.getByRole('button', { name: /^JDET Hunt \d\d/ }).allInnerTexts();

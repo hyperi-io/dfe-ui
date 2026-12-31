@@ -80,6 +80,7 @@ export const DiscoverJsonPathsDrawer = ({
           />
         ) : (
           <NonMainSourcePromoteWizard
+            isWriting={isWriting}
             onChange={setIsUncommittedChanges}
             onSuccess={closeDrawer}
           />

@@ -23,6 +23,7 @@ export const SourceBuildDeployTabContent = ({
   source_version,
   build_result: buildResult,
   deploy_result: deployResult,
+  stale = false,
   onSuccess,
   className,
 }: {
@@ -30,6 +31,8 @@ export const SourceBuildDeployTabContent = ({
   source_version: string;
   build_result: TSourceVersionDetail['version']['source_build'];
   deploy_result: TSourceVersionDetail['version']['source_deployment'];
+  /** The last read failed, so what is built and deployed may be out of date. */
+  stale?: boolean;
   onSuccess?: {
     onDeploySuccess?: () => void;
   };
@@ -55,7 +58,7 @@ export const SourceBuildDeployTabContent = ({
   const buildButton = (restricted: boolean) => (
     <Button
       type="primary"
-      disabled={restricted}
+      disabled={restricted || stale}
       loading={isPendingBuildSource}
       onClick={() => buildSourceMutation({ source_name, source_version })}
     >
@@ -152,6 +155,7 @@ export const SourceBuildDeployTabContent = ({
                 }}
                 source_name={source_name}
                 version={source_version}
+                disabled={stale}
                 onSuccess={onSuccess}
               />
               {deployResult && (

@@ -27,7 +27,9 @@ export const InvokeActionDrawer = ({ name }: { name: string }) => {
   } = useInvokeGovernanceAction();
 
   // The engine gates an invocation on the permission the action itself names.
-  const { data: action } = useFetchGovernanceActionDetail({ name });
+  const { data: action, error: unread } = useFetchGovernanceActionDetail({
+    name,
+  });
   const { data: { permissions = [] } = {} } = useAuthMe();
   const allowed =
     !!action && isUserAuthorized(new Set(permissions), action.required_action);
@@ -41,10 +43,12 @@ export const InvokeActionDrawer = ({ name }: { name: string }) => {
     <>
       <Tooltip
         title={
-          action && !allowed ? `Needs ${action.required_action}` : undefined
+          action && !allowed
+            ? `Needs ${action.required_action}`
+            : !action && unread?.message
         }
       >
-        <span className="inline-flex">
+        <span className="flex w-full">
           <Button
             type="text"
             disabled={!allowed || isPending}
@@ -60,8 +64,10 @@ export const InvokeActionDrawer = ({ name }: { name: string }) => {
       <Drawer
         title="Invoke Action"
         open={isOpen}
+        closable={!isPending}
         onClose={() => setIsOpen(false)}
       >
+        {isPending && <p role="status">Waiting for the engine.</p>}
         {error && (
           <NotificationCard
             title="Error"

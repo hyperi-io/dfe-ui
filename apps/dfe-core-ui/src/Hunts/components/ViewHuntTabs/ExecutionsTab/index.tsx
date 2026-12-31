@@ -28,6 +28,7 @@ const AlertTag = ({
   alert: NonNullable<THuntExecutionItem['alert']>;
 }) => (
   <Tooltip
+    trigger={['hover', 'focus']}
     title={
       <div className="flex flex-col break-words">
         <span>Tries: {tries}</span>

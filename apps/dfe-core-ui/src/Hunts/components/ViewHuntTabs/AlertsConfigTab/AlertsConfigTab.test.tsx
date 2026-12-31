@@ -397,6 +397,14 @@ describe('.AlertsConfigTab', () => {
       expect(
         screen.queryAllByText(/stays on this hunt until a reviewer/),
       ).toHaveLength(left);
+
+      // Accepted, so neither its row nor a note is left.
+      list([]);
+      await refocus();
+      expect(await screen.findByText('No destinations')).toBeInTheDocument();
+      expect(
+        screen.queryByText(/stays on this hunt until a reviewer/),
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -600,6 +608,14 @@ describe('.AlertsConfigTab when something goes wrong', () => {
       await screen.findByText("This list couldn't be brought up to date"),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
+    for (const name of [
+      'Add destination',
+      'Edit ops-slack',
+      'Remove from this hunt: ops-slack',
+      'Delete everywhere: ops-slack',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
 
     list([stored]);
     for (const retry of screen.getAllByRole('button', { name: 'Try again' })) {
@@ -893,6 +909,28 @@ describe('.AlertsConfigTab before a shared destination is changed', () => {
     expect(await screen.findByText(words)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(writes(asked)).toEqual([]);
+  });
+
+  it('stays open while the check before a save runs', async () => {
+    const asked = serve(['*']);
+    const user = await press('Edit ops-slack');
+    const description = await screen.findByLabelText('Description');
+    await user.type(description, ' at night');
+    const { shut, open } = gate();
+    server.use(
+      http.get(LIST, async () => {
+        await shut;
+        return HttpResponse.json({ items: [stored], total_size: 1 });
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(description).toBeDisabled());
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText(DISCARD)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    open();
+    await waitFor(() => expect(writes(asked)).toHaveLength(1));
   });
 
   it('keeps the form locked while its save runs', async () => {

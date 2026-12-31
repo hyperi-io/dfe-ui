@@ -12,14 +12,18 @@ import { App, Tabs } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { DiscoverJsonPathsDetails } from './DiscoverJsonPathsDetails';
 import { PromoteJsonPaths } from './PromoteJsonPathsDetails';
+import { outcomeTitle } from './outcomeTitle';
 import { PromoteOutcomeNotice } from './PromoteOutcomeNotice';
 
 type ActiveTab = 'discover' | 'review';
 
 export const NonMainSourcePromoteWizard = ({
+  isWriting,
   onChange,
   onSuccess,
 }: {
+  /** A promote is running, which holds the reader on its tab. */
+  isWriting: boolean;
   onSuccess?: (response?: TPromoteFieldResponse) => void;
   onChange?: (isChanged: boolean) => void;
 }) => {
@@ -56,6 +60,17 @@ export const NonMainSourcePromoteWizard = ({
           title: 'Fields promoted successfully',
           placement: 'bottomLeft',
         });
+      } else {
+        // The drawer goes when the source moves to its new version.
+        notification[promoted.length ? 'warning' : 'error']({
+          title: outcomeTitle(promoted.length, response.results.length),
+          description: `Not promoted: ${response.results
+            .filter(({ status }) => status !== 'ok')
+            .map(({ json_path }) => json_path)
+            .join(', ')}`,
+          placement: 'bottomLeft',
+          duration: 0,
+        });
       }
 
       if (failed) {
@@ -91,6 +106,7 @@ export const NonMainSourcePromoteWizard = ({
           {
             key: 'discover',
             label: 'Discover',
+            disabled: isWriting && activeTab !== 'discover',
             children: (
               <DiscoverJsonPathsDetails
                 selectedSourceName={String(selectedSourceName)}

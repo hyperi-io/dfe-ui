@@ -2,9 +2,8 @@ import { Page, expect } from '@playwright/test';
 
 import { clickhouse, qualifiedTable } from '@e2e/config/engineApi.helpers';
 import {
-  adoptSource,
   dropOwnedSource,
-  requireFreeSource,
+  claimSource,
 } from '@e2e/specs/Journeys/Sources/sources.helpers';
 import {
   addSourceInUi,
@@ -46,7 +45,7 @@ export const ownBatch = (mark: string, batch: string) => [
   ownEvent(mark, batch, 4, FAILED, 'x', 'crs-agent'),
 ];
 
-export const requireFreeOwnSource = () => requireFreeSource(SOURCE);
+export const claimOwnSource = () => claimSource(SOURCE);
 
 export const dropOwnSource = () => dropOwnedSource(SOURCE);
 
@@ -61,7 +60,6 @@ export const deployOwnSource = async (page: Page) => {
     metaSchema: 'filebeat',
   });
   await submitDrawer(page, drawer);
-  adoptSource(SOURCE);
   await buildAndDeployInUi(page, SOURCE);
   // The receiver reloads its routing a while after the deploy answers, so a
   // probe goes in on each poll until one reaches the table.

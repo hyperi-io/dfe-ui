@@ -114,6 +114,15 @@ describe('SourceSelect against the engine', () => {
     expect(await screen.findByTitle('main')).toBeInTheDocument();
   });
 
+  it('narrows the last list by name until the engine answers', async () => {
+    const user = await open();
+    await screen.findByTitle('main');
+
+    await user.type(screen.getByRole('combobox'), 'zz');
+
+    expect(screen.queryByTitle('main')).toBeNull();
+  });
+
   it('keeps a source the engine matched on something other than its name', async () => {
     server.use(
       http.get('/api/v1/sources', () =>
@@ -128,6 +137,6 @@ describe('SourceSelect against the engine', () => {
 
     await user.type(screen.getByRole('combobox'), 'Firewall');
 
-    expect(screen.getByTitle('fortinet')).toBeInTheDocument();
+    expect(await screen.findByTitle('fortinet')).toBeInTheDocument();
   });
 });

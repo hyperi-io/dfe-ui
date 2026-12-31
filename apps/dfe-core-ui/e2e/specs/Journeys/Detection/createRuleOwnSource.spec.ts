@@ -18,12 +18,12 @@ import {
   SOURCE,
   deployOwnSource,
   dropOwnSource,
-  requireFreeOwnSource,
+  claimOwnSource,
   ownBatch,
 } from './createRuleOwnSource.helpers';
 import {
   createHunt,
-  dropHunt,
+  dropHunts,
   editSeverity,
   expectFilterOnly,
   expectLanded,
@@ -39,7 +39,7 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 const MARK = `crown${Date.now()}`;
 const HUNT = 'jdet-crown-hunt';
 
-test.beforeAll(requireFreeOwnSource);
+test.beforeAll(claimOwnSource);
 test.afterAll(dropOwnSource);
 test.setTimeout(420_000);
 test.use({ actionTimeout: 15_000 });
@@ -92,8 +92,8 @@ test(
       const earlier = await matchedIds(HUNT, id, MARK, 'before', 'cr_id');
       expect(earlier.filter((value) => !expected.includes(value))).toEqual([]);
     } finally {
-      await dropHunt(HUNT);
-      await api.del(`/rules/${id}`);
+      // The rule goes even where the hunt's delete is refused.
+      await dropHunts().finally(() => api.del(`/rules/${id}`));
     }
   },
 );

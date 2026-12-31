@@ -9,9 +9,32 @@ const ruleOperator = (
 ): TRuleCondition['operator'] =>
   operator && operator !== 'always' ? operator : 'equals';
 
+/** An item the comma-separated text could not carry as it is. */
+const needsQuotes = (item: string) =>
+  /[,"]/.test(item) || item !== item.trim() || item === '';
+
+const listItem = (item: unknown) => {
+  const text = String(item);
+  return needsQuotes(text) ? JSON.stringify(text) : text;
+};
+
+const LIST_ITEM = /"(?:[^"\\]|\\.)*"|[^,]+/g;
+
+/** A quoted item is read back whole; quotes around a plain word are the user's own. */
+const readListItem = (token: string) => {
+  const text = token.trim();
+  if (!text.startsWith('"')) return text;
+  try {
+    const item: unknown = JSON.parse(text);
+    return typeof item === 'string' && needsQuotes(item) ? item : text;
+  } catch {
+    return text;
+  }
+};
+
 const matchValue = (value: TRuleCondition['value']): string => {
   if (value == null) return '';
-  if (Array.isArray(value)) return value.map(String).join(', ');
+  if (Array.isArray(value)) return value.map(listItem).join(', ');
   return String(value);
 };
 
@@ -50,15 +73,19 @@ const operandOf = (
 ): TRuleCondition['value'] => {
   if (operator === 'exists') return undefined;
   if (operator === 'in') {
-    return text
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
+    return (text.match(LIST_ITEM) ?? [])
+      .filter((token) => token.trim())
+      .map(readListItem);
   }
   const trimmed = text.trim();
-  return operator && ORDER_OPERATORS.has(operator) && NUMBER.test(trimmed)
-    ? Number(trimmed)
-    : text;
+  if (!operator || !ORDER_OPERATORS.has(operator) || !NUMBER.test(trimmed)) {
+    return text;
+  }
+  const number = Number(trimmed);
+  // A whole number past 2^53 would be rounded, so it goes as typed.
+  return Number.isInteger(number) && !Number.isSafeInteger(number)
+    ? text
+    : number;
 };
 
 /** The form tree as the rule API's match. `negate` is always a boolean, and a test left unedited keeps the type its value was stored with. */

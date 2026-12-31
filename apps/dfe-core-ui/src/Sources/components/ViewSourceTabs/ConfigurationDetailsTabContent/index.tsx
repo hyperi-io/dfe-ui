@@ -177,11 +177,13 @@ export const ConfigurationDetailsTabContent = ({
   return (
     <CustomScrollbar className="@container" innerPadding={false}>
       {systemDefaultsError && (
-        <ReadErrorNotice
-          title="Could not read the deployment defaults"
-          error={systemDefaultsError}
-          onRetry={() => void refetchSystemDefaults()}
-        />
+        <div className="mb-4 shrink-0">
+          <ReadErrorNotice
+            title="Could not read the deployment defaults"
+            error={systemDefaultsError}
+            onRetry={() => void refetchSystemDefaults()}
+          />
+        </div>
       )}
       <dl className="grid grid-cols-[155px_1fr] gap-x-6 gap-y-1 mb-4">
         <dt className={dataListTermStyle}>File Pathname:</dt>

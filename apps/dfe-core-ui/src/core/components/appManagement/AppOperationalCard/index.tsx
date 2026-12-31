@@ -371,15 +371,17 @@ export const AppOperationalCard = ({
   }
 
   const gauges = metrics?.gauges ?? {};
-  const resourceRows = (series?.buckets ?? [])
+  // Each read's last range would show as the newly picked one's.
+  const shownTotals = isOldTotals ? undefined : counted?.totals;
+  const resourceRows = (isOldSeries ? [] : (series?.buckets ?? []))
     .filter((row) => row.metric !== MEMORY_LIMIT)
     .sort((a, b) =>
       formatResourceName(a.metric).localeCompare(formatResourceName(b.metric)),
     );
-  const cpuTotal = counted?.totals?.[CPU_SECONDS];
+  const cpuTotal = shownTotals?.[CPU_SECONDS];
   // CPU time rides on its table row, as a tag only where the table has none
   const cpuInTable = resourceRows.some((row) => row.metric === CPU_SECONDS);
-  const totals = Object.entries(counted?.totals ?? {})
+  const totals = Object.entries(shownTotals ?? {})
     .filter(([name]) => !(name === CPU_SECONDS && cpuInTable))
     .map(([name, value]) => ({
       description: describeMetric(name),
@@ -413,7 +415,6 @@ export const AppOperationalCard = ({
   const usageMessages = [
     ...new Set([seriesError?.message, totalsError?.message].filter(Boolean)),
   ].join('. ');
-  // The last range's numbers would read as the newly picked one's.
   const isChangingRange = isOldSeries || isOldTotals;
   const hasStopped = status?.last_seen_epoch != null;
   // An empty range is only known once both reads have answered
@@ -543,11 +544,9 @@ export const AppOperationalCard = ({
 
         {isChangingRange && <Spin size="small" />}
 
-        {!isChangingRange && totals.length > 0 && (
-          <MetricTags items={totals} title="Totals" />
-        )}
+        {totals.length > 0 && <MetricTags items={totals} title="Totals" />}
 
-        {!isChangingRange && resourceRows.length > 0 && (
+        {resourceRows.length > 0 && (
           <div>
             <Table
               rowKey="metric"

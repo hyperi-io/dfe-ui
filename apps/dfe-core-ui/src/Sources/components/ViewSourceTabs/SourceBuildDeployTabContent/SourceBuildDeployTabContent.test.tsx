@@ -203,6 +203,6 @@ describe('SourceBuildDeployTabContent', () => {
     await user.click(await screen.findByRole('button', { name: /^Deploy/ }));
 
     expect(await screen.findByText('Review Deploy Plan')).toBeInTheDocument();
-    expect(screen.queryByText('Successfully applied')).toBeNull();
+    expect(screen.queryByText(/Successfully applied/)).toBeNull();
   }, 20_000);
 });

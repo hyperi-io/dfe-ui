@@ -17,22 +17,28 @@ type EngineTokenUser = {
 
 const DEFAULT_EXPIRES_IN = 86400;
 
+const wordTimeout = (error: unknown): never => {
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    throw new Error(ENGINE_TIMEOUT_CODE, { cause: error });
+  }
+  throw error;
+};
+
 /** *fetchImpl* with a deadline, which throws the code the callback page words once it passes. */
 export const fetchInTime =
   (fetchImpl: typeof fetch, deadlineMs: number): typeof fetch =>
-  async (input, init) => {
-    try {
-      return await fetchImpl(input, {
-        ...init,
-        signal: AbortSignal.timeout(deadlineMs),
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === 'TimeoutError') {
-        throw new Error(ENGINE_TIMEOUT_CODE, { cause: error });
-      }
-      throw error;
-    }
-  };
+  (input, init) =>
+    fetchImpl(input, {
+      ...init,
+      signal: AbortSignal.timeout(deadlineMs),
+    }).catch(wordTimeout);
+
+/** The answer's JSON inside the same deadline, null where a proxy answered with a page. */
+export const jsonInTime = (res: Response): Promise<unknown> =>
+  res.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    return wordTimeout(error);
+  });
 
 /* import-scope-drift-disable - (exported for tests) */
 /**
@@ -56,8 +62,11 @@ export async function authorizeEngineToken(
   ) {
     return null;
   }
-  const me = (await meRes.json()) as { user_id?: string; roles?: string[] };
-  if (!me.user_id) return null;
+  const me = (await jsonInTime(meRes)) as {
+    user_id?: string;
+    roles?: string[];
+  } | null;
+  if (!me?.user_id) return null;
 
   let email: string | undefined;
   let expiresIn = DEFAULT_EXPIRES_IN;

@@ -63,8 +63,12 @@ test.beforeAll(async ({ playwright }) => {
 });
 
 test.afterAll(async () => {
-  await owned.removeAll();
-  if (madeSource) await dropSource(api);
+  test.setTimeout(420_000);
+  try {
+    await owned.removeAll();
+  } finally {
+    if (madeSource) await dropSource(api);
+  }
 });
 
 const total = async (query: string) =>

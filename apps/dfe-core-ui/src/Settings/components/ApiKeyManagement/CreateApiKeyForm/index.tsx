@@ -105,7 +105,7 @@ export const CreateApiKeyForm = ({
   const formValidation = useAntdZodResolver(createApiKeyFormSchema);
 
   const [form] = Form.useForm<CreateApiKeyFormSchema>();
-  const { data: yourOrg } = useFetchYourOrganisation();
+  const { data: yourOrg, refetch: readYourOrg } = useFetchYourOrganisation();
 
   const handleAccept = useCallback(() => {
     form.resetFields();
@@ -119,6 +119,7 @@ export const CreateApiKeyForm = ({
   }: CreateApiKeyFormSchema) => {
     // An empty name would make the key belong to no organisation.
     if (org_choice === 'own' && !yourOrg?.name) {
+      if (!yourOrg) void readYourOrg();
       form.setFields([
         {
           name: 'org_choice',

@@ -78,6 +78,9 @@ export const DeleteRoleModal = ({
         open={open}
         destroyOnHidden
         onCancel={close}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
       >
         <ConfirmTarget name={role_name} />

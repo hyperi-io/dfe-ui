@@ -27,8 +27,12 @@ export const useFetchSetupStatus = ({
     refetchInterval,
     ...(fresh && { gcTime: 0 }),
   });
-  const { data, error, refetch } = query;
+  const { data, isFetching, refetch } = query;
+  // Reading again clears the error of a read that never answered, so it is kept until this one does.
+  const [lastError, setLastError] = useState(query.error);
+  if (query.error && query.error !== lastError) setLastError(query.error);
+  const error = query.error ?? (isFetching && !data ? lastError : null);
   // A retry after a failed first read is not a first load again.
   const isLoading = query.isLoading && !query.isFetched;
-  return { data, isLoading, error, refetch };
+  return { data, isLoading, isFetching, error, refetch };
 };

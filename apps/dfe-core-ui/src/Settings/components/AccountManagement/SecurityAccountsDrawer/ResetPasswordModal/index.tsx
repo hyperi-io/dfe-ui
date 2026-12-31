@@ -60,42 +60,42 @@ export const ResetPasswordModal = ({
 
   const reasonId = useId();
   // The reason is visible text, since a disabled button takes no focus and its tooltip no keyboard.
-  if (disabledReason) {
-    return (
-      <div className="flex flex-col items-start gap-1">
-        <Button
-          type="primary"
-          icon={<IconRefresh />}
-          disabled
-          aria-describedby={reasonId}
-        >
+  const button = disabledReason ? (
+    <div className="flex flex-col items-start gap-1">
+      <Button
+        type="primary"
+        icon={<IconRefresh />}
+        disabled
+        aria-describedby={reasonId}
+      >
+        Reset Password
+      </Button>
+      <p
+        id={reasonId}
+        className="text-xs text-foreground-muted dark:text-dark-foreground-muted"
+      >
+        {disabledReason}
+      </p>
+    </div>
+  ) : (
+    <RbacProtected action={RbacProtected.rbacActions.accounts_reset_password}>
+      <RbacProtected.Unrestricted>
+        <Button type="primary" icon={<IconRefresh />} onClick={openForm}>
           Reset Password
         </Button>
-        <p
-          id={reasonId}
-          className="text-xs text-foreground-muted dark:text-dark-foreground-muted"
-        >
-          {disabledReason}
-        </p>
-      </div>
-    );
-  }
+      </RbacProtected.Unrestricted>
+      <RbacProtected.Restricted>
+        <Button type="primary" icon={<IconRefresh />} disabled>
+          Reset Password
+        </Button>
+      </RbacProtected.Restricted>
+    </RbacProtected>
+  );
 
   return (
     <>
-      <RbacProtected action={RbacProtected.rbacActions.accounts_reset_password}>
-        <RbacProtected.Unrestricted>
-          <Button type="primary" icon={<IconRefresh />} onClick={openForm}>
-            Reset Password
-          </Button>
-        </RbacProtected.Unrestricted>
-        <RbacProtected.Restricted>
-          <Button type="primary" icon={<IconRefresh />} disabled>
-            Reset Password
-          </Button>
-        </RbacProtected.Restricted>
-      </RbacProtected>
-
+      {button}
+      {/* Kept through a reason that comes later, with what was typed and its answer. */}
       <Modal
         title={`Reset Password for ${username}`}
         open={open}

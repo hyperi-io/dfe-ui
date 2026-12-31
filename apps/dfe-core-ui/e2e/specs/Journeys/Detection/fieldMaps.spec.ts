@@ -42,8 +42,8 @@ test(
   { tag: [TAGS.core] },
   async ({ page, request }) => {
     const api = engineClient(request, await engineToken());
+    await owned.claim(FIELD_MAP_PATH);
     const madeSource = await ensureSource(api);
-    await owned.requireFree(FIELD_MAP_PATH);
     await loginAs(page, JOURNEY_USER);
     await page.goto(`${BASE_URL}/field-maps`);
 
@@ -79,7 +79,6 @@ test(
     await expect(
       page.getByText('Field map created successfully'),
     ).toBeVisible();
-    owned.adopt(FIELD_MAP_PATH);
     await shot(page, 'fieldmaps-created');
 
     // The engine holds what was typed

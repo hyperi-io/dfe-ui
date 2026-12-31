@@ -209,6 +209,8 @@ export const ListSourcesProvider = ({
     (newFilters: UseFetchInfiniteFilteredSourcesProps) => {
       void queryClient.cancelQueries({
         queryKey: QUERY_KEYS.sources.default(),
+        // Only the list: the open source goes on being read.
+        predicate: ({ queryKey }) => queryKey[1] !== '{name}',
       });
       const updated: ListSourcesQueryParams = {
         ...filters,

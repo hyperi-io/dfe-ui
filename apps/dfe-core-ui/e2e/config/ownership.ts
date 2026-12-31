@@ -50,17 +50,18 @@ export const ownedBy = (send: Send) => {
 
     has: (item: string) => made.has(item),
 
-    /** Take over the delete of something this run made by another route. */
-    adopt: (item: string) => {
-      made.add(item);
-    },
-
-    /** Stop before a journey types a name that is already in use. */
-    requireFree: async (item: string) => {
-      const { status, json } = await send('GET', item);
-      if (status === 404) return;
+    /**
+     * Stop on a name already in use, else own it before a journey types it, so
+     * a step that fails after the engine stored it leaves nothing. *read* is
+     * the route to ask where *item* itself has no GET.
+     */
+    claim: async (item: string, read = item) => {
+      const { status, json } = await send('GET', read);
       if (status === 200) throw taken(item, '');
-      throw new Error(`GET ${item} -> ${status}: ${JSON.stringify(json)}`);
+      if (status !== 404) {
+        throw new Error(`GET ${read} -> ${status}: ${JSON.stringify(json)}`);
+      }
+      made.add(item);
     },
 
     /** POST *body* to *collection*. A second create of *item* replaces this run's own. */
@@ -76,14 +77,22 @@ export const ownedBy = (send: Send) => {
       return reply.json;
     },
 
-    /** Delete everything still held, newest first, and report each failure. */
+    /**
+     * Delete everything still held, newest first, and report each failure. One
+     * refused because another item uses it is tried again once that has gone.
+     */
     removeAll: async () => {
-      const failures: string[] = [];
-      for (const item of [...made].reverse()) {
-        await remove(item).catch((error: Error) =>
-          failures.push(error.message),
-        );
-      }
+      let failures: string[];
+      let held: number;
+      do {
+        held = made.size;
+        failures = [];
+        for (const item of [...made].reverse()) {
+          await remove(item).catch((error: Error) =>
+            failures.push(error.message),
+          );
+        }
+      } while (failures.length && made.size < held);
       if (failures.length) throw new Error(failures.join('\n'));
     },
   };

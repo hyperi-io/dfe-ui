@@ -96,8 +96,8 @@ export const createHunt = async (
   });
 };
 
-/** Delete the hunt, only where this run created it. */
-export const dropHunt = (hunt: string) => hunts.remove(huntPath(hunt));
+/** Delete the hunts this run created. */
+export const dropHunts = hunts.removeAll;
 
 /**
  * Run the hunt on demand once no event of the run sits in the current second:

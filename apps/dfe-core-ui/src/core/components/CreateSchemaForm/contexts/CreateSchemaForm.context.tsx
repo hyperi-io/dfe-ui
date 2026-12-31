@@ -345,20 +345,25 @@ export const CreateSchemaFormProvider = ({
         return;
       }
 
-      const invalid = invalidUploadedSchemaColumnsRef.current;
-      const invalidIds = new Set(invalid.map((inv) => inv.data.id));
       const byId = new Map(
         (uploadedFormRows as UploadedSchemaRow[]).map((row) => [row?.id, row]),
       );
       // A search narrows the form to some rows, so each is matched by id and the rest stay.
-      const nextUploaded = uploadedSchemaColumnsRef.current.map((column) =>
-        invalidIds.has(column.id) ? column : (byId.get(column.id) ?? column),
+      const nextUploaded = uploadedSchemaColumnsRef.current.map(
+        (column) => byId.get(column.id) ?? column,
       );
       setUploadedSchemaColumns(nextUploaded);
       uploadedSchemaColumnsRef.current = nextUploaded;
+      // An invalid row keeps what is typed so far, or the next edit elsewhere would put it back.
+      const invalid = invalidUploadedSchemaColumnsRef.current.map((inv) => ({
+        ...inv,
+        data: { ...inv.data, ...(inv.data.id && byId.get(inv.data.id)) },
+      }));
       if (invalid.length === 0) {
         return;
       }
+      setInvalidUploadedSchemaColumns(invalid);
+      invalidUploadedSchemaColumnsRef.current = invalid;
 
       for (const inv of invalid) {
         const id = inv.data.id;

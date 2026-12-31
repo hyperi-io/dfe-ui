@@ -48,7 +48,7 @@ test.describe('', { tag: [TAGS.core, TAGS.schema] }, () => {
     page,
     request,
   }) => {
-    await owned.requireFree(SCHEMA_PATH);
+    await owned.claim(SCHEMA_PATH, `${SCHEMA_PATH}/export`);
     const drawer = await openAddSchema(page);
     await fillIdentity(drawer, {
       name: 'jsch_elastic',
@@ -58,12 +58,13 @@ test.describe('', { tag: [TAGS.core, TAGS.schema] }, () => {
     await drawer
       .locator('input[type="file"]')
       .setInputFiles(path.join(MOCKS, 'templateUpload.json'));
-    await expect(drawer.getByText('tags', { exact: true })).toBeVisible({
+    await expect(
+      drawer.getByText('destination_bytes', { exact: true }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await shot(page, 'meta-elastic-filled');
-    await reviewAndCreate(page, 'tags', 'meta-elastic');
-    owned.adopt(SCHEMA_PATH);
+    await reviewAndCreate(page, 'destination_bytes', 'meta-elastic');
     await expect(page.getByText('meta/jsch_elastic.yml')).toBeVisible({
       timeout: 30_000,
     });

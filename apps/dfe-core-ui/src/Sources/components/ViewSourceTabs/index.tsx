@@ -57,7 +57,8 @@ export const ViewSourceDetailTabs = ({
   const router = useRouter();
   const pathname = usePathname();
 
-  const { isMetaSchemaDefined, isDeployed } = useSourceDetailsContext();
+  const { isMetaSchemaDefined, isDeployed, errorSourceDetail } =
+    useSourceDetailsContext();
   const { setSelectedSource } = useListSourcesContext();
 
   const isMainSource = selectedSourceName === 'main';
@@ -94,6 +95,8 @@ export const ViewSourceDetailTabs = ({
     if ((searchParams.get('source_name') || 'main') !== selectedSourceName) {
       return;
     }
+    const version = searchParams.get('source_version');
+    if (version && version !== selectedSourceVersion) return;
     const tab = searchParams.get('tab');
     if (tab === null) return;
     if (isSourceDetailTabKey(tab) && availableTabKeys.includes(tab)) return;
@@ -101,7 +104,14 @@ export const ViewSourceDetailTabs = ({
     params.delete('tab');
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
-  }, [availableTabKeys, pathname, router, searchParams, selectedSourceName]);
+  }, [
+    availableTabKeys,
+    pathname,
+    router,
+    searchParams,
+    selectedSourceName,
+    selectedSourceVersion,
+  ]);
 
   // Ant Design Tabs calls onChange(firstItem) when `items` resettles after a
   // source/version change. That echoed "flow" was deleting tab=buildDeploy
@@ -239,6 +249,7 @@ export const ViewSourceDetailTabs = ({
                             key={selectedSourceName}
                             source={selectedSourceName}
                             sourceDetail={sourceDetailData}
+                            stale={!!errorSourceDetail}
                             onSourceUpdated={handleSourceUpdated}
                           />
                         }
@@ -292,6 +303,7 @@ export const ViewSourceDetailTabs = ({
                           deploy_result={
                             sourceDetailData.version.source_deployment
                           }
+                          stale={!!errorSourceDetail}
                         />
                       </CustomScrollbar>
                     </RbacProtected.Unrestricted>

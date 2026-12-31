@@ -23,7 +23,7 @@ export const UpdateAlertForm = ({
   onSaved: () => void;
   onCancel: () => void;
   onTyped: () => void;
-  /** A save is running, or has ended. */
+  /** A save or the check before it is running, or has ended. */
   onBusy: (busy: boolean) => void;
   alert: TAlertListResponseItem;
   huntName: string;
@@ -88,8 +88,10 @@ export const UpdateAlertForm = ({
 
   const handleFinish = async (values: EditAlertCardFormData) => {
     setConfirming(true);
+    onBusy(true);
     const latest = await checkUse();
     setConfirming(false);
+    onBusy(false);
     // A failed check shows its own error.
     if (latest.error || !latest.data) return;
     const { description, enabled, adding } = latest.data;

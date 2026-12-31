@@ -5,7 +5,7 @@ import {
 } from '@/core/components/OrgChoiceFormItem/OrgChoiceFormItem.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
 import { delay, http, HttpResponse } from 'msw';
@@ -176,9 +176,10 @@ describe('the API key drawers', () => {
   test('a clone stays open when its row leaves the list', async () => {
     const user = userEvent.setup();
     draw();
-    await screen.findByRole('button', { name: 'Clone API Key' });
-    await user.type(screen.getByPlaceholderText('Search'), 'other');
     await openAndFill(user, drawers[1]!);
+    fireEvent.change(screen.getByPlaceholderText('Search'), {
+      target: { value: 'other' },
+    });
 
     await waitFor(() =>
       expect(screen.queryByText('ci-deploy')).not.toBeInTheDocument(),

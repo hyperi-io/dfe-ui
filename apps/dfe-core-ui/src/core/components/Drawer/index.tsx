@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSubmitOnEnter } from '@/core/hooks/useSubmitOnEnter';
 import { ClickawayModal } from './ClickawayModal';
-import { DrawerChangeContext } from './DrawerChangeContext';
+import { DrawerChangeContext, DrawerSavedContext } from './DrawerChangeContext';
 
 interface DrawerProps extends AntdDrawerProps {
   onClose?: () => void;
@@ -66,6 +66,9 @@ export const Drawer = ({
   const changed = useRef(false);
   const markChanged = useCallback(() => {
     changed.current = true;
+  }, []);
+  const markSaved = useCallback(() => {
+    changed.current = false;
   }, []);
 
   useEffect(() => {
@@ -184,7 +187,9 @@ export const Drawer = ({
         <DrawerChangeContext.Provider value={markChanged}>
           {/* `contents` keeps the wrapper out of the layout. Native input events catch editors outside a form. */}
           <div ref={body} className="contents" onInput={markChanged}>
-            {children}
+            <DrawerSavedContext.Provider value={markSaved}>
+              {children}
+            </DrawerSavedContext.Provider>
           </div>
         </DrawerChangeContext.Provider>
         {isConfirmOpen &&

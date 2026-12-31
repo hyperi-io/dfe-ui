@@ -53,6 +53,7 @@ export const InlineEditInput = ({
   const [isEditing, setIsEditing] = useState(defaultEditing);
   const [draft, setDraft] = useState(resolved);
   const beforeEditRef = useRef(resolved);
+  const prevHadErrorRef = useRef(false);
 
   const resolvedSigRef = useRef<string | null>(null);
   const resolvedSig = valueSignature(resolved);
@@ -79,6 +80,8 @@ export const InlineEditInput = ({
 
   const handleCancel = () => {
     if (acceptOnChange) commit(beforeEditRef.current);
+    // The refusal went with its draft, so the next edit clearing it closes nothing.
+    prevHadErrorRef.current = false;
     setIsEditing(false);
   };
 
@@ -92,7 +95,6 @@ export const InlineEditInput = ({
 
   // Edge-trigger validation UI: reopen when an error appears; dismiss editor when errors clear after promotion / fix.
   const hasError = props['aria-invalid'] === 'true';
-  const prevHadErrorRef = useRef(false);
   useEffect(() => {
     if (hasError && !prevHadErrorRef.current) {
       queueMicrotask(() => setIsEditing(true));

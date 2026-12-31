@@ -31,7 +31,7 @@ describe('ownedBy', () => {
     await expect(
       owned.create('/sources', '/sources/okta', { name: 'okta' }),
     ).rejects.toThrow('/sources/okta is already on this stack');
-    await expect(owned.requireFree('/sources/okta')).rejects.toThrow(
+    await expect(owned.claim('/sources/okta')).rejects.toThrow(
       'already on this stack',
     );
     await owned.remove('/sources/okta');
@@ -54,12 +54,13 @@ describe('ownedBy', () => {
     ).rejects.toThrow(`POST /sources -> 409: ${JSON.stringify(refusal)}`);
   });
 
-  it('deletes what it created or adopted, newest first', async () => {
-    const { held, calls, owned } = stack(['/rules/theirs', '/hunts/typed']);
+  it('deletes what it created or claimed, newest first', async () => {
+    const { held, calls, owned } = stack(['/rules/theirs']);
 
     await owned.create('/rules', '/rules/a', { name: 'a' });
     await owned.create('/rules', '/rules/b', { name: 'b' });
-    owned.adopt('/hunts/typed');
+    await owned.claim('/hunts/typed');
+    held.add('/hunts/typed');
     await owned.removeAll();
 
     expect([...held]).toEqual(['/rules/theirs']);
@@ -68,6 +69,39 @@ describe('ownedBy', () => {
       'DELETE /rules/b',
       'DELETE /rules/a',
     ]);
+  });
+
+  it('tries a delete again once what uses the item has gone', async () => {
+    const held = new Set<string>();
+    const owned = ownedBy(async (method, path) => {
+      if (method === 'GET') return { status: 404, json: {} };
+      if (path === '/library/used' && held.has('/sources/user')) {
+        return { status: 409, json: { code: 'in_use' } };
+      }
+      held.delete(path);
+      return { status: 204, json: null };
+    });
+    for (const item of ['/sources/user', '/library/used']) {
+      await owned.claim(item);
+      held.add(item);
+    }
+
+    await owned.removeAll();
+
+    expect([...held]).toEqual([]);
+  });
+
+  it('asks another route where the item has no GET', async () => {
+    const asked: string[] = [];
+    const owned = ownedBy(async (_, path) => {
+      asked.push(path);
+      return { status: 404, json: {} };
+    });
+
+    await owned.claim('/schemas/a', '/schemas/a/export');
+
+    expect(asked).toEqual(['/schemas/a/export']);
+    expect(owned.has('/schemas/a')).toBe(true);
   });
 
   it('replaces its own when the same name is created again', async () => {

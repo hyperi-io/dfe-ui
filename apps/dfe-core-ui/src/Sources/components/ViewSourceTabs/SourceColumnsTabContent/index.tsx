@@ -168,11 +168,13 @@ export const SourceColumnsTabContent = ({
   return (
     <CustomScrollbar className={FIT_TABLE}>
       {error && (
-        <ReadErrorNotice
-          title="Could not refresh the source columns"
-          error={error}
-          onRetry={() => void refetch()}
-        />
+        <div className="mb-4 shrink-0">
+          <ReadErrorNotice
+            title="Could not refresh the source columns"
+            error={error}
+            onRetry={() => void refetch()}
+          />
+        </div>
       )}
       <SchemaTable<SchemaColumnRow>
         rowKey="name"

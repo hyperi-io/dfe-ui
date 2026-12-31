@@ -292,7 +292,9 @@ export const AddFromCatalogueTable = ({
                 <Button
                   type="primary"
                   onClick={onUpload}
-                  disabled={selectionExceedsLimit || refused.length > 0}
+                  disabled={
+                    selectionExceedsLimit || refused.length > 0 || refreshFailed
+                  }
                 >
                   Review Catalogues
                 </Button>
@@ -374,7 +376,7 @@ export const AddFromCatalogueTable = ({
           preserveSelectedRowKeys: true,
           // Rows held over from the last request can't be picked.
           getCheckboxProps: (row) => ({
-            disabled: isPlaceholderData || isBlocked(row),
+            disabled: isPlaceholderData || refreshFailed || isBlocked(row),
           }),
           onChange: (selectedRowKeys, selectedRows) => {
             const previous = new Map(
@@ -404,7 +406,11 @@ export const AddFromCatalogueTable = ({
                 ? `${rows.length} of ${Math.max(total, rows.length)} entries shown`
                 : `${rows.length} entries shown`}
             </span>
-            <div className="flex items-center gap-2">
+            {/* A search is nothing a drawer could lose, so it does not mark one changed. */}
+            <div
+              className="flex items-center gap-2"
+              onInput={(event) => event.stopPropagation()}
+            >
               <Input.Search
                 placeholder="Search by name or dataset"
                 allowClear

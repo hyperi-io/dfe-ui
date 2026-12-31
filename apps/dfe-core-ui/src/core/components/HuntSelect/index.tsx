@@ -43,7 +43,8 @@ export const HuntSelect = ({ ...props }: SelectProps) => {
           {...props}
           options={options}
           loading={isLoading}
-          disabled={isLoading || !!error}
+          // Undefined rather than false, which would override a form that is saving.
+          disabled={props.disabled || isLoading || !!error || undefined}
           showSearch={{
             onSearch: setSearch,
           }}

@@ -47,9 +47,12 @@ export const AlertCard = ({
   alert,
   huntName,
   onHeld,
+  stale,
 }: {
   alert: TAlertListResponseItem;
   huntName: string;
+  /** The list couldn't be read again, so nothing here can be changed. */
+  stale: boolean;
   onHeld: (held: TDestinationHeld) => void;
 }) => {
   const [open, setOpen] = useState(false);
@@ -65,10 +68,13 @@ export const AlertCard = ({
     blockBrowserBack: false,
     modal: {},
   });
-  const waitingDetail =
-    pending_change === 'remove'
-      ? REVIEW_DETAIL[deleted ? 'alertDeleted' : 'alertRemove']
-      : REVIEW_DETAIL[deleted ? 'alertDeletedAdd' : 'alertAdd'];
+  const deletedDetail =
+    REVIEW_DETAIL[
+      pending_change === 'add' ? 'alertDeletedAdd' : 'alertDeleted'
+    ];
+  const waitingDetail = deleted
+    ? deletedDetail
+    : REVIEW_DETAIL[pending_change === 'remove' ? 'alertRemove' : 'alertAdd'];
 
   const closeForm = () => {
     setIsEditing(false);
@@ -83,8 +89,8 @@ export const AlertCard = ({
   const cancelEdit = () => {
     if (!saving) confirmLeave(backToEdit);
   };
-  const removeHeld = (review: ReviewFields) =>
-    onHeld({ name, detail: REVIEW_DETAIL.alertRemove, review });
+  const heldAs = (detail: string) => (review: ReviewFields) =>
+    onHeld({ name, detail, review });
 
   return (
     <div className="border rounded-lg border-foreground/10 dark:border-dark-foreground/10">
@@ -120,6 +126,7 @@ export const AlertCard = ({
                   size="small"
                   aria-label={`Edit ${name}`}
                   icon={<IconEdit />}
+                  disabled={stale}
                   onClick={() => setIsEditing(true)}
                 >
                   Edit
@@ -131,13 +138,15 @@ export const AlertCard = ({
               <RemoveFromHuntModal
                 name={name}
                 huntName={huntName}
-                onHeld={removeHeld}
+                disabled={stale}
+                onHeld={heldAs(REVIEW_DETAIL.alertRemove)}
               />
             )}
             <DeleteAlertModal
               name={name}
               huntName={huntName}
-              onHeld={removeHeld}
+              disabled={stale}
+              onHeld={heldAs(deletedDetail)}
             />
           </div>
         )}

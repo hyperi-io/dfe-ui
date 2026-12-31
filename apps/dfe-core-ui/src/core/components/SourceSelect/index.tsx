@@ -22,6 +22,7 @@ export const SourceSelect = ({
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    isSearchPending,
     error,
     refetch,
   } = useFetchInfiniteFilteredSources({
@@ -63,8 +64,12 @@ export const SourceSelect = ({
         <Select
           placeholder="Select source"
           {...props}
-          // The engine matches more than the name, so its answer is not filtered again here.
-          showSearch={{ onSearch: setSearch, filterOption: false }}
+          // The engine matches more than the name, so only a list from before the last keystroke is filtered here.
+          showSearch={{
+            onSearch: setSearch,
+            filterOption: isSearchPending,
+            optionFilterProp: 'label',
+          }}
           loading={isLoading}
           options={sourcesOptions}
           popupRender={(menu) => (

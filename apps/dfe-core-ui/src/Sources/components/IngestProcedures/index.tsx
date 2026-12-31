@@ -98,6 +98,7 @@ export const IngestProcedures = () => {
             nameOf={nameOf}
             onReload={refetch}
             isReloading={isFetching}
+            stale={!!error}
           />
         ) : (
           <div />
@@ -122,6 +123,7 @@ export const IngestProcedures = () => {
               nameOf={nameOf}
               onReload={refetch}
               isReloading={isFetching}
+              stale={!!error}
             />
           ) : (
             <div />

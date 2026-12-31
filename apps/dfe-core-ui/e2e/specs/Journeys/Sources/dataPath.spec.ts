@@ -15,12 +15,7 @@ import {
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
-import {
-  adoptSource,
-  dropOwnedSource,
-  envelope,
-  requireFreeSource,
-} from './sources.helpers';
+import { dropOwnedSource, envelope, claimSource } from './sources.helpers';
 import { addSourceInUi, buildAndDeployInUi, submitDrawer } from './ui.helpers';
 
 prepareJourneyStack();
@@ -32,7 +27,7 @@ const DATASET = 'jsrc_datapath.log';
 
 test.setTimeout(240_000);
 
-test.beforeAll(() => requireFreeSource(SOURCE));
+test.beforeAll(() => claimSource(SOURCE));
 test.afterAll(() => dropOwnedSource(SOURCE));
 
 test(
@@ -50,7 +45,6 @@ test(
     });
     await shot(page, '01-create-drawer');
     await submitDrawer(page, drawer);
-    adoptSource(SOURCE);
 
     const stored = await engine<{
       display_name: string;

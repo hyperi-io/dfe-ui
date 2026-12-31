@@ -16,6 +16,7 @@ export const DeploySourceDrawer = ({
   onClose,
   source_name,
   version,
+  disabled = false,
   classNames,
   onSuccess,
 }: {
@@ -23,6 +24,7 @@ export const DeploySourceDrawer = ({
   onClose?: () => void;
   source_name: string;
   version: string;
+  disabled?: boolean;
   classNames?: {
     button?: string;
   };
@@ -40,11 +42,6 @@ export const DeploySourceDrawer = ({
   };
 
   const { mutate: planSourceMutation, ...planSourceData } = usePlanSource();
-
-  // A running deploy keeps its drawer, so it cannot be started a second time.
-  const requestClose = () => {
-    if (!deploySourceData.isPending) handleClose();
-  };
 
   const handleTriggerPlan = () => {
     setIsDrawerVisible(true);
@@ -72,6 +69,7 @@ export const DeploySourceDrawer = ({
             className={cn('flex items-center gap-2', classNames?.button)}
             type="primary"
             loading={planSourceData.isPending}
+            disabled={disabled}
             onClick={() => handleTriggerPlan()}
           >
             Deploy <IconRocket />
@@ -97,7 +95,9 @@ export const DeploySourceDrawer = ({
         title={title}
         open={isDrawerVisible}
         size="60%"
-        onClose={requestClose}
+        onClose={handleClose}
+        // A running deploy keeps its drawer, so it cannot be started a second time.
+        closable={!deploySourceData.isPending}
       >
         <div className="flex flex-col gap-4">
           {(deploySourceData.data || deploySourceData.error) && (

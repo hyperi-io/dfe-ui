@@ -25,6 +25,8 @@ export const EditOrganisationDrawer = ({
   const [open, setOpen] = useState(false);
   // The values the form opened with, which a list read behind it must not move.
   const [opened, setOpened] = useState<CreateUpdateOrganisationFormData>();
+  // Fields a failed save sent, which the engine may hold though the form went back.
+  const [unsettled, setUnsettled] = useState<string[]>([]);
   const [api, contextHolder] = notification.useNotification();
 
   const queryClient = useQueryClient();
@@ -60,14 +62,16 @@ export const EditOrganisationDrawer = ({
     reset();
   }
 
+  /** The engine stamps an org with no IDs with its name, so show that. */
+  function storedIds() {
+    const { name, org_ids } = organisation;
+    return org_ids?.length ? org_ids : [name];
+  }
+
   function show() {
-    const { name, display_name, org_ids } = organisation;
-    // The engine stamps an org with no IDs with its name, so show that.
-    setOpened({
-      name,
-      display_name,
-      org_ids: org_ids?.length ? org_ids : [name],
-    });
+    const { name, display_name } = organisation;
+    setOpened({ name, display_name, org_ids: storedIds() });
+    setUnsettled([]);
     setOpen(true);
   }
 
@@ -75,19 +79,26 @@ export const EditOrganisationDrawer = ({
     values: CreateUpdateOrganisationFormData,
   ) => {
     // A field left as it was keeps what is stored, which another writer may have changed.
+    const renamed =
+      values.display_name !== opened?.display_name ||
+      unsettled.includes('display_name');
+    const moved =
+      JSON.stringify(values.org_ids) !== JSON.stringify(opened?.org_ids) ||
+      unsettled.includes('org_ids');
     const body = {
-      ...(values.display_name !== opened?.display_name && {
-        display_name: values.display_name,
-      }),
-      ...(JSON.stringify(values.org_ids) !==
-        JSON.stringify(opened?.org_ids) && { org_ids: values.org_ids }),
+      ...(renamed && { display_name: values.display_name }),
+      ...(moved && { org_ids: values.org_ids }),
+      // A save of nothing sends the stored IDs, so the engine tries the apps again.
+      ...(!renamed && !moved && { org_ids: storedIds() }),
     };
     // The engine refuses a clashing ID before it asks for the password, so the password is asked for only when the engine says the change needs it.
     updateOrganisation(body, {
       onError: (refusal) => {
         if (reauth.askIfRequired(refusal, () => updateOrganisation(body))) {
           reset();
+          return;
         }
+        setUnsettled((held) => [...held, ...Object.keys(body)]);
       },
     });
   };

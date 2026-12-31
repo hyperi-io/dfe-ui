@@ -212,6 +212,9 @@ export const AddFromCatalogueForm = ({
                         form.getFieldsValue(true).entries,
                       ).filter((_, index) => index !== rowIndex);
                       remove(rowIndex);
+                      setEditingFields((rows) =>
+                        rows.filter((_, index) => index !== rowIndex),
+                      );
                       onSelectedEntriesChange?.(
                         kept as AddFromCatalogueFormValues[],
                       );
@@ -352,7 +355,8 @@ export const AddFromCatalogueForm = ({
                   />
                 ),
               }}
-              rowKey="name"
+              // The field's own key: its name is the row's position, which a removal shifts.
+              rowKey="key"
               columns={columns}
               dataSource={fields}
             />

@@ -100,6 +100,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
   if (opened && opened.selected !== opened.current) {
     return (
       <NotificationCard
+        className="mt-4"
         type="info"
         title={`Version ${opened.selected} is not the current one`}
         description={`Select version ${opened.current} to edit this source.`}
@@ -111,11 +112,13 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
   return (
     <CustomScrollbar height={componentHeight} className="flex flex-col gap-4">
       {errorSourceDetail && (
-        <ReadErrorNotice
-          title="Error fetching source detail"
-          error={errorSourceDetail}
-          onRetry={refetchSourceDetail}
-        />
+        <div className="mt-4">
+          <ReadErrorNotice
+            title="Error fetching source detail"
+            error={errorSourceDetail}
+            onRetry={refetchSourceDetail}
+          />
+        </div>
       )}
       <CreateUpdateSourceForm
         key={`${source_name}@${opened?.selected}`}

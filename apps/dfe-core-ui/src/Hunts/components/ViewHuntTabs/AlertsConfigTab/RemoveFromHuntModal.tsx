@@ -11,10 +11,12 @@ import { useState } from 'react';
 export const RemoveFromHuntModal = ({
   name,
   huntName,
+  disabled,
   onHeld,
 }: {
   name: string;
   huntName: string;
+  disabled: boolean;
   /** The removal waits for review. */
   onHeld: (review: ReviewFields) => void;
 }) => {
@@ -41,6 +43,7 @@ export const RemoveFromHuntModal = ({
           size="small"
           aria-label={`Remove from this hunt: ${name}`}
           icon={<IconLinkOff />}
+          disabled={disabled}
           onClick={() => {
             reset();
             setOpen(true);

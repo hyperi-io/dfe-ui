@@ -58,7 +58,7 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
       review.getByRole('cell').filter({ hasText: /^okta$/ }),
     ).toHaveCount(2);
     await expect(review).toContainText(/Pulled by a fetcher|Beats/);
-    await expect(review).toContainText('bus');
+    await expect(review).toContainText('Deployment default');
 
     await drawer
       .getByRole('button', { name: 'Upload Catalogues', exact: true })

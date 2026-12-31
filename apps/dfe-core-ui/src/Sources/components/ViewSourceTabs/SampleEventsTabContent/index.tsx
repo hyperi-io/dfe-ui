@@ -11,8 +11,12 @@ import { FieldPromoteBanner } from './FieldPromoteBanner';
 import { SampleRowsCard } from './SampleRowsCard';
 
 export const SampleEventsTabContent = () => {
-  const { isMetaSchemaDefined, isMainSource, canPromoteFields } =
-    useSourceDetailsContext();
+  const {
+    isMetaSchemaDefined,
+    isMainSource,
+    canPromoteFields,
+    errorSourceDetail,
+  } = useSourceDetailsContext();
 
   const {
     sampleRows,
@@ -69,7 +73,7 @@ export const SampleEventsTabContent = () => {
         <div className="mb-4 shrink-0">
           <FieldPromoteBanner
             classNames={{ root: 'w-full' }}
-            disabled={!!errorSampleRows}
+            disabled={!!errorSampleRows || !!errorSourceDetail}
           />
         </div>
       )}

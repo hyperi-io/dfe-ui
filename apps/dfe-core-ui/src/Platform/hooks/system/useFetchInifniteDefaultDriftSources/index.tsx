@@ -25,6 +25,8 @@ export const useFetchInfiniteDefaultsDriftSources = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isPlaceholderData,
+    refetch,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.system.defaultsDrift({ search, page_size }),
     queryFn: async ({ pageParam, signal }) =>
@@ -87,5 +89,7 @@ export const useFetchInfiniteDefaultsDriftSources = ({
     hasNextPage,
     loadMoreRef,
     isFetchingNextPage,
+    isPlaceholderData,
+    refetch,
   };
 };

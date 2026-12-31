@@ -42,7 +42,19 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
       // The answer shows at once, so a failed read after it can't show the old mode.
       queryClient.setQueryData<Awaited<ReturnType<typeof fetchHuntSchedule>>>(
         QUERY_KEYS.governance.huntSchedule(),
-        (read) => read && { ...read, data: state },
+        // A write's answer has no figures, and they hold while the mode does.
+        (read) =>
+          read && {
+            ...read,
+            data:
+              state.mode === read.data.mode
+                ? {
+                    ...state,
+                    flatness: read.data.flatness,
+                    costed_hunts: read.data.costed_hunts,
+                  }
+                : state,
+          },
       );
       // Every hunt's next run follows the mode.
       void queryClient.invalidateQueries({

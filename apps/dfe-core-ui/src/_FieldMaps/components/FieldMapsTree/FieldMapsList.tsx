@@ -4,6 +4,7 @@ import { TFieldMapSummary } from '@/core/hooks/useFetchInfiniteFilteredFieldMaps
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
 import { Spin } from 'antd';
+import { useState } from 'react';
 import { EmptyList } from './EmptyList';
 import { ErrorList } from './ErrorList';
 
@@ -25,6 +26,10 @@ export const FieldMapsList = ({ className }: { className?: string }) => {
     offset: 175,
   });
 
+  // What was read stays through a later failure, with the drawer open from it.
+  const [hasRead, setHasRead] = useState(false);
+  if (!hasRead && !isLoading && !error) setHasRead(true);
+
   if (isLoading) {
     return (
       <div className={cn('flex justify-center p-4', className)}>
@@ -33,27 +38,32 @@ export const FieldMapsList = ({ className }: { className?: string }) => {
     );
   }
 
-  if (error) {
-    return <ErrorList className={className} message={error.message} />;
-  }
+  const failure = error && (
+    <ErrorList className={className} message={error.message} />
+  );
+  if (!hasRead) return failure;
 
   if (fieldMaps.length === 0) {
     return (
-      <EmptyList
-        className={className}
-        hasFilters={hasFilters}
-        setFilters={setFilters}
-        defaultFilters={{
-          ...filters,
-          search: undefined,
-          standard: undefined,
-        }}
-      />
+      <>
+        {failure}
+        <EmptyList
+          className={className}
+          hasFilters={hasFilters}
+          setFilters={setFilters}
+          defaultFilters={{
+            ...filters,
+            search: undefined,
+            standard: undefined,
+          }}
+        />
+      </>
     );
   }
 
   return (
     <CustomScrollbar height={componentHeight}>
+      {failure}
       <ul className={cn('flex flex-col gap-2 pt-2', className)}>
         <>
           {fieldMaps.map((fieldMap: TFieldMapSummary) => {

@@ -131,16 +131,13 @@ test(
   'catalogue drawer: select two entries, review, create them',
   { tag: [TAGS.core, TAGS.source, '@kafka-only'] },
   async ({ page }) => {
-    // Creating needs both names free, a stored or hand-written source included.
-    for (const { name } of (await cat('search=okta&include_stored=true'))
-      .items) {
-      await owned.requireFree(sourcePath(name));
-    }
-    const entries = (await cat('search=okta')).items;
+    // Stored and hand-written ones too, because creating needs both names free.
+    const entries = (await cat('search=okta&include_stored=true')).items;
     test.skip(
       entries.length !== 2 || entries.some((e) => !e.runnable),
       `the engine says this deployment cannot run the okta entries: ${entries.find((e) => !e.runnable)?.runnable_reason ?? `${entries.length} found, 2 expected`}`,
     );
+    for (const { name } of entries) await owned.claim(sourcePath(name));
     await loginAs(page, JOURNEY_USER);
     await page.goto(`${BASE_URL}/sources`);
     await page
@@ -158,16 +155,15 @@ test(
       .click();
     await shot(page, '24-catalogue-review');
     const picked = entries;
-    const posted = page.waitForResponse((r) =>
-      r.url().includes('/sources/from-catalogue'),
+    const posted = page.waitForResponse(
+      (r) => r.url().includes('/sources/from-catalogue'),
+      { timeout: 120_000 },
     );
     await drawer
       .getByRole('button', { name: 'Upload Catalogues', exact: true })
       .click();
-    const { created } = (await (await posted).json()) as {
-      created: { source: string }[];
-    };
-    for (const { source } of created) owned.adopt(sourcePath(source));
+    const response = await posted;
+    expect(response.ok(), await response.text()).toBe(true);
     await page
       .getByRole('button', { name: 'Toggle failed sources' })
       .click()

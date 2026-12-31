@@ -18,12 +18,21 @@ const replaceable = ({
   auto_disabled_reason: _reason,
   customer_tenant_ids: _tenants,
   missing_rules: _missing,
+  missed_rules: _missed,
   error: _error,
   rules,
   ...config
 }: THuntDetailResponse) => ({
   ...config,
-  rules: rules?.map(({ description: _description, ...rule }) => rule),
+  rules: rules?.map(
+    ({
+      description: _description,
+      held: _held,
+      over: _over,
+      fault: _fault,
+      ...rule
+    }) => rule,
+  ),
 });
 
 /** Reads the hunt again and refuses when its configuration no longer matches what was opened. */

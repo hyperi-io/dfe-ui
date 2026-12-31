@@ -1,6 +1,7 @@
 import {
   authorizeEngineToken,
   fetchInTime,
+  jsonInTime,
 } from '@/core/auth/oidcTokenProvider';
 import { ENGINE_WRITE_DEADLINE_MS } from '@/core/config/engineTimeout';
 import {
@@ -30,7 +31,7 @@ export async function authorizeLink(
       body: JSON.stringify({ password, ticket }),
     },
   );
-  const body = (await linkRes.json().catch(() => null)) as {
+  const body = (await jsonInTime(linkRes)) as {
     access_token?: unknown;
     code?: unknown;
   } | null;

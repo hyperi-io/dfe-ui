@@ -29,6 +29,8 @@ interface RuleOrderListProps {
   nameOf: (id: string) => string;
   onReload: () => Promise<{ isError: boolean }>;
   isReloading: boolean;
+  /** The last read failed, so the order may be out of date. */
+  stale?: boolean;
   componentHeight?: {
     initialOffset: number;
   };
@@ -44,6 +46,7 @@ export const RuleOrderList = ({
   nameOf,
   onReload,
   isReloading,
+  stale = false,
   componentHeight: componentHeightProp = {
     initialOffset: 0,
   },
@@ -149,7 +152,7 @@ export const RuleOrderList = ({
                 type="primary"
                 onClick={handleSave}
                 loading={isPending}
-                disabled={!etag}
+                disabled={!etag || stale}
               >
                 Save order
               </Button>
@@ -187,7 +190,7 @@ export const RuleOrderList = ({
           label={`${title} order`}
           ordered={ordered}
           titleOf={titleOf}
-          isPending={isPending}
+          isPending={isPending || stale}
           changed={isDirty}
           onMove={(from, to) => {
             reset();

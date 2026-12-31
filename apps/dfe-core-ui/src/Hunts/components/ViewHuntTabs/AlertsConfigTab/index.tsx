@@ -48,6 +48,8 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
   const waiting = alerts
     .filter((alert) => alert.pending_change)
     .map((alert) => alert.name);
+  // Its row says it from here, and drops it once the review is accepted.
+  if (held && waiting.includes(held.name)) setHeld(undefined);
 
   // Pending covers a read the browser holds back while offline.
   if (isPending) {
@@ -85,6 +87,7 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
           canChange && (
             <CreateAlertModal
               huntName={huntName}
+              disabled={Boolean(error)}
               onHeld={setHeld}
               canCreate={canWriteDestinations}
               canLink={canEditHunt}
@@ -110,9 +113,14 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
       <p role="status" className="sr-only">
         {waiting.length > 0 && reviewTitle(...waiting)}
       </p>
-      {/* Its row says so, unless that row is on no loaded page. */}
-      {held && !waiting.includes(held.name) && (
-        <AwaitingReviewNote detail={held.detail} review={held.review} />
+      {/* Until its row says so, or for good where that row is on no loaded page. */}
+      {held && (
+        <div>
+          <p className="m-0 font-medium break-words">
+            {reviewTitle(held.name)}
+          </p>
+          <AwaitingReviewNote detail={held.detail} review={held.review} />
+        </div>
       )}
       {alerts.length === 0 && (
         <EmptyDetail
@@ -124,7 +132,12 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
         <ul className="flex flex-col gap-2">
           {alerts.map((alert) => (
             <li key={alert.name}>
-              <AlertCard alert={alert} huntName={huntName} onHeld={setHeld} />
+              <AlertCard
+                alert={alert}
+                huntName={huntName}
+                stale={Boolean(error)}
+                onHeld={setHeld}
+              />
             </li>
           ))}
         </ul>

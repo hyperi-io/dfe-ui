@@ -30,6 +30,7 @@ export const ReviewCreateSchemaForm = ({
   transformToReview = transformCreateSchemaFormDataToRequestBody,
   isPending,
 }: ReviewFormProps) => {
+  const { componentDisabled } = ConfigProvider.useConfig();
   const [selectedLayout, setSelectedLayout] = useState<'table' | 'yaml'>(
     'table',
   );
@@ -49,7 +50,8 @@ export const ReviewCreateSchemaForm = ({
   };
 
   return (
-    <ConfigProvider componentDisabled={isPending || undefined}>
+    // Always a boolean: antd wraps the content only for one, and gaining the wrapper would remount it.
+    <ConfigProvider componentDisabled={isPending || componentDisabled || false}>
       <div className="flex flex-col gap-2">
         <Radio.Group
           className="flex flex-row w-full"

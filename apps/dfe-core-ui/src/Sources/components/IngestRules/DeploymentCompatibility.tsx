@@ -96,14 +96,15 @@ export const DeploymentCompatibility = () => {
           <CompatBindingsInput
             profiles={profiles}
             value={bindings}
-            disabled={!canWrite || isPending}
+            disabled={!canWrite || isPending || !!loadError}
             aria-label="Profiles the deployment binds"
             onChange={(next) => {
               reset();
               setDraft({
                 bindings: next,
-                from: draft?.from ?? stored,
-                etag: draft ? draft.etag : etag,
+                // Bindings back at the stored ones start again from what is stored now.
+                from: isDirty ? draft.from : stored,
+                etag: isDirty ? draft.etag : etag,
               });
             }}
           />
@@ -137,7 +138,7 @@ export const DeploymentCompatibility = () => {
               <Button
                 type="primary"
                 loading={isPending}
-                disabled={!etag}
+                disabled={!etag || !!loadError}
                 onClick={() => {
                   setSent(bindings);
                   mutate({ profiles: bindings });

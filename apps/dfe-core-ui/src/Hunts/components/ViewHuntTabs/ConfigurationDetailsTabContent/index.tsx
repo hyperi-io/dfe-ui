@@ -36,7 +36,7 @@ const HuntRunRows = ({
   let status: ReactNode;
   if (isLoading) {
     fired = next = rows = status = <EmptyData text="Loading" />;
-  } else if (error) {
+  } else if (error && !run) {
     fired = <span className="text-error">Could not read the run state</span>;
     next = rows = status = <EmptyData text="Not available" />;
   } else if (!run) {
@@ -86,7 +86,14 @@ const HuntRunRows = ({
       <dt className={dataListTermStyle}>Rows Written:</dt>
       <dd>{rows}</dd>
       <dt className={dataListTermStyle}>Run Status:</dt>
-      <dd>{status}</dd>
+      <dd>
+        {status}
+        {error && run && (
+          <p className="m-0 text-error">
+            Couldn&apos;t be read again. This is the last answer.
+          </p>
+        )}
+      </dd>
       {(run?.error || fault) && (
         <>
           <dt className={dataListTermStyle}>Error:</dt>

@@ -27,18 +27,16 @@ export const sourcePath = (name: string) => `/api/v1/sources/${name}`;
 const owned = ownedBy(callAsJourneyUser);
 
 /** Stop before a journey creates a source whose name or table is in use. */
-export const requireFreeSource = async (name: string) => {
-  await owned.requireFree(sourcePath(name));
+export const claimSource = async (name: string) => {
   if ((await tableColumns(name)).length) {
     throw new Error(
       `ClickHouse already holds a table named ${name}, and this journey drops ` +
         'its table: drop or rename it, then run again.',
     );
   }
+  // Last, because a source it owns has its table dropped as well.
+  await owned.claim(sourcePath(name));
 };
-
-/** Record the source this run has just created, so teardown removes it. */
-export const adoptSource = (name: string) => owned.adopt(sourcePath(name));
 
 /** The source and its table, only where this run created them. */
 export const dropOwnedSource = async (name: string) => {

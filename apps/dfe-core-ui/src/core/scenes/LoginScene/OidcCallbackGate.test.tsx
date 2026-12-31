@@ -88,11 +88,14 @@ describe('OidcCallbackGate', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
   });
 
-  test('an engine that refuses the token shows the failure', async () => {
+  test.each([
+    ['CredentialsSignin', 'The engine did not accept the login token.'],
+    ['engine_timeout', 'Sign-in timed out'],
+  ])('a sign-in answered %s says so', async (error, shown) => {
     rememberOidcLoginNonce('n1');
     landOn('?login_nonce=n1', 'access_token=expired-jwt');
     mockedSignIn.mockResolvedValue({
-      error: 'CredentialsSignin',
+      error,
       ok: false,
       status: 401,
       url: null,
@@ -100,9 +103,7 @@ describe('OidcCallbackGate', () => {
 
     render(<OidcCallbackGate loginNonce="n1" />);
 
-    expect(
-      await screen.findByText('The engine did not accept the login token.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(shown)).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
 

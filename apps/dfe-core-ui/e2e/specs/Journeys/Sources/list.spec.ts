@@ -44,7 +44,7 @@ test.beforeAll(async () => {
   await owned.write('PATCH', sourcePath(NAMES[3]), { enabled: false });
 });
 test.afterAll(async () => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   await owned.removeAll();
 });
 

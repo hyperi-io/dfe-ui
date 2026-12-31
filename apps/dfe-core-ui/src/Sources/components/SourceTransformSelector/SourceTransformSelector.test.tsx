@@ -51,6 +51,7 @@ const { wrapper } = buildTestWrapper()
 const renderSelector = (
   onSourceUpdated?: () => void,
   sourceDetail = SYSLOG_ON_VRL,
+  stale = false,
 ) => {
   // The write reads the source again before it goes.
   server.use(
@@ -62,6 +63,7 @@ const renderSelector = (
     <SourceTransformSelector
       source="syslog"
       sourceDetail={sourceDetail}
+      stale={stale}
       onSourceUpdated={onSourceUpdated}
     />,
     { wrapper },
@@ -284,6 +286,21 @@ describe('SourceTransformSelector', () => {
       await screen.findByText(/changed since you opened it/),
     ).toBeInTheDocument();
     expect(captured.body).toBeNull();
+
+    // The refusal read the newer source, which must not pass for the one the dialog opened on.
+    await confirmSwitch(user);
+    expect(
+      await screen.findByText(/changed since you opened it/),
+    ).toBeInTheDocument();
+    expect(captured.body).toBeNull();
+  });
+
+  it('offers no switch while the last read of the source failed', async () => {
+    renderSelector(undefined, SYSLOG_ON_VRL, true);
+
+    expect(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    ).toBeDisabled();
   });
 
   it('offers no switch from a version that is not the current one', async () => {

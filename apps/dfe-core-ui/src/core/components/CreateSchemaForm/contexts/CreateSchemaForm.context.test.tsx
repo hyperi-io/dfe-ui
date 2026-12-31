@@ -489,6 +489,28 @@ describe('CreateSchemaFormProvider', () => {
   });
 
   describe('handleUpdateUploadedSchemaColumns', () => {
+    test('keeps what is typed in a row that is still invalid', () => {
+      const { result } = renderContext();
+      act(() => {
+        result.current.handleSetUploadedSchemaColumns([invalidZodRow('bad')]);
+      });
+
+      setUploadedFormRows(result.current.form, [
+        { ...invalidZodRow('bad'), comment: 'typed so far' },
+      ]);
+      act(() => {
+        result.current.handleUpdateUploadedSchemaColumns({
+          uploadedColumns: [{ comment: 'typed so far' }],
+        });
+      });
+
+      expect(result.current.invalidUploadedSchemaColumns).toEqual([
+        expect.objectContaining({
+          data: expect.objectContaining({ id: 'bad', comment: 'typed so far' }),
+        }),
+      ]);
+    });
+
     test.each([
       ['every uploaded row is valid', [] as RowSchema[]],
       ['another row is invalid', [invalidZodRow('bad')]],

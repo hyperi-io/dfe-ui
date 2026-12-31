@@ -120,6 +120,9 @@ describe('a governance write held for review', () => {
         );
       const gone = () => new HttpResponse(null, { status: 204, headers: HELD });
       server.use(
+        http.get('/api/v1/governance/:kind', () =>
+          HttpResponse.json({ items: [] }),
+        ),
         http.post('/api/v1/governance/admin/*', made),
         http.delete('/api/v1/governance/admin/*', gone),
       );

@@ -57,6 +57,7 @@ export const CreateDerivedSchemaForm = ({
     <Form
       form={form}
       onFinish={onFinish}
+      disabled={isPending}
       onValuesChange={onValuesChange}
       initialValues={{ version: '1.0.0', select: [] }}
     >

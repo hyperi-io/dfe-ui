@@ -2,7 +2,7 @@ import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import {
   afterAll,
@@ -56,10 +56,48 @@ describe('.useFetchSetupStatus', () => {
       expect(result.current).toEqual({
         data: response,
         isLoading: false,
+        isFetching: false,
         error: null,
         refetch: expect.any(Function),
       });
     });
+  });
+
+  test('keeps the error of a first read while it is tried again', async () => {
+    let asks = 0;
+    server.use(
+      http.get('*/api/v1/auth/setup-status', async () => {
+        asks += 1;
+        await delay(20);
+        return HttpResponse.json({ title: 'Down' }, { status: 400 });
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const seen: boolean[] = [];
+    const { result } = renderHook(
+      () => {
+        const status = useFetchSetupStatus();
+        if (status.isFetching && asks > 0) seen.push(!!status.error);
+        return status;
+      },
+      {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      },
+    );
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+
+    seen.length = 0;
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(asks).toBe(2);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen).not.toContain(false);
   });
 
   const renderFresh = (queryEnabled = true) => {

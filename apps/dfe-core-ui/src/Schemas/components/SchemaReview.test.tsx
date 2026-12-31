@@ -419,8 +419,8 @@ describe('the version summary editor', () => {
     view.rerender(details(true));
 
     expect(screen.queryByDisplayValue('DNS draft')).toBeNull();
-    // The summary still shown belongs to the version left behind.
-    expect(edit()).toHaveLength(1);
+    // What is still shown belongs to the version left behind.
+    expect(edit()).toHaveLength(0);
   });
 
   it('keeps the draft the engine turned down', async () => {

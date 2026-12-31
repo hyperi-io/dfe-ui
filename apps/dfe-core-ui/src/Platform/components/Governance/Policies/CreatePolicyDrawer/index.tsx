@@ -30,12 +30,12 @@ const createPolicySchema = z.object({
     }),
   description: z.string().min(1, { message: 'Description is required' }),
   protected: z
-    .array(
-      z.string().regex(/^[^:]+:[^:]+:.+$/, {
-        message: 'Write each pattern as class:name:path',
-      }),
-    )
-    .min(1, { message: 'Protected is required' }),
+    .array(z.string())
+    .min(1, { message: 'Protected is required' })
+    // On the list, because the field shows no issue of a single entry.
+    .refine((items) => items.every((item) => /^[^:]+:[^:]+:.+$/.test(item)), {
+      message: 'Write each pattern as class:name:path',
+    }),
 });
 
 type CreatePolicySchema = z.infer<typeof createPolicySchema>;
@@ -45,11 +45,15 @@ export const CreatePolicyDrawer = ({ trigger }: CreatePolicyDrawerProps) => {
 
   const [form] = Form.useForm<CreatePolicySchema>();
   const formValidation = useAntdZodResolver(createPolicySchema);
-  const { data: taken } = useFetchGovernancePolicies();
+  const { data: taken, refetch } = useFetchGovernancePolicies();
   // A create under a name already in use replaces that policy.
   const unusedName = {
     validator: async (_: unknown, name: string) => {
-      if (taken?.includes(name)) {
+      const names = taken ?? (await refetch({ cancelRefetch: false })).data;
+      if (!names) {
+        throw new Error("The policies there are now couldn't be read");
+      }
+      if (names.includes(name)) {
         throw new Error(`A policy named ${name} already exists`);
       }
     },

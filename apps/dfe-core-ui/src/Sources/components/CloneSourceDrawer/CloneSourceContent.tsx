@@ -7,6 +7,7 @@ import { useFetchSourceDetail } from '@/Sources/hooks/useFetchSourceDetail';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import { transformSourceRequestBodyToFormData } from '@/Sources/utils/transformSourceData/transformSourceRequestBodyToFormData';
 import { Spin } from 'antd';
+import { useState } from 'react';
 
 export const CloneSourceContent = ({
   sourceName,
@@ -29,13 +30,17 @@ export const CloneSourceContent = ({
   const title = 'Clone Source';
 
   const {
-    data: sourceDetail,
+    data: latest,
     isLoading: isSourceDetailLoading,
     error: sourceDetailError,
   } = useFetchSourceDetail({
     source_name: sourceName,
     source_version: sourceVersion,
   });
+
+  // The clone is of the source as it was opened, however often it is read again.
+  const [sourceDetail, setSourceDetail] = useState(latest);
+  if (!sourceDetail && latest) setSourceDetail(latest);
 
   const stored =
     sourceDetail && transformSourceRequestBodyToFormData(sourceDetail);
@@ -73,6 +78,7 @@ export const CloneSourceContent = ({
           onValuesChange={onValuesChange}
           isPending={isPending}
           error={error}
+          submitDisabled={!!sourceDetailError}
           buttonLabel={title}
           initialValues={{
             ...stored,

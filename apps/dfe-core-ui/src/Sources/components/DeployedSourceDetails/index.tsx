@@ -109,7 +109,7 @@ export const DeployedSourceDetails = ({
           )}
           {!!restart_required?.length && (
             <NotificationCard
-              title="These apps need a restart to read this source"
+              title="These apps need a restart to apply this change"
               description={restart_required.map((command) => (
                 <p key={command} className="font-mono text-xs wrap-anywhere">
                   {command}

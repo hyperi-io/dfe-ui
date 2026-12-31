@@ -49,11 +49,12 @@ const schemaBody = (
   const { meta_schema, meta_schema_version, ...rest } = schema;
   return {
     ...rest,
-    // An empty engine is how the API is told to follow the DFE default.
-    engine: schema.engine ?? '',
+    // An empty engine is how the API is told to follow the DFE default. A form that never showed the field sends none.
+    ...('engine' in schema ? { engine: schema.engine ?? '' } : {}),
     ...(meta_schema?.trim() ? { meta_schema } : {}),
     ...(meta_schema_version?.trim() ? { meta_schema_version } : {}),
-  };
+    // The generated type requires the engine, which the API defaults.
+  } as TSourceUpdateRequestBody['schema'];
 };
 
 type TFormPipeline = NonNullable<CreateUpdateSourceFormData['external']>;

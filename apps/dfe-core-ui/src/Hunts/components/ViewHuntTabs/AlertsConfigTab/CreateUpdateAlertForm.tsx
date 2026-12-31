@@ -99,7 +99,8 @@ export const CreateUpdateAlertForm = ({
         rules={[formValidation]}
         extra={editing ? undefined : 'Hunts link to it by this name.'}
       >
-        <Input disabled={editing} />
+        {/* An explicit false would beat the form's own lock. */}
+        <Input disabled={editing || undefined} />
       </Form.Item>
       <Form.Item
         label="URL"

@@ -36,6 +36,7 @@ export const DeleteSchemaVersionModal = ({
     mutate: deleteSchemaMutation,
     isPending: isDeletingSchema,
     error,
+    reset,
   } = useDeleteSchemaVersion({
     onSuccess: (response) => {
       setOpen(false);
@@ -74,7 +75,10 @@ export const DeleteSchemaVersionModal = ({
               size="small"
               loading={isDeletingSchema}
               disabled={isDeletingSchema}
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                reset();
+                setOpen(true);
+              }}
               aria-label={`Delete ${schemaPath}`}
               icon={<IconTrash />}
             />

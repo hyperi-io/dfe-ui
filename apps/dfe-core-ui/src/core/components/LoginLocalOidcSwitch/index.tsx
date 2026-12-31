@@ -8,11 +8,14 @@ import { LoginWithOidcForm } from './LoginWithOidcForm';
 export const LoginLocalOidcSwitch = ({
   callbackUrl,
   className,
+  active = true,
 }: {
   callbackUrl: string;
   className?: string;
+  /** False while another way in is on screen, which ends a sign-in still starting here. */
+  active?: boolean;
 }) => {
-  const { data, isLoading, error, refetch } = useFetchSetupStatus();
+  const { data, isLoading, isFetching, error, refetch } = useFetchSetupStatus();
   const oidc_providers = data?.oidc_providers ?? [];
   if (isLoading) {
     // Keep the form slot's min-height so the card (and logo above it) do not
@@ -38,7 +41,7 @@ export const LoginLocalOidcSwitch = ({
       className="w-full mb-2"
       title="Could not load the sign-in options"
       action={
-        <Button size="small" onClick={() => refetch()}>
+        <Button size="small" loading={isFetching} onClick={() => refetch()}>
           Try again
         </Button>
       }
@@ -60,6 +63,7 @@ export const LoginLocalOidcSwitch = ({
               <LoginWithOidcForm
                 oidc_providers={oidc_providers}
                 callbackUrl={callbackUrl}
+                active={active}
               />
             ),
           },

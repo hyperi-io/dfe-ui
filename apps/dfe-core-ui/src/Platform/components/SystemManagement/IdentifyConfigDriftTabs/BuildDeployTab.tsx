@@ -12,17 +12,24 @@ import {
   TBulkActionSourcesResponse,
 } from '@/core/hooks/useBulkActionSources/types';
 import { App, Button } from 'antd';
+import { partition } from 'lodash';
 import { useState } from 'react';
 
 export const BuildDeployTab = ({
   appliedSources,
+  onAccepted,
   onSuccess,
 }: {
   appliedSources: TBulkActionSourcesRequestBody['sources'];
+  /** The sources a deploy took while it refused others. */
+  onAccepted?: (names: string[]) => void;
   onSuccess?: (response?: TBulkActionSourcesResponse) => void;
 }) => {
   const { notification } = App.useApp();
   const [refused, setRefused] = useState<Record<string, string>[]>([]);
+  const [selectedSources, setSelectedSources] = useState<
+    TBulkActionSourcesRequestBody['sources']
+  >([]);
   const { mutate: bulkActionDeploy, isPending } = useBulkActionSources({
     onSuccess: (response) => {
       const held = response.awaiting_review ?? [];
@@ -38,11 +45,19 @@ export const BuildDeployTab = ({
           placement: 'bottomLeft',
         });
       }
-      setRefused(response.failed ?? []);
-      // The drawer stays open while it has refusals to show.
-      if (!response.failed?.length) {
+      const failed = response.failed ?? [];
+      setRefused(failed);
+      if (failed.length === 0) {
         onSuccess?.(response);
+        return;
       }
+      // The drawer stays open on the refused ones, so a retry sends those alone.
+      const names = new Set(failed.map((entry) => entry.name));
+      const [again, accepted] = partition(selectedSources, ({ source }) =>
+        names.has(source),
+      );
+      setSelectedSources(again);
+      onAccepted?.(accepted.map((entry) => entry.source));
     },
     onError: (error) => {
       notification.error({
@@ -51,9 +66,6 @@ export const BuildDeployTab = ({
       });
     },
   });
-  const [selectedSources, setSelectedSources] = useState<
-    TBulkActionSourcesRequestBody['sources']
-  >([]);
   const columns = [
     {
       title: 'Source',
@@ -71,6 +83,7 @@ export const BuildDeployTab = ({
         dataSource={appliedSources}
         columns={columns}
         rowSelection={{
+          getCheckboxProps: () => ({ disabled: isPending }),
           selectedRowKeys: selectedSources.map((source) => source.source),
           preserveSelectedRowKeys: true,
           onChange: (keys) => {

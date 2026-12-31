@@ -164,10 +164,10 @@ const ListenerRow = ({
           {...actions}
           retry
           change={change}
-          offered={unapplied}
+          offered={unapplied || Boolean(reason)}
         />
       </div>
-      {pending && (
+      {(pending || reason) && (
         <div className="flex min-w-0 flex-col gap-2 @md:col-span-2">
           {unapplied && (
             <NotificationCard
@@ -184,6 +184,19 @@ const ListenerRow = ({
                     them too.
                     {!reason && ' If Retry fails, the engine log says why.'}
                   </p>
+                </>
+              }
+            />
+          )}
+          {!unapplied && reason && (
+            <NotificationCard
+              type="warning"
+              icon={<IconAlertTriangle />}
+              title={`${label} is ${done}, but the apps did not all follow`}
+              description={
+                <>
+                  <p className="m-0 wrap-anywhere">{reason}</p>
+                  <p className="m-0">Press Retry to write them again.</p>
                 </>
               }
             />

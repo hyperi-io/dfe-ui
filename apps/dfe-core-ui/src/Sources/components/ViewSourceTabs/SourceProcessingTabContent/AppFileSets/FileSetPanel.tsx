@@ -280,7 +280,11 @@ export const FileSetPanel = ({
       )}
       {linksError && (
         <ReadErrorNotice
-          title="Could not read the library links, so none are marked"
+          title={
+            links
+              ? 'Could not read the library links again, so the marks may be old'
+              : 'Could not read the library links, so none are marked'
+          }
           error={linksError}
           onRetry={() => void rereadLinks()}
         />
@@ -295,7 +299,7 @@ export const FileSetPanel = ({
               <Button
                 size="small"
                 icon={<IconPlus />}
-                disabled={isBusy || isStale}
+                disabled={isBusy || !!error}
                 onClick={() => leaveDraft(startNewFile)}
               >
                 New file
@@ -310,7 +314,7 @@ export const FileSetPanel = ({
                 size="small"
                 icon={<IconRefresh />}
                 loading={isRelinking}
-                disabled={isBusy || isStale}
+                disabled={isBusy || !!error}
                 onClick={() => {
                   resetOutcomes();
                   relink();

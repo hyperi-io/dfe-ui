@@ -1,5 +1,6 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { TPromoteFieldResponse } from '@/Sources/hooks/usePromoteFields/types';
+import { outcomeTitle } from './outcomeTitle';
 
 /** A commit that did not take every field: what failed, and why. */
 export const PromoteOutcomeNotice = ({
@@ -13,11 +14,7 @@ export const PromoteOutcomeNotice = ({
   return (
     <NotificationCard
       type={promoted ? 'warning' : 'error'}
-      title={
-        promoted
-          ? `Only ${promoted} of ${results.length} fields were promoted`
-          : 'No fields were promoted'
-      }
+      title={outcomeTitle(promoted, results.length)}
       description={
         <>
           <p className="m-0">These fields failed and are still selected:</p>

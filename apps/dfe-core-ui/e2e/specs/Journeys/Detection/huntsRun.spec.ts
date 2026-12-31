@@ -48,9 +48,9 @@ test(
   { tag: [TAGS.core, TAGS.docker] },
   async ({ page, request }) => {
     const api = engineClient(request, await engineToken());
+    await owned.claim(HUNT_PATH);
     const madeSource = await ensureSource(api);
     const primary = await apiPrimaryOrganisation(api);
-    await owned.requireFree(HUNT_PATH);
     await apiCreateRule(owned, RULE, {
       severity: 'high',
       user_sql: `SELECT * FROM dfe.main WHERE _source = 'jdet-src' AND _json.jdet_mark = '${MARK}'`,
@@ -84,7 +84,6 @@ test(
     await expect(page.getByText('Hunt created successfully')).toBeVisible({
       timeout: 30_000,
     });
-    owned.adopt(HUNT_PATH);
     await shot(page, 'hunts-created');
 
     const made = await (await api.get(`/hunts/${HUNT}`)).json();
@@ -181,7 +180,7 @@ test(
     await shot(page, 'hunts-results-page');
 
     // DELETE through the console
-    await page.goto(`${BASE_URL}/hunts`);
+    await page.goto(`${BASE_URL}/hunts?search=${HUNT}`);
     await page.getByText('JDET Hunt Run', { exact: true }).click();
     await page.locator('button:has(svg[class*="menu-2"])').first().click();
     await page.getByRole('button', { name: 'Delete Hunt' }).click();

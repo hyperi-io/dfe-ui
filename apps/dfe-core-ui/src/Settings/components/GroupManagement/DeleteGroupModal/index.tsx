@@ -60,6 +60,9 @@ export const DeleteGroupModal = ({ group_name }: { group_name: string }) => {
         title="Delete group?"
         open={open}
         onCancel={close}
+        closable={!isPending}
+        mask={{ closable: !isPending }}
+        keyboard={!isPending}
         footer={null}
         destroyOnHidden
       >

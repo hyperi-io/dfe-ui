@@ -31,10 +31,12 @@ const usedBy = (
 export const DeleteAlertModal = ({
   name,
   huntName,
+  disabled,
   onHeld,
 }: {
   name: string;
   huntName: string;
+  disabled: boolean;
   /** The delete waits for review. */
   onHeld: (review: ReviewFields) => void;
 }) => {
@@ -71,6 +73,7 @@ export const DeleteAlertModal = ({
           className="hover:border-error hover:text-error"
           aria-label={`Delete everywhere: ${name}`}
           icon={<IconTrash />}
+          disabled={disabled}
           onClick={() => {
             reset();
             setOpenedAt(Date.now());

@@ -312,4 +312,94 @@ describe('deploying applied sources', () => {
       expect(onSuccess).not.toHaveBeenCalled();
     },
   );
+
+  const boxOf = async (name: string) =>
+    within(
+      await screen.findByRole('row', { name: new RegExp(name) }),
+    ).getByRole('checkbox');
+  const submit = () =>
+    screen.getByRole('button', { name: 'Update Configurations' });
+  const APPLY = API_CONFIG_MOCKS.system.applyDefaults.mockedUrl;
+  const at = (source: string) => ({ source, version: '2.0.0' });
+
+  test('sends only the refused source again, and drops the one queued', async () => {
+    const user = userEvent.setup();
+    const sent: string[][] = [];
+    const onPending = vi.fn();
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ permissions: ['*'] }),
+      ),
+      http.post(APPLY, () =>
+        HttpResponse.json({
+          updated: [at('first'), at('second')],
+          unchanged: [],
+          live: [],
+        }),
+      ),
+      http.post('/api/v1/sources/bulk', async ({ request }) => {
+        const { sources } = (await request.json()) as {
+          sources: { source: string }[];
+        };
+        sent.push(sources.map(({ source }) => source));
+        return HttpResponse.json({
+          action: 'deploy',
+          succeeded: ['first'],
+          failed: [{ name: 'second', message: 'table is locked' }],
+        });
+      }),
+    );
+    render(<IdentifyConfigDriftTabs onPendingDeployCountChange={onPending} />, {
+      wrapper,
+    });
+    await user.click(await boxOf('custom_source'));
+    await user.click(submit());
+    await user.click(await boxOf('first'));
+    await user.click(await boxOf('second'));
+    await waitFor(() => expect(submit()).toBeEnabled());
+    await user.click(submit());
+    await screen.findByText('second: table is locked');
+
+    expect(screen.queryByRole('row', { name: /first/ })).toBeNull();
+    expect(onPending).toHaveBeenLastCalledWith(1);
+    await user.click(submit());
+    await waitFor(() =>
+      expect(sent).toEqual([['first', 'second'], ['second']]),
+    );
+  });
+
+  test('keeps a source to deploy when it is applied again or its list fails', async () => {
+    const user = userEvent.setup();
+    let applied = 0;
+    server.use(
+      http.post(APPLY, () => {
+        applied += 1;
+        return HttpResponse.json({
+          updated: applied === 1 ? [at('custom_source')] : [],
+          unchanged: applied === 1 ? [] : [at('custom_source')],
+          live: [],
+        });
+      }),
+    );
+    render(<IdentifyConfigDriftTabs />, { wrapper });
+    await user.click(await boxOf('custom_source'));
+    await user.click(submit());
+    await screen.findByText('Source Configs Updated');
+
+    await user.click(screen.getByText('Identify & Apply'));
+    await user.click(await boxOf('custom_source'));
+    server.use(
+      http.get(
+        API_CONFIG_MOCKS.system.defaultsDrift.mockedUrl,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    await user.click(submit());
+
+    expect(
+      await screen.findByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Source Configs Updated')).toBeVisible();
+    expect(await boxOf('custom_source')).toBeEnabled();
+  });
 });

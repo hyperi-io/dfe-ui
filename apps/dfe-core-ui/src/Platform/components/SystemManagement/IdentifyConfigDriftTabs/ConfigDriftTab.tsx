@@ -54,12 +54,18 @@ export const ConfigDriftTab = ({
   defaultsDriftSources,
   loadMoreRef,
   isFetchingNextPage = false,
+  loading = false,
+  stale = false,
 }: {
   onSuccess?: (response: TApplyDefaultsResponse) => void;
   defaultsDriftSources: TDefaultsDriftSourceItem[];
   /** The element whose arrival in view fetches the next page; the table has no pager of its own. */
   loadMoreRef?: RefObject<HTMLDivElement | null>;
   isFetchingNextPage?: boolean;
+  /** The rows are the last search's, until this one answers. */
+  loading?: boolean;
+  /** The rows couldn't be read again. */
+  stale?: boolean;
 }) => {
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const { notification } = App.useApp();
@@ -137,10 +143,13 @@ export const ConfigDriftTab = ({
         rowKey="source"
         dataSource={defaultsDriftSources}
         columns={columns}
+        loading={loading}
         rowSelection={{
           selectedRowKeys: selectedSources,
           preserveSelectedRowKeys: true,
-          getCheckboxProps: (record) => ({ disabled: record.core }),
+          getCheckboxProps: (record) => ({
+            disabled: record.core || loading || stale,
+          }),
           onChange: (keys) => {
             const coreSources = new Set(
               (defaultsDriftSources ?? [])
@@ -166,7 +175,7 @@ export const ConfigDriftTab = ({
         <Button
           type="primary"
           loading={isPending}
-          disabled={selectedSources.length === 0}
+          disabled={selectedSources.length === 0 || loading || stale}
           onClick={() => applyDefaults({ sources: selectedSources })}
         >
           Update Configurations

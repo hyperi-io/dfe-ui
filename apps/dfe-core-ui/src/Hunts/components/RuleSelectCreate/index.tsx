@@ -18,6 +18,8 @@ export const RuleSelect = ({
 }: RuleSelectProps) => {
   const [ruleValue, setRuleValue] = useState<string[] | null>(value ?? null);
   const [search, setSearch] = useState('');
+  // A search answers with its matches alone, so the picked rules keep the names they had.
+  const [seen, setSeen] = useState<Record<string, string>>({});
   const {
     data: { items: rules = [] } = {},
     isLoading,
@@ -42,8 +44,9 @@ export const RuleSelect = ({
       .filter((name) => !knownIds.has(name))
       .map((name) => ({ label: name, value: name }));
 
-    return [...fromInitialValues, ...fromApi];
-  }, [rules, value]);
+    // In a search they would read as matches, and Enter would take the first one out.
+    return search ? fromApi : [...fromInitialValues, ...fromApi];
+  }, [rules, search, value]);
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const { scrollTop, scrollHeight, clientHeight } =
@@ -56,8 +59,18 @@ export const RuleSelect = ({
     }
   };
 
+  const handleSearch = (text: string) => {
+    setSeen((names) => ({
+      ...names,
+      ...Object.fromEntries(
+        rules.map(({ name, display_name }) => [name, display_name]),
+      ),
+    }));
+    setSearch(text);
+  };
+
   const handleChange = (value: string[]) => {
-    setSearch('');
+    handleSearch('');
     setRuleValue(value);
     props.onChange?.(value);
   };
@@ -74,9 +87,12 @@ export const RuleSelect = ({
             // The engine searches every rule, not only the pages read so far.
             showSearch={{
               searchValue: search,
-              onSearch: setSearch,
+              onSearch: handleSearch,
               filterOption: false,
             }}
+            labelRender={({ label, value }) =>
+              seen[String(value)] ?? label ?? value
+            }
             onPopupScroll={handlePopupScroll}
             onChange={handleChange}
           />

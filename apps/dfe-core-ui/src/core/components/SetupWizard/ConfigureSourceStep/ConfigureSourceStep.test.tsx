@@ -116,6 +116,40 @@ describe('ConfigureSourceStep', () => {
     await user.click(await screen.findByLabelText('Select row 1'));
   };
 
+  it('keeps a refused source in the form when another was created', async () => {
+    let sent: { entries: { entry: string }[] } | undefined;
+    server.use(
+      http.post('/api/v1/sources/from-catalogue', async ({ request }) => {
+        sent = (await request.json()) as typeof sent;
+        const failed = (sent?.entries ?? []).slice(0, 1).map(({ entry }) => ({
+          entry,
+          source: entry,
+          code: 'x',
+          message: 'Name is taken',
+        }));
+        return HttpResponse.json({ created: ['aws'], failed });
+      }),
+    );
+    const user = userEvent.setup();
+    render(step(), { wrapper });
+    await pick(user);
+    await user.click(
+      await screen.findByRole('button', { name: 'Review Catalogues' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
+
+    expect(
+      await screen.findByText('1 sources created successfully'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Name is taken/)).toBeInTheDocument();
+    await user.click(
+      await screen.findByRole('button', { name: /Upload Catalogues$/ }),
+    );
+    expect(
+      await screen.findByText('2 sources created successfully'),
+    ).toBeInTheDocument();
+  });
+
   it('goes back to the picker once the last row is removed, and stays there', async () => {
     const user = userEvent.setup();
     render(step(), { wrapper });

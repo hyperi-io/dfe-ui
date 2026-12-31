@@ -46,7 +46,7 @@ export const OrganisationSelect = ({
     <div className="flex flex-col gap-2">
       <Select
         loading={isLoading}
-        disabled={isLoading || !!error}
+        disabled={isLoading || !!error || undefined}
         options={options}
         placeholder="Select organisation"
         onPopupScroll={handlePopupScroll}
