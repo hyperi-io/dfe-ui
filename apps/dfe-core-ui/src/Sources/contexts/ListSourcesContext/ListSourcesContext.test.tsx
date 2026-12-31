@@ -264,6 +264,30 @@ describe('ListSourcesContext', () => {
       );
     });
 
+    it('setFilters keeps the open source, version and tab', async () => {
+      searchParamsRef.current = new URLSearchParams(
+        'source_name=source_two&source_version=2.0.0&tab=columns',
+      );
+      const { result } = renderHook(() => useListSourcesContext(), {
+        wrapper,
+      });
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+
+      result.current.setFilters({ sort_order: 'desc' });
+
+      const [url] = mockReplace.mock.lastCall as [string];
+      expect(
+        Object.fromEntries(new URLSearchParams(url.split('?')[1])),
+      ).toEqual({
+        sort_order: 'desc',
+        source_name: 'source_two',
+        source_version: '2.0.0',
+        tab: 'columns',
+      });
+    });
+
     it('setFilters merges new filters with existing filters', async () => {
       searchParamsRef.current = new URLSearchParams('search=existing');
 
@@ -429,14 +453,19 @@ describe('ListSourcesProvider selected version', () => {
       waitsForList: false,
     },
     {
-      name: 'a source the list does not carry falls back to the version every source starts at',
+      name: 'a source the list does not carry opens at the current version read by name',
       query: 'source_name=elsewhere',
       current: { main: '1.3.0' },
-      expected: ['elsewhere', '1.0.0'],
+      expected: ['elsewhere', '3.1.0'],
       waitsForList: true,
     },
   ])('$name', async ({ query, current, expected, waitsForList }) => {
     serveCurrent(current);
+    server.use(
+      http.get('/api/v1/sources/elsewhere', () =>
+        HttpResponse.json({ source: 'elsewhere', current: '3.1.0' }),
+      ),
+    );
     searchParamsRef.current = new URLSearchParams(query);
 
     const { result } = renderHook(() => useListSourcesContext(), { wrapper });
@@ -445,12 +474,32 @@ describe('ListSourcesProvider selected version', () => {
       expect(result.current.selectedSourceVersion).toBeNull();
     }
     await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      expect([
+        result.current.selectedSourceName,
+        result.current.selectedSourceVersion,
+      ]).toEqual(expected);
     });
-    expect([
-      result.current.selectedSourceName,
-      result.current.selectedSourceVersion,
-    ]).toEqual(expected);
+  });
+
+  it('guesses no version when the source cannot be read by name', async () => {
+    serveCurrent({ main: '1.3.0' });
+    server.use(
+      http.get('/api/v1/sources/elsewhere', () =>
+        HttpResponse.json(
+          { title: 'Error', code: 'down', detail: 'the engine is down' },
+          { status: 503 },
+        ),
+      ),
+    );
+    searchParamsRef.current = new URLSearchParams('source_name=elsewhere');
+    const { result } = renderHook(() => useListSourcesContext(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.errorSelectedVersion?.message).toBe(
+        'the engine is down',
+      );
+    });
+    expect(result.current.selectedSourceVersion).toBeNull();
   });
 
   it('selecting a source with no version follows its current version', async () => {

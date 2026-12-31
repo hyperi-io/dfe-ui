@@ -112,6 +112,17 @@ describe('ViewSourceDetailTabs tab persistence', () => {
     );
   });
 
+  it('leaves the URL alone while it still names the source left behind', () => {
+    searchParamsRef.current = new URLSearchParams(
+      'source_name=syslog&source_version=1.0.0&tab=processing',
+    );
+    detailsRef.current = { isMetaSchemaDefined: false, isDeployed: true };
+
+    renderTabs('main');
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('keeps a tab this source shows', () => {
     searchParamsRef.current = new URLSearchParams(
       'source_name=syslog&source_version=1.0.0&tab=processing',

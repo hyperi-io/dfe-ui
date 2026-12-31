@@ -41,6 +41,12 @@ class MockIntersectionObserver {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 global.IntersectionObserver = MockIntersectionObserver as any;
 
+const notFound = (name: string) =>
+  HttpResponse.json(
+    { title: 'Error', code: 'not_found', detail: `Source ${name} not found` },
+    { status: 404 },
+  );
+
 const server = setupServer(
   http.get('/api/v1/sources', () =>
     HttpResponse.json({
@@ -60,14 +66,11 @@ const server = setupServer(
     }),
   ),
   http.get('/api/v1/sources/:name/versions/:version', ({ params }) =>
-    HttpResponse.json(
-      {
-        title: 'Error',
-        code: 'not_found',
-        detail: `Source ${String(params.name)} not found`,
-      },
-      { status: 404 },
-    ),
+    notFound(String(params.name)),
+  ),
+  // A source the list does not carry is read by name for its current version.
+  http.get('/api/v1/sources/:name', ({ params }) =>
+    notFound(String(params.name)),
   ),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));

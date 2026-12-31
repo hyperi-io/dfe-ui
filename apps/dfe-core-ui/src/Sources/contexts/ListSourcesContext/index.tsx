@@ -9,6 +9,7 @@ import type {
 } from '@/core/hooks/useFetchInfiniteFilteredSources/types';
 
 import { oneOf } from '@/core/utils/oneOf';
+import { useFetchSource } from '@/Sources/hooks/useFetchSource';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -102,6 +103,9 @@ export interface ListSourcesContextValue {
   /** True while no source is named in the URL, so `selectedSourceName` is the fallback and not the reader's pick. */
   isDefaultSelection: boolean;
   selectedSourceVersion: string | null;
+  /** Why the current version of a source the list does not carry could not be read. */
+  errorSelectedVersion: Error | null;
+  retrySelectedVersion: () => void;
   setSelectedSource: ({
     source_name,
     source_version,
@@ -123,9 +127,6 @@ const DEFAULT_SOURCE_LIST_RESPONSE: TSourceListResponse = {
   total_size: 0,
   next_page_token: null,
 };
-
-/** The version every source is created at. Used only when the list does not carry the selected source. */
-const INITIAL_SOURCE_VERSION = '1.0.0';
 
 const sourceNameIn = (params: URLSearchParams) =>
   params.get('source_name') || 'main';
@@ -185,11 +186,24 @@ export const ListSourcesProvider = ({
     isFetchingNextPage,
   } = useFetchInfiniteFilteredSources(filters);
 
-  // A source named with no version opens at its current version from the list, and waits (null) until the list loads.
-  const selectedSourceVersion =
+  // A source named with no version opens at its current one, and waits (null) until that is known.
+  const listedVersion =
     urlSourceVersion ??
-    data.items.find((source) => source.name === selectedSourceName)?.current ??
-    (isLoading ? null : INITIAL_SOURCE_VERSION);
+    data.items.find((source) => source.name === selectedSourceName)?.current;
+  // The list is paged and filtered, so a source it does not carry is read by name.
+  const {
+    data: namedSource,
+    error: errorSelectedVersion,
+    refetch: refetchNamedSource,
+  } = useFetchSource({
+    name: selectedSourceName,
+    queryEnabled: !listedVersion && !isLoading,
+  });
+  const selectedSourceVersion = listedVersion ?? namedSource?.current ?? null;
+
+  const retrySelectedVersion = useCallback(() => {
+    void refetchNamedSource();
+  }, [refetchNamedSource]);
 
   const handleSetFilters = useCallback(
     (newFilters: UseFetchInfiniteFilteredSourcesProps) => {
@@ -201,10 +215,19 @@ export const ListSourcesProvider = ({
         ...newFilters,
       };
 
-      const query = filtersToSearchString(updated);
+      // Filtering the list leaves the open source, version and tab where they are.
+      const keep = new URLSearchParams(searchParams.toString());
+      const query = filtersToSearchString(
+        {
+          ...updated,
+          source_name: keep.get('source_name') ?? undefined,
+          source_version: keep.get('source_version') ?? undefined,
+        },
+        keep,
+      );
       router.replace(query ? `${pathname}?${query}` : pathname);
     },
-    [queryClient, router, pathname, filters],
+    [queryClient, router, pathname, filters, searchParams],
   );
 
   const handleSetSelectedSource = useCallback(
@@ -263,6 +286,8 @@ export const ListSourcesProvider = ({
       isDefaultSelection,
       setSelectedSource: handleSetSelectedSource,
       selectedSourceVersion,
+      errorSelectedVersion,
+      retrySelectedVersion,
     }),
     [
       data,
@@ -280,6 +305,8 @@ export const ListSourcesProvider = ({
       isDefaultSelection,
       handleSetSelectedSource,
       selectedSourceVersion,
+      errorSelectedVersion,
+      retrySelectedVersion,
     ],
   );
 

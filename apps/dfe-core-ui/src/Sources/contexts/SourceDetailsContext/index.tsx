@@ -36,7 +36,12 @@ export interface SourceDetailsProviderProps {
 export const SourceDetailsProvider = ({
   children,
 }: SourceDetailsProviderProps) => {
-  const { selectedSourceName, selectedSourceVersion } = useListSourcesContext();
+  const {
+    selectedSourceName,
+    selectedSourceVersion,
+    errorSelectedVersion,
+    retrySelectedVersion,
+  } = useListSourcesContext();
 
   const isMainSource = useMemo(() => {
     return selectedSourceName === 'main';
@@ -45,16 +50,19 @@ export const SourceDetailsProvider = ({
   const {
     data: sourceDetail,
     isLoading: isFetchingSourceDetail,
-    error: errorSourceDetail,
+    error: errorVersionDetail,
     refetch,
   } = useFetchSourceDetail({
     source_name: selectedSourceName,
     source_version: selectedSourceVersion,
   });
 
-  // No version yet means the list is still loading, and the detail cannot be asked for until it names one.
+  const errorSourceDetail = errorVersionDetail ?? errorSelectedVersion;
+
+  // The detail cannot be asked for until a version is known.
   const isLoadingSourceDetail =
-    isFetchingSourceDetail || selectedSourceVersion === null;
+    isFetchingSourceDetail ||
+    (selectedSourceVersion === null && !errorSelectedVersion);
 
   const isMetaSchemaDefined = useMemo(() => {
     return (
@@ -74,8 +82,12 @@ export const SourceDetailsProvider = ({
   const isDeployed = sourceDetail?.deployed_version !== null;
 
   const refetchSourceDetail = useCallback(() => {
+    if (selectedSourceVersion === null) {
+      retrySelectedVersion();
+      return;
+    }
     void refetch();
-  }, [refetch]);
+  }, [refetch, retrySelectedVersion, selectedSourceVersion]);
 
   const value = useMemo<SourceDetailsContextValue>(
     () => ({

@@ -90,6 +90,10 @@ export const ViewSourceDetailTabs = ({
   // Flow is the absent `tab` param. Drop a name this source does not render
   // so the next source opens on Flow rather than the one left behind.
   useLayoutEffect(() => {
+    // A selection reaches this view before the URL, and rewriting the old URL would undo it.
+    if ((searchParams.get('source_name') || 'main') !== selectedSourceName) {
+      return;
+    }
     const tab = searchParams.get('tab');
     if (tab === null) return;
     if (isSourceDetailTabKey(tab) && availableTabKeys.includes(tab)) return;
@@ -97,7 +101,7 @@ export const ViewSourceDetailTabs = ({
     params.delete('tab');
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
-  }, [availableTabKeys, pathname, router, searchParams]);
+  }, [availableTabKeys, pathname, router, searchParams, selectedSourceName]);
 
   // Ant Design Tabs calls onChange(firstItem) when `items` resettles after a
   // source/version change. That echoed "flow" was deleting tab=buildDeploy
