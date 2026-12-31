@@ -6330,6 +6330,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rule-tunings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tunings
+         * @description List the rule tunings, each with the rules it touches.
+         */
+        get: operations["rule-tunings.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-tunings/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tuning
+         * @description Read one rule tuning. Its ``ETag`` is the ``If-Match`` a change takes.
+         */
+        get: operations["rule-tunings.get"];
+        /**
+         * Apply Tuning
+         * @description Create a rule tuning, or replace it. It applies to every org that runs the rules.
+         */
+        put: operations["rule-tunings.apply"];
+        post?: never;
+        /**
+         * Remove Tuning
+         * @description Remove a rule tuning. The answer names the rules it applied to.
+         */
+        delete: operations["rule-tunings.delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rule-decisions": {
         parameters: {
             query?: never;
@@ -11066,7 +11114,7 @@ export interface components {
              * @description The branch carrying the write, while it awaits review
              */
             review_branch?: string | null;
-            /** @description simple: each hunt fires at a fixed point inside its interval. auto_level: a beta that moves those points to spread the load */
+            /** @description simple: each hunt fires at a fixed point inside its interval. auto_level: moves those points to spread the load */
             mode: components["schemas"]["ScheduleMode"];
             /**
              * Mode Error
@@ -12256,6 +12304,20 @@ export interface components {
         Listed_RuleGroupResponse_: {
             /** Items */
             items: components["schemas"]["RuleGroupResponse"][];
+            /** Next Page Token */
+            next_page_token?: string | null;
+            /** Total Size */
+            total_size?: number | null;
+            /**
+             * Unreachable
+             * @description Stored files that can't be read or whose name can't be used, and on the feed list each review branch whose name isn't UTF-8, so a list may be short. Empty for a caller bound to orgs
+             */
+            unreachable?: string[];
+        };
+        /** Listed[RuleTuningResponse] */
+        Listed_RuleTuningResponse_: {
+            /** Items */
+            items: components["schemas"]["RuleTuningResponse"][];
             /** Next Page Token */
             next_page_token?: string | null;
             /** Total Size */
@@ -15973,6 +16035,84 @@ export interface components {
             created_at: string;
         };
         /**
+         * RuleTuning
+         * @description ``config/rule_tunings/<name>.yaml``: a Sigma Filter, which every org's rules take.
+         */
+        RuleTuning: {
+            /**
+             * Title
+             * @description A line that says what it is
+             */
+            title: string;
+            /**
+             * Logsource
+             * @description The product, category and service a rule must have to be touched
+             */
+            logsource: {
+                [key: string]: unknown;
+            };
+            /**
+             * Filter
+             * @description `rules`, which is `any` or a list of rule ids, names or titles, the selections, and the `condition` an event must also meet to match, such as `not selection`
+             */
+            filter: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * RuleTuningResponse
+         * @description One rule tuning, and the rules it touches.
+         */
+        RuleTuningResponse: {
+            /**
+             * Review Required
+             * @description True when production+team sent the write to a review branch: main is unchanged and the apps follow once the branch is merged
+             * @default false
+             */
+            review_required: boolean;
+            /**
+             * Pr Url
+             * @description The review PR, where a forge is configured to open one
+             */
+            pr_url?: string | null;
+            /**
+             * Review Branch
+             * @description The branch carrying the write, while it awaits review
+             */
+            review_branch?: string | null;
+            /** Name */
+            name: string;
+            tuning: components["schemas"]["RuleTuning"];
+            /**
+             * Touches
+             * @description The first 100 rules it applies to, of those a group asks for
+             */
+            touches: components["schemas"]["TouchedRule"][];
+            /**
+             * Touches Total
+             * @description How many rules it applies to
+             */
+            touches_total: number;
+            /**
+             * Unreachable
+             * @description Files that can't be read, which can hide more rules
+             */
+            unreachable?: string[];
+            /**
+             * Detail
+             * @description Why touches is empty, or left_out isn't known
+             * @default
+             */
+            detail: string;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+        };
+        /**
          * RuleUpdateRequest
          * @description Update an existing hunt rule (re-runs creation pipeline, and ``source_type`` is not accepted).
          */
@@ -19431,6 +19571,25 @@ export interface components {
             };
         };
         /**
+         * TouchedRule
+         * @description A rule a tuning applies to.
+         */
+        TouchedRule: {
+            /** Feed */
+            feed: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Left Out
+             * @description Why its rule can't take the tuning, by source. Only a PUT works it out
+             */
+            left_out?: {
+                [key: string]: string;
+            };
+        };
+        /**
          * TransformDetect
          * @description How an agentless transform decides which source each event belongs to.
          */
@@ -19987,7 +20146,8 @@ export interface components {
          *
          *     A rule is rejected when it tests a field of ``values`` for a value not listed, or a
          *     field of ``refused`` for a value holding one of its texts. Both ignore case, and
-         *     apply before any field is renamed.
+         *     apply before any field is renamed. A backslash refused for ``User`` splits a
+         *     ``DOMAIN\name`` value where the standard has an ``AccountDomain``.
          */
         Values: {
             /**
@@ -41657,6 +41817,404 @@ export interface operations {
                 };
             };
             /** @description No deploy repo, where feeds and rule groups live */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rule-tunings.list": {
+        parameters: {
+            query?: {
+                /** @description Items per page: 0 means 50, above 1000 is cut to it */
+                page_size?: number;
+                /** @description The next_page_token of the previous page */
+                page_token?: string | null;
+                /** @description Items to skip, after page_token */
+                skip?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Listed_RuleTuningResponse_"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No deploy repo, where feeds and rule groups live */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rule-tunings.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The current entity-tag, for If-Match */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTuningResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such rule tuning */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: a stored file it needs can't be read (code file_unreadable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No deploy repo, where feeds and rule groups live */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rule-tunings.apply": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description The current ETag: the write fails with 412 if it has changed */
+                "If-Match"?: string | null;
+                /** @description `*` to create: the write fails with 412 if the resource exists */
+                "If-None-Match"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleTuning"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description The tag of the tuning as sent */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTuningResponse"];
+                };
+            };
+            /** @description Sent to a review branch, named in the body */
+            202: {
+                headers: {
+                    /** @description The tag of the tuning as sent */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTuningResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A tuning of the name, in any case, is there or in review (code name_taken), or a stored file it needs can't be read (code file_unreadable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Someone else changed it (code etag_mismatch) or created it (code resource_exists): read it again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It isn't a Sigma Filter, tests what no hunt can or is too large */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Send If-Match, or If-None-Match: * to create */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No deploy repo, where feeds and rule groups live (code not_configured), or other writes kept moving it, so send this one again (code deploy_repo_busy) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "rule-tunings.delete": {
+        parameters: {
+            query?: {
+                /** @description Validate and report the change without committing it */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description The current ETag: the write fails with 412 if it has changed */
+                "If-Match"?: string | null;
+                /** @description `*` to create: the write fails with 412 if the resource exists */
+                "If-None-Match"?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTuningResponse"];
+                };
+            };
+            /** @description Sent to a review branch, named in the body */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTuningResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such rule tuning */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: a stored file it needs can't be read (code file_unreadable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Someone else changed it (code etag_mismatch) or created it (code resource_exists): read it again */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Send If-Match, or If-None-Match: * to create */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No deploy repo, where feeds and rule groups live (code not_configured), or other writes kept moving it, so send this one again (code deploy_repo_busy) */
             503: {
                 headers: {
                     [name: string]: unknown;
