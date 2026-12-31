@@ -283,9 +283,7 @@ describe('RecoveryTokensCard', () => {
 
       render(<RecoveryTokensCard />, { wrapper });
 
-      expect(
-        await screen.findByText(detail, {}, BACKSTOP),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(detail, {}, BACKSTOP)).toBeInTheDocument();
       expect(
         screen.getByRole('link', { name: 'Open the review request' }),
       ).toHaveAttribute('href', 'https://git.example/pr/1');

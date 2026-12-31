@@ -3,11 +3,7 @@ import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
 import type { components } from '@repo/dfe-engine-types';
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export type TIssuedRecoveryTokens =
   components['schemas']['IssuedRecoveryTokens'];

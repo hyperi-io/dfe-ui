@@ -447,12 +447,16 @@ describe('SecurityAccountsDetails', () => {
       http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, () =>
         HttpResponse.json({ title: 'Error', detail: 'No' }, { status: 503 }),
       ),
+      present(account('admin')),
       present(account('breakglass')),
     );
 
     render(<SecurityAccountsDetails />, { wrapper });
 
     await card('breakglass');
+    await waitFor(() =>
+      expect(screen.queryByText('Loading security accounts...')).toBeNull(),
+    );
     expect(
       await screen.findByRole('button', { name: 'Retry' }, BACKSTOP),
     ).toBeInTheDocument();
