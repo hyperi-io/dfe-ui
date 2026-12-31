@@ -27,11 +27,11 @@ describe('the recovery token on the login page', () => {
     const user = await openTokenForm();
 
     expect(screen.getByLabelText('Recovery token')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.getByLabelText('Password')).not.toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
     expect(screen.queryByLabelText('Recovery token')).toBeNull();
-    expect(screen.getByLabelText('Password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toBeVisible();
   });
 
   test('signs in with it and goes to the recovery screen', async () => {
@@ -52,7 +52,57 @@ describe('the recovery token on the login page', () => {
     expect(signIn).toHaveBeenCalledWith('recovery-token', {
       redirect: false,
       token: 'dfe_rt_fake',
+      callbackUrl: '/recovery',
     });
+  });
+
+  test.each([
+    { error: 'CredentialsSignin', ok: false },
+    { error: null, ok: false },
+  ])('a bare refusal ($error) stays and says so', async ({ error, ok }) => {
+    vi.mocked(signIn).mockResolvedValue({
+      error,
+      ok,
+      status: 401,
+      url: null,
+    });
+    const user = await openTokenForm();
+
+    await user.type(screen.getByLabelText('Recovery token'), 'dfe_rt_used');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(
+      await screen.findByText('Unable to sign in. Please try again.'),
+    ).toBeInTheDocument();
+    expect(navigateWithReload).not.toHaveBeenCalled();
+  });
+
+  test('nothing can be left or edited while the token is checked', async () => {
+    vi.mocked(signIn).mockReturnValue(new Promise(() => undefined));
+    const user = await openTokenForm();
+
+    await user.type(screen.getByLabelText('Recovery token'), 'dfe_rt_slow');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Recovery token')).toBeDisabled(),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Back to sign in' }),
+    ).toBeDisabled();
+  });
+
+  test('keeps what was typed in the sign-in form on the way back', async () => {
+    const user = userEvent.setup();
+    render(<LoginScene />);
+    await user.type(screen.getByLabelText('Password'), 'half-typed');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Use a recovery token' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Back to sign in' }));
+
+    expect(screen.getByLabelText('Password')).toHaveValue('half-typed');
   });
 
   test("shows the engine's refusal and stays", async () => {
