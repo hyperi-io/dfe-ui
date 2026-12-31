@@ -97,56 +97,58 @@ export const ToDecide = ({
                 const waiting = covers(saved, row);
                 const off = !canWrite || waiting;
                 return (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-col gap-1">
                     {waiting && <SavedNote />}
-                    {source && org && row.state !== 'name_taken' && (
-                      <>
-                        <Button
-                          size="small"
-                          type="primary"
-                          disabled={off}
-                          aria-label={`Allow ${name} for ${org}`}
-                          onClick={() =>
-                            ask(row, {
-                              kind: 'allow',
-                              source,
-                              org,
-                              matches: row.matches,
-                            })
-                          }
-                        >
-                          Allow
-                        </Button>
-                        <Tooltip title={`Stop for ${org} on ${source}`}>
+                    <div className="flex flex-wrap gap-2">
+                      {source && org && row.state !== 'name_taken' && (
+                        <>
                           <Button
                             size="small"
+                            type="primary"
                             disabled={off}
-                            aria-label={`Stop ${name} for ${org}`}
+                            aria-label={`Allow ${name} for ${org}`}
                             onClick={() =>
                               ask(row, {
-                                kind: 'stop',
+                                kind: 'allow',
                                 source,
                                 org,
-                                state: row.state,
+                                matches: row.matches,
                               })
                             }
                           >
-                            Stop
+                            Allow
                           </Button>
-                        </Tooltip>
-                      </>
-                    )}
-                    <Tooltip title="Turn off for every organisation">
-                      <Button
-                        size="small"
-                        danger
-                        disabled={off}
-                        aria-label={`Turn off ${name}`}
-                        onClick={() => ask(row, { kind: 'off' })}
-                      >
-                        Turn off rule
-                      </Button>
-                    </Tooltip>
+                          <Tooltip title={`Stop for ${org} on ${source}`}>
+                            <Button
+                              size="small"
+                              disabled={off}
+                              aria-label={`Stop ${name} for ${org}`}
+                              onClick={() =>
+                                ask(row, {
+                                  kind: 'stop',
+                                  source,
+                                  org,
+                                  state: row.state,
+                                })
+                              }
+                            >
+                              Stop
+                            </Button>
+                          </Tooltip>
+                        </>
+                      )}
+                      <Tooltip title="Turn off for every organisation">
+                        <Button
+                          size="small"
+                          danger
+                          disabled={off}
+                          aria-label={`Turn off ${name}`}
+                          onClick={() => ask(row, { kind: 'off' })}
+                        >
+                          Turn off rule
+                        </Button>
+                      </Tooltip>
+                    </div>
                   </div>
                 );
               },

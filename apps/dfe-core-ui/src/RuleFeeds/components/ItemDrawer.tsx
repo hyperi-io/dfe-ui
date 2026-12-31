@@ -218,43 +218,45 @@ const Body = ({
                 const waiting = covers(saved, { feed, item, source, org });
                 const off = !canWrite || waiting;
                 return (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-col gap-1">
                     {waiting && !allWaiting && <SavedNote />}
-                    {allow && (
-                      <Button
-                        size="small"
-                        type="primary"
-                        disabled={off}
-                        aria-label={`Allow for ${where}`}
-                        onClick={() =>
-                          act({ kind: 'allow', source, org, ...allow })
-                        }
-                      >
-                        Allow
-                      </Button>
-                    )}
-                    {!override?.stop && state !== 'stopped' && (
-                      <Button
-                        size="small"
-                        disabled={off}
-                        aria-label={`Stop for ${where}`}
-                        onClick={() =>
-                          act({ kind: 'stop', source, org, state })
-                        }
-                      >
-                        Stop
-                      </Button>
-                    )}
-                    {override && (
-                      <Button
-                        size="small"
-                        disabled={off}
-                        aria-label={`Remove the override for ${where}`}
-                        onClick={() => act({ kind: 'clear', source, org })}
-                      >
-                        Remove override
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {allow && (
+                        <Button
+                          size="small"
+                          type="primary"
+                          disabled={off}
+                          aria-label={`Allow for ${where}`}
+                          onClick={() =>
+                            act({ kind: 'allow', source, org, ...allow })
+                          }
+                        >
+                          Allow
+                        </Button>
+                      )}
+                      {!override?.stop && state !== 'stopped' && (
+                        <Button
+                          size="small"
+                          disabled={off}
+                          aria-label={`Stop for ${where}`}
+                          onClick={() =>
+                            act({ kind: 'stop', source, org, state })
+                          }
+                        >
+                          Stop
+                        </Button>
+                      )}
+                      {override && (
+                        <Button
+                          size="small"
+                          disabled={off}
+                          aria-label={`Remove the override for ${where}`}
+                          onClick={() => act({ kind: 'clear', source, org })}
+                        >
+                          Remove override
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 );
               },
