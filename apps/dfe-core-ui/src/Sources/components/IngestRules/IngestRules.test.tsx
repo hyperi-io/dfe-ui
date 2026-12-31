@@ -7,7 +7,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { IngestProcedures } from '@/Sources/components/IngestProcedures';
 import { DeploymentCompatibility } from './DeploymentCompatibility';
 import { server } from './IngestRules.mocks';
-import { RuleOrder } from './RuleOrder';
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -41,9 +40,9 @@ const sourceOrder = async () =>
     .getAllByRole('listitem')
     .map((item) => item.getAttribute('data-testid'));
 
-describe('RuleOrder', () => {
+describe('the ingest rule order', () => {
   it('lists each field in the order it runs, profiles by title and the default pinned last', async () => {
-    render(<RuleOrder />, { wrapper });
+    render(<IngestProcedures />, { wrapper });
 
     expect(await sourceOrder()).toEqual([
       'rule-block-source.cisco-ios',
@@ -68,7 +67,7 @@ describe('RuleOrder', () => {
     const user = userEvent.setup();
     const captured: Captured[] = [];
     server.use(captureOrder(captured));
-    render(<RuleOrder />, { wrapper });
+    render(<IngestProcedures />, { wrapper });
 
     await user.click(
       await screen.findByRole('button', { name: 'Move okta up' }),
@@ -92,7 +91,7 @@ describe('RuleOrder', () => {
   it('explains a 409 with the blocks that changed and reloads them for a retry', async () => {
     const user = userEvent.setup();
     server.use(API_CONFIG_MOCKS.ingest.rulesOrder.post.error());
-    render(<RuleOrder />, { wrapper });
+    render(<IngestProcedures />, { wrapper });
 
     await user.click(
       await screen.findByRole('button', { name: 'Move okta up' }),
@@ -131,7 +130,7 @@ describe('RuleOrder', () => {
         },
       }),
     );
-    render(<RuleOrder />, { wrapper });
+    render(<IngestProcedures />, { wrapper });
 
     await user.click(
       await screen.findByRole('button', { name: 'Move okta up' }),
@@ -146,7 +145,7 @@ describe('RuleOrder', () => {
   it('will not save without a revision the browser can read', async () => {
     const user = userEvent.setup();
     server.use(API_CONFIG_MOCKS.ingest.rules.get.success({ etag: null }));
-    render(<RuleOrder />, { wrapper });
+    render(<IngestProcedures />, { wrapper });
 
     expect(
       await screen.findByText('This order is read only here'),
