@@ -1,7 +1,8 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { problem } from '@/core/utils/test-utils/problem';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import {
   afterAll,
   afterEach,
@@ -67,6 +68,33 @@ describe('SourceFlowTabContent', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     details.isDeployed = true;
   });
+
+  it.each([
+    { role: 'a deployment reader', permissions: undefined, links: 1 },
+    { role: 'a reader without deployment:read', permissions: [], links: 0 },
+  ])(
+    'links $role to Processing $links times',
+    async ({ permissions, links }) => {
+      server.use(
+        API_CONFIG_MOCKS.auth.me.get.success({
+          mockedResponse: {
+            ...ADMIN_MOCKED_RESPONSE,
+            ...(permissions ? { permissions } : {}),
+          },
+        }),
+      );
+      const client = buildTestWrapper().withTheme().withReactQuery();
+      render(<SourceFlowTabContent source="source" />, {
+        wrapper: client.wrapper,
+      });
+
+      await screen.findByText('Transform');
+      await waitFor(() => expect(client.queryClient?.isFetching()).toBe(0));
+      await waitFor(() =>
+        expect(screen.queryAllByRole('link')).toHaveLength(links),
+      );
+    },
+  );
 
   it('shows the engine as the owner of a derived stage', async () => {
     render(<SourceFlowTabContent source="source" />, { wrapper });

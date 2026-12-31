@@ -265,6 +265,7 @@ export const ViewSourceDetailTabs = ({
                     <RbacProtected.Unrestricted>
                       <SourceColumnsTabContent
                         source_name={selectedSourceName}
+                        version={selectedSourceVersion}
                       />
                     </RbacProtected.Unrestricted>
                     <RbacProtected.Restricted className="h-full">

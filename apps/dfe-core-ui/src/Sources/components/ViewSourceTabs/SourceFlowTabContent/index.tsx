@@ -1,6 +1,7 @@
 'use client';
 
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
 import { SectionCard } from '@/core/components/SectionCard';
 import { useFetchSourceFlow } from '@/core/hooks/sources/useFetchSourceFlow';
 import { useFetchSourceLag } from '@/core/hooks/sources/useFetchSourceLag';
@@ -43,6 +44,10 @@ export const SourceFlowTabContent = ({
   } = useFetchSourceFlow({ source });
 
   const search = useSearchParams().toString();
+
+  const { isAuthorized: canReadDeployments } = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.deployment_read,
+  });
 
   const { isMetaSchemaDefined, isDeployed, sourceDetail } =
     useSourceDetailsContext();
@@ -98,11 +103,13 @@ export const SourceFlowTabContent = ({
   // Without a Processing tab there is no transform yet, and nowhere to link to.
   const hasProcessingTab =
     source !== MAIN_SOURCE_NAME && isMetaSchemaDefined && isDeployed;
-  const stages = hasProcessingTab
+  const shownStages = hasProcessingTab
     ? rawStages
-    : rawStages
-        .filter((stage) => stage.stage !== 'Transform')
-        .map((stage) => ({ ...stage, href: undefined }));
+    : rawStages.filter((stage) => stage.stage !== 'Transform');
+  const stages =
+    hasProcessingTab && canReadDeployments
+      ? shownStages
+      : shownStages.map((stage) => ({ ...stage, href: undefined }));
 
   // With Transform hidden the one arrow left runs to the loader, so it takes that label.
   const shownArrows = hasProcessingTab ? arrows : arrows.slice(1);

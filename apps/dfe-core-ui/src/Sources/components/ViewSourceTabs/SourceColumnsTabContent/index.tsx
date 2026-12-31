@@ -21,8 +21,10 @@ const FIT_TABLE = [
 
 export const SourceColumnsTabContent = ({
   source_name,
+  version,
 }: {
   source_name: string;
+  version: string;
 }) => {
   const { componentHeight: tableHeight } = useSetComponentHeight({
     offset: 400,
@@ -34,7 +36,11 @@ export const SourceColumnsTabContent = ({
     fetchNextPage: fetchNextPageSourceColumns,
     hasNextPage: hasNextPageSourceColumns,
     isFetchingNextPage: isFetchingNextPageSourceColumns,
-  } = useFetchInfiniteSourceColumns({ source_name, page_size: 50 });
+  } = useFetchInfiniteSourceColumns({
+    source_name,
+    version,
+    page_size: 50,
+  });
 
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement, UIEvent>) => {
@@ -72,6 +78,8 @@ export const SourceColumnsTabContent = ({
       />
     );
   }
+  // The engine can leave the total out of a page that has rows.
+  const columnCount = total || sourceColumns.length;
   const columns = [
     {
       title: 'Name',
@@ -148,7 +156,7 @@ export const SourceColumnsTabContent = ({
     },
     {
       title: 'Comment',
-      dataIndex: 'comment',
+      dataIndex: 'description',
       key: 'comment',
     },
   ];
@@ -161,8 +169,8 @@ export const SourceColumnsTabContent = ({
           <div className="flex items-center justify-between w-full">
             <p>
               {' '}
-              {(total ?? 0) > 0 ? (
-                <>{total} columns</>
+              {columnCount > 0 ? (
+                <>{columnCount} columns</>
               ) : (
                 <>No columns loaded</>
               )}{' '}

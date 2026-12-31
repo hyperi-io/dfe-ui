@@ -1,6 +1,9 @@
+import { useSystemDefaultsStore } from '@/core/stores/system/systemDefaultsStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import {
   afterAll,
   afterEach,
@@ -210,7 +213,10 @@ describe('ConfigurationDetailsTabContent', () => {
       expect(link).toHaveTextContent(/^common-header\/timeseries\.yml$/);
       expect(link).toHaveAttribute(
         'href',
-        '/schemas/other-schemas?schema_path=common-header/timeseries&schema_version=1.0.0',
+        `/schemas/other-schemas?${new URLSearchParams({
+          schema_path: 'common-header/timeseries',
+          schema_version: '1.0.0',
+        }).toString()}`,
       );
     },
   );
@@ -220,5 +226,71 @@ describe('ConfigurationDetailsTabContent', () => {
 
     expect(originValue()).toHaveTextContent('None');
     expect(originValue()).not.toHaveTextContent('Receiver');
+  });
+});
+
+describe('ConfigurationDetailsTabContent', () => {
+  it.each([
+    {
+      shows: 'an external pipeline as its origin',
+      version: { origin: 'external' as const, match: null, fetcher: null },
+      check: () => expect(originValue()).toHaveTextContent('External'),
+    },
+    {
+      shows: 'a name for a view on the default standard',
+      version: {
+        views: [{ standard: null, include_source_columns: false }],
+      },
+      check: () => {
+        expect(screen.getByRole('listitem')).toHaveTextContent(
+          'Deployment default standard',
+        );
+        expect(
+          screen.getByRole('button', {
+            name: 'View Deployment default standard details',
+          }),
+        ).toBeInTheDocument();
+      },
+    },
+    {
+      shows: 'no version on a link to an unpinned schema',
+      version: {
+        schema: {
+          engine: '',
+          meta_schema: 'meta/okta',
+          meta_schema_version: null,
+        },
+      },
+      check: () =>
+        expect(screen.getByRole('link', { name: /okta/ })).toHaveAttribute(
+          'href',
+          `/schemas/meta-schemas?${new URLSearchParams({
+            schema_path: 'meta/okta',
+          }).toString()}`,
+        ),
+    },
+  ])('shows $shows', async ({ version, check }) => {
+    renderDetails(version);
+    const views = screen.queryByRole('button', { name: /Views/ });
+    if (views) await userEvent.click(views);
+
+    check();
+  });
+
+  it('says why the inherited engine and TTL are blank', async () => {
+    useSystemDefaultsStore.setState({ defaults: null });
+    server.use(
+      http.get('*/system/defaults', () =>
+        HttpResponse.json({ detail: 'defaults are down' }, { status: 500 }),
+      ),
+    );
+    renderDetails({ header, schema: { engine: '' } });
+
+    expect(
+      await screen.findByText('Could not read the deployment defaults'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
   });
 });
