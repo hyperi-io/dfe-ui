@@ -4,8 +4,8 @@ import { mkdirSync } from 'node:fs';
 import { Page, test } from '@playwright/test';
 
 import { ENGINE_API_URL, e2eClient } from './e2e.client';
-import { engineToken, forgetEngineToken } from './engineApi.helpers';
-import { suiteUser } from './login.helpers';
+import { actAs, forgetEngineToken, setupComplete, suiteUser } from './account';
+import { engineToken } from './engineApi.helpers';
 
 /** The account the journeys sign in as, in the console and against the engine. */
 export const JOURNEY_USER = suiteUser();
@@ -61,15 +61,15 @@ export const callAsJourneyUser = async <T = any>(
 /**
  * Register the setup every journey file needs, as its first hook.
  *
- * The journeys never reset the stack, but the specs that run before them do. So
- * the token a spec held across its reset is dropped, and a stack left short of
- * setup by the specs before them is taken through `seed_setup_complete`.
+ * The journeys never reset a stack that has finished setup. One the specs before
+ * them left short of it is taken through `seed_setup_complete`.
  */
 export const prepareJourneyStack = () =>
   test.beforeAll(async ({ playwright }) => {
     forgetEngineToken();
     const status = await call(undefined, 'GET', '/api/v1/auth/setup-status');
-    if (!status.json?.initial_setup?.complete) {
+    if (!setupComplete(status.status, status.json)) {
       await e2eClient({ playwright, seedScript: 'seed_setup_complete' });
     }
+    actAs(JOURNEY_USER);
   });

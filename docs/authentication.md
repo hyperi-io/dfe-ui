@@ -46,6 +46,8 @@ The login page stores a nonce in `sessionStorage` before it leaves for the provi
 
 A recovery token signs in behind "Use a recovery token" on the login page, through the engine's `POST /api/v1/auth/recovery/login`. The engine marks that sign-in, and a break-glass one, as a recovery session. The console holds such a session on `/recovery`, where it can create or reset a local admin, or sign out.
 
+One token makes one admin. It works until then, so signing out first doesn't use it up. Signing in with it again ends the session it opened before, and issuing a new set ends the whole old set. Tokens need gitops, and `gitops.push` where the deploy repo has a remote. Without them issuing answers 409 `recovery_tokens_unavailable`.
+
 The session has no roles, so the console doesn't read `/api/v1/auth/me` for it, renew it or set the `dfe_token` cookie. The setup wizard's last step and Account Management, Security accounts issue a set of tokens, which is shown once.
 
 ## Sessions renew and end at the engine

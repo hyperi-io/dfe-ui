@@ -11,7 +11,8 @@ const appRoot = import.meta.dirname;
 const escapeGlob = (value: string) =>
   value.replace(/[[\]{}()*+?!,\\]/g, '\\$&');
 
-const TEST_ROOTS = ['src', 'eslint'];
+// Under e2e/, a `.test.ts` is vitest's and a `.spec.ts` is Playwright's.
+const TEST_ROOTS = ['src', 'eslint', 'e2e'];
 
 const mocked: string[] = [];
 const shared: string[] = [];

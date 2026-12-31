@@ -65,20 +65,6 @@ export const columnsOf = async (
     1000,
   );
 
-export const forgetSchema = async (
-  request: APIRequestContext,
-  schemaPath: string,
-) => {
-  const token = await engineToken();
-  const kind = schemaPath.startsWith('derived/') ? '/derived' : '';
-  const name = schemaPath.replace(/^derived\//, '');
-  const removed = await request.delete(
-    `${ENGINE_API_URL}/api/v1/schemas/definitions${kind}/${name}`,
-    { headers: { Authorization: `Bearer ${token}` } },
-  );
-  expect([200, 204, 404]).toContain(removed.status());
-};
-
 /** The schema drawers' steps, in the shapes e2e/specs/Schemas uses. */
 export const openAddSchema = async (page: Page) => {
   await page.getByRole('button', { name: 'Add Schema', exact: true }).click();

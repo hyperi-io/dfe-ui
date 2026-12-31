@@ -24,6 +24,8 @@ yarn dev                 # turbo dev - app on http://localhost:3000
 ```
 
 Node 25 and later ship no corepack, so run `npm install -g corepack` first.
+A system-installed node also needs `--prefix ~/.local`, with `~/.local/bin` on
+your PATH.
 
 On a system-installed node (`/usr/bin/node`) `corepack enable` fails with
 `EACCES` on its symlink. Either `corepack enable --install-directory
