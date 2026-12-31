@@ -30,7 +30,8 @@ export const AdvancedSettings = ({
       >
         Advanced Settings
       </Button>
-      {showAdvanced && (
+      {/* Hidden rather than unmounted: the submit drops unregistered fields. */}
+      <div hidden={!showAdvanced}>
         <ContentCard className="absolute z-10 flex w-full rounded-md shadow-md bg-background gap-x-2 -bottom-25 left">
           <Form.Item
             label="CEL Filter"
@@ -78,7 +79,7 @@ export const AdvancedSettings = ({
             <Switch />
           </Form.Item>
         </ContentCard>
-      )}
+      </div>
     </>
   );
 };

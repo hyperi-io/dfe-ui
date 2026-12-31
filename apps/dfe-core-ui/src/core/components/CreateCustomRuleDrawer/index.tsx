@@ -6,6 +6,7 @@ import {
 } from '@/core/components/CreateUpdateRuleForm';
 import { Drawer } from '@/core/components/Drawer';
 import { RbacProtected } from '@/core/components/RbacProtected';
+import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import {
   RuleSaveSummary,
   ruleSaveNotice,
@@ -46,6 +47,9 @@ export const CreateCustomRuleDrawer = ({
 }) => {
   const title = 'Add Custom Rule';
   const { notification } = App.useApp();
+  const { isAuthorized, isLoading: isCheckingRole } = useRbac({
+    action: RbacProtected.rbacActions.rule_write,
+  });
   const [isDrawerVisible, setIsDrawerVisible] = useState(open);
 
   const handleClose = () => {
@@ -129,12 +133,18 @@ export const CreateCustomRuleDrawer = ({
         open={isDrawerVisible}
         size="80%"
         onClose={handleClose}
+        closable={!isPending}
       >
         <CreateUpdateRuleForm
           onFinish={handleCreateRule}
           onValuesChange={resetCreateRule}
           isPending={isPending}
           error={error}
+          blockedReason={
+            isAuthorized || isCheckingRole
+              ? undefined
+              : 'You no longer have permission to add rules.'
+          }
           buttonLabel={title}
           initialValues={{
             name: '',
