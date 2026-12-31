@@ -1,11 +1,27 @@
+import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { IssueRecoveryTokens } from '@/core/components/RecoveryTokens/IssueRecoveryTokens';
+import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { useFetchRecoveryTokens } from '@/core/hooks/useRecovery';
 import { Button } from 'antd';
 
 /** The first set, offered once setup is done. Nothing shows where the deployment cannot keep one. */
 export const RecoveryTokensOffer = () => {
-  const { data } = useFetchRecoveryTokens();
-  if (!data) return null;
+  const { data, error, refetch, isFetching } = useFetchRecoveryTokens();
+  const unavailable =
+    getApiErrorResponseBody(error)?.code === 'recovery_tokens_unavailable';
+  if (!data) {
+    if (!error || unavailable) return null;
+    return (
+      // Solid, so the error reads on the setup wizard's gradient.
+      <div className="mt-8 flex flex-col items-start gap-3 rounded-md bg-background dark:bg-dark-background p-3 text-foreground dark:text-dark-foreground">
+        <p>Couldn&apos;t check for recovery tokens.</p>
+        <ApiErrorNotification className="w-full" error={error} />
+        <Button loading={isFetching} onClick={() => void refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
   const hasSet = data.issued > 0;
 
   return (

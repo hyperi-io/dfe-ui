@@ -202,6 +202,26 @@ describe('CompleteStep', () => {
     expect(screen.queryByText('Recovery tokens')).toBeNull();
   });
 
+  test('shows why the token status is unread, with a way to read it again', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.recovery.tokens.get.error(503, 'repo_busy'),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    expect(
+      await screen.findByText(
+        "Couldn't check for recovery tokens.",
+        {},
+        BACKSTOP,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  });
+
   test('offers Back while there is a step to go back to', async () => {
     server.use(
       API_CONFIG_MOCKS.auth.setupStatus.get.success({

@@ -112,6 +112,27 @@ describe('Drawer', () => {
     },
   );
 
+  it('leaves Enter on its Close button to the button', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <App>
+        <Drawer title="Delete account" open onClose={onClose} submitOnEnter>
+          <Form onFinish={onFinish}>
+            <button type="submit">Delete</button>
+          </Form>
+        </Drawer>
+      </App>,
+    );
+
+    screen.getByRole('button', { name: 'Close' }).focus();
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
   it('counts a form edit made without typing', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

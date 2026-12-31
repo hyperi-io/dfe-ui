@@ -21,6 +21,7 @@ export const RecoveryScene = () => {
     reset,
     isPending,
     error,
+    data: recovered,
   } = useRecoverAdmin({
     // Making the admin ends the recovery session on the engine.
     onSuccess: ({ action }) =>
@@ -63,6 +64,12 @@ export const RecoveryScene = () => {
             Until then it can sign you in again.
           </p>
         </div>
+        {recovered && (
+          <p role="status" className="w-full text-sm font-medium">
+            The admin {recovered.username} is ready. Sign out, then sign in as
+            that admin.
+          </p>
+        )}
         <ResetPasswordForm
           id="recover-admin-form"
           className="w-full"
@@ -71,12 +78,15 @@ export const RecoveryScene = () => {
           onValuesChange={() => reset()}
           error={error}
           isPending={isPending}
+          // One request at a time, and none once an admin has come of it.
+          disabled={isPending || !!recovered}
           submitText="Create or reset admin"
           secondaryAction={
             <Button
               type="text"
               className="mr-auto px-0"
               icon={<IconLogout />}
+              disabled={false}
               onClick={handleLogout}
             >
               Sign out
