@@ -1,6 +1,5 @@
 import {
   announceAwaitingReview,
-  reviewTitle,
   sentForReviewTitle,
 } from '@/core/components/AwaitingReview';
 import type { ReviewFields } from '@/core/config/api/client.types';
@@ -16,14 +15,11 @@ export const RULE_REVIEW_DETAIL = {
   delete: `The delete is saved for review. ${IN_USE}`,
 } as const;
 
-export const ruleReviewTitle = (
-  write: keyof typeof RULE_REVIEW_DETAIL,
-  rule: { name: string; display_name?: string | null },
-) => {
-  const label = rule.display_name || rule.name;
-  // Nothing here can tell a new rule has since been accepted.
-  return write === 'create' ? sentForReviewTitle(label) : reviewTitle(label);
-};
+// Nothing here can tell a held write has since been accepted.
+export const ruleReviewTitle = (rule: {
+  name: string;
+  display_name?: string | null;
+}) => sentForReviewTitle(rule.display_name || rule.name);
 
 export const announceRuleAwaitingReview = (
   api: NotificationInstance,
@@ -38,7 +34,7 @@ export const announceRuleAwaitingReview = (
     children?: ReactNode;
   },
 ) =>
-  announceAwaitingReview(api, ruleReviewTitle(write, rule), {
+  announceAwaitingReview(api, ruleReviewTitle(rule), {
     detail: RULE_REVIEW_DETAIL[write],
     review,
     children,

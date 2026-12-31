@@ -276,6 +276,36 @@ describe('TransformForm', () => {
       });
     });
 
+    it('says a variant search failed, and searches again when asked', async () => {
+      let failing = true;
+      server.use(
+        http.get(
+          API_CONFIG_MOCKS.sources.catalogue.mockedUrl,
+          ({ request }) => {
+            // The field's own check asks for one entry, the picker for a page.
+            const params = new URL(request.url).searchParams;
+            if (failing && params.get('page_size') !== '1') {
+              return HttpResponse.json({ message: 'no' }, { status: 503 });
+            }
+            return HttpResponse.json(pageOf([OKTA_CATALOGUE_ENTRY], request));
+          },
+        ),
+      );
+      const user = userEvent.setup();
+      render(<Harness />, { wrapper });
+
+      await pickEngine(user, 'dfe-transform-elastic');
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      failing = false;
+      await user.click(retry);
+
+      await waitFor(() => expect(retry).not.toBeInTheDocument());
+      await user.click(screen.getByLabelText(/^Variant/));
+      expect(
+        await screen.findByTitle('Okta system log (filebeat.okta.default)'),
+      ).toBeInTheDocument();
+    });
+
     it('keeps a stored variant when the catalogue cannot be read', async () => {
       const onFinish = vi.fn();
       const user = userEvent.setup();

@@ -139,13 +139,7 @@ describe('a rule write held for review', () => {
     },
   ])(
     'says so after $write, opens no rule and outlives its opener',
-    async ({
-      ui,
-      handler,
-      presses,
-      detail,
-      title = 'Brute force is waiting for review',
-    }) => {
+    async ({ ui, handler, presses, detail, title = SENT }) => {
       server.use(handler);
       const { rerender } = render(ui, { wrapper });
 

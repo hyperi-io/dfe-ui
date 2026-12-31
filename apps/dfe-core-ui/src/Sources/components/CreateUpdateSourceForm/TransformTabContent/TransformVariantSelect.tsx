@@ -1,10 +1,12 @@
 import { Form } from '@/core/components/Form';
+import { NotificationCard } from '@/core/components/NotificationCard';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useDebounce } from '@/core/hooks/useDebounce';
 import { useFetchInfiniteSourceCatalogues } from '@/core/hooks/useFetchInfiniteSourceCatalogues';
 import { sourceCatalogues } from '@/core/hooks/useFetchInfiniteSourceCatalogues/api';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Button,
   Select,
   type FormItemProps,
   type FormRule,
@@ -111,6 +113,9 @@ export const TransformVariantSelect = ({
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    isError,
+    error,
+    refetch,
   } = useFetchInfiniteSourceCatalogues({
     search: debouncedSearch || undefined,
     engine,
@@ -136,20 +141,30 @@ export const TransformVariantSelect = ({
   };
 
   return (
-    <Select
-      {...props}
-      value={value}
-      options={options}
-      loading={isLoading || isFetchingNextPage}
-      placeholder="Search the catalogue for a variant"
-      showSearch={{ onSearch: setSearch, filterOption: false }}
-      onPopupScroll={handlePopupScroll}
-      // Sized by the field's box rather than measured: a list opened while a
-      // dialog still scales in would keep the scaled width.
-      getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
-      popupMatchSelectWidth={false}
-      styles={{ popup: { root: { width: '100%' } } }}
-      allowClear
-    />
+    <div className="flex flex-col gap-2">
+      <Select
+        {...props}
+        value={value}
+        options={options}
+        loading={isLoading || isFetchingNextPage}
+        placeholder="Search the catalogue for a variant"
+        showSearch={{ onSearch: setSearch, filterOption: false }}
+        onPopupScroll={handlePopupScroll}
+        // Sized by the field's box rather than measured: a list opened while a
+        // dialog still scales in would keep the scaled width.
+        getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+        popupMatchSelectWidth={false}
+        styles={{ popup: { root: { width: '100%' } } }}
+        allowClear
+      />
+      {isError && (
+        <NotificationCard
+          type="error"
+          title="Could not read the variants from the catalogue"
+          description={error?.message}
+          action={<Button onClick={() => void refetch()}>Try again</Button>}
+        />
+      )}
+    </div>
   );
 };
