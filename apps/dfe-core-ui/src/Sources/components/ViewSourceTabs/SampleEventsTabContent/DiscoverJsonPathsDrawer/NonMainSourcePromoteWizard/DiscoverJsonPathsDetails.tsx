@@ -17,13 +17,13 @@ export const DiscoverJsonPathsDetails = ({
   selectedSourceVersion,
   onSuccess,
   onDataLoad,
-  setAttachedSchemaPath,
+  onSchemaChange,
 }: {
   selectedSourceName: string;
   selectedSourceVersion: string;
-  onSuccess: (response: TPromoteFieldResponse) => void;
+  onSuccess: (response: TPromoteFieldResponse, schemaPath: string) => void;
   onDataLoad: (response: TJsonPathsResponse) => void;
-  setAttachedSchemaPath?: (schemaPath: string) => void;
+  onSchemaChange?: (schemaPath: string) => void;
 }) => {
   const { fieldsToPromote: fieldsToPromoteSet } = usePromoteRowsContext();
   const fieldsToPromote = Array.from(fieldsToPromoteSet);
@@ -36,7 +36,6 @@ export const DiscoverJsonPathsDetails = ({
   } = usePromoteFields({
     source_name: selectedSourceName,
     source_version: selectedSourceVersion,
-    onSuccess,
   });
 
   const {
@@ -83,14 +82,22 @@ export const DiscoverJsonPathsDetails = ({
   }
 
   const handleTestPromoteSubmit = () => {
-    void form.validateFields().then((values) => {
-      promoteFieldsMutation({
-        json_path: fieldsToPromote,
-        dry_run: true,
-        atomic: false,
-        schema_path: values.schema_path ?? '',
-      });
-    });
+    void form.validateFields().then(
+      (values) => {
+        const schemaPath = values.schema_path ?? '';
+        promoteFieldsMutation(
+          {
+            json_path: fieldsToPromote,
+            dry_run: true,
+            atomic: false,
+            schema_path: schemaPath,
+          },
+          { onSuccess: (response) => onSuccess(response, schemaPath) },
+        );
+      },
+      // The form shows the rule that failed beside its field.
+      () => undefined,
+    );
   };
 
   return (
@@ -101,18 +108,14 @@ export const DiscoverJsonPathsDetails = ({
           description="There is no schema defined for this source. Select a schema to extend to promote fields."
           type="action"
           action={
-            <Form form={form}>
+            <Form form={form} disabled={isPromotingFields}>
               <Form.Item
                 name="schema_path"
                 className="w-full flex items-center justify-center h-full"
                 rules={[{ required: true, message: 'Please select a schema' }]}
               >
                 <MetaSchemaSelectCreate
-                  onChange={(value) => {
-                    if (value) {
-                      setAttachedSchemaPath?.(value);
-                    }
-                  }}
+                  onChange={(value) => onSchemaChange?.(value ?? '')}
                 />
               </Form.Item>
             </Form>
