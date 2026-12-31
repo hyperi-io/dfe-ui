@@ -1,6 +1,7 @@
 import { Form } from '@/core/components/Form';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { MetaSchemaSelectCreate } from '@/Sources/components/CreateUpdateSourceForm/SchemaConfigTabContent/MetaSchemaSelectCreate';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { usePromoteRowsContext } from '@/Sources/components/ViewSourceTabs/contexts/PromoteRows.context';
 import { JsonPromoteColumnsTable } from '@/Sources/components/ViewSourceTabs/SampleEventsTabContent/DiscoverJsonPathsDrawer/JsonPromoteColumnsTable';
 import { useSourceDetailsContext } from '@/Sources/contexts/SourceDetailsContext';
@@ -42,6 +43,7 @@ export const DiscoverJsonPathsDetails = ({
     data: jsonPaths,
     isLoading: isLoadingJsonPaths,
     error: errorJsonPaths,
+    refetch: refetchJsonPaths,
   } = useFetchJsonPaths({
     source_name: selectedSourceName,
     version: selectedSourceVersion,
@@ -72,7 +74,7 @@ export const DiscoverJsonPathsDetails = ({
     );
   }
 
-  if (errorJsonPaths) {
+  if (errorJsonPaths && !jsonPaths) {
     return (
       <NotificationCard
         description={errorJsonPaths.message}
@@ -102,6 +104,13 @@ export const DiscoverJsonPathsDetails = ({
 
   return (
     <div className="flex flex-col gap-y-4">
+      {errorJsonPaths && (
+        <ReadErrorNotice
+          title="Could not refresh the JSON paths"
+          error={errorJsonPaths}
+          onRetry={() => void refetchJsonPaths()}
+        />
+      )}
       {!isMetaSchemaDefined && (
         <NotificationCard
           title="No schema defined for this source"
@@ -147,6 +156,7 @@ export const DiscoverJsonPathsDetails = ({
         className="ml-auto"
         type="primary"
         loading={isPromotingFields}
+        disabled={!!errorJsonPaths}
         onClick={handleTestPromoteSubmit}
       >
         Test Promote

@@ -101,7 +101,11 @@ export const DeployedSourceDetails = ({
           {create_table ? (
             <SimpleCollapse
               className="px-0"
-              title={<span className="font-medium">DDL Executed</span>}
+              title={
+                <span className="font-medium">
+                  {applied ? 'DDL Executed' : 'Generated DDL'}
+                </span>
+              }
               defaultOpen={true}
             >
               <AceEditor
@@ -112,7 +116,10 @@ export const DeployedSourceDetails = ({
               />
             </SimpleCollapse>
           ) : (
-            <NotificationCard title="No DDL Executed" type="warning" />
+            <NotificationCard
+              title={applied ? 'No DDL Executed' : 'No DDL'}
+              type="warning"
+            />
           )}
 
           {views && Object.keys(views).length > 0 ? (
@@ -121,7 +128,11 @@ export const DeployedSourceDetails = ({
               classNames={{
                 content: 'flex flex-col gap-2',
               }}
-              title={<span className="font-medium">Views Executed</span>}
+              title={
+                <span className="font-medium">
+                  {applied ? 'Views Executed' : 'Generated Views'}
+                </span>
+              }
               defaultOpen={true}
             >
               {Object.entries(views).map(([view_name, view_ddl]) => (
@@ -138,7 +149,10 @@ export const DeployedSourceDetails = ({
               ))}
             </SimpleCollapse>
           ) : (
-            <NotificationCard title="No Views Executed" type="warning" />
+            <NotificationCard
+              title={applied ? 'No Views Executed' : 'No Views'}
+              type="warning"
+            />
           )}
 
           {validation_errors && validation_errors.length > 0 ? (

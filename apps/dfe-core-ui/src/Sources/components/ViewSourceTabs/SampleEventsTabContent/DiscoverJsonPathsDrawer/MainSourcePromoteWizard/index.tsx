@@ -4,6 +4,7 @@ import { usePromoteRowsContext } from '@/Sources/components/ViewSourceTabs/conte
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
 import { useFetchJsonPaths } from '@/Sources/hooks/useFetchJsonPaths';
 import { IconExternalLink } from '@repo/dfe-icons';
+import { useIsMutating } from '@tanstack/react-query';
 import { Button, Steps, StepsProps } from 'antd';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -52,6 +53,7 @@ export const MainSourcePromoteWizard = ({
   const { selectedSourceName, selectedSourceVersion } = useListSourcesContext();
   const { fieldsToPromote: fieldsToPromoteSet } = usePromoteRowsContext();
   const fieldsToPromote = Array.from(fieldsToPromoteSet);
+  const isWriting = useIsMutating() > 0;
   const [current, setCurrent] = useState<{ key: StepKey; index: number }>(
     STEP_INDEX_MAP.discoverPromote,
   );
@@ -89,7 +91,7 @@ export const MainSourcePromoteWizard = ({
     {
       key: STEP_INDEX_MAP.buildDeploy.key,
       title: 'Build & Deploy Source (Optional)',
-      disabled: !createdSchema && !createdSource,
+      disabled: !createdSource,
       status: getStepStatus({
         stepKey: 'build-source',
         createdSchema,
@@ -110,6 +112,7 @@ export const MainSourcePromoteWizard = ({
     data: jsonPaths,
     isLoading: isLoadingJsonPaths,
     error: errorJsonPaths,
+    refetch: refetchJsonPaths,
   } = useFetchJsonPaths({
     source_name: String(selectedSourceName),
     version: String(selectedSourceVersion),
@@ -184,6 +187,7 @@ export const MainSourcePromoteWizard = ({
             <Button
               type="default"
               htmlType="button"
+              disabled={isWriting}
               onClick={() => {
                 onFinalSuccess?.();
               }}
@@ -200,6 +204,7 @@ export const MainSourcePromoteWizard = ({
             data: jsonPaths,
             isLoading: isLoadingJsonPaths,
             error: errorJsonPaths,
+            refetch: refetchJsonPaths,
           }}
           onSuccess={(schema) => {
             setCreatedSchema(schema.path);

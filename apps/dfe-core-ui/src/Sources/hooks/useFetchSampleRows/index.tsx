@@ -27,7 +27,7 @@ export const useFetchSampleRows = ({
   version: string;
   queryEnabled?: boolean;
 }) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.schemas.sampleRows({ source_name, version }),
     queryFn: () =>
       sampleRows({
@@ -37,5 +37,5 @@ export const useFetchSampleRows = ({
     enabled: queryEnabled,
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

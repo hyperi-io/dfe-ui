@@ -1,4 +1,5 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
 import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { cn } from '@/core/utils/style';
 import { TJsonPathsResponse } from '@/Sources/hooks/useFetchJsonPaths/types';
@@ -18,6 +19,7 @@ export const DiscoverPromoteStep = ({
     data: TJsonPathsResponse | undefined;
     isLoading: boolean;
     error: Error | null;
+    refetch: () => unknown;
   };
   onSuccess?: (schema: TCreateSchemaResponse) => void;
   isCreatedSchema: boolean;
@@ -32,15 +34,25 @@ export const DiscoverPromoteStep = ({
     );
   }
 
-  if (jsonPaths.error) {
+  if (jsonPaths.error && !jsonPaths.data) {
     return (
       <NotificationCard description={jsonPaths.error?.message} type="error" />
     );
   }
 
   return (
-    <div className={className}>
-      {!isCreatingSchema && (
+    <div className={cn('flex flex-col gap-4', className)}>
+      {jsonPaths.error && (
+        <ReadErrorNotice
+          title="Could not refresh the JSON paths"
+          error={jsonPaths.error}
+          onRetry={() => void jsonPaths.refetch()}
+        />
+      )}
+      {/* The form takes the paths as they are when it opens. */}
+      {isCreatingSchema ? (
+        <CreateSchema jsonPaths={jsonPaths} onSuccess={onSuccess} />
+      ) : (
         <DiscoverPaths
           jsonPaths={jsonPaths}
           isCreatedSchema={isCreatedSchema}
@@ -49,12 +61,6 @@ export const DiscoverPromoteStep = ({
           }}
         />
       )}
-
-      <CreateSchema
-        jsonPaths={jsonPaths}
-        onSuccess={onSuccess}
-        className={cn(isCreatingSchema ? '' : 'hidden')}
-      />
     </div>
   );
 };

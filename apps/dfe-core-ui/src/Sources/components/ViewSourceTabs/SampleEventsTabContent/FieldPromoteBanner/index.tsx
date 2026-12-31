@@ -6,7 +6,9 @@ import { IconMinus } from '@repo/dfe-icons';
 
 export const FieldPromoteBanner = ({
   classNames,
+  disabled,
 }: {
+  disabled?: boolean;
   classNames?: {
     root?: string;
   };
@@ -43,7 +45,7 @@ export const FieldPromoteBanner = ({
           ))}
         </ul>
       }
-      action={<DiscoverJsonPathsDrawer />}
+      action={<DiscoverJsonPathsDrawer disabled={disabled} />}
     />
   );
 };

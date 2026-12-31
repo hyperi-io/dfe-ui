@@ -44,20 +44,23 @@ const Pick = () => {
   );
 };
 
-const { wrapper } = buildTestWrapper()
-  .withTheme()
-  .withReactQuery()
-  .withListSourcesProvider()
-  .withWrapper(({ children }) => <App>{children}</App>);
+const wrapperFor = () =>
+  buildTestWrapper()
+    .withTheme()
+    .withReactQuery()
+    .withListSourcesProvider()
+    .withWrapper(({ children }) => <App>{children}</App>);
+const { wrapper } = wrapperFor();
 
-const page = (
+const pageFor = (source: string) => (
   <SourceDetailsProvider>
-    <PromoteRowsProvider source_name="okta" version="1.0.0">
+    <PromoteRowsProvider source_name={source} version="1.0.0">
       <Pick />
       <SampleEventsTabContent />
     </PromoteRowsProvider>
   </SourceDetailsProvider>
 );
+const page = pageFor('okta');
 
 const engine = (refused: string[]) => [
   http.get('/api/v1/sources', () =>
@@ -102,7 +105,10 @@ const engine = (refused: string[]) => [
 ];
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  search.set('source_name', 'okta');
+});
 afterAll(() => server.close());
 
 describe('a field promotion the engine did not take whole', () => {
@@ -152,4 +158,172 @@ describe('a field promotion the engine did not take whole', () => {
     },
     20_000,
   );
+});
+
+// Which reads fail, and the paths the engine finds beside the picked ones.
+const reads = { samples: false, paths: false, extra: [] as string[] };
+const DOWN = () =>
+  HttpResponse.json({ detail: 'the engine is down' }, { status: 500 });
+
+const mainEngine = () => [
+  ...['/api/v1/sources/main', '/api/v1/sources/main/versions/1.0.0'].map(
+    (url) =>
+      http.get(url, () =>
+        HttpResponse.json({
+          source: 'main',
+          deployed_version: '1.0.0',
+          version: {},
+        }),
+      ),
+  ),
+  http.get('/api/v1/schemas/:source/sample-rows', () =>
+    reads.samples
+      ? DOWN()
+      : HttpResponse.json({ rows: [], columns: [], promoted: [] }),
+  ),
+  http.get('/api/v1/schemas/:source/json-paths', ({ request }) => {
+    const paths = new URL(request.url).searchParams.get('paths') ?? '';
+    return reads.paths
+      ? DOWN()
+      : HttpResponse.json({
+          paths: [...paths.split(','), ...reads.extra].map((path) => ({
+            path,
+            column: { name: path, type: 'String' },
+          })),
+        });
+  }),
+];
+
+const openWizard = async (source: string) => {
+  Object.assign(reads, { samples: false, paths: false, extra: [] });
+  search.set('source_name', source);
+  server.use(...engine([]));
+  server.use(...mainEngine());
+  const client = wrapperFor();
+  const user = userEvent.setup();
+  render(pageFor(source), { wrapper: client.wrapper });
+  await user.click(await screen.findByRole('button', { name: 'Pick fields' }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Promote Fields' }),
+  );
+  const refetch = () => client.queryClient?.invalidateQueries();
+  return { user, refetch };
+};
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const startSchema = async (user: User) => {
+  await user.click(
+    await screen.findByRole('button', { name: 'Create Schema' }),
+  );
+  await user.type(
+    await screen.findByRole('textbox', { name: /Path/ }),
+    'network',
+  );
+};
+
+describe('a read that fails after it worked', () => {
+  it.each([
+    {
+      read: 'sample rows',
+      source: 'okta',
+      title: 'Could not refresh sample events',
+      write: 'Promote Fields',
+    },
+    {
+      read: 'JSON paths of a source',
+      source: 'okta',
+      title: 'Could not refresh the JSON paths',
+      write: 'Test Promote',
+    },
+    {
+      read: 'JSON paths of main',
+      source: 'main',
+      title: 'Could not refresh the JSON paths',
+      write: 'Create Schema',
+    },
+  ])(
+    'keeps the wizard, says so and turns writes off: $read',
+    async ({ read, source, title, write }) => {
+      const { refetch } = await openWizard(source);
+      await screen.findByRole('button', { name: write, hidden: true });
+
+      reads.samples = read === 'sample rows';
+      reads.paths = !reads.samples;
+      await refetch();
+
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      const buttons = screen.getAllByRole('button', {
+        name: write,
+        hidden: true,
+      });
+      expect(buttons[0]).toBeDisabled();
+    },
+    20_000,
+  );
+});
+
+describe('a schema being written from main', () => {
+  it('keeps what was typed when discovery finds more paths', async () => {
+    const { user, refetch } = await openWizard('main');
+    await startSchema(user);
+
+    reads.extra = ['source.ip'];
+    await refetch();
+
+    expect(screen.getByRole('textbox', { name: /Path/ })).toHaveValue(
+      'network',
+    );
+  }, 20_000);
+
+  it('can be taken back from review, and holds its drawer while it is created', async () => {
+    const created = vi.fn();
+    let release = () => {};
+    const { user } = await openWizard('main');
+    server.use(
+      http.post('/api/v1/schemas/*', async () => {
+        created();
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return HttpResponse.json({ path: 'meta/network/dns' });
+      }),
+    );
+    await startSchema(user);
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), 'dns');
+    await user.type(
+      screen.getByRole('textbox', { name: /Description/ }),
+      'DNS queries',
+    );
+    const review = () =>
+      user.click(screen.getByRole('button', { name: 'Review Schema Version' }));
+
+    await review();
+    await user.click(
+      (await screen.findAllByRole('button', { name: /Back/ }))[0],
+    );
+    expect(screen.getByRole('textbox', { name: /Path/ })).toHaveValue(
+      'network',
+    );
+
+    await review();
+    await user.click(
+      await screen.findByRole('button', { name: 'Create Schema' }),
+    );
+    await waitFor(() => expect(created).toHaveBeenCalled());
+
+    for (const back of screen.getAllByRole('button', { name: /Back/ })) {
+      expect(back).toBeDisabled();
+    }
+    expect(
+      screen.getByRole('button', { name: /Create Schema/ }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    release();
+    expect(await screen.findByText('Schema Created:')).toBeInTheDocument();
+    expect(created).toHaveBeenCalledOnce();
+  }, 30_000);
 });

@@ -39,13 +39,21 @@ export const DeploySourceDrawer = ({
 
   const { mutate: planSourceMutation, ...planSourceData } = usePlanSource();
 
+  // A running deploy keeps its drawer, so it cannot be started a second time.
+  const requestClose = () => {
+    if (!deploySourceData.isPending) handleClose();
+  };
+
   const handleTriggerPlan = () => {
     setIsDrawerVisible(true);
+    deploySourceData.reset();
     planSourceMutation({ name: source_name, version });
   };
 
   const { mutate: deployMutation, ...deploySourceData } = useDeploySource({
     onSuccess: (response) => {
+      // A run that applied nothing stays open on its errors.
+      if (!response.applied && !awaitsReview(response)) return;
       handleClose();
       // A held deploy applied nothing, and the tab's card says it is waiting.
       if (awaitsReview(response)) return;
@@ -86,7 +94,7 @@ export const DeploySourceDrawer = ({
         title={title}
         open={isDrawerVisible}
         size="60%"
-        onClose={handleClose}
+        onClose={requestClose}
       >
         <div className="flex flex-col gap-4">
           {(deploySourceData.data || deploySourceData.error) && (

@@ -31,6 +31,7 @@ vi.mock('@/Sources/hooks/useDeploySource', () => ({
       data: undefined,
       isPending: false,
       error: null,
+      reset: vi.fn(),
     };
   },
 }));
@@ -92,7 +93,7 @@ describe('DeploySourceDrawer', () => {
     expect(screen.getByText('Deploy Source')).toBeInTheDocument();
 
     act(() => {
-      deployCallbacks.onSuccess?.();
+      deployCallbacks.onSuccess?.({ applied: true });
     });
 
     expect(onDeploySuccess).toHaveBeenCalled();
@@ -160,5 +161,6 @@ describe('a deploy held for review', () => {
       screen.getByRole('link', { name: 'Open the review request' }),
     ).toHaveAttribute('href', PR);
     expect(screen.queryByText(/Unable to apply/)).toBeNull();
+    expect(screen.queryByText('DDL Executed')).toBeNull();
   });
 });
