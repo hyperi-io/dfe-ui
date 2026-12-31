@@ -986,8 +986,9 @@ const CLONED = {
     schema: {
       meta_schema: 'meta/aws/cloudtrail',
       meta_schema_version: '1.0.0',
+      additional_fields: 'extra/okta',
     },
-    transform: { engine: 'vrl' },
+    transform: { engine: 'vrl', conf: { threads: 2 } },
     views: [{ standard: 'ecs', field_map: 'ecs/shared-probe' }],
     match: { field: 'data_stream.dataset', operator: 'equals', value: 'x' },
   },
@@ -1034,7 +1035,8 @@ describe('a source being cloned', () => {
 
     expect(sent.mock.calls[0][0]).toMatchObject({
       source: 'okta-copy',
-      transform: { engine: 'vrl' },
+      schema: CLONED.version.schema,
+      transform: CLONED.version.transform,
       views: CLONED.version.views,
     });
     expect(screen.getByLabelText(/^Source Name/)).toBeDisabled();

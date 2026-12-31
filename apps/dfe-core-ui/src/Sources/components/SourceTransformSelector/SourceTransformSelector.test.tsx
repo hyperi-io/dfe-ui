@@ -51,8 +51,14 @@ const { wrapper } = buildTestWrapper()
 const renderSelector = (
   onSourceUpdated?: () => void,
   sourceDetail = SYSLOG_ON_VRL,
-) =>
-  render(
+) => {
+  // The write reads the source again before it goes.
+  server.use(
+    http.get('/api/v1/sources/syslog/versions/1.0.0', () =>
+      HttpResponse.json(sourceDetail),
+    ),
+  );
+  return render(
     <SourceTransformSelector
       source="syslog"
       sourceDetail={sourceDetail}
@@ -60,6 +66,7 @@ const renderSelector = (
     />,
     { wrapper },
   );
+};
 
 /** syslog on vrl, still naming a variant from an earlier move. */
 const withStoredVariant = (variant: string): TSourceVersionDetail => ({
@@ -227,6 +234,56 @@ describe('SourceTransformSelector', () => {
 
     await waitFor(() => expect(onSourceUpdated).toHaveBeenCalledTimes(1));
     expect(write.body).toMatchObject(sent);
+  });
+
+  it('writes a fetcher back as stored, whatever its config would parse to', async () => {
+    // Larger than the editor's limit, so parsing the form's text would refuse it.
+    const fetcher = {
+      source_type: 'crates_io',
+      topic: 'own' as const,
+      config: { note: 'x'.repeat(70 * 1024) },
+      org: 'acme',
+    };
+    const captured = captureWrite();
+    const user = userEvent.setup();
+    renderSelector(undefined, {
+      ...SYSLOG_ON_VRL,
+      version: {
+        ...SYSLOG_ON_VRL.version,
+        origin: 'fetcher',
+        match: null,
+        fetcher,
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    );
+    await confirmSwitch(user);
+
+    await waitFor(() => expect(captured.body).not.toBeNull());
+    expect(captured.body?.fetcher).toEqual(fetcher);
+  });
+
+  it('writes nothing over a source changed since it was shown', async () => {
+    const captured = captureWrite();
+    const user = userEvent.setup();
+    renderSelector();
+    server.use(
+      http.get('/api/v1/sources/syslog/versions/1.0.0', () =>
+        HttpResponse.json({ ...SYSLOG_ON_VRL, description: 'theirs' }),
+      ),
+    );
+
+    await user.click(
+      await screen.findByRole('radio', { name: /dfe-transform-vector/ }),
+    );
+    await confirmSwitch(user);
+
+    expect(
+      await screen.findByText(/changed since you opened it/),
+    ).toBeInTheDocument();
+    expect(captured.body).toBeNull();
   });
 
   it('offers no switch from a version that is not the current one', async () => {

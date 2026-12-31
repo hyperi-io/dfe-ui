@@ -124,6 +124,7 @@ export const SourceTransformSelector = ({
     error,
     reset,
   } = useUpdateSource({
+    openedOn: sourceDetail,
     onSuccess: (response) => {
       setPendingEngine(null);
       announceNotApplied(notification, response);
@@ -180,7 +181,8 @@ export const SourceTransformSelector = ({
       views: written.views,
       match: written.match,
       when: written.when,
-      fetcher: written.fetcher,
+      // As stored: the form holds the config as text and would parse it again.
+      fetcher: written.fetcher && sourceDetail.version.fetcher,
       external: written.external,
       transport: written.transport,
       archive: written.archive,

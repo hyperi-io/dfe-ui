@@ -91,6 +91,27 @@ describe('EditSourceDrawer', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { held: true, notice: 'shared-probe changes awaiting review' },
+    { held: false, notice: 'shared-probe updated successfully' },
+  ])('keeps "$notice" up once the drawer is gone', async (row) => {
+    saveAnswer.heldForReview = row.held;
+    const user = userEvent.setup();
+    const view = render(<EditSourceDrawer open />, { wrapper });
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: 'Update Source' },
+        { timeout: 15_000 },
+      ),
+    );
+    await screen.findByText(row.notice, {}, { timeout: 10_000 });
+
+    view.rerender(<></>);
+
+    expect(screen.getByText(row.notice)).toBeInTheDocument();
+  });
+
   it('reports the update and hands over when it was applied', async () => {
     saveAnswer.heldForReview = false;
     const onSuccess = vi.fn();

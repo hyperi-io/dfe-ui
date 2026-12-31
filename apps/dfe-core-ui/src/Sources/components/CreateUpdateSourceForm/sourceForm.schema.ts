@@ -60,6 +60,20 @@ export const RECEIVER_TABLE_LABELS: Record<
   main: 'Shared table',
 };
 
+type IssueSink = Pick<z.RefinementCtx, 'addIssue'>;
+
+/** The request body holds one value a key, so a repeat would drop one. */
+const refuseRepeatedKeys =
+  (message: string) => (entries: { key: string }[], ctx: IssueSink) => {
+    const keys = new Set<string>();
+    entries.forEach(({ key }, index) => {
+      if (keys.has(key)) {
+        ctx.addIssue({ code: 'custom', message, path: [index, 'key'] });
+      }
+      keys.add(key);
+    });
+  };
+
 /** What the customer's own pipeline is held to, as the origin or as the transform. */
 const externalPipelineSchema = {
   credential_ref: z.string().optional().nullable(),
@@ -156,8 +170,6 @@ const originTabSchema = {
     .optional()
     .nullable(),
 };
-
-type IssueSink = Pick<z.RefinementCtx, 'addIssue'>;
 
 /** Refuse the first blank in each condition, and an empty group, at the path the form shows it on. */
 const checkMatchNode = (
@@ -283,6 +295,7 @@ const transformTabSchema = {
             value: z.string().min(1, { message: 'Value is required' }),
           }),
         )
+        .superRefine(refuseRepeatedKeys('Key is already set'))
         .optional(),
       files: z.array(z.string()).optional(),
       ...externalPipelineSchema,
@@ -317,20 +330,7 @@ export const customMappingsFormSchema = z
       ),
     }),
   )
-  .superRefine((mappings, ctx) => {
-    // The request body holds one value a key, so a repeat would drop a mapping.
-    const keys = new Set<string>();
-    mappings.forEach(({ key }, index) => {
-      if (keys.has(key)) {
-        ctx.addIssue({
-          code: 'custom',
-          message: 'Key is already mapped',
-          path: [index, 'key'],
-        });
-      }
-      keys.add(key);
-    });
-  })
+  .superRefine(refuseRepeatedKeys('Key is already mapped'))
   .optional();
 
 const viewsTabSchema = {

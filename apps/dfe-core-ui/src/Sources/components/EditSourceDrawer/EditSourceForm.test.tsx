@@ -148,7 +148,145 @@ describe('EditSourceForm', () => {
     ).toBeInTheDocument();
   });
 
+  const fetcherSource: TSourceVersionDetail = {
+    ...sharedTableSource,
+    version: {
+      origin: 'fetcher',
+      date_time: '2026-10-15',
+      archive: false,
+      header: storedHeader,
+      schema: storedSchema,
+      fetcher: {
+        source_type: 'crates_io',
+        topic: 'main',
+        config: { crates: ['dfe-fetcher'] },
+        org: 'acme',
+        routes: [
+          {
+            match: {
+              field: 'kind',
+              operator: 'equals',
+              value: 'audit',
+              negate: false,
+            },
+            source: 'audit',
+          },
+        ],
+        ...{ future_field: 'kept' },
+      },
+    },
+  };
+  const derivedSchema = {
+    ...storedSchema,
+    meta_schema: 'meta_schema/ecs',
+    meta_schema_version: '1.0.0',
+    derived_schema: 'derived/probe',
+    derived_schema_version: '2',
+    additional_fields: 'extra/probe',
+  };
+  const transform = {
+    engine: 'vector',
+    variant: null,
+    config_file: null,
+    files: [],
+    mode: 'agentless' as const,
+    detect: { unmatched: 'stop' as const, fallback: 'other' },
+    conf: { threads: 2 },
+  };
+
+  it.each<{ name: string; stored: TSourceVersionDetail; sent: object }>([
+    {
+      name: 'a fetcher with its routes, org and a field the form never heard of',
+      stored: fetcherSource,
+      sent: { fetcher: fetcherSource.version.fetcher },
+    },
+    {
+      name: 'a dormant source',
+      stored: { ...sharedTableSource, enabled: false, state: 'dormant' },
+      sent: { enabled: false, state: 'dormant' },
+    },
+    {
+      name: 'the schema and transform settings the form has no control for',
+      stored: {
+        ...sharedTableSource,
+        current_table_topic_type: 'own',
+        version: {
+          ...sharedTableSource.version,
+          schema: derivedSchema,
+          transform,
+        },
+      },
+      sent: { schema: derivedSchema, transform },
+    },
+  ])('sends back unchanged $name', async ({ stored, sent }) => {
+    sentBodies.length = 0;
+    builder.queryClient?.clear();
+    server.use(
+      http.get('/api/v1/sources/shared-probe/versions/1.0.0', () =>
+        HttpResponse.json(stored),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<EditSourceForm />, { wrapper });
+
+    await screen.findByLabelText(/^Source Name/, {}, { timeout: 15_000 });
+    await user.click(screen.getByRole('button', { name: 'Update Source' }));
+
+    await waitFor(() => expect(sentBodies).toHaveLength(1), {
+      timeout: 10_000,
+    });
+    expect(sentBodies[0]).toMatchObject(sent);
+  });
+
+  it.each<{ name: string; later: Partial<TSourceVersionDetail> }>([
+    { name: 'a newer version', later: { current: '2.0.0' } },
+    { name: 'an edit in place', later: { description: 'theirs' } },
+  ])('saves nothing over $name made since it opened', async ({ later }) => {
+    sentBodies.length = 0;
+    builder.queryClient?.clear();
+    const user = userEvent.setup();
+    render(<EditSourceForm />, { wrapper });
+    const description = await screen.findByLabelText(
+      /^Description/,
+      {},
+      { timeout: 15_000 },
+    );
+    await user.type(description, ' two');
+
+    server.use(
+      http.get('/api/v1/sources/shared-probe/versions/1.0.0', () =>
+        HttpResponse.json({ ...sharedTableSource, ...later }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Update Source' }));
+
+    expect(
+      await screen.findByText(/changed since you opened it/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Description/)).toHaveValue('probe two');
+    expect(sentBodies).toHaveLength(0);
+  });
+
+  it('offers no edit of a version that is not the current one', async () => {
+    builder.queryClient?.clear();
+    server.use(
+      http.get('/api/v1/sources/shared-probe/versions/1.0.0', () =>
+        HttpResponse.json({ ...sharedTableSource, current: '2.0.0' }),
+      ),
+    );
+    render(<EditSourceForm />, { wrapper });
+
+    expect(
+      await screen.findByText('Version 1.0.0 is not the current one'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Update Source' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('saves a shared-table source with the header and schema it stores', async () => {
+    sentBodies.length = 0;
+    builder.queryClient?.clear();
     const user = userEvent.setup();
     render(<EditSourceForm />, { wrapper });
 

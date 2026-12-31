@@ -526,3 +526,22 @@ describe('custom mapping keys', () => {
     ).toHaveLength(refused);
   });
 });
+
+describe('formSchema transform environment', () => {
+  test('a key set twice is refused on the second row', () => {
+    const data: CreateUpdateSourceFormData = {
+      ...BASE,
+      origin: 'receiver',
+      transform: {
+        engine: 'vector',
+        env: [
+          { key: 'REGION', value: 'a' },
+          { key: 'REGION', value: 'b' },
+        ],
+      },
+    };
+    expect(messagesAt(data, ['transform', 'env', 1, 'key'])).toEqual([
+      'Key is already set',
+    ]);
+  });
+});

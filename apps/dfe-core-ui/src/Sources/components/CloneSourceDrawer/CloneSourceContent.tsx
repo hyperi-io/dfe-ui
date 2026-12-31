@@ -4,6 +4,7 @@ import {
   CreateUpdateSourceFormData,
 } from '@/Sources/components/CreateUpdateSourceForm';
 import { useFetchSourceDetail } from '@/Sources/hooks/useFetchSourceDetail';
+import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import { transformSourceRequestBodyToFormData } from '@/Sources/utils/transformSourceData/transformSourceRequestBodyToFormData';
 import { Spin } from 'antd';
 
@@ -17,7 +18,10 @@ export const CloneSourceContent = ({
 }: {
   sourceName: string;
   sourceVersion: string;
-  onFinish: (values: CreateUpdateSourceFormData) => void;
+  onFinish: (
+    values: CreateUpdateSourceFormData,
+    original: TSourceVersionDetail,
+  ) => void;
   onValuesChange: () => void;
   isPending: boolean;
   error: Error | null;
@@ -65,7 +69,7 @@ export const CloneSourceContent = ({
 
       {stored && (
         <CreateUpdateSourceForm
-          onFinish={onFinish}
+          onFinish={(values) => onFinish(values, sourceDetail)}
           onValuesChange={onValuesChange}
           isPending={isPending}
           error={error}

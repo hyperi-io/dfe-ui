@@ -4,6 +4,7 @@ import { Tooltip } from '@/core/components/Tooltip';
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';
 import { useCreateSource } from '@/Sources/hooks/useCreateSource';
 import { announceNotApplied } from '@/Sources/utils/announceNotApplied';
+import { keepStoredFields } from '@/Sources/utils/transformSourceData/keepStoredFields';
 import { transformSourceFormDataToRequestBody } from '@/Sources/utils/transformSourceData/transformSourceFormDataToRequestBody';
 import {
   announceAwaitingReview,
@@ -135,8 +136,13 @@ export const CloneSourceDrawer = ({
         <CloneSourceContent
           sourceName={sourceName}
           sourceVersion={sourceVersion}
-          onFinish={(values) =>
-            createSourceMutation(transformSourceFormDataToRequestBody(values))
+          onFinish={(values, original) =>
+            createSourceMutation(
+              keepStoredFields(
+                transformSourceFormDataToRequestBody(values),
+                original,
+              ),
+            )
           }
           onValuesChange={resetCreateSource}
           isPending={isPending}
