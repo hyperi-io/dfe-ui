@@ -377,19 +377,17 @@ describe('To decide', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('says who Turn off rule reaches', async () => {
+  it.each([
+    ['Allow Encoded PowerShell for acme', 'Allow for acme on wef'],
+    ['Stop Encoded PowerShell for acme', 'Stop for acme on wef'],
+    ['Turn off Encoded PowerShell', 'Turn off for every organisation'],
+  ])('says in a tooltip what %s reaches', async (name, reach) => {
     server.use(as(ANALYST), decisions([NOISY]));
     const user = renderScene();
 
-    await user.hover(
-      await screen.findByRole('button', {
-        name: 'Turn off Encoded PowerShell',
-      }),
-    );
+    await user.hover(await screen.findByRole('button', { name }));
 
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Turn off for every organisation',
-    );
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(reach);
   });
 
   it('says a write is waiting for review', async () => {

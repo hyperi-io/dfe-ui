@@ -18,6 +18,7 @@ import {
   type Decision,
 } from '@/RuleFeeds/utils/words';
 import { FIT_TABLE } from '@/RuleFeeds/utils/table';
+import { IconBan, IconCircleCheck, IconPower } from '@repo/dfe-icons';
 import { Button } from 'antd';
 import { useState, type ComponentProps } from 'react';
 
@@ -67,10 +68,17 @@ export const ToDecide = ({
             {
               title: 'Rule',
               render: (_, row) => (
-                <ItemLink feed={row.feed} item={row.item} title={row.title} />
+                <>
+                  <ItemLink feed={row.feed} item={row.item} title={row.title} />
+                  <NarrowOnly>{severity(row.level)}</NarrowOnly>
+                </>
               ),
             },
-            { title: 'Severity', render: (_, row) => severity(row.level) },
+            {
+              title: 'Severity',
+              responsive: ['lg'],
+              render: (_, row) => severity(row.level),
+            },
             {
               title: 'Organisation',
               render: (_, row) => (
@@ -100,28 +108,32 @@ export const ToDecide = ({
                 return (
                   <div className="flex flex-col gap-1">
                     {mark && <SavedNote mark={mark} reads={[read]} />}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex gap-2">
                       {source && org && row.state !== 'name_taken' && (
                         <>
-                          <Button
-                            size="small"
-                            type="primary"
-                            disabled={off}
-                            aria-label={`Allow ${name} for ${org}`}
-                            onClick={() =>
-                              ask(row, {
-                                kind: 'allow',
-                                source,
-                                org,
-                                matches: row.matches,
-                              })
-                            }
-                          >
-                            Allow
-                          </Button>
+                          <Tooltip title={`Allow for ${org} on ${source}`}>
+                            <Button
+                              size="small"
+                              shape="circle"
+                              type="primary"
+                              icon={<IconCircleCheck />}
+                              disabled={off}
+                              aria-label={`Allow ${name} for ${org}`}
+                              onClick={() =>
+                                ask(row, {
+                                  kind: 'allow',
+                                  source,
+                                  org,
+                                  matches: row.matches,
+                                })
+                              }
+                            />
+                          </Tooltip>
                           <Tooltip title={`Stop for ${org} on ${source}`}>
                             <Button
                               size="small"
+                              shape="circle"
+                              icon={<IconBan />}
                               disabled={off}
                               aria-label={`Stop ${name} for ${org}`}
                               onClick={() =>
@@ -132,22 +144,20 @@ export const ToDecide = ({
                                   state: row.state,
                                 })
                               }
-                            >
-                              Stop
-                            </Button>
+                            />
                           </Tooltip>
                         </>
                       )}
                       <Tooltip title="Turn off for every organisation">
                         <Button
                           size="small"
+                          shape="circle"
                           danger
+                          icon={<IconPower />}
                           disabled={off}
                           aria-label={`Turn off ${name}`}
                           onClick={() => ask(row, { kind: 'off' })}
-                        >
-                          Turn off rule
-                        </Button>
+                        />
                       </Tooltip>
                     </div>
                   </div>
