@@ -12,11 +12,11 @@ import { fetchAppsApi } from './api';
 export const useFetchApps = ({
   queryEnabled = true,
 }: { queryEnabled?: boolean } = {}) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.apps.instances(),
     queryFn: () => fetchAppsApi(),
     enabled: queryEnabled,
   });
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, refetch };
 };

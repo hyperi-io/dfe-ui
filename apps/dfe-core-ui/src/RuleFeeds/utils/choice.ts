@@ -29,13 +29,15 @@ export const nextChoice = (
     off = action.kind === 'off';
   } else {
     const { source, org } = action;
-    const orgs = (sources[source] ??= {});
+    // A source can be named `constructor`, which every object inherits.
+    const orgs = (Object.hasOwn(sources, source) && sources[source]) || {};
     if (action.kind === 'allow') orgs[org] = { limit, stop: false };
     if (action.kind === 'stop') {
       orgs[org] = { limit: orgs[org]?.limit, stop: true };
     }
     if (action.kind === 'clear') delete orgs[org];
     if (Object.keys(orgs).length === 0) delete sources[source];
+    else sources[source] = orgs;
   }
 
   const edit = choice?.edit ?? null;

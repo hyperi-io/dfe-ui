@@ -1,6 +1,7 @@
 import { isMatchGroup } from '@/core/components/MatchCriteriaInput/WhenMatch/WhenMatch.helpers';
 import { TMatchFormNode } from '@/core/components/MatchCriteriaInput/WhenMatch/WhenMatch.types';
 import { components } from '@repo/dfe-engine-types';
+import { isEqual } from 'lodash';
 
 export type TRuleCondition = components['schemas']['RuleCondition'];
 
@@ -38,33 +39,6 @@ const matchValue = (value: TRuleCondition['value']): string => {
   return String(value);
 };
 
-type TStoredValues = Map<string, TRuleCondition['value'][]>;
-
-const testKey = (
-  field: string,
-  operator: TRuleCondition['operator'],
-  text: string,
-) => JSON.stringify([field, operator, text]);
-
-/** Each stored test's values in document order, by the text the form shows for it. */
-const storedValues = (
-  match?: TRuleCondition | null,
-  found: TStoredValues = new Map(),
-): TStoredValues => {
-  [...(match?.all ?? []), ...(match?.any ?? [])].forEach((part) =>
-    storedValues(part, found),
-  );
-  if (match?.field) {
-    const key = testKey(
-      match.field,
-      match.operator ?? 'equals',
-      matchValue(match.value),
-    );
-    found.set(key, [...(found.get(key) ?? []), match.value]);
-  }
-  return found;
-};
-
 const ORDER_OPERATORS = new Set(['lt', 'lte', 'gt', 'gte']);
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
@@ -84,44 +58,36 @@ const operandOf = (
     return text;
   }
   const number = Number(trimmed);
-  // A whole number past 2^53 would be rounded, so it goes as typed.
-  return Number.isInteger(number) && !Number.isSafeInteger(number)
-    ? text
-    : number;
+  // Past 2^53 a number is rounded or infinite, so it goes as typed.
+  return Math.abs(number) > Number.MAX_SAFE_INTEGER ? text : number;
 };
 
-/** The form tree as the rule API's match. `negate` is always a boolean, and a test left unedited keeps the type its value was stored with. */
-export const toApiMatch = (
-  node: TMatchFormNode,
-  stored: TStoredValues = new Map(),
-): TRuleCondition => {
+/** The form tree as the rule API's match, where `negate` is always a boolean. */
+export const toApiMatch = (node: TMatchFormNode): TRuleCondition => {
   const negate = !!node.negate;
   if (node.join === 'all' || node.join === 'any') {
-    return {
-      negate,
-      [node.join]: (node.parts ?? []).map((part) => toApiMatch(part, stored)),
-    };
+    return { negate, [node.join]: (node.parts ?? []).map(toApiMatch) };
   }
   const field = node.field ?? '';
   const operator = ruleOperator(node.operator);
   const text = node.value ?? '';
-  const kept = stored.get(testKey(field, operator, text));
-  // Two tests that read alike take their stored values in turn.
-  const value = kept && (kept.length > 1 ? kept.shift() : kept[0]);
+  const { stored } = node;
+  // A test left unedited keeps the type its value was stored with.
+  const unedited =
+    stored &&
+    stored.field === field &&
+    stored.operator === operator &&
+    matchValue(stored.value) === text;
   return {
     negate,
     field,
     operator,
-    value: kept ? value : operandOf(operator, text),
+    value: unedited ? stored.value : operandOf(operator, text),
   };
 };
 
 /** A plain group of one condition saves as that condition. */
-export const toApiRootMatch = (
-  node: TMatchFormNode,
-  storedMatch?: TRuleCondition | null,
-): TRuleCondition => {
-  const stored = storedValues(storedMatch);
+export const toApiRootMatch = (node: TMatchFormNode): TRuleCondition => {
   const onlyPart = node.parts?.length === 1 ? node.parts[0] : undefined;
   if (
     isMatchGroup(node) &&
@@ -129,9 +95,9 @@ export const toApiRootMatch = (
     onlyPart &&
     !isMatchGroup(onlyPart)
   ) {
-    return toApiMatch(onlyPart, stored);
+    return toApiMatch(onlyPart);
   }
-  return toApiMatch(node, stored);
+  return toApiMatch(node);
 };
 
 /** The rule API's match as the form's tree. */
@@ -143,12 +109,14 @@ export const fromApiMatch = (match: TRuleCondition): TMatchFormNode => {
   if (match.any?.length) {
     return { join: 'any', parts: match.any.map(fromApiMatch), ...negate };
   }
-  return {
-    field: match.field ?? '',
-    operator: match.operator ?? 'equals',
-    value: matchValue(match.value),
-    ...negate,
-  };
+  const field = match.field ?? '';
+  const operator = match.operator ?? 'equals';
+  const value = matchValue(match.value);
+  // Kept only where the text alone wouldn't give the stored value back.
+  const stored = isEqual(operandOf(operator, value), match.value)
+    ? {}
+    : { stored: { field, operator, value: match.value } };
+  return { field, operator, value, ...negate, ...stored };
 };
 
 /** A negated single condition opens as a group of one, where its Not box is. */

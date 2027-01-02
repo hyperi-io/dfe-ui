@@ -91,14 +91,17 @@ export const EditOrganisationDrawer = ({
       // A save of nothing sends the stored IDs, so the engine tries the apps again.
       ...(!renamed && !moved && { org_ids: storedIds() }),
     };
+    const unsettle = () =>
+      setUnsettled((held) => [...held, ...Object.keys(body)]);
     // The engine refuses a clashing ID before it asks for the password, so the password is asked for only when the engine says the change needs it.
     updateOrganisation(body, {
       onError: (refusal) => {
-        if (reauth.askIfRequired(refusal, () => updateOrganisation(body))) {
+        const retry = () => updateOrganisation(body, { onError: unsettle });
+        if (reauth.askIfRequired(refusal, retry)) {
           reset();
           return;
         }
-        setUnsettled((held) => [...held, ...Object.keys(body)]);
+        unsettle();
       },
     });
   };

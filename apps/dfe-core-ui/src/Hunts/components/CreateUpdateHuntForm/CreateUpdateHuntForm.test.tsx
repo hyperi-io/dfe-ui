@@ -578,10 +578,42 @@ describe('the hunt rule picker', () => {
     // The picked rule matches nothing typed, and keeps its name on its tag.
     expect(screen.getAllByTitle('Rule r1')).toHaveLength(1);
     expect(screen.queryByTitle('r1')).toBeNull();
-    // Keys go by `keyCode`, which user-event leaves unset.
     fireEvent.keyDown(picker, { key: 'Enter', keyCode: 13 });
 
     expect(onChange).toHaveBeenCalledWith(['r1', 'r51']);
+  });
+
+  test('takes no rule on Enter before the search answers', async () => {
+    const { RuleSelect } = await vi.importActual<
+      typeof import('@/Hunts/components/RuleSelectCreate')
+    >('@/Hunts/components/RuleSelectCreate');
+    const onChange = vi.fn();
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+      http.get('/api/v1/rules', () =>
+        HttpResponse.json({ items: [rule('r1')], total_size: 1 }),
+      ),
+    );
+    render(
+      <RuleSelect
+        mode="multiple"
+        showCreate={false}
+        value={[]}
+        onChange={onChange}
+      />,
+      { wrapper },
+    );
+    const picker = await screen.findByRole('combobox');
+    await userEvent.click(picker);
+    await screen.findByTitle('Rule r1');
+
+    await userEvent.type(picker, 'r51');
+    // Keys go by `keyCode`, which user-event leaves unset.
+    fireEvent.keyDown(picker, { key: 'Enter', keyCode: 13 });
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   test('shows why the rules could not be read', async () => {

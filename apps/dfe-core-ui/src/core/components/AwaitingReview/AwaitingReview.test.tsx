@@ -209,6 +209,49 @@ describe('a held notice and a drawer', () => {
     },
   );
 
+  it('names a change held over an open form, and shows its notice once the drawer closes', async () => {
+    const user = userEvent.setup();
+    const HeldInside = () => {
+      const { notification } = App.useApp();
+      return (
+        <Form>
+          <button
+            type="button"
+            onClick={() =>
+              announceAwaitingReview(notification, 'A rule waits', {
+                detail: 'd',
+                review: {},
+              })
+            }
+          >
+            Add rule
+          </button>
+        </Form>
+      );
+    };
+    renderStill(<HeldInside />);
+    await writeThenOpen(user);
+
+    await user.click(await screen.findByRole('button', { name: 'Add rule' }));
+
+    expect(
+      await screen.findByText('A rule waits', undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Close this drawer to see the review request.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Ask your DFE administrator to review it.'),
+    ).not.toBeInTheDocument();
+
+    await closeDrawer(user);
+
+    expect(
+      await screen.findByText('Ask your DFE administrator to review it.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('A hunt waits')).toBeInTheDocument();
+  });
+
   it('keeps a notice aside while any form in the drawer is open', async () => {
     const user = userEvent.setup();
     renderStill(<TwoForms />);

@@ -59,7 +59,7 @@ export const useEngineOffersVariants = (engine?: string | null) => {
     include_stored: true,
     page_size: 1,
   };
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: [...QUERY_KEYS.sources.catalogue(queryParams), 'count'],
     queryFn: ({ signal }) => sourceCatalogues({ queryParams, signal }),
     enabled: !!engine,
@@ -76,6 +76,7 @@ export const useEngineOffersVariants = (engine?: string | null) => {
     // Unknown until the catalogue answers, so a stored variant must survive the wait.
     isUnknown: isLoading || isError,
     catalogueError: error,
+    refetchCatalogue: refetch,
   };
 };
 
@@ -112,6 +113,7 @@ export const TransformVariantSelect = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isPlaceholderData,
     isLoading,
     isError,
     error,
@@ -123,9 +125,15 @@ export const TransformVariantSelect = ({
     page_size: PAGE_SIZE,
   });
 
+  // What is listed answers an earlier search until this one's results land.
+  const isBehind = search !== debouncedSearch || isPlaceholderData;
   const options = useMemo(
-    () => variantOptions(items, engine, value),
-    [items, engine, value],
+    () =>
+      variantOptions(items, engine, value).map((option) => ({
+        ...option,
+        disabled: isBehind,
+      })),
+    [items, engine, value, isBehind],
   );
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {

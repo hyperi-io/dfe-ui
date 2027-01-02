@@ -240,17 +240,10 @@ export const config = {
      * only (isSelfGuardedPage), so auth redirects cannot loop. Each guards
      * itself in its own layout.
      *
-     * The health trinity and /metrics are excluded too, and that is load-bearing
-     * rather than cosmetic. kubelet probes and Prometheus scrapes carry no session,
-     * so withAuth answered them with a 307 to /login -- and k8s counts ANY 2xx/3xx as
-     * success, so the probe would have passed while the app was face down: a health
-     * check reporting on the login redirect, not on the app. Worse than no probe.
-     * Prometheus would have scraped login HTML and recorded nothing.
-     *
-     * They expose a status string and process/runtime counters -- no user data, no
-     * app state. Probes and scrapes are unauthenticated by definition; if this
-     * namespace is ever open enough for that to matter, the fix is a NetworkPolicy,
-     * not an auth redirect on a health check.
+     * The health paths and /metrics are excluded too. Probes and scrapes carry no
+     * session, and Kubernetes counts a redirect to /login as healthy. They hold a
+     * status and process counters, no user data, so limit who reaches them with a
+     * NetworkPolicy.
      *
      * brand/ is the logos in public/, which an anonymous client fetches (and
      * /_next/image fetches on its behalf). Behind withAuth they answered 307 to

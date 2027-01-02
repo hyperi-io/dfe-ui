@@ -151,6 +151,24 @@ describe('CreateApiKeyForm organisation', () => {
     ]);
   });
 
+  test('sends the picked day to its last moment', async () => {
+    server.use(API_CONFIG_MOCKS.apiKeys.default.post.success());
+    const user = userEvent.setup();
+    render(<CreateApiKeyForm />, { wrapper });
+
+    await user.type(screen.getByLabelText(/^Name/), 'ci-deploy');
+    await user.type(screen.getByLabelText(/^Description/), 'CI deploys');
+    await user.click(await screen.findByRole('radio', { name: /^No org/ }));
+    await user.type(screen.getByLabelText('Expires'), '2099-01-10');
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: 'Generate' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(await sent[0]?.json()).toMatchObject({
+      expires_at: '2099-01-10T23:59:59.999Z',
+    });
+  });
+
   test.each([
     {
       name: 'names none as yours',

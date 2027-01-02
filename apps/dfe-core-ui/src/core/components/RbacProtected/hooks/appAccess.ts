@@ -1,33 +1,19 @@
 import {
+  buildSidebarMenuGroups,
+  sidebarMenuItems,
+} from '@/core/components/SidebarMenu/SidebarMenu/constants';
+import {
   UI_DISPLAY_ACTIONS,
   type UI_DISPLAY_ACTIONS_TYPE,
 } from './rbac.constants';
 
-// The baseline permissions that unlock any usable area of dfe-ui: the gating
-// action of every top-level nav destination plus the HyperDX query capability
-// the lowest-access real user (org_viewer) carries. A user authorized for none
-// of these has no usable surface and is shown the no-access page by AppLayout.
-// Keep in step with the sidebar nav gating in SidebarMenu/constants.tsx.
+// A user with none of these is shown the no-access page, so every sidebar destination's actions are in.
 export const APP_ACCESS_ACTIONS: readonly UI_DISPLAY_ACTIONS_TYPE[] = [
+  ...sidebarMenuItems(buildSidebarMenuGroups()).flatMap((item) => item.actions),
   // Observe (HyperDX embed) + direct query capability.
   UI_DISPLAY_ACTIONS.dashboard_read,
   UI_DISPLAY_ACTIONS.query_read,
   UI_DISPLAY_ACTIONS.query_execute,
-  // Sources.
-  UI_DISPLAY_ACTIONS.source_read,
-  // Schemas.
-  UI_DISPLAY_ACTIONS.schema_read,
-  // Rules.
-  UI_DISPLAY_ACTIONS.rule_read,
-  // Rule feeds.
-  UI_DISPLAY_ACTIONS.rule_groups_read,
-  UI_DISPLAY_ACTIONS.feeds_read,
-  // Packs.
-  UI_DISPLAY_ACTIONS.packs_read,
-  // Hunts.
-  UI_DISPLAY_ACTIONS.hunt_read,
-  // Field maps.
-  UI_DISPLAY_ACTIONS.fieldmap_read,
   // Services.
   UI_DISPLAY_ACTIONS.service_read,
   // Settings.

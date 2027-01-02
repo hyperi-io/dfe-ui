@@ -98,7 +98,7 @@ export default async function RootLayout({
     }
     // The shell is left out because its every call would go to the same engine.
     if (error instanceof EngineUnreachableError) {
-      return <EngineUnavailableScene />;
+      return <EngineUnavailableScene timedOut={error.timedOut} />;
     }
     throw error;
   }

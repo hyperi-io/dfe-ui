@@ -70,7 +70,11 @@ test('login and three pages load against a native engine', async ({ page }) => {
     await page.goto(`${UI_URL}${path}`);
     await expect(page).toHaveURL((url) => url.pathname.startsWith(path));
     await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByText('Cannot reach the DFE engine')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', {
+        name: /reach the DFE engine|DFE engine has not answered/,
+      }),
+    ).toHaveCount(0);
     await page.waitForLoadState('networkidle');
   }
 

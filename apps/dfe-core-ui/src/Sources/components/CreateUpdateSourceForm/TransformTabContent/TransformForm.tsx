@@ -1,4 +1,5 @@
 import { Form } from '@/core/components/Form';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { useFetchApps } from '@/core/hooks/apps/instances/useFetchApps';
 import { FormRule, Input, Select } from 'antd';
 import { EnvKeyValueBuilder } from './EnvKeyValueBuilder';
@@ -13,11 +14,17 @@ export const TransformForm = ({
 }: {
   formValidation: FormRule;
 }) => {
-  const { data: apps, isLoading } = useFetchApps();
+  const {
+    data: apps,
+    isLoading,
+    error: appsError,
+    refetch: refetchApps,
+  } = useFetchApps();
   const engines = getTransformEngines(apps);
   const hasEngines = engines.length > 0;
   const engine = Form.useWatch<string | undefined>(['transform', 'engine']);
-  const { offersVariants, isUnknown } = useEngineOffersVariants(engine);
+  const { offersVariants, isUnknown, catalogueError, refetchCatalogue } =
+    useEngineOffersVariants(engine);
 
   return (
     <>
@@ -27,7 +34,7 @@ export const TransformForm = ({
           label="Transform Engine"
           rules={[formValidation]}
           extra={
-            hasEngines
+            hasEngines || appsError
               ? undefined
               : 'No transform app is deployed, so there are no engines to pick from'
           }
@@ -51,6 +58,20 @@ export const TransformForm = ({
           <Input placeholder="Enter config file" allowClear />
         </Form.Item>
       </div>
+      {appsError && (
+        <ReadErrorNotice
+          title="Error fetching the deployed apps"
+          error={appsError}
+          onRetry={() => void refetchApps()}
+        />
+      )}
+      {catalogueError && (
+        <ReadErrorNotice
+          title="Error reading the variants"
+          error={catalogueError}
+          onRetry={() => void refetchCatalogue()}
+        />
+      )}
       {engine && isUnknown && (
         <Form.Item name={['transform', 'variant']} hidden>
           <input type="hidden" />

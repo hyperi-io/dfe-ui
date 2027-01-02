@@ -42,6 +42,7 @@ export const UploadedSchemaTable = ({ title }: { title?: string }) => {
         <AddSchemaTable
           name="uploadedColumns"
           initialValues={filteredColumns}
+          resetListWhenEmpty
           formValidation={formValidation}
           title={() => (
             <div className="flex items-center justify-between w-full">

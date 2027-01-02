@@ -109,26 +109,37 @@ it('keeps the schema drawer while the schema is being created', async () => {
   );
 });
 
-it('says why the schemas could not be read and reads them again', async () => {
-  let asked = 0;
-  server.use(
-    http.get('/api/v1/schemas', () => {
-      asked += 1;
-      return asked === 1
-        ? HttpResponse.json({ detail: 'registry offline' }, { status: 500 })
-        : HttpResponse.json({ items: [], next_page_token: null });
-    }),
-  );
-  const user = userEvent.setup();
-  render(<MetaSchemaSelectCreate />, { wrapper });
+it.each([
+  { read: 'the schema list', value: undefined, failing: null },
+  {
+    read: 'the selected schema alone',
+    value: 'meta/network/late',
+    failing: 'meta/network/late',
+  },
+])(
+  'says why $read could not be read and reads it again',
+  async ({ value, failing }) => {
+    let asked = 0;
+    server.use(
+      http.get('/api/v1/schemas', ({ request }) => {
+        const search = new URL(request.url).searchParams.get('search');
+        if (search === failing) asked += 1;
+        return search === failing && asked === 1
+          ? HttpResponse.json({ detail: 'registry offline' }, { status: 500 })
+          : HttpResponse.json({ items: [], next_page_token: null });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<MetaSchemaSelectCreate value={value} />, { wrapper });
 
-  await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
-  await waitFor(() =>
-    expect(screen.queryByText('Error fetching schemas')).toBeNull(),
-  );
-  expect(asked).toBe(2);
-});
+    await waitFor(() =>
+      expect(screen.queryByText('Error fetching schemas')).toBeNull(),
+    );
+    expect(asked).toBe(2);
+  },
+);
 
 it('gets the versions of a selected schema beyond the first page', async () => {
   const name = 'meta/network/late';

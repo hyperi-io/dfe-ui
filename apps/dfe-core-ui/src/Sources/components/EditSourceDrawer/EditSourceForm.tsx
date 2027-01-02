@@ -44,11 +44,7 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
 
   // The form and its save both work from the version as it was opened, however often it is read again.
   const [opened, setOpened] = useState(sourceDetailData);
-  if (
-    sourceDetailData &&
-    (opened?.source !== sourceDetailData.source ||
-      opened.selected !== sourceDetailData.selected)
-  ) {
+  if (sourceDetailData && opened?.source !== sourceDetailData.source) {
     setOpened(sourceDetailData);
   }
 
@@ -82,13 +78,13 @@ export const EditSourceForm = ({ onSuccess }: EditSourceFormProps) => {
       keepStoredFields(transformSourceFormDataToRequestBody(values), opened),
     );
   };
-  if (isLoadingSourceDetail)
+  if (isLoadingSourceDetail && !opened)
     return (
       <div className="flex items-center justify-center h-full">
         <Spin />
       </div>
     );
-  if (errorSourceDetail && !sourceDetailData)
+  if (errorSourceDetail && !opened)
     return (
       <GenericErrorCard
         title="Error fetching source detail"

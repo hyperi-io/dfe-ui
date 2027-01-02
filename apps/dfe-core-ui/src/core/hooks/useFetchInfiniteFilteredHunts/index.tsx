@@ -36,6 +36,7 @@ export const useFetchInfiniteFilteredHunts = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    refetch,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.hunts.default({
       search: debouncedSearch,
@@ -101,6 +102,8 @@ export const useFetchInfiniteFilteredHunts = ({
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   return {
+    // What is listed still answers an earlier search.
+    isSearching: (search ?? '') !== debouncedSearch,
     data: flattenedData,
     isLoading,
     isError,
@@ -109,5 +112,6 @@ export const useFetchInfiniteFilteredHunts = ({
     hasNextPage,
     loadMoreRef,
     isFetchingNextPage,
+    refetch,
   };
 };

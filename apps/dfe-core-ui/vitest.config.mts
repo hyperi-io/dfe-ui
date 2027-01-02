@@ -47,7 +47,7 @@ export default defineConfig({
   test: {
     server: {
       deps: {
-        external: ['antd', 'rc-trigger', 'rc-util'],
+        external: ['antd'],
       },
     },
     // Node 25+ has its own localStorage, which stops Vitest 4 adding jsdom's.

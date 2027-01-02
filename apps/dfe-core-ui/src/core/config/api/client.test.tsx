@@ -855,8 +855,7 @@ const ORGS_URL = `${BASE_URL}/api/v1/orgs`;
 const newOrg = { name: 'acme', display_name: 'Acme' };
 
 describe('a 2xx that is not JSON', () => {
-  // The proxy bounces an engine call on the UI host to the login page, and a
-  // 200 carrying that page used to read as a write the engine had accepted.
+  // The proxy sends an engine call on the UI host to the login page, which answers 200.
   test('the login page is a failure, not a write that worked', async () => {
     server.use(http.post(ORGS_URL, () => HttpResponse.html('<html>Sign in')));
 

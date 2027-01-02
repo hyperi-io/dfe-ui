@@ -75,10 +75,13 @@ export const MetaSchemaSelectCreate = ({
   const listed = schemas.find((schema) => schema.name === value);
   const {
     data: { items: matches },
+    error: matchError,
+    refetch: refetchMatches,
   } = useFetchInfiniteFilteredSchemas({
     search: listed ? '' : ((value as string | undefined) ?? ''),
     schema_type: ['meta'],
   });
+  const readError = error ?? matchError;
 
   const schemaSelectOptions = useMemo(() => {
     const base = schemasToGroupedSelectOptions(schemas ?? []);
@@ -227,11 +230,14 @@ export const MetaSchemaSelectCreate = ({
           />
         </ListSchemasProvider>
       </div>
-      {error && (
+      {readError && (
         <ReadErrorNotice
           title="Error fetching schemas"
-          error={error}
-          onRetry={() => void refetch()}
+          error={readError}
+          onRetry={() => {
+            if (error) void refetch();
+            if (matchError) void refetchMatches();
+          }}
         />
       )}
       {/* A notice would sit over the form's submit button. */}

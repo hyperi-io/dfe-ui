@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 export const awaitsReview = (response: ReviewFields | undefined): boolean =>
   response?.review_required === true;
 
-const isWebAddress = (url: string | null | undefined): url is string =>
+export const isWebAddress = (url: string | null | undefined): url is string =>
   typeof url === 'string' && /^https?:\/\//i.test(url);
 
 export const AwaitingReviewNote = ({
@@ -125,6 +125,9 @@ let setAside: Shown[] = [];
 let formsOpen = 0;
 let announced = 0;
 
+// Longer than a closing drawer takes to unmount its form and release the notice.
+const SAY_BRIEFLY_AFTER_MS = 1000;
+
 const show = (shown: Shown) => {
   const { api, notice, onClose } = shown;
   announced += 1;
@@ -152,14 +155,26 @@ export const dropNotice = (key: string) => {
   up?.api.destroy(key);
 };
 
+const showUnlessFormOpen = (shown: Shown) => {
+  if (formsOpen === 0) show(shown);
+  else setAside.push(shown);
+};
+
+/** Names a change held behind a drawer that stays open, clear of its buttons. */
+const sayBriefly = (shown: Shown) =>
+  setTimeout(() => {
+    if (!setAside.includes(shown)) return;
+    shown.api.info({
+      title: shown.notice.title,
+      description: 'Close this drawer to see the review request.',
+      placement: 'top',
+    });
+  }, SAY_BRIEFLY_AFTER_MS);
+
 /** Puts up the one notice kept under its key. An open drawer form holds it back. */
 export const keepNotice = (shown: Shown & { key: string }) => {
-  if (formsOpen === 0) {
-    show(shown);
-    return;
-  }
-  dropNotice(shown.key);
-  setAside.push(shown);
+  if (formsOpen > 0) dropNotice(shown.key);
+  showUnlessFormOpen(shown);
 };
 
 /**
@@ -184,7 +199,7 @@ export const setAsideAwaitingReview = () => {
 
 /**
  * Stays on screen until closed, because a held change is still waiting after a
- * toast would have gone. A drawer form opened afterwards sets it aside. Bottom
+ * toast would have gone. An open drawer form holds it back or sets it aside. Bottom
  * right, because bottom left covers the sidebar's theme and settings buttons.
  */
 export const announceAwaitingReview = (
@@ -199,8 +214,8 @@ export const announceAwaitingReview = (
     review: ReviewFields;
     children?: ReactNode;
   },
-) =>
-  show({
+) => {
+  const shown: Shown = {
     api,
     notice: {
       title,
@@ -212,4 +227,7 @@ export const announceAwaitingReview = (
       placement: 'bottomRight',
       duration: 0,
     },
-  });
+  };
+  showUnlessFormOpen(shown);
+  if (setAside.includes(shown)) sayBriefly(shown);
+};

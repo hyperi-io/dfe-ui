@@ -439,6 +439,31 @@ describe('AddSchemaTable', { timeout: 15_000 }, () => {
     );
   });
 
+  test('keeps the type settings when the same type is accepted again', async () => {
+    const user = userEvent.setup();
+    const onColumns = vi.fn();
+    const stored = { default: 'now()', codec: 'ZSTD(3)' };
+    renderAddSchemaTable(
+      {
+        initialValues: [{ ...validRow(), ...stored }],
+        config: {
+          defaultEditFields: false,
+          defaultAddColumns: false,
+          defaultRemoveColumns: false,
+        },
+      },
+      { onColumns },
+    );
+
+    const cell = (await screen.findByText('string')).closest('td')!;
+    await user.click(within(cell).getByRole('button', { name: 'Edit' }));
+    await user.click(within(cell).getByRole('button', { name: 'Accept' }));
+
+    expect(onColumns.mock.calls.at(-1)?.[0]).toEqual([
+      expect.objectContaining({ type: 'string', ...stored }),
+    ]);
+  });
+
   test('removes a row and forwards the removed snapshot', async () => {
     const user = userEvent.setup();
     const onRemoveRow = vi.fn();

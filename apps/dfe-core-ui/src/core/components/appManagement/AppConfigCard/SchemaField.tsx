@@ -176,9 +176,14 @@ export const SchemaField = ({
           placeholder={placeholderFor(field)}
           value={asText(current, field.type)}
           options={suggestions.map((suggestion) => ({ value: suggestion }))}
-          filterOption={(typed, option) =>
-            matchesSuggestion(typed, String(option?.value ?? ''), suggestions)
-          }
+          showSearch={{
+            filterOption: (typed, option) =>
+              matchesSuggestion(
+                typed,
+                String(option?.value ?? ''),
+                suggestions,
+              ),
+          }}
           onChange={(next) => onChange(next || undefined)}
         />
       );

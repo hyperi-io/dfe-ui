@@ -156,6 +156,8 @@ export const ListFieldMapsProvider = ({
     (newFilters: UseFetchInfiniteFilteredFieldMapsProps) => {
       void queryClient.cancelQueries({
         queryKey: QUERY_KEYS.fieldMaps.default(),
+        // Only the list: the open field map goes on being read.
+        predicate: ({ queryKey }) => queryKey[2] !== '{source}',
       });
 
       const updated: ListFieldMapsQueryParams = {

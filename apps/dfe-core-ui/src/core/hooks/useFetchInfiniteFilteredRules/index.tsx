@@ -99,6 +99,8 @@ export const useFetchInfiniteFilteredRules = ({
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   return {
+    // What is listed still answers an earlier search.
+    isSearching: (search ?? '') !== debouncedSearch,
     data: flattenedData,
     isLoading,
     isError,

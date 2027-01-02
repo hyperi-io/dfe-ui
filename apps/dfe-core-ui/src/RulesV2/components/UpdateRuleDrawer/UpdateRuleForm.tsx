@@ -60,7 +60,7 @@ export const UpdateRuleForm = ({
           ? (opened.source_type ?? 'raw')
           : 'raw',
       match: updateValues.match
-        ? toApiRootMatch(updateValues.match, opened.match)
+        ? toApiRootMatch(updateValues.match)
         : updateValues.match,
     });
   };
@@ -86,7 +86,6 @@ export const UpdateRuleForm = ({
           source_type: opened.source_type ?? 'raw',
           match: opened.match ? fromApiRootMatch(opened.match) : opened.match,
         }}
-        storedMatch={opened.match}
         onFinish={handleUpdateRule}
         onValuesChange={resetUpdateRule}
         isPending={isUpdatingRule}

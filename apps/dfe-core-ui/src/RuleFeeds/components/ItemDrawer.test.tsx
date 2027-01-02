@@ -388,6 +388,68 @@ describe('ItemDrawer', () => {
     await waitFor(() => expect(sent).toEqual(['"one"']));
   });
 
+  const HELD = { sources: { wef: { acme: { limit: 5000 } } } };
+
+  it('writes nothing over a choice that came with no ETag', async () => {
+    server.use(
+      as(ANALYST),
+      http.get(CHOICE, () => HttpResponse.json({ choice: HELD })),
+      ...read(),
+    );
+    const user = renderDrawer();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Stop for acme on wef' }),
+    );
+
+    expect(
+      await screen.findByText(/it can read overrides and not change them/),
+    ).toBeInTheDocument();
+    expect(await confirmButton('Stop')).toBeDisabled();
+  });
+
+  it('writes nothing once the newer choice cannot be read', async () => {
+    let down = false;
+    server.use(
+      as(ANALYST),
+      http.get(CHOICE, () =>
+        down
+          ? HttpResponse.json(problem(500, 'internal', 'fell over'), {
+              status: 500,
+            })
+          : HttpResponse.json({ choice: HELD }, { headers: { ETag: '"one"' } }),
+      ),
+      http.put(CHOICE, () => {
+        down = true;
+        return HttpResponse.json(problem(412, 'etag_mismatch', 'moved'), {
+          status: 412,
+        });
+      }),
+      ...read(),
+    );
+    const user = renderDrawer();
+    await user.click(
+      await screen.findByRole('button', { name: 'Stop for acme on wef' }),
+    );
+    const confirm = await confirmButton('Stop');
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Load the new one' }),
+    );
+
+    const dialog = within(confirm.closest<HTMLElement>('[role="dialog"]')!);
+    expect(
+      await dialog.findByText(
+        'Could not read the overrides',
+        {},
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(confirm).toBeDisabled();
+  });
+
   it('disables the actions for a reader', async () => {
     server.use(as(['rule_groups:read']), ...read());
     renderDrawer();

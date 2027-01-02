@@ -64,6 +64,14 @@ const SchemaHarness = () => {
   return <Harness formValidation={formValidation} />;
 };
 
+const pickEngine = async (
+  user: ReturnType<typeof userEvent.setup>,
+  app: string,
+) => {
+  await user.click(await screen.findByLabelText(/^Transform Engine/));
+  await user.click(await screen.findByTitle(app));
+};
+
 describe('TransformForm', () => {
   it('offers the transform apps the catalogue lists', async () => {
     const user = userEvent.setup();
@@ -146,14 +154,6 @@ describe('TransformForm', () => {
   });
 
   describe('variant', () => {
-    const pickEngine = async (
-      user: ReturnType<typeof userEvent.setup>,
-      app: string,
-    ) => {
-      await user.click(await screen.findByLabelText(/^Transform Engine/));
-      await user.click(await screen.findByTitle(app));
-    };
-
     it('asks for a variant on an engine the catalogue offers programs for', async () => {
       const user = userEvent.setup();
       render(<Harness />, { wrapper });
@@ -306,6 +306,47 @@ describe('TransformForm', () => {
       ).toBeInTheDocument();
     });
 
+    it('picks nothing from the results of an earlier search', async () => {
+      const searched: string[] = [];
+      server.use(
+        http.get(
+          API_CONFIG_MOCKS.sources.catalogue.mockedUrl,
+          async ({ request }) => {
+            const search = new URL(request.url).searchParams.get('search');
+            if (search) {
+              searched.push(search);
+              await new Promise(() => {});
+            }
+            return HttpResponse.json(pageOf([OKTA_CATALOGUE_ENTRY], request));
+          },
+        ),
+      );
+      const onFinish = vi.fn();
+      const user = userEvent.setup();
+      render(<Harness onFinish={onFinish} />, { wrapper });
+      await pickEngine(user, 'dfe-transform-elastic');
+      const variant = await screen.findByLabelText(/^Variant/);
+      await user.click(variant);
+      const title = 'Okta system log (filebeat.okta.default)';
+      await screen.findByTitle(title);
+      // A picked entry is titled in the box as well as in the list.
+      const option = () =>
+        document.querySelector(`.ant-select-item-option[title="${title}"]`)!;
+
+      // Once before the search is sent, and again while its answer is due.
+      await user.keyboard('cisco');
+      expect(option()).toHaveClass('ant-select-item-option-disabled');
+      await waitFor(() => expect(searched).toContain('cisco'));
+      expect(option()).toHaveClass('ant-select-item-option-disabled');
+      await userEvent.setup({ pointerEventsCheck: 0 }).click(option());
+      await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(
+        await screen.findByText('Variant is required'),
+      ).toBeInTheDocument();
+      expect(onFinish).not.toHaveBeenCalled();
+    });
+
     it('keeps a stored variant when the catalogue cannot be read', async () => {
       const onFinish = vi.fn();
       const user = userEvent.setup();
@@ -354,6 +395,44 @@ describe('TransformForm', () => {
       expect(screen.queryByLabelText(/^Variant/)).not.toBeInTheDocument();
     });
   });
+
+  it.each([
+    {
+      read: 'the deployed apps',
+      url: API_CONFIG_MOCKS.apps.default.mockedUrl,
+      title: 'Error fetching the deployed apps',
+      engine: null,
+    },
+    {
+      read: 'the variant check',
+      url: API_CONFIG_MOCKS.sources.catalogue.mockedUrl,
+      title: 'Error reading the variants',
+      engine: 'dfe-transform-elastic',
+    },
+  ])(
+    'says why $read could not be read and reads it again',
+    async ({ url, title, engine }) => {
+      let failing = true;
+      server.use(
+        http.get(url, () =>
+          failing
+            ? HttpResponse.json({ detail: 'engine offline' }, { status: 503 })
+            : undefined,
+        ),
+      );
+      const user = userEvent.setup();
+      render(<Harness />, { wrapper });
+      if (engine) await pickEngine(user, engine);
+
+      expect(await screen.findByText(title)).toBeInTheDocument();
+      expect(screen.queryByText(/No transform app is deployed/)).toBeNull();
+
+      failing = false;
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+      await waitFor(() => expect(screen.queryByText(title)).toBeNull());
+    },
+  );
 
   describe('files', () => {
     it('offers no Files picker, since the Processing tab links files', async () => {

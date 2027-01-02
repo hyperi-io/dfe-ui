@@ -218,7 +218,8 @@ export const FileSetPanel = ({
   const isDirty =
     draft !== null &&
     !isSubmitted &&
-    draft.text !== (isNewFile ? '' : (file?.content ?? ''));
+    (draft.text !== (isNewFile ? '' : (file?.content ?? '')) ||
+      (isNewFile && draftName !== ''));
   const leaveDraft = (leave: () => void) => {
     if (!isDirty) {
       leave();
@@ -326,11 +327,12 @@ export const FileSetPanel = ({
         </div>
       </div>
 
-      {selected === null && writeMessage && (
+      {/* No file is open to carry a conflict notice, so the refusal is shown whole. */}
+      {selected === null && failure && (
         <NotificationCard
           type="error"
           icon={<IconAlertTriangle />}
-          title={writeMessage}
+          title={getApiErrorResponseBody(failure)?.detail ?? failure.message}
         />
       )}
       {[deleteResult, relinkResult].map(
@@ -430,12 +432,14 @@ export const FileSetPanel = ({
                 height="480px"
                 value={content}
                 readOnly={isBusy || isUnread}
-                onChange={(text) =>
+                onChange={(text) => {
+                  // A dry run answers for the text it was sent.
+                  resetDryRun();
                   setDraft((current) => ({
                     text,
                     etag: current ? current.etag : file?.etag,
-                  }))
-                }
+                  }));
+                }}
                 downloadFileName={selectedName || undefined}
               />
 
@@ -496,8 +500,20 @@ export const FileSetPanel = ({
                         loading={isDeleting}
                         disabled={isBusy || isUnread || isStale}
                         onClick={() => {
-                          resetOutcomes();
-                          deleteFile(selectedName);
+                          const remove = () => {
+                            resetOutcomes();
+                            deleteFile(selectedName);
+                          };
+                          if (!isDirty) {
+                            remove();
+                            return;
+                          }
+                          modal.confirm({
+                            title: `Delete ${selectedName}?`,
+                            content: 'Your uncommitted changes are lost too.',
+                            okText: 'Delete file',
+                            onOk: remove,
+                          });
                         }}
                       >
                         Delete

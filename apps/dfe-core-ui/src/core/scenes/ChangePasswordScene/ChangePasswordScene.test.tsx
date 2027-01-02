@@ -461,6 +461,33 @@ describe('ChangePasswordScene', () => {
     },
   );
 
+  test.each([
+    {
+      from: 'the instruction the deployment holds',
+      held: { branch: BRANCH, pr_url: 'javascript:alert(1)' },
+      stored: null,
+    },
+    {
+      from: 'what this browser kept',
+      held: null,
+      stored: { pr_url: 'reviews/123' },
+    },
+  ])('links only a web address from $from', async ({ held, stored }) => {
+    if (stored) savePendingReview(ADMIN, stored);
+    server.use(me(false), setupStatus(heldOn(held)));
+
+    render(<ChangePasswordScene />, { wrapper });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Password set' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    if (held) {
+      expect(screen.getByText(held.pr_url)).toBeInTheDocument();
+      expect(screen.getByText(held.branch)).toBeInTheDocument();
+    }
+  });
+
   test('once the review merges, the stored instruction is cleared and the console opens', async () => {
     savePendingReview(ADMIN, { command: COMMAND });
 

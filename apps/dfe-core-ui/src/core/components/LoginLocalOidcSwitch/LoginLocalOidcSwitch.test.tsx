@@ -1,9 +1,12 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { LoginScene } from '@/core/scenes/LoginScene';
+import { navigateWithReload } from '@/core/utils/navigation';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { signIn } from 'next-auth/react';
 import {
   afterAll,
   afterEach,
@@ -12,9 +15,12 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from 'vitest';
 import { LoginLocalOidcSwitch } from '.';
 import { REMEMBER_LABEL, type TLoginChoice } from './loginChoice';
+
+vi.mock('@/core/utils/navigation', () => ({ navigateWithReload: vi.fn() }));
 
 const CHOICE_KEY = 'dfe_login_choice';
 
@@ -164,5 +170,84 @@ describe('LoginLocalOidcSwitch', () => {
 
     await waitFor(() => expect(requests).toBe(2));
     expect(screen.getByLabelText('Username or Email')).toHaveValue('kaz');
+  });
+
+  test('keeps what was typed when a second read brings providers', async () => {
+    let requests = 0;
+    server.use(
+      http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, () => {
+        requests += 1;
+        return requests > 1
+          ? HttpResponse.json({ oidc_providers: PROVIDERS })
+          : new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<LoginLocalOidcSwitch callbackUrl="/" />, { wrapper });
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    await user.type(screen.getByLabelText('Username or Email'), 'kaz');
+
+    await user.click(retry);
+
+    expect(
+      await screen.findByRole('tab', {
+        name: 'Login with Local',
+        selected: true,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Username or Email')).toHaveValue('kaz');
+  });
+
+  test('a provider sign-in still starting ends when its tab is left', async () => {
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => (answer = resolve));
+    let answered = false;
+    server.use(
+      http.get(
+        API_CONFIG_MOCKS.oidc.login.mockedUrl.replace(
+          '{provider}',
+          ':provider',
+        ),
+        async () => {
+          await asked;
+          answered = true;
+          return HttpResponse.json({
+            authorization_url: 'https://idp.example/authorize',
+          });
+        },
+      ),
+    );
+    renderSwitch();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Login' }));
+    await screen.findByText('Loading OIDC login');
+
+    await user.click(screen.getByRole('tab', { name: 'Login with Local' }));
+    answer();
+    await waitFor(() => expect(answered).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(navigateWithReload).not.toHaveBeenCalled();
+  });
+
+  test('holds the way to a recovery token while a password sign-in is out', async () => {
+    vi.mocked(signIn).mockReturnValue(new Promise(() => {}));
+    server.use(
+      http.get(API_CONFIG_MOCKS.auth.setupStatus.mockedUrl, () =>
+        HttpResponse.json({ oidc_providers: [] }),
+      ),
+    );
+    render(<LoginScene />, { wrapper });
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Username or Email'), 'kaz');
+    await user.type(screen.getByLabelText('Password'), 'kaz-password');
+    const recovery = screen.getByRole('button', {
+      name: 'Use a recovery token',
+    });
+    expect(recovery).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Login' }));
+
+    await waitFor(() => expect(recovery).toBeDisabled());
   });
 });

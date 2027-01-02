@@ -1,6 +1,6 @@
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { SourceDetailsProvider } from '@/Sources/contexts/SourceDetailsContext';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -30,7 +30,9 @@ vi.mock('@/core/components/AceEditor', () => ({
   AceEditor: () => null,
 }));
 vi.mock('@/Sources/components/ViewSourceTabs', () => ({
-  ViewSourceDetailTabs: () => null,
+  ViewSourceDetailTabs: (props: { selectedSourceVersion: string }) => (
+    <p>tabs on {props.selectedSourceVersion}</p>
+  ),
 }));
 
 class MockIntersectionObserver {
@@ -145,6 +147,90 @@ describe('ViewSourceDetail', () => {
         HttpResponse.json({ user_id: 'admin', roles: [], permissions: ['*'] }),
       ),
     );
+
+  /** `okta` at whatever `current` holds, with no answer for a version in `unanswered`. */
+  const publishesOkta = (unanswered: string[] = []) => {
+    const published = { current: '1.0.0', asked: [] as string[] };
+    server.use(
+      http.get('/api/v1/sources', () =>
+        HttpResponse.json({
+          items: [
+            {
+              name: 'okta',
+              current: published.current,
+              versions: [published.current],
+            },
+          ],
+          objects: { items: [], children: {} },
+          total_size: 1,
+          next_page_token: null,
+        }),
+      ),
+      http.get(
+        '/api/v1/sources/:name/versions/:version',
+        async ({ params }) => {
+          const version = String(params.version);
+          published.asked.push(version);
+          if (unanswered.includes(version)) await new Promise(() => {});
+          return HttpResponse.json({
+            source: 'okta',
+            resource_type: 'custom',
+            display_name: 'Okta',
+            description: 'as opened',
+            enabled: true,
+            current: version,
+            deployed_version: '1.0.0',
+            selected: version,
+            versions: [version],
+            version: { origin: 'receiver', header: null, schema: {} },
+          });
+        },
+      ),
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ user_id: 'admin', roles: [], permissions: ['*'] }),
+      ),
+    );
+    return published;
+  };
+
+  it('keeps the tabs on the version shown while a newer one is read', async () => {
+    const published = publishesOkta(['2.0.0']);
+    searchParamsRef.current = new URLSearchParams('source_name=okta');
+    render(<ViewSourceDetail />, { wrapper });
+    expect(await screen.findByText('tabs on 1.0.0')).toBeInTheDocument();
+
+    published.current = '2.0.0';
+    void builder.queryClient?.refetchQueries();
+    await waitFor(() => expect(published.asked).toContain('2.0.0'));
+
+    expect(screen.getByText('tabs on 1.0.0')).toBeInTheDocument();
+  });
+
+  it('keeps an open edit while a newer version is published', async () => {
+    const user = userEvent.setup();
+    const published = publishesOkta();
+    searchParamsRef.current = new URLSearchParams('source_name=okta');
+    render(<ViewSourceDetail />, { wrapper });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit Source' }),
+    );
+    const description = await screen.findByLabelText(
+      /^Description/,
+      {},
+      { timeout: 15_000 },
+    );
+    await user.type(description, ' and typed');
+
+    published.current = '2.0.0';
+    await builder.queryClient?.refetchQueries();
+    await waitFor(() => expect(published.asked).toContain('2.0.0'));
+    await waitFor(() => expect(builder.queryClient?.isFetching()).toBe(0));
+
+    expect(screen.getByLabelText(/^Description/)).toHaveValue(
+      'as opened and typed',
+    );
+  }, 30_000);
 
   it('keeps the page and shuts its actions when a later read fails', async () => {
     answersOkta('1.0.0');

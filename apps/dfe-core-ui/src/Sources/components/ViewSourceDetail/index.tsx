@@ -15,7 +15,6 @@ import { SourceEnabledTag } from './SourceEnabledTag';
 export const ViewSourceDetail = () => {
   const {
     selectedSourceName: source_name,
-    selectedSourceVersion: source_version,
     isDefaultSelection,
     setSelectedSource,
   } = useListSourcesContext();
@@ -120,9 +119,10 @@ export const ViewSourceDetail = () => {
           <SourceDetailHighlight source={sourceDetailData} />
         </div>
         <div className="flex min-h-0 flex-1 flex-col">
+          {/* The selected version runs ahead of the detail while a newly published one is read. */}
           <ViewSourceDetailTabs
             selectedSourceName={source_name ?? ''}
-            selectedSourceVersion={source_version ?? ''}
+            selectedSourceVersion={sourceDetailData.selected}
             {...sourceDetailData}
           />
         </div>

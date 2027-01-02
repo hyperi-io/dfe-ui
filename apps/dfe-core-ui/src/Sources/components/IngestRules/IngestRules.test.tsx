@@ -250,6 +250,25 @@ describe('a profile binding draft', () => {
       etag: '"compat-2"',
     });
 
+  it('follows the engine once a switch is put back', async () => {
+    const user = await open();
+    await user.click(
+      screen.getByRole('switch', { name: 'Bind Elastic Agent and Beats' }),
+    );
+
+    server.use(
+      API_CONFIG_MOCKS.ingest.compat.get.success({ profiles: [elastic] }),
+    );
+    await readAgain();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('switch', { name: 'Bind Elastic Agent and Beats' }),
+      ).toBeChecked(),
+    );
+    expect(screen.queryByText('These profiles are not saved yet.')).toBeNull();
+  });
+
   it('is sent with the revision it was made on once the bindings move under it', async () => {
     const sent: (string | null)[] = [];
     const user = await open(
@@ -349,6 +368,24 @@ describe('an ingest order draft', () => {
   };
   const save = (user: ReturnType<typeof userEvent.setup>) =>
     user.click(screen.getByRole('button', { name: 'Save order' }));
+
+  it('follows the engine once a move is put back', async () => {
+    const user = await open();
+    await user.click(screen.getByRole('button', { name: 'Move okta down' }));
+
+    server.use(rules(['syslog', 'cisco', 'okta'], '"second"'));
+    await readAgain();
+
+    await waitFor(async () =>
+      expect(await sourceOrder()).toEqual([
+        'rule-block-source.syslog',
+        'rule-block-source.cisco',
+        'rule-block-source.okta',
+        'rule-block-default',
+      ]),
+    );
+    expect(screen.queryByText('This order is not saved yet.')).toBeNull();
+  });
 
   it('is sent with the revision it was made on once the list moves under it', async () => {
     const captured: Captured[] = [];

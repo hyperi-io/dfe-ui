@@ -193,27 +193,52 @@ describe('EditOrganisationDrawer', () => {
     },
   );
 
-  test('sends an edit taken back after a save with no answer', async () => {
-    const sent: unknown[] = [];
-    server.use(
-      http.put('/api/v1/orgs/globex', async ({ request }) => {
-        sent.push(await request.json());
-        return sent.length === 1
-          ? new HttpResponse(null, { status: 503 })
-          : HttpResponse.json(GLOBEX);
-      }),
-    );
-    const user = userEvent.setup();
-    render(<EditOrganisationDrawer organisation={GLOBEX} />, { wrapper });
-    await user.click(screen.getByRole('button', { name: 'Edit Globex' }));
-    const label = await screen.findByLabelText(/Display Name/);
-    await user.type(label, '!');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(sent).toEqual([{ display_name: 'Globex!' }]));
+  test.each([
+    { save: 'a save', asks: false },
+    { save: 'a save retried with the password', asks: true },
+  ])(
+    'sends an edit taken back after $save with no answer',
+    async ({ asks }) => {
+      const sent: unknown[] = [];
+      // Which request gets no answer: the first, or the retry after the password.
+      const unanswered = asks ? 2 : 1;
+      server.use(
+        API_CONFIG_MOCKS.auth.reauth.post.success(),
+        http.put('/api/v1/orgs/globex', async ({ request }) => {
+          sent.push(await request.json());
+          if (asks && sent.length === 1) {
+            return HttpResponse.json(
+              {
+                type: 'about:blank',
+                title: 'Forbidden',
+                status: 403,
+                detail: 'Confirm it is you',
+                code: 'reauth_required',
+              },
+              { status: 403 },
+            );
+          }
+          return sent.length === unanswered
+            ? new HttpResponse(null, { status: 503 })
+            : HttpResponse.json(GLOBEX);
+        }),
+      );
+      const user = userEvent.setup();
+      render(<EditOrganisationDrawer organisation={GLOBEX} />, { wrapper });
+      await user.click(screen.getByRole('button', { name: 'Edit Globex' }));
+      const label = await screen.findByLabelText(/Display Name/);
+      await user.type(label, '!');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      if (asks) await confirmReauth(user);
+      await waitFor(() => expect(sent).toHaveLength(unanswered));
+      expect(sent[0]).toEqual({ display_name: 'Globex!' });
 
-    await waitFor(() => expect(label).toBeEnabled());
-    await user.type(label, '{Backspace}');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(sent[1]).toEqual({ display_name: 'Globex' }));
-  });
+      await waitFor(() => expect(label).toBeEnabled());
+      await user.type(label, '{Backspace}');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(sent[unanswered]).toEqual({ display_name: 'Globex' }),
+      );
+    },
+  );
 });

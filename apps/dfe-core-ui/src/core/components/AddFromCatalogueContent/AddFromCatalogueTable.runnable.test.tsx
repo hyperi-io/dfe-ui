@@ -72,6 +72,58 @@ describe('AddFromCatalogueTable runnable', () => {
 
   it.each([
     {
+      change: 'can no longer run the intake picked',
+      update: { runnable: false, runnable_intakes: ['receiver'] },
+      picked: 'fetcher' as const,
+    },
+    {
+      change: 'lost the schema the picked intake needs',
+      update: { has_schema: false },
+      picked: 'fetcher' as const,
+    },
+    {
+      change: 'can no longer run the intake none picked takes',
+      update: { runnable: false, runnable_intakes: ['receiver'] },
+      picked: undefined,
+    },
+  ])(
+    'moves a selected entry that $change to one it takes',
+    ({ update, picked }) => {
+      const both = ['fetcher', 'receiver'];
+      const selected = {
+        entry: 'can-run',
+        name: 'renamed',
+        archive: true,
+        intake: picked,
+        intakes: both,
+        intakeOptions: both,
+      };
+      listed([
+        {
+          ...entry('can-run', true),
+          intakes: both,
+          default_intake: 'fetcher',
+          runnable_intakes: both,
+          ...update,
+        },
+      ]);
+      const onSelectedEntriesChange = vi.fn();
+      render(
+        <AddFromCatalogueTable
+          selectedEntries={[selected]}
+          onSelectedEntriesChange={onSelectedEntriesChange}
+        />,
+        { wrapper },
+      );
+
+      expect(onSelectedEntriesChange).toHaveBeenLastCalledWith([
+        { ...selected, intake: 'receiver', intakeOptions: ['receiver'] },
+      ]);
+    },
+  );
+
+  it.each([
+    {
       why: 'the deployed transform lacks its variant',
       change: {
         availability: 'missing_variant' as const,

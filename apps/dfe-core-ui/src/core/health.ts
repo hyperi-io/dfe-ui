@@ -23,15 +23,8 @@
 // listener, so these ride :3000. Paths and bodies are unchanged, which is what the
 // probes and the operators actually read.
 //
-// WHY THIS EXISTS: the dfe-ui chart probed paths the app did not serve -- every probe
-// 404'd, so readiness never passed and liveness restarted the pod forever (392 restarts
-// on one cluster). That also jammed `dfe-ops verify`, whose gate is
-// all-pods-Ready, and so blocked the default E2E acceptance for the whole deploy.
-//
-// Beware the near-miss that replaced it: once routes existed they sat behind the auth
-// middleware and answered 307 -> /login, and k8s counts 3xx as SUCCESS, so the probe
-// would have gone green on the login redirect while the app was face down. Keep these
-// paths in the middleware bypass in proxy.ts.
+// Keep these paths in the bypass in proxy.ts. Behind the sign-in check they answer 307 to
+// /login, which Kubernetes counts as healthy.
 
 export type HealthBody = { status: string };
 

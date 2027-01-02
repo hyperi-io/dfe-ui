@@ -31,11 +31,13 @@ export const LocalLoginForm = ({
   callbackUrl,
   className,
   rememberable = false,
+  onEdit,
 }: {
   callbackUrl: string;
   className?: string;
   /** Offers to remember local as the sign-in choice, for a page that also offers OIDC. */
   rememberable?: boolean;
+  onEdit?: () => void;
 }) => {
   const [form] = Form.useForm<FormData>();
   const formValidation = useAntdZodResolver<FormData>(formSchema);
@@ -61,12 +63,14 @@ export const LocalLoginForm = ({
       initialValues={{
         username: '',
         password: '',
-        remember: rememberable && readLoginChoice()?.method === 'local',
+        // Read at mount, which can come before the providers do.
+        remember: readLoginChoice()?.method === 'local',
       }}
       form={form}
       onFinish={onSubmit}
       onValuesChange={() => {
         resetLoginMutation();
+        onEdit?.();
       }}
     >
       <Form.Item

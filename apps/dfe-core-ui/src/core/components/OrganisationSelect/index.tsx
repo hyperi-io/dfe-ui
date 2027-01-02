@@ -52,6 +52,8 @@ export const OrganisationSelect = ({
         onPopupScroll={handlePopupScroll}
         showSearch={{
           onSearch: setSearch,
+          // The engine matches the name as well as the label shown.
+          filterOption: false,
         }}
         {...props}
       />

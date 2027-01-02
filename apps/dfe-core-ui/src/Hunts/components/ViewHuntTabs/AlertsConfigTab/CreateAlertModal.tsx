@@ -1,5 +1,6 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { awaitsReview, REVIEW_DETAIL } from '@/core/components/AwaitingReview';
+import { FormNotification } from '@/core/components/FormNotification';
 import { Modal } from '@/core/components/Modal';
 import { useAllDestinations } from '@/Hunts/hooks/useAllDestinations';
 import { useCreateAlert } from '@/Hunts/hooks/useCreateAlert';
@@ -31,7 +32,8 @@ const NewDestination = ({
   onBusy,
   onHeld,
   onTyped,
-}: TAddProps & { onTyped: () => void }) => {
+  blocked,
+}: TAddProps & { onTyped: () => void; blocked: boolean }) => {
   const { notification } = App.useApp();
   const { mutate, isPending, error } = useCreateAlert();
 
@@ -64,6 +66,7 @@ const NewDestination = ({
       onTyped={onTyped}
       isPending={isPending}
       error={error}
+      blocked={blocked}
       buttonLabel="Add destination"
     />
   );
@@ -79,7 +82,7 @@ const ExistingDestination = ({
   stale,
 }: TAddProps & {
   names: string[];
-  /** The names couldn't be read again. */
+  /** Nothing may be linked as things stand. */
   stale: boolean;
 }) => {
   const [picked, setChosen] = useState<string>();
@@ -183,9 +186,17 @@ const AddDestination = ({
   const offerExisting = canLink && (names.length > 0 || !canCreate);
   const mode: TMode = shown ?? (offerExisting ? 'existing' : 'new');
   if (shown === undefined) setShown(mode);
+  // A role can change under an open dialog, which keeps what is typed.
+  const refused = mode === 'new' ? !canCreate : !canLink;
 
   return (
     <div className="flex flex-col gap-4 w-full">
+      {refused && (
+        <FormNotification
+          type="error"
+          text="Your role can no longer add this destination."
+        />
+      )}
       {all.error && (
         <div className="flex flex-col items-start gap-2">
           <ApiErrorNotification error={all.error} />
@@ -211,11 +222,11 @@ const AddDestination = ({
           <ExistingDestination
             {...form}
             names={names}
-            stale={Boolean(all.error)}
+            stale={Boolean(all.error) || refused}
           />
         )
       ) : (
-        <NewDestination {...form} onTyped={onTyped} />
+        <NewDestination {...form} onTyped={onTyped} blocked={refused} />
       )}
     </div>
   );

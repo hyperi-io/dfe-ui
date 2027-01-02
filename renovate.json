@@ -47,7 +47,6 @@
       "description": "0.300 and later belong to the OpenTelemetry 3 family, which moves with the 2.x packages beside it in one change by hand.",
       "matchPackageNames": [
         "@opentelemetry/api-logs",
-        "@opentelemetry/exporter-metrics-otlp-grpc",
         "@opentelemetry/exporter-metrics-otlp-http",
         "@opentelemetry/instrumentation",
         "@opentelemetry/sdk-logs"

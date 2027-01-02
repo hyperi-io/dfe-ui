@@ -35,7 +35,10 @@ const AuthSessionMonitorInner = () => {
   const refreshInFlight = useRef(false);
   const signingOut = useRef(false);
   const lastRefreshAttemptAt = useRef<number | undefined>(undefined);
-  const knownExpiresAt = useRef<number | undefined>(undefined);
+  // The renewed expiry stands in only while the session still shows the old one.
+  const renewal = useRef<{ from?: number; to?: number }>(undefined);
+  const scheduledFor = useRef<string>(undefined);
+  const userId = session?.user?.id;
 
   const accessToken = session?.user?.accessToken;
   const accessTokenExpiresAt = session?.accessTokenExpiresAt;
@@ -95,12 +98,21 @@ const AuthSessionMonitorInner = () => {
       return;
     }
 
+    if (scheduledFor.current !== userId) {
+      scheduledFor.current = userId;
+      lastRefreshAttemptAt.current = undefined;
+      renewal.current = undefined;
+    }
+
     if (
       !shouldRefreshAccessToken({
         accessTokenExpiresAt,
         sessionError,
         lastRefreshAttemptAt: lastRefreshAttemptAt.current,
-        knownExpiresAt: knownExpiresAt.current,
+        knownExpiresAt:
+          renewal.current?.from === accessTokenExpiresAt
+            ? renewal.current?.to
+            : undefined,
       })
     ) {
       return;
@@ -115,7 +127,10 @@ const AuthSessionMonitorInner = () => {
 
     void refreshToken()
       .then((renewed) => {
-        knownExpiresAt.current = renewed.accessTokenExpiresAt;
+        renewal.current = {
+          from: accessTokenExpiresAt,
+          to: renewed.accessTokenExpiresAt,
+        };
       })
       .catch(() => {
         endSession(loginRedirectPath(callbackPath));
@@ -134,6 +149,7 @@ const AuthSessionMonitorInner = () => {
     scheduledCheck,
     refreshToken,
     recovery,
+    userId,
   ]);
 
   return null;

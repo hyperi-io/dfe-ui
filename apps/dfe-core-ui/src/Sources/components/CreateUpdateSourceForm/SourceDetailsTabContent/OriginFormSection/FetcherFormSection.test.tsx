@@ -8,6 +8,7 @@ import {
 } from '@/Sources/components/CreateUpdateSourceForm/sourceForm.schema';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { Button, Input } from 'antd';
 import {
   afterAll,
@@ -112,6 +113,31 @@ describe('FetcherFormSection errors', () => {
     expect(sourceType).toHaveAccessibleDescription(
       `Source type is required ${SOURCE_TYPE_HINT}`,
     );
+  });
+
+  it('says why the apps could not be read, not that no fetcher is deployed', async () => {
+    let failing = true;
+    server.use(
+      http.get(API_CONFIG_MOCKS.apps.default.mockedUrl, () =>
+        failing
+          ? HttpResponse.json({ detail: 'engine offline' }, { status: 503 })
+          : undefined,
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <Harness fetcher={{ source_type: '', topic: 'own', config: '' }} />,
+      { wrapper },
+    );
+
+    const title = 'Error fetching the deployed apps';
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.queryByText(SOURCE_TYPE_HINT)).toBeNull();
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(screen.queryByText(title)).toBeNull());
   });
 
   it('names the topic radio group by its label', async () => {

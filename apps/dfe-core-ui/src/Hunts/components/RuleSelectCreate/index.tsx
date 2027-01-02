@@ -31,6 +31,7 @@ export const RuleSelect = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isSearching,
   } = useFetchInfiniteFilteredRules({ search });
   const options = useMemo(() => {
     const fromApi =
@@ -48,9 +49,11 @@ export const RuleSelect = ({
       .filter((name) => !knownIds.has(name))
       .map((name) => ({ label: titles?.[name] ?? name, value: name }));
 
+    // Enter takes the first option, so none may answer an earlier search.
+    if (isSearching) return [];
     // In a search they would read as matches, and Enter would take the first one out.
     return search ? fromApi : [...fromInitialValues, ...fromApi];
-  }, [rules, search, titles, value]);
+  }, [isSearching, rules, search, titles, value]);
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const { scrollTop, scrollHeight, clientHeight } =
@@ -89,7 +92,7 @@ export const RuleSelect = ({
             className={cn('min-w-0 flex-1 basis-80', props.className)}
             value={ruleValue}
             options={options}
-            loading={isLoading}
+            loading={isLoading || isSearching}
             // The engine searches every rule, not only the pages read so far.
             showSearch={{
               searchValue: search,

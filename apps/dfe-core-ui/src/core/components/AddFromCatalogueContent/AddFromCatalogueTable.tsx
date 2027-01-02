@@ -82,6 +82,28 @@ export const toSelectedEntry = (
   };
 };
 
+/** The selected entry with the intakes its catalogue row takes now. */
+const followRow = (
+  selected: AddFromCatalogueFormValues,
+  row: TSourceCatalogueItem,
+): AddFromCatalogueFormValues => {
+  const { intakes, intakeOptions, intake } = toSelectedEntry(row);
+  if (
+    String(selected.intakes) === String(intakes) &&
+    String(selected.intakeOptions) === String(intakeOptions)
+  ) {
+    return selected;
+  }
+  const stillTaken =
+    !!selected.intake && !!intakeOptions?.includes(selected.intake);
+  return {
+    ...selected,
+    intakes,
+    intakeOptions,
+    intake: stillTaken ? selected.intake : intake,
+  };
+};
+
 /** What a rejected entry says when the engine sends no reason. */
 const UNEXPLAINED = 'This entry cannot be created on this deployment';
 
@@ -177,6 +199,18 @@ export const AddFromCatalogueTable = ({
   const refused = selectedEntries.filter((entry) =>
     blockedNext.has(entry.entry),
   );
+
+  // The form builds its intake choices from the selected record, not the row.
+  useEffect(() => {
+    if (isPlaceholderData) return;
+    const next = selectedEntries.map((selected) => {
+      const row = entries?.find(({ name }) => name === selected.entry);
+      return row && !isBlocked(row) ? followRow(selected, row) : selected;
+    });
+    if (next.some((entry, index) => entry !== selectedEntries[index])) {
+      onSelectedEntriesChange(next);
+    }
+  }, [entries, isPlaceholderData, selectedEntries, onSelectedEntriesChange]);
 
   const rowsSelectedOffset = selectedEntries?.length > 0 ? 60 : 0;
   const refreshFailedOffset = refreshFailed ? 60 : 0;

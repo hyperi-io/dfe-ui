@@ -55,6 +55,7 @@ describe('the kind of value each operator takes', () => {
     ['gte', '500', 500],
     ['gt', '1.5', 1.5],
     ['gt', '1767139200123456789', '1767139200123456789'],
+    ['gt', '9'.repeat(309), '9'.repeat(309)],
     ['lt', '2026-01-31', '2026-01-31'],
     ['equals', '200', '200'],
   ] as const)('%s sends %j as %j', (operator, value, sent) => {
@@ -73,9 +74,7 @@ describe('the kind of value each operator takes', () => {
       ],
     };
 
-    expect(toApiRootMatch(fromApiRootMatch(stored), stored)).toStrictEqual(
-      stored,
-    );
+    expect(toApiRootMatch(fromApiRootMatch(stored))).toStrictEqual(stored);
   });
 });
 
@@ -89,7 +88,7 @@ test('adding to a stored list keeps an item that holds a comma', () => {
   const form = fromApiRootMatch(stored);
 
   expect(
-    toApiRootMatch({ ...form, value: `${form.value}, d` }, stored).value,
+    toApiRootMatch({ ...form, value: `${form.value}, d` }).value,
   ).toStrictEqual([...stored.value, 'd']);
 });
 
@@ -103,24 +102,38 @@ test('a quoted list item keeps its comma when items are added around it', () => 
   const form = fromApiRootMatch(stored);
 
   expect(
-    toApiRootMatch({ ...form, value: `${form.value}, eve` }, stored).value,
+    toApiRootMatch({ ...form, value: `${form.value}, eve` }).value,
   ).toStrictEqual([...stored.value, 'eve']);
 });
 
-test('tests that read alike each keep the type they were stored with', () => {
-  const part = { negate: false, field: 'status', operator: 'equals' as const };
-  const stored = {
-    negate: false,
-    any: [
-      { ...part, value: '200' },
-      { ...part, value: 200 },
-    ],
-  };
+test.each([
+  { edit: 'nothing', typed: '200', sent: ['200', 200] },
+  { edit: 'the text one', typed: '201', sent: ['201', 200] },
+])(
+  'tests that read alike keep their own types after editing $edit',
+  ({ typed, sent }) => {
+    const part = {
+      negate: false,
+      field: 'status',
+      operator: 'equals' as const,
+    };
+    const form = fromApiRootMatch({
+      negate: false,
+      any: [
+        { ...part, value: '200' },
+        { ...part, value: 200 },
+      ],
+    });
+    const [first, second] = form.parts ?? [];
 
-  expect(toApiRootMatch(fromApiRootMatch(stored), stored)).toStrictEqual(
-    stored,
-  );
-});
+    const saved = toApiRootMatch({
+      ...form,
+      parts: [{ ...first, value: typed }, second],
+    });
+
+    expect(saved.any?.map(({ value }) => value)).toStrictEqual(sent);
+  },
+);
 
 describe('fromApiRootMatch', () => {
   test('a negated condition opens as a group of one', () => {

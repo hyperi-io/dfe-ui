@@ -14,7 +14,7 @@ import { observeFeaturePath } from './observePath';
 const USAGE_STRIP_PATH = 'dashboards';
 
 /**
- * DFE Observe - embeds the HyperDX fork as a seamless sibling inside the dfe-ui
+ * DFE Observe - embeds the HyperDX fork inside the dfe-ui
  * shell (sidebar + content). HyperDX runs chromeless (?embed=1 -> no AppNav) so
  * there is a single nav (dfe-ui's). The optional catch-all maps the dfe-ui path to
  * the HyperDX route: /observe -> /search, /observe/search/list -> /search/list, etc.
@@ -23,8 +23,8 @@ const USAGE_STRIP_PATH = 'dashboards';
  * dfe-ui paths that map to a HyperDX route plus params. embed and theme are set
  * last and win, so a caller cannot spoof the chrome or the palette.
  *
- * Theme sync: dfe-ui owns light/dark; we postMessage the current colorMode to the
- * iframe on load and on every toggle so the embedded hyperdx matches (seamless).
+ * Theme sync: dfe-ui owns light and dark. It posts the current colorMode to the
+ * frame on load and on every toggle.
  *
  * The embed target comes from useHyperdxUrl (runtime, deployment-provided) --
  * a build-inlined NEXT_PUBLIC_ read here would bake the container's empty

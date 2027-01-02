@@ -163,6 +163,8 @@ export const ListRulesProvider = ({
     (newFilters: UseFetchInfiniteFilteredRulesProps) => {
       void queryClient.cancelQueries({
         queryKey: QUERY_KEYS.rulesV2.default(),
+        // Only the list: the open rule goes on being read.
+        predicate: ({ queryKey }) => queryKey[1] !== '{name}',
       });
 
       const updated: ListRulesQueryParams = {

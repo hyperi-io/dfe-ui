@@ -142,7 +142,11 @@ export const ListHuntsProvider = ({
 
   const handleSetFilters = useCallback(
     (newFilters: UseFetchInfiniteFilteredHuntsProps) => {
-      void queryClient.cancelQueries({ queryKey: QUERY_KEYS.hunts.default() });
+      void queryClient.cancelQueries({
+        queryKey: QUERY_KEYS.hunts.default(),
+        // Only the list: the open hunt goes on being read.
+        predicate: ({ queryKey }) => queryKey[1] !== '{name}',
+      });
 
       const updated: ListHuntsQueryParams = {
         ...filters,

@@ -10,6 +10,7 @@ import { CreateDerivedSchemaDrawer } from '@/Schemas/components/CreateDerivedSch
 import { CreateSchemaVersionDrawer } from '@/Schemas/components/CreateSchemaVersionDrawer';
 import { DeleteSchemaModal } from '@/Schemas/components/DeleteSchemaModal';
 import { DeleteSchemaVersionModal } from '@/Schemas/components/DeleteSchemaVersionModal';
+import { ListSchemaDetail } from '@/Schemas/components/ListSchemaDetail';
 import { UpdateCurrentVersionSelect } from '@/Schemas/components/ListSchemaDetail/UpdateCurrentVersionSelect';
 import { UpdateVersionSummaryInput } from '@/Schemas/components/ListSchemaDetail/UpdateVersionSummaryInput';
 import { ViewSchemaDetails } from '@/Schemas/components/ListSchemaDetail/ViewSchemaDetails';
@@ -32,6 +33,7 @@ const nav = vi.hoisted(() => ({
   select: vi.fn(),
   done: vi.fn(),
   version: '1.0.0',
+  readError: null as Error | null,
 }));
 const form = vi.hoisted(() => ({
   schema_type: 'meta',
@@ -103,9 +105,19 @@ vi.mock(
 );
 vi.mock('@/Schemas/hooks/useFetchInfiniteSchemaDetailColumns', () => ({
   useFetchInfiniteFilteredSchemaDetailColumns: () => ({
-    data: { items: [{ name: 'timestamp', type: 'DateTime' }] },
+    data: {
+      path: 'meta/network/dns',
+      current: '1.0.0',
+      versions: ['1.0.0'],
+      version: { summary: 'DNS' },
+      items: [{ name: 'timestamp', type: 'DateTime' }],
+    },
+    searchableColumnsOptions: [],
+    selectedSearchableColumns: [],
+    setSelectedSearchableColumns: vi.fn(),
     isLoading: false,
-    isError: false,
+    isError: !!nav.readError,
+    error: nav.readError,
     isFetching: false,
     refetch: vi.fn(),
   }),
@@ -123,6 +135,7 @@ const { wrapper } = buildTestWrapper()
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   nav.version = '1.0.0';
+  nav.readError = null;
   server.resetHandlers();
   vi.clearAllMocks();
 });
@@ -395,6 +408,7 @@ describe('the version summary editor', () => {
       {...({
         path: 'meta/network/dns',
         current: '1.0.0',
+        selected: '1.0.0',
         versions: ['1.0.0', '2.0.0'],
         version: { summary: 'DNS' },
         items: [],
@@ -421,6 +435,32 @@ describe('the version summary editor', () => {
     expect(screen.queryByDisplayValue('DNS draft')).toBeNull();
     // What is still shown belongs to the version left behind.
     expect(edit()).toHaveLength(0);
+    expect(screen.getByRole('combobox')).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: /Add Schema Version/ }),
+    ).toBeDisabled();
+  });
+
+  it('keeps its draft and shuts the changes when a later read fails', async () => {
+    const user = userEvent.setup();
+    const view = render(<ListSchemaDetail />, { wrapper });
+    await waitFor(() => expect(edit()).toHaveLength(2));
+    await user.click(edit()[1]!);
+    await user.type(screen.getByDisplayValue('DNS'), ' draft');
+    expect(screen.getByText('1 columns')).toBeInTheDocument();
+
+    nav.readError = new Error('the engine is down');
+    view.rerender(<ListSchemaDetail />);
+
+    expect(screen.getByText('the engine is down')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('DNS draft')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Add Schema Version/ }),
+    ).toBeDisabled();
   });
 
   it('keeps the draft the engine turned down', async () => {
