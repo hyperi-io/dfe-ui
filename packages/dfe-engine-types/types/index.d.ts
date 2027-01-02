@@ -84,7 +84,7 @@ export interface paths {
         };
         /**
          * Get Me
-         * @description Get the current authenticated user's info.
+         * @description Get who the caller is, its org, its roles and what those let it do.
          *
          *     A session on an issued password reports the flag and no roles, permissions,
          *     groups or orgs, because its token carries none until the change.
@@ -634,7 +634,7 @@ export interface paths {
         get: operations["auth.groups.get"];
         /**
          * Update Group
-         * @description Update group roles, description, members or IdP link (group:write at the group's scope).
+         * @description Update group roles, description, members, IdP link, orgs or ClickHouse tier (group:write at the group's scope).
          */
         put: operations["auth.groups.apply"];
         post?: never;
@@ -1189,12 +1189,15 @@ export interface paths {
          *     rather than reading the rows the org left behind. A production+team posture
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.
          *
-         *     An API key, account or sign-in provider file, or a file of the org's admin or viewer
-         *     group, that does not load answers 503, changing nothing.
+         *     An API key, account, sign-in provider or pack record file, or a file of the org's
+         *     admin or viewer group, that does not load answers 503, changing nothing.
+         *
+         *     An org a recovery account is bound to answers 403 ``protected_account``, changing nothing.
          *
          *     Your org cannot be deleted, nor can an org another org's ingest credential binds or
          *     writes to, one owning a site another org's site forwards to, or one a fetched source
-         *     names: each answers 409. The listeners its ingest credentials
+         *     names: each answers 409. So does any org while an ingest credential file does not
+         *     load, because it may name the org. The listeners its ingest credentials
          *     list are closed first, and the delete answers 503, changing nothing, when the closed
          *     list cannot record them. A listener another write adds after that check is confirmed
          *     last, so a 503 there says what was already changed.
@@ -1391,11 +1394,12 @@ export interface paths {
         };
         /**
          * List Sources
-         * @description List sources with pagination, search, filtering, and a full object tree.
+         * @description List the sources: the kinds of data held, each with its own table of events.
          *
-         *     The landing source (``main``) is always the first item when it is in the
-         *     result set. Remaining sources keep the requested sort. A caller held to its
-         *     orgs does not see a fetcher source bound to another org.
+         *     The landing source (``main``), where events arrive first, is listed first. A
+         *     caller held to its orgs doesn't see a source bound to another org. The full form
+         *     adds ``objects``, a folder tree of every match on top of the page. The basic form
+         *     leaves it empty, which is enough to find a source.
          */
         get: operations["sources.list"];
         put?: never;
@@ -1590,7 +1594,7 @@ export interface paths {
         };
         /**
          * Get Source Schema Columns
-         * @description Get composed schema columns for a source version (profile + meta/derived/additional).
+         * @description List the columns of a source's table, each with its type, use case and description.
          */
         get: operations["sources.columns.list"];
         put?: never;
@@ -2136,8 +2140,8 @@ export interface paths {
          * Open Ingest Listener
          * @description Let a listener take requests without a token again.
          *
-         *     Only a listener no accepted ingest credential lists can be opened. A record it then
-         *     takes lands under the default tenant id. Opening an open listener changes nothing.
+         *     Only a listener no accepted ingest credential lists can be opened, and none while a
+         *     credential file cannot be read. A record it then takes lands under the default tenant id. Opening an open listener changes nothing.
          */
         post: operations["ingest.listeners.open"];
         delete?: never;
@@ -2791,7 +2795,8 @@ export interface paths {
          *     200 and the reason in ``sql_errors``.
          *
          *     The run returns source rows, so it also needs ``schema:read``, as sample-rows
-         *     does, and reads only the orgs both grants reach. 403 without it.
+         *     does, and reads only the orgs both grants reach. 403 without it, and 403
+         *     ``org_not_granted`` for a source bound to an org the caller does not hold.
          */
         post: operations["rules-v2.run"];
         delete?: never;
@@ -2848,9 +2853,9 @@ export interface paths {
          * Update Rule
          * @description Replace a detection rule's label, description, severity, and detection.
          *
-         *     The replacement is one detection form, as on create. It does not record a
-         *     source or a hunt. A replacement the hunt runner would refuse is 422 and the
-         *     stored rule is left as it was.
+         *     The replacement is one detection form, as on create. The source, table and hunt
+         *     the stored rule records are kept. A replacement the hunt runner would refuse is
+         *     422 and the stored rule is left as it was.
          *
          *     A production+team write is routed to a review branch instead of the branch the
          *     runner git-syncs, and the ``X-DFE-Review-Required`` header says so.
@@ -3314,14 +3319,13 @@ export interface paths {
         };
         /**
          * List Hunts
-         * @description List persisted hunt configurations, each with its run state, paginated.
+         * @description List the hunts: the scheduled detections, each with its rules and how it last ran.
          *
-         *     Run state comes from ONE ClickHouse read across every listed hunt: the watermark
-         *     (last run), the lease (running now), hunt_state (too aggressive) and hunt_run
-         *     (rows the last run wrote, and the ``error`` of a newest fire that failed). Next due is
-         *     derived, not stored. A hunt naming a rule with no stored rule file carries
-         *     ``missing_rules``, and an ``error`` where the runner can't fire it without the rule.
-         *     One whose file doesn't read is listed by its name, with an ``error``.
+         *     Each says when it last ran and is next due, whether it's running now, how many
+         *     rows its last run wrote, and the ``error`` if its newest run failed. A hunt naming
+         *     a rule with no stored rule file carries ``missing_rules``, and an ``error`` where it
+         *     can't run without the rule. One whose file doesn't read is listed by its name,
+         *     with an ``error``.
          */
         get: operations["hunts.list"];
         put?: never;
@@ -3355,15 +3359,14 @@ export interface paths {
         };
         /**
          * List Hunt Executions
-         * @description List one hunt's finished fires, newest first.
+         * @description List one hunt's finished runs, newest first, with how much each detected.
          *
-         *     Each item is one fire, named ``{hunt}:{fire}``: how many rows it wrote, the error
-         *     when it failed, how long it took, and the alert-volume estimate over its cost
-         *     window. The rows
-         *     themselves are not returned. A run-now that is still queued is not a fire yet,
-         *     and a one-off rule run is not a hunt fire, so neither appears here.
+         *     Each item is one run: how many detection rows it wrote, its alert, the error if
+         *     it failed, how long it took and an estimate of its alert volume. The rows
+         *     themselves are in the hunt's ``target_table``. A run that's still queued and a
+         *     one-off rule run aren't listed.
          *
-         *     503 is reserved for ClickHouse actually being unreachable.
+         *     503 means ClickHouse can't be reached.
          */
         get: operations["hunts.executions.list"];
         put?: never;
@@ -3383,12 +3386,12 @@ export interface paths {
         };
         /**
          * Get Hunt
-         * @description Get full hunt configuration by file name, with the runner's stop on it if any.
+         * @description Get one hunt: its schedule, source and target tables, customers and rules.
          *
-         *     Each rule item carries the stored rule's description. A hunt naming a rule with
-         *     no stored rule file carries ``missing_rules``, and an ``error`` where the runner can't
-         *     fire it without the rule. That item's description is absent. Any other ``error`` is why the hunt's newest fire failed.
-         *     ``missed_rules`` are those the last completed fire ran without.
+         *     Each rule carries its title, severity and description, which are blank for a rule
+         *     with no stored rule file. ``missing_rules`` names those rules, and ``missed_rules``
+         *     those the last completed run went without. ``error`` says why the hunt can't run or
+         *     why its newest run failed, and ``auto_disabled_reason`` why it was stopped.
          */
         get: operations["hunts.get"];
         /**
@@ -3442,7 +3445,8 @@ export interface paths {
          *     Repeating it changes nothing. A production+team write is routed to a review branch,
          *     so the hunt notifies the destination once that merges, and ``X-DFE-Review-Required``
          *     says so. 404 where the hunt or the destination isn't stored, 403 ``org_not_granted``
-         *     where the hunt reads an org the caller may not change.
+         *     where the hunt, or another that uses the destination, reads an org the caller may not
+         *     change.
          */
         put: operations["hunts.alert-destinations.apply"];
         post?: never;
@@ -3504,7 +3508,11 @@ export interface paths {
         };
         /**
          * List Views
-         * @description List available parameterized views.
+         * @description List the query views: the saved, parameterized queries this deployment offers.
+         *
+         *     Each has its name and the parameters it takes. The basic form leaves
+         *     ``create_sql`` empty. Ask for the full form, or get the one view, to read its SQL.
+         *     A caller held to its orgs sees only the views that take ``org_id``.
          */
         get: operations["queries.views"];
         put?: never;
@@ -3524,7 +3532,7 @@ export interface paths {
         };
         /**
          * List Namespaces
-         * @description List available view namespaces.
+         * @description List the namespaces of the views the caller may see.
          */
         get: operations["queries.views.namespaces"];
         put?: never;
@@ -3544,7 +3552,7 @@ export interface paths {
         };
         /**
          * Get View
-         * @description Get a specific view definition with parameters and metadata.
+         * @description Get one query view: its SQL, and each parameter's name, type and allowed values.
          */
         get: operations["queries.views.get"];
         put?: never;
@@ -3566,15 +3574,50 @@ export interface paths {
         put?: never;
         /**
          * Execute View
-         * @description Execute a parameterized view and return JSON results.
+         * @description Run one query view and return its rows. It only reads.
          *
-         *     The ``org_id`` parameter is always injected from the authenticated
-         *     user's context -- it cannot be overridden by the client. It is the org the
-         *     session's account is bound to, and a view taking it runs only when the caller's
-         *     groups grant that org or it reads every org (``granted_bound_org``). Any other
-         *     view needs ``query:execute`` at system scope.
+         *     Send ``params`` with a value for each parameter the view declares, except the
+         *     reserved ones. ``org_id`` is always the caller's own org, whatever is sent. Send
+         *     ``options.limit`` to keep the answer small. ``has_more`` says the answer filled its
+         *     limit, so there may be more rows, and ``next_offset`` is the ``options.offset`` that
+         *     gets them. Where ``next_offset`` is null, narrow the time range or raise
+         *     ``options.limit``.
+         *
+         *     A view that takes ``org_id`` needs a caller bound to an org its groups grant. Any
+         *     other view needs the ``admin`` role.
          */
         post: operations["queries.views.execute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/queries/sql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Read-Only SQL
+         * @description Run the caller's own read-only SQL as its group's ClickHouse user.
+         *
+         *     The group that grants ``query:direct`` names the user, and ClickHouse holds that user
+         *     to reads, to its org's rows, and to its tier's limits and quota. Each person has a
+         *     quota count of their own, and the API keys of one group share one. An error says what
+         *     to change, with ClickHouse's own code in ``clickhouse_code``.
+         *
+         *     ``SETTINGS``, ``EXPLAIN``, ``SAMPLE``, ``system.tables``, ``information_schema``, table
+         *     functions that read stored data, and virtual columns that count rows need a group that
+         *     covers the whole platform.
+         *
+         *     Off unless ``query_views.direct_sql.enabled`` is set.
+         */
+        post: operations["queries.sql"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3592,16 +3635,13 @@ export interface paths {
         put?: never;
         /**
          * Execute Raw Query
-         * @description Execute a raw query against a registered datasource adapter.
+         * @description List the objects under a prefix of a storage datasource.
          *
-         *     This is the lower-level query path -- for ad-hoc queries against
-         *     datasource adapters rather than parameterized views. The SQL runs as the
-         *     engine's own ClickHouse user, so it requires ``raw_query:execute``, which no
-         *     built-in role but ``admin`` holds, and ClickHouse runs it read-only.
+         *     It runs no SQL: a query view or ``POST /queries/sql`` reads ClickHouse. It needs
+         *     ``raw_query:execute``, which no built-in role but ``admin`` holds.
          *
          *     It returns at most ``options.limit`` rows, or ``query_views.default_limit``,
-         *     capped at ``query_views.max_limit``, with ``has_more`` set when the query had
-         *     more. The datasource stops reading past the cap.
+         *     capped at ``query_views.max_limit``, with ``has_more`` set when there were more.
          */
         post: operations["queries.raw"];
         delete?: never;
@@ -4097,7 +4137,7 @@ export interface paths {
         };
         /**
          * Get Schema Vocabulary
-         * @description The primitives, use cases, attributes and override types a column may use.
+         * @description Get what a column's type, use case and attribute values mean, and every value each may take.
          */
         get: operations["schemas.vocabulary"];
         put?: never;
@@ -4362,19 +4402,13 @@ export interface paths {
         };
         /**
          * Sample Source Rows
-         * @description Return random sample rows for a source, scoped to its match rule.
+         * @description Return a few random rows of a source's real data, to see what its fields hold.
          *
-         *     Resolves the requested ``version`` (or the source's current version). A
-         *     version with a ``meta_schema`` uses ``db.<source>`` only after that version
-         *     is deployed and the table exists. Otherwise rows are read from
-         *     ``db.<landing>`` filtered by the version's match rule.
+         *     ``table`` names the table they came from: the source's own once its version is
+         *     deployed, else the landing table, filtered by the source's match rule.
          *
-         *     Intended for inspecting real data while authoring a match condition or CEL
-         *     before promoting any JSON path -- a row-level companion to the per-path
-         *     ``?samples=N`` on ``/json-paths``.
-         *
-         *     A caller without a platform grant holding ``schema:read`` reads only its own
-         *     orgs' rows, as the sampler holds it, and a table it cannot be held on is 403.
+         *     A caller without ``schema:read`` across the whole deployment gets only its own
+         *     orgs' rows, and 403 on a table that can't be split by org.
          */
         get: operations["schemas.sample-rows"];
         put?: never;
@@ -4520,7 +4554,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Group
-         * @description Delete a group. Members are detached first so the store permits removal.
+         * @description Delete a group and take its name off its members' accounts.
          */
         delete: operations["scim.v2.groups.delete"];
         options?: never;
@@ -7778,7 +7812,7 @@ export interface components {
             sources: components["schemas"]["BulkActionItem"][];
             /**
              * Dry Run
-             * @description Deploy only: plan/validate DDL without applying it. Ignored otherwise.
+             * @description Deploy only: plan/validate DDL without applying it. True with any other action is refused with 422.
              * @default false
              */
             dry_run: boolean;
@@ -8822,6 +8856,11 @@ export interface components {
              */
             restart_required?: string[];
             /**
+             * Error
+             * @description Why a committed change has not reached the running containers.
+             */
+            error?: string | null;
+            /**
              * Custom Env
              * @description How the `extraEnv` keys in this write reach the app. Empty when the write carried none.
              * @default
@@ -8877,6 +8916,11 @@ export interface components {
              * @description One command per app whose running process cannot take this change where it stands. Empty where the write was hot, or where a GitOps controller rolls the pod itself.
              */
             restart_required?: string[];
+            /**
+             * Error
+             * @description Why a committed change has not reached the running containers.
+             */
+            error?: string | null;
             /** Copied */
             copied?: string[];
             /** Skipped */
@@ -9106,6 +9150,17 @@ export interface components {
              * @default
              */
             source_provider: string;
+            /**
+             * Ch Tier
+             * @description The ClickHouse tier the group's user holds, by its name in the dfe-schemas catalogue, such as analyst_tier_3. Empty for the default analyst tier. A group whose roles hold query:direct takes a read-only tier. Setting or changing it needs system:write system-wide.
+             * @default
+             */
+            ch_tier: string;
+            /**
+             * Org Ids
+             * @description The orgs the group names, each by its name or one of its tenant ids. On a system-wide group, org_viewer and a scoped role reach these orgs alone, and any other role reaches every org. A group holding only such roles gets a ClickHouse user when these name exactly one org. Setting or changing them needs system:write system-wide.
+             */
+            org_ids?: string[];
         };
         /**
          * CreateInstanceRequest
@@ -9604,6 +9659,89 @@ export interface components {
              * @description Accounts soft-disabled and renamed to ``{uuid}-deleted`` because they were owned by or last logged in through the detached provider. Already-disabled and protected recovery accounts are left alone.
              */
             disabled_accounts?: components["schemas"]["DisabledAccountInfo"][];
+        };
+        /**
+         * DirectSqlRequest
+         * @description One read-only statement, and the values and row limit it runs with.
+         */
+        DirectSqlRequest: {
+            /**
+             * Sql
+             * @description One ClickHouse statement with no FORMAT clause. ClickHouse runs reads alone
+             * @example SELECT count() FROM main WHERE _timestamp > {since:DateTime64}
+             */
+            sql: string;
+            /**
+             * Parameters
+             * @description Values for the statement's {name:Type} placeholders, by name. At most 57344 bytes in all once URL-encoded: put a longer list in the SQL
+             */
+            parameters?: {
+                [key: string]: boolean | number | string;
+            };
+            /**
+             * Limit
+             * @description Most rows to return: query_views.default_limit where unset, and never more than query_views.max_limit
+             */
+            limit?: number | null;
+        };
+        /**
+         * DirectSqlResponse
+         * @description The rows, and whose ClickHouse user read them.
+         */
+        DirectSqlResponse: {
+            /**
+             * Rows
+             * @description Result rows
+             */
+            rows: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Columns
+             * @description Column names
+             */
+            columns: string[];
+            /**
+             * Row Count
+             * @description Number of rows returned
+             */
+            row_count: number;
+            /**
+             * Query Duration Ms
+             * @description Execution time in milliseconds
+             */
+            query_duration_ms: number;
+            /**
+             * Has More
+             * @description Whether more rows are available
+             * @default false
+             */
+            has_more: boolean;
+            /**
+             * Next Offset
+             * @description Next offset for pagination
+             */
+            next_offset?: number | null;
+            /**
+             * Request Id
+             * @description Request correlation ID
+             */
+            request_id?: string | null;
+            /**
+             * Group
+             * @description The group whose ClickHouse user ran the SQL
+             */
+            group: string;
+            /**
+             * Org
+             * @description The org that user reads, empty for the whole platform
+             */
+            org: string;
+            /**
+             * Tier
+             * @description The ClickHouse tier whose limits and quota applied
+             */
+            tier: string;
         };
         /**
          * DisabledAccountInfo
@@ -10707,6 +10845,16 @@ export interface components {
             source_id: string;
             /** Source Provider */
             source_provider: string;
+            /**
+             * Ch Tier
+             * @description Empty for the default analyst tier
+             */
+            ch_tier: string;
+            /**
+             * Org Ids
+             * @description The orgs the group names, by name or tenant id
+             */
+            org_ids: string[];
         };
         /**
          * GroupedLogResponse
@@ -11109,7 +11257,7 @@ export interface components {
             mode: components["schemas"]["ScheduleMode"];
             /**
              * Mode Error
-             * @description Why the stored settings file was not used, which makes the mode simple until a PUT rewrites it. Null when it reads cleanly or there is none
+             * @description Why the stored settings file was not used. A file that can't be read keeps the mode last read and any other fault makes it simple. A PUT rewrites the file. Null when it reads cleanly or there is none
              */
             mode_error?: string | null;
             /** @description The mode a change waiting for review would set, on review_branch. Null when nothing is waiting */
@@ -12155,6 +12303,11 @@ export interface components {
              * @description One command per app whose running process cannot take this change where it stands. Empty where the write was hot, or where a GitOps controller rolls the pod itself.
              */
             restart_required?: string[];
+            /**
+             * Error
+             * @description Why a committed change has not reached the running containers.
+             */
+            error?: string | null;
             link?: components["schemas"]["LinkModel"] | null;
         };
         /**
@@ -14656,18 +14809,18 @@ export interface components {
         };
         /**
          * RawQueryRequest
-         * @description Request for raw query execution against a datasource adapter.
+         * @description Request for a listing from a storage datasource.
          */
         RawQueryRequest: {
             /**
              * Datasource
-             * @description Datasource URI (e.g. 'clickhouse:default')
-             * @example clickhouse:default
+             * @description Storage datasource URI, as s3:<bucket> or minio:<bucket>
+             * @example s3:my-bucket
              */
             datasource: string;
             /**
              * Query
-             * @description Query label or identifier
+             * @description The prefix to list
              */
             query: string;
             /**
@@ -14681,7 +14834,7 @@ export interface components {
             options?: components["schemas"]["QueryOptions"] | null;
         };
         /** @enum {string} */
-        RbacScope: "group:write" | "group:read" | "group:delete" | "group:add_member" | "group:remove_member" | "account:write" | "account:read" | "account:delete" | "accounts:reset_password" | "account:attributes:read" | "account:attributes:write" | "account:attributes:read_sensitive" | "account:attributes:write_sensitive" | "group:attributes:read" | "group:attributes:write" | "group:attributes:read_sensitive" | "group:attributes:write_sensitive" | "alert:read" | "alert:write" | "alert:delete" | "api_key:read" | "api_key:write" | "api_key:delete" | "cel:check" | "clickhouse_cloud:manage" | "dashboard:read" | "synthetic-data:read" | "synthetic-data:run" | "deployment:read" | "deployment:write" | "deployment:delete" | "deployment:admin_links:read" | "feeds:read" | "feeds:write" | "fieldmap:read" | "fieldmap:write" | "fieldmap:delete" | "hunt:read" | "hunt:write" | "hunt:delete" | "hunt:execute" | "oidc:read" | "oidc:write" | "oidc:delete" | "org:read" | "org:write" | "org:delete" | "org:ingest_credentials:write" | "packs:read" | "packs:write" | "pipeline:read" | "pipeline:write" | "query:read" | "query:execute" | "raw_query:execute" | "repository:read" | "repository:write" | "role:read" | "role:write" | "role:delete" | "role:scopes" | "rule_groups:read" | "rule_groups:write" | "rule:read" | "rule:write" | "rule:delete" | "rule:validate" | "sampler:read" | "schema:read" | "schema:write" | "schema:delete" | "service_surface:read" | "service_surface:write" | "service:read" | "service:write" | "service:delete" | "service:validate" | "source:read" | "source:write" | "source:delete" | "source:deploy" | "system:read" | "system:write" | "task:read" | "task:write" | "transform:compile" | "transform:test" | "usage:read" | "governance:read" | "governance:write" | "helmvars:read" | "helmvars:write" | "dryrun:execute" | "library:read" | "library:write" | "lifecycle:read" | "config:write";
+        RbacScope: "group:write" | "group:read" | "group:delete" | "group:add_member" | "group:remove_member" | "account:write" | "account:read" | "account:delete" | "accounts:reset_password" | "account:attributes:read" | "account:attributes:write" | "account:attributes:read_sensitive" | "account:attributes:write_sensitive" | "group:attributes:read" | "group:attributes:write" | "group:attributes:read_sensitive" | "group:attributes:write_sensitive" | "alert:read" | "alert:write" | "alert:delete" | "api_key:read" | "api_key:write" | "api_key:delete" | "cel:check" | "clickhouse_cloud:manage" | "dashboard:read" | "synthetic-data:read" | "synthetic-data:run" | "deployment:read" | "deployment:write" | "deployment:delete" | "deployment:admin_links:read" | "feeds:read" | "feeds:write" | "fieldmap:read" | "fieldmap:write" | "fieldmap:delete" | "hunt:read" | "hunt:write" | "hunt:delete" | "hunt:execute" | "oidc:read" | "oidc:write" | "oidc:delete" | "org:read" | "org:write" | "org:delete" | "org:ingest_credentials:write" | "packs:read" | "packs:write" | "pipeline:read" | "pipeline:write" | "query:read" | "query:execute" | "query:direct" | "raw_query:execute" | "repository:read" | "repository:write" | "role:read" | "role:write" | "role:delete" | "role:scopes" | "rule_groups:read" | "rule_groups:write" | "rule:read" | "rule:write" | "rule:delete" | "rule:validate" | "sampler:read" | "schema:read" | "schema:write" | "schema:delete" | "service_surface:read" | "service_surface:write" | "service:read" | "service:write" | "service:delete" | "service:validate" | "source:read" | "source:write" | "source:delete" | "source:deploy" | "system:read" | "system:write" | "task:read" | "task:write" | "transform:compile" | "transform:test" | "usage:read" | "governance:read" | "governance:write" | "helmvars:read" | "helmvars:write" | "dryrun:execute" | "library:read" | "library:write" | "lifecycle:read" | "config:write";
         /** @enum {string} */
         ReauthKind: "account" | "api_key" | "credential" | "group" | "org" | "provider" | "role" | "setting";
         /**
@@ -14914,6 +15067,11 @@ export interface components {
              * @description One command per app whose running process cannot take this change where it stands. Empty where the write was hot, or where a GitOps controller rolls the pod itself.
              */
             restart_required?: string[];
+            /**
+             * Error
+             * @description Why a committed change has not reached the running containers.
+             */
+            error?: string | null;
             /** Relinked */
             relinked?: components["schemas"]["LinkModel"][];
         };
@@ -17018,6 +17176,11 @@ export interface components {
              */
             applied: boolean;
             /**
+             * Refused
+             * @description Why the last deploy of this version was refused its tenant access rules
+             */
+            refused?: string | null;
+            /**
              * Review Required
              * @description True when production+team sent the deployed-version record to a review branch: nothing is applied yet, and the engine deploys the version once the review merges
              * @default false
@@ -18670,7 +18833,7 @@ export interface components {
             detect?: components["schemas"]["TransformDetect"] | null;
             /**
              * Conf
-             * @description Settings the transform's program reads for this source, written as the integration documents them (dfe-transform-elastic sets them as _conf on each event: tz_offset, tz_map and the like). A plain map of at most 16 KiB, with no key named secret, password, token, api_key or client_secret at any depth. Only an app whose manifest declares a conf_path takes it.
+             * @description Settings the transform's program reads for this source, written as the integration documents them (dfe-transform-elastic sets them as _conf on each event: tz_offset, tz_map and the like). A plain map of at most 16 KiB. A key named secret, password, token, api_key or client_secret is taken only at the top level, holding a reference, file:PATH or env:NAME. Only an app whose manifest declares a conf_path takes it.
              */
             conf?: {
                 [key: string]: unknown;
@@ -19587,7 +19750,7 @@ export interface components {
         TransformDetect: {
             /**
              * Unmatched
-             * @description What happens to an event nothing matches. passthrough emits it with no transform and no per-source label, so the loader lands it in the table the sink topic names. fallback runs the fallback source's transform on it. stop halts the service on it with the block unreleased.
+             * @description What happens to an event nothing matches. passthrough emits it with no transform and no per-source label, so the loader lands it in the table the sink topic names. fallback runs the fallback source's transform on it. stop sends it to the dead-letter topic and carries on with the others.
              * @default passthrough
              * @enum {string}
              */
@@ -19745,6 +19908,16 @@ export interface components {
              * @description Replace the source provider; omit to keep it. The provider whose logins the source ID answers, required with a source ID: an OIDC provider name, a key or value of auth.source_provider_bindings, 'scim' or, while auth.trust_proxy_auth_headers is on, auth.proxy_provider. At most 512 characters.
              */
             source_provider?: string | null;
+            /**
+             * Ch Tier
+             * @description Replace the ClickHouse tier; omit to keep it. The ClickHouse tier the group's user holds, by its name in the dfe-schemas catalogue, such as analyst_tier_3. Empty for the default analyst tier. A group whose roles hold query:direct takes a read-only tier. Setting or changing it needs system:write system-wide.
+             */
+            ch_tier?: string | null;
+            /**
+             * Org Ids
+             * @description Replace the orgs; omit to keep them. The orgs the group names, each by its name or one of its tenant ids. On a system-wide group, org_viewer and a scoped role reach these orgs alone, and any other role reaches every org. A group holding only such roles gets a ClickHouse user when these name exactly one org. Setting or changing them needs system:write system-wide.
+             */
+            org_ids?: string[] | null;
         };
         /**
          * UpdateOrgRequest
@@ -20331,6 +20504,12 @@ export interface components {
             message: string;
         };
         /**
+         * View
+         * @description How much of a resource a read returns.
+         * @enum {string}
+         */
+        View: "basic" | "full";
+        /**
          * ViewDefinition
          * @description A parameterized view discovered from ClickHouse system.tables.
          *
@@ -20738,6 +20917,11 @@ export interface components {
              * @description One command per app whose running process cannot take this change where it stands. Empty where the write was hot, or where a GitOps controller rolls the pod itself.
              */
             restart_required?: string[];
+            /**
+             * Error
+             * @description Why a committed change has not reached the running containers.
+             */
+            error?: string | null;
         };
         /**
          * WriteResult
@@ -21052,7 +21236,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The local admin can't sign in until the deploy repo is cloned; Retry-After gives the seconds to wait */
+            /** @description The local admin can't sign in until the deploy repo is cloned and its auth settings load; Retry-After gives the seconds to wait */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -25575,6 +25759,8 @@ export interface operations {
                 order_by?: string | null;
                 /** @description Text matched against description, display_name, source */
                 search?: string | null;
+                /** @description basic: the fields a listing needs. full: every field. */
+                view?: components["schemas"]["View"];
             };
             header?: never;
             path?: never;
@@ -27223,7 +27409,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The list names other blocks than the field has now, because a source or a binding changed since it was read (code order_conflict, the current list in blocks) */
+            /** @description The list names other blocks than the field has now, because a source or a binding changed since it was read (code order_conflict, the current list in blocks), or the file of a bound compatibility profile doesn't load (code file_unreadable) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27497,6 +27683,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Its stored file doesn't load (code file_unreadable) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -27624,6 +27819,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description ingest_listeners_unreadable: the stored list of closed listeners cannot be read. conflict: another write moved the list first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -27688,7 +27892,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description listener_in_use: an ingest credential still lists it */
+            /** @description listener_in_use: an ingest credential still lists it. ingest_credentials_unreadable: a credential file, which may list it, cannot be read. ingest_listeners_unreadable: the stored list of closed listeners cannot be read. conflict: another write moved the list first */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30855,6 +31059,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description file_unreadable: the file a named value goes in can't be read */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description validation_error: a named value cannot be stored */
             422: {
                 headers: {
@@ -30933,7 +31146,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description conflict: a named source is engine-owned and cannot be edited, or shares a match or an alias with another source */
+            /** @description conflict: a named source is engine-owned and cannot be edited, or shares a match or an alias with another source. file_unreadable: the stored table defaults can't be read, so no source was changed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31783,6 +31996,8 @@ export interface operations {
                 page_token?: string | null;
                 /** @description Items to skip, after page_token */
                 skip?: number;
+                /** @description basic: the fields a listing needs. full: every field. */
+                view?: components["schemas"]["View"];
             };
             header?: never;
             path?: never;
@@ -31905,6 +32120,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The view's name, such as dfe_v_analytics_user_activity, or its label, such as analytics/user_activity. An MCP tool takes the name only. */
                 label: string;
             };
             cookie?: never;
@@ -31963,6 +32179,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The view's name, such as dfe_v_analytics_user_activity, or its label, such as analytics/user_activity. An MCP tool takes the name only. */
                 label: string;
             };
             cookie?: never;
@@ -31980,6 +32197,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueryResponse"];
+                };
+            };
+            /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: the session lacks the action this route checks, or its account must replace an issued password first. A SCIM route answers a refused action in the RFC 7644 error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details (RFC 9457) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "queries.sql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectSqlRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectSqlResponse"];
                 };
             };
             /** @description No valid session: the credentials are missing, invalid or expired, or the account behind them is disabled or blocked */

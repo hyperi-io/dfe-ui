@@ -6,7 +6,7 @@ import {
   keepNotice,
   REVIEW_DETAIL,
 } from '@/core/components/AwaitingReview';
-import { ApiError } from '@/core/config/api/client';
+import { ApiError, isChangeUnconfirmed } from '@/core/config/api/client';
 import type { ReviewFields } from '@/core/config/api/client.types';
 import { App } from 'antd';
 import { REAUTH_HEADER } from '@/core/hooks/useReauth';
@@ -67,7 +67,7 @@ export const useDeleteOrganisation = ({
           notice: {
             type: 'error',
             title:
-              error instanceof ApiError
+              error instanceof ApiError && !isChangeUnconfirmed(error)
                 ? `Deleting organisation ${org_name} did not finish`
                 : `Deleting organisation ${org_name} may not have finished`,
             description: error.message,

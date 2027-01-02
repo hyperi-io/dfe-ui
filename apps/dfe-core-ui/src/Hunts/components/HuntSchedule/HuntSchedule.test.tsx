@@ -138,6 +138,26 @@ describe('.HuntSchedule', () => {
     expect(await within(dialog).findByText('try later')).toBeInTheDocument();
   });
 
+  it.each([
+    { code: 'service_unavailable', title: 'The schedule was not changed' },
+    { code: 'change_unconfirmed', title: 'The schedule may not have changed' },
+  ])('titles a $code save "$title"', async ({ code, title }) => {
+    serve(['*']);
+    server.use(
+      http.put(URL, () =>
+        HttpResponse.json(
+          { title: 'Service Unavailable', code, detail: 'try later' },
+          { status: 503 },
+        ),
+      ),
+    );
+    const user = await open();
+
+    await user.click(await screen.findByText('Auto leveller'));
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+  });
+
   it('keeps the review link of a held change after its pop-up closes', async () => {
     serve(['*'], state(), {
       mode: 'simple',
@@ -288,6 +308,52 @@ describe('.HuntScheduleWarning', () => {
       expect(screen.queryByText(unreadable)).not.toBeInTheDocument(),
     );
   });
+
+  it('names the schedule in use when the file keeps the auto leveller', async () => {
+    serve(['*'], broken({ mode: 'auto_level' }));
+    render(<HuntScheduleWarning />, { wrapper });
+
+    expect(await screen.findByText(unreadable)).toHaveTextContent(
+      'so hunts run on the auto leveller.',
+    );
+  });
+
+  it.each([
+    {
+      mode: 'simple',
+      button: 'Save Simple',
+      running: /hunts run on the simple schedule/,
+      code: 'change_unconfirmed',
+      said: /^May not be saved: try later/,
+    },
+    {
+      mode: 'auto_level',
+      button: 'Save Auto leveller',
+      running: /hunts run on the auto leveller/,
+      code: 'service_unavailable',
+      said: /^Not saved: try later/,
+    },
+  ])(
+    'names the $mode schedule and what a $code repair did',
+    async ({ mode, button, running, code, said }) => {
+      serve(['*'], state({ mode, mode_error: 'bad settings file' }));
+      server.use(
+        http.put(URL, () =>
+          HttpResponse.json(
+            { title: 'Service Unavailable', code, detail: 'try later' },
+            { status: 503 },
+          ),
+        ),
+      );
+      const user = userEvent.setup();
+      render(<HuntScheduleWarning />, { wrapper });
+
+      expect(await screen.findByText(running)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: button }));
+
+      expect(await screen.findByText(said)).toBeInTheDocument();
+    },
+  );
 
   it('keeps a refused repair on the page until closed, though the fault has gone', async () => {
     serve(['*']);

@@ -30,6 +30,8 @@ const CREATED_GROUP: TGroupCreateResponse = {
   scope: 'system',
   source_id: 'dfe-viewers',
   source_provider: 'okta',
+  ch_tier: '',
+  org_ids: [],
 };
 
 const onPost = vi.fn();
@@ -127,6 +129,8 @@ describe('CreateGroupDrawer', { timeout: GROUP_DRAWER_TEST_TIMEOUT_MS }, () => {
       members: [],
       source_id: 'dfe-viewers',
       source_provider: 'okta',
+      ch_tier: '',
+      org_ids: [],
     });
   });
 

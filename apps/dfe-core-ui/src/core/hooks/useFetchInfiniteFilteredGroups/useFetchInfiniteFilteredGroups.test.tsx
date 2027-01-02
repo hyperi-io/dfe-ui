@@ -70,6 +70,8 @@ describe('useFetchInfiniteFilteredGroups', () => {
         scope: 'string',
         source_id: 'string',
         source_provider: 'string',
+        ch_tier: 'string',
+        org_ids: ['string'],
       };
 
       expect(result.current.data).toBeDefined();
@@ -139,6 +141,8 @@ describe('useFetchInfiniteFilteredGroups', () => {
         scope: 'string',
         source_id: 'string',
         source_provider: 'string',
+        ch_tier: 'string',
+        org_ids: ['string'],
       };
 
       // Data should be flattened - 20 items total
@@ -176,6 +180,8 @@ describe('useFetchInfiniteFilteredGroups', () => {
         scope: 'string',
         source_id: 'string',
         source_provider: 'string',
+        ch_tier: 'string',
+        org_ids: ['string'],
       };
 
       // Verify we have 20 items (pages 1 and 2)

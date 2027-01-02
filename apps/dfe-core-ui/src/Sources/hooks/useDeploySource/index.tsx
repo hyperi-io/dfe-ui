@@ -23,21 +23,17 @@ export const useDeploySource = ({
         },
       }),
     onSuccess: (data) => {
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.sources.source({
-            name: data.source_name,
-            version: data.version,
-          }),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.sources.default(),
-        }),
-      ]);
       onSuccess?.(data);
     },
     onError: (error) => {
       onError?.(error);
+    },
+    // The engine records a rejected deploy too.
+    onSettled: (_data, _error, { name, version }) => {
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.sources.source({ name, version }),
+      });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.sources.default() });
     },
   });
 

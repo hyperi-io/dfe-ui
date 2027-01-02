@@ -12,6 +12,8 @@ const GROUP_ITEM: TGroupsItemSummary = {
   scope: 'string',
   source_id: 'string',
   source_provider: 'string',
+  ch_tier: 'string',
+  org_ids: ['string'],
 };
 
 const TOTAL_ITEMS = 25;

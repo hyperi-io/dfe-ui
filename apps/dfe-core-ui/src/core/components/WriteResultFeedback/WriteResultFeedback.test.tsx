@@ -85,6 +85,26 @@ describe('WriteResultFeedback', () => {
     expect(screen.queryByText('Committed')).not.toBeInTheDocument();
   });
 
+  it.each([true, false])(
+    'warns that a write with changed=%s did not reach the containers',
+    (changed) => {
+      render(
+        <WriteResultFeedback
+          result={{ changed, reload: 'hot', error: 'not rendered' }}
+        />,
+      );
+
+      expect(
+        screen.getByText('Not applied to the running containers'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('not rendered')).toBeInTheDocument();
+      expect(screen.queryByText('Committed')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Applied without a restart'),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it('distinguishes a no-op from a successful write', () => {
     render(<WriteResultFeedback result={{ changed: false }} />);
 

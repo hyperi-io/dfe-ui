@@ -14,6 +14,8 @@ const GROUP: TGroupDetailResponse = {
   scope: 'system',
   source_id: '',
   source_provider: '',
+  ch_tier: '',
+  org_ids: [],
 };
 
 const server = setupServer();
@@ -67,6 +69,23 @@ describe('ViewGroupDetails', () => {
       'entra (00000000-0000-0000-0000-000000000001)',
     );
   });
+
+  test.each([
+    [{}, 'Default', 'None'],
+    [
+      { ch_tier: 'analyst_tier_3', org_ids: ['acme', 'globex'] },
+      'analyst_tier_3',
+      'acmeglobex',
+    ],
+  ])(
+    'a group with %j reads tier %s and organisations %s',
+    async (held, tier, orgs) => {
+      const rows = await renderRows({ ...GROUP, ...held });
+
+      expect(rows['ClickHouse tier:']).toBe(tier);
+      expect(rows['Named organisations:']).toBe(orgs);
+    },
+  );
 
   test.each([
     [{ members: ['olga'], linked_members: ['ivy'] }, 'olgaivy', 1],

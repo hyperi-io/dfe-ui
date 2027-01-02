@@ -1,6 +1,9 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
-import { renderHook, waitFor } from '@testing-library/react';
+import { renderHook, screen, waitFor } from '@testing-library/react';
+import { App } from 'antd';
+import { http, HttpResponse } from 'msw';
+import { ReactNode } from 'react';
 import {
   afterAll,
   afterEach,
@@ -23,6 +26,13 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 const { wrapper } = buildTestWrapper().withReactQuery();
+
+const Providers = buildTestWrapper().withReactQuery().withTheme().wrapper;
+const noticeWrapper = ({ children }: { children: ReactNode }) => (
+  <Providers>
+    <App>{children}</App>
+  </Providers>
+);
 
 describe('.useDeleteOrganisation', () => {
   const org_name = 'org_name';
@@ -59,6 +69,33 @@ describe('.useDeleteOrganisation', () => {
         expect(onError).not.toHaveBeenCalled();
       });
     });
+  });
+
+  test.each([
+    { code: 'change_unconfirmed', outcome: 'may not have finished' },
+    { code: 'service_unavailable', outcome: 'did not finish' },
+  ])('says a delete answered $code $outcome', async ({ code, outcome }) => {
+    server.use(
+      http.delete('/api/v1/orgs/*', () =>
+        HttpResponse.json(
+          {
+            title: 'Service Unavailable',
+            code,
+            detail: 'try later',
+          },
+          { status: 503 },
+        ),
+      ),
+    );
+    const { result } = renderHook(() => useDeleteOrganisation({}), {
+      wrapper: noticeWrapper,
+    });
+
+    result.current.mutate(org_name);
+
+    expect(
+      await screen.findByText(`Deleting organisation ${org_name} ${outcome}`),
+    ).toBeInTheDocument();
   });
 
   describe('onError', () => {

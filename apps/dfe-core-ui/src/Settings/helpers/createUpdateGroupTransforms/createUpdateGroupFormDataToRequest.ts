@@ -25,6 +25,8 @@ export const createGroupTransformFormDataToRequest = (
     description,
     roles,
     members,
+    ch_tier: '',
+    org_ids: [],
     ...toGroupSourceLink(values),
   };
 };

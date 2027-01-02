@@ -33,6 +33,8 @@ const LINKED_GROUP: TGroupDetailResponse = {
   scope: 'system',
   source_id: 'dfe-viewers',
   source_provider: 'okta',
+  ch_tier: '',
+  org_ids: [],
 };
 
 // A link saved before a provider was required.
@@ -132,6 +134,16 @@ describe('EditGroupDrawer', { timeout: GROUP_DRAWER_TEST_TIMEOUT_MS }, () => {
 
   test('an unedited save sends neither link field', async () => {
     const user = await openEditDrawer();
+
+    expect(await submitAndReadBody(user)).toEqual(UNCHANGED_BODY);
+  });
+
+  test('a save on a group with a tier and organisations sends neither', async () => {
+    const user = await openEditDrawer({
+      ...LINKED_GROUP,
+      ch_tier: 'analyst_tier_3',
+      org_ids: ['acme'],
+    });
 
     expect(await submitAndReadBody(user)).toEqual(UNCHANGED_BODY);
   });
