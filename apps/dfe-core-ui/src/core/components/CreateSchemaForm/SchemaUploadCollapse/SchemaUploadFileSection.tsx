@@ -12,11 +12,14 @@ const getRcFileFromUploadInfo = (
 ): RcFile | undefined =>
   info.file?.originFileObj ?? info.fileList.at(-1)?.originFileObj;
 
+/** A file with no columns yet, which is converting while there is no error. */
+export type TUploadState = { error?: string } | null;
+
 /** Subscribes only this subtree to `uploadType` so Tabs / uploaded table do not rerender on radio change. */
 export const SchemaUploadFileSection = ({
-  onUpload,
+  onStateChange,
 }: {
-  onUpload?: () => void;
+  onStateChange?: (state: TUploadState) => void;
 }) => {
   const {
     form,
@@ -24,18 +27,22 @@ export const SchemaUploadFileSection = ({
     handleSetUploadedSchemaColumns,
     chosenFileRef,
   } = useCreateSchemaFormContext();
+  const showError = (file: Blob, message: string) => {
+    if (file !== chosenFileRef.current) return;
+    form.setFields([{ name: 'file', errors: [message] }]);
+    handleSetUploadedSchemaColumns([]);
+    onStateChange?.({ error: message });
+  };
+
   const { mutate: convertElasticSchema } = useElasticConvert({
     onSuccess: (data, file) => {
       if (file !== chosenFileRef.current) return;
       handleSetUploadedSchemaColumns(
         transformDataToUploadedSchemaRow(data, 'elastic'),
       );
+      onStateChange?.(null);
     },
-    onError: (error, file) => {
-      if (file !== chosenFileRef.current) return;
-      form.setFields([{ name: 'file', errors: [(error as Error).message] }]);
-      handleSetUploadedSchemaColumns([]);
-    },
+    onError: (error, file) => showError(file, (error as Error).message),
   });
 
   const watchUploadType = Form.useWatch('uploadType', form) ?? 'csv';
@@ -49,28 +56,25 @@ export const SchemaUploadFileSection = ({
     chosenFileRef.current = file;
     // The previous file's columns must not be submitted with this one
     handleSetUploadedSchemaColumns([]);
+    onStateChange?.(file ? {} : null);
     if (!file) return;
 
     /** Convert CSV */
     if (watchUploadType === 'csv') {
       void (async () => {
-        const showError = (message: string) => {
-          if (file !== chosenFileRef.current) return;
-          form.setFields([{ name: 'file', errors: [message] }]);
-          handleSetUploadedSchemaColumns([]);
-        };
         try {
           const result = await convertCsv(file);
           if (!result.ok) {
-            showError(result.message);
+            showError(file, result.message);
             return;
           }
           if (file !== chosenFileRef.current) return;
           handleSetUploadedSchemaColumns(
             transformDataToUploadedSchemaRow(result.rows, 'csv'),
           );
+          onStateChange?.(null);
         } catch {
-          showError('Could not convert CSV');
+          showError(file, 'Could not convert CSV');
         }
       })();
     }
@@ -78,22 +82,15 @@ export const SchemaUploadFileSection = ({
     /** Convert Elastic Index Template */
     if (watchUploadType === 'json') {
       if (!isJsonFile(file)) {
-        form.setFields([
-          {
-            name: 'file',
-            errors: [
-              'Upload must be a JSON file (text/json or a .json filename).',
-            ],
-          },
-        ]);
-        handleSetUploadedSchemaColumns([]);
+        showError(
+          file,
+          'Upload must be a JSON file (text/json or a .json filename).',
+        );
         return;
       }
 
       convertElasticSchema({ file }); // Data upload happens in the mutation onSuccess
     }
-
-    onUpload?.();
   };
 
   return (

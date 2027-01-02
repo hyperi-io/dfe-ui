@@ -44,6 +44,8 @@ export const RecoveryTokensOffer = () => {
               loading={pending}
               // A set may have been issued since the status was last read.
               disabled={!canIssue || !!error}
+              // Solid, so the disabled label reads on the setup wizard's gradient.
+              className="disabled:bg-background! disabled:text-foreground/60! dark:disabled:bg-dark-background! dark:disabled:text-dark-foreground/60!"
               onClick={issue}
             >
               {hasSet ? 'Issue a new set' : 'Issue recovery tokens'}

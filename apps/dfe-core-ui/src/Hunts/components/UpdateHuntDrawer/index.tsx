@@ -18,6 +18,7 @@ import {
   transformHuntFormDataToUpdateRequest,
 } from '@/Hunts/utils/transformHuntData/transformHuntDetailToFormData';
 import { isFeedHunt } from '@/Hunts/utils/feedHunt';
+import { ruleTitle } from '@/Hunts/utils/ruleTitle';
 import { IconEdit } from '@repo/dfe-icons';
 import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useMemo, useState } from 'react';
@@ -46,6 +47,10 @@ export const UpdateHuntDrawer = ({
   const initialValues = useMemo(
     () => transformHuntDetailToFormData(opened),
     [opened],
+  );
+
+  const ruleTitles = Object.fromEntries(
+    (opened.rules ?? []).map((rule) => [rule.rule_name, ruleTitle(rule)]),
   );
 
   const autoDisabled =
@@ -153,6 +158,7 @@ export const UpdateHuntDrawer = ({
           initialValues={initialValues}
           autoDisabled={autoDisabled}
           generated={isFeedHunt(opened.name)}
+          ruleTitles={ruleTitles}
           disabledFields={{
             name: true,
           }}

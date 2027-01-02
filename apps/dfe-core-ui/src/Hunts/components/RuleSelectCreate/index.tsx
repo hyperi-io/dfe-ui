@@ -2,6 +2,7 @@ import { CreateCustomRuleDrawer } from '@/core/components/CreateCustomRuleDrawer
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { ListRulesProvider } from '@/core/contexts/ListRulesContext';
 import { useFetchInfiniteFilteredRules } from '@/core/hooks/useFetchInfiniteFilteredRules';
+import { cn } from '@/core/utils/style';
 import { Select, SelectProps } from 'antd';
 import { useMemo, useState } from 'react';
 
@@ -9,11 +10,14 @@ const SCROLL_LOAD_THRESHOLD = 50;
 
 interface RuleSelectProps extends SelectProps {
   showCreate?: boolean;
+  /** Titles by rule name, for chosen rules outside the pages read. */
+  titles?: Partial<Record<string, string>>;
 }
 
 export const RuleSelect = ({
   value,
   showCreate = true,
+  titles,
   ...props
 }: RuleSelectProps) => {
   const [ruleValue, setRuleValue] = useState<string[] | null>(value ?? null);
@@ -42,11 +46,11 @@ export const RuleSelect = ({
     const knownIds = new Set(fromApi.map((option) => option.value));
     const fromInitialValues = selectedIds
       .filter((name) => !knownIds.has(name))
-      .map((name) => ({ label: name, value: name }));
+      .map((name) => ({ label: titles?.[name] ?? name, value: name }));
 
     // In a search they would read as matches, and Enter would take the first one out.
     return search ? fromApi : [...fromInitialValues, ...fromApi];
-  }, [rules, search, value]);
+  }, [rules, search, titles, value]);
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const { scrollTop, scrollHeight, clientHeight } =
@@ -78,9 +82,11 @@ export const RuleSelect = ({
   return (
     <RbacProtected action={RbacProtected.rbacActions.rule_read}>
       <RbacProtected.Unrestricted>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             {...props}
+            // Long titles would otherwise push the buttons out of the drawer.
+            className={cn('min-w-0 flex-1 basis-80', props.className)}
             value={ruleValue}
             options={options}
             loading={isLoading}

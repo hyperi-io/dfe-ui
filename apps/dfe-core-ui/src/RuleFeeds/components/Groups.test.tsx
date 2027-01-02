@@ -128,7 +128,7 @@ const addAll = async (
   await user.tab();
 };
 
-/** A browser pastes each line break into an input as a space; jsdom drops it. */
+/** A browser pastes each line break into an input as a space. jsdom drops it. */
 const paste = (box: HTMLElement, value: string) => {
   fireEvent.paste(box, { clipboardData: { getData: () => value } });
   fireEvent.change(box, { target: { value: value.replace(/\n/g, ' ') } });

@@ -1,41 +1,14 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
+import { SeverityIcon } from '@/core/components/SeverityIcon';
 import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { TRuleListItem } from '@/core/hooks/useFetchInfiniteFilteredRulesV2/types';
 import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { cn } from '@/core/utils/style';
 import { DeleteRuleModal } from '@/RulesV2/components/DeleteRuleModal';
-import { IconUrgent } from '@repo/dfe-icons';
-import { Tooltip } from '@repo/dfe-shared-ui';
 import { App, Spin } from 'antd';
 import { EmptyList } from './EmptyList';
 import { ErrorList } from './ErrorList';
-
-const SeverityIcon = ({
-  severity,
-}: {
-  severity: TRuleListItem['severity'];
-}) => {
-  const severityColor = {
-    low: 'bg-green-500',
-    medium: 'bg-yellow-500',
-    high: 'bg-orange-500',
-    critical: 'bg-red-500',
-  };
-  return (
-    <Tooltip title={`Severity: ${severity}`}>
-      <span
-        className={cn(
-          'rounded-full p-0.5 text-white',
-          severityColor[severity as keyof typeof severityColor] ||
-            'text-gray-500',
-        )}
-      >
-        <IconUrgent className="w-4 h-4" />
-      </span>
-    </Tooltip>
-  );
-};
 
 export const RulesList = ({
   className,
@@ -110,11 +83,13 @@ export const RulesList = ({
                   onClick={() => setSelectedRuleName(rule.name)}
                 >
                   <dl className="w-full min-w-0">
-                    <dt className="font-medium truncate flex items-center gap-2">
+                    <dt className="font-medium flex items-center gap-2">
                       {rule.severity && (
                         <SeverityIcon severity={rule.severity} />
-                      )}{' '}
-                      {rule.display_name ?? rule.name}
+                      )}
+                      <span className="truncate">
+                        {rule.display_name || rule.name}
+                      </span>
                     </dt>
 
                     <dd

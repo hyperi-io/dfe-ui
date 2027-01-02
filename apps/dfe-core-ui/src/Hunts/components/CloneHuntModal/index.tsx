@@ -14,6 +14,7 @@ import { RULE_HUNT_NAME_VALIDATOR } from '@/core/validationSchemas/utils';
 import { useCreateHunt } from '@/Hunts/hooks/useCreateHunt';
 import { THuntCreateResponse } from '@/Hunts/hooks/useCreateHunt/types';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
+import { ruleTitle } from '@/Hunts/utils/ruleTitle';
 import { IconCopy } from '@repo/dfe-icons';
 import { Alert, App, Button, ButtonProps, Input } from 'antd';
 import { cloneElement, useState } from 'react';
@@ -96,7 +97,7 @@ export const CloneHuntModal = ({
         rule.target_table_name ||
         rule.initial_checkpoint_lookback_minutes != null,
     )
-    .map((rule) => rule.rule_name);
+    .map(ruleTitle);
 
   const handleOpen = () => {
     reset();

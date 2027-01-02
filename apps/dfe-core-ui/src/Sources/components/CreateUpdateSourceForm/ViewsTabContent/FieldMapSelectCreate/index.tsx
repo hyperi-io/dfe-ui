@@ -23,7 +23,7 @@ export const FieldMapSelectCreate = ({
     onChange?.(value);
   };
 
-  // A new view holds '' until its standard is picked; a stored view naming none holds nothing.
+  // A new view holds '' until its standard is picked. A stored view naming none holds nothing.
   const unpicked = standard === '';
 
   return (

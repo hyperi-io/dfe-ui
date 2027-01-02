@@ -20,7 +20,7 @@ const listItem = (item: unknown) => {
 
 const LIST_ITEM = /\s*"(?:[^"\\]|\\.)*"\s*(?=,|$)|[^,]+/g;
 
-/** A quoted item is read back whole; quotes around a plain word are the user's own. */
+/** A quoted item is read back whole. Quotes around a plain word are the user's own. */
 const readListItem = (token: string) => {
   const text = token.trim();
   if (!text.startsWith('"')) return text;

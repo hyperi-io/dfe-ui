@@ -1,14 +1,25 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { RbacProtected } from '@/core/components/RbacProtected';
+import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { SimpleCollapse } from '@/core/components/SimpleCollapse';
+import { useHyperdxUrl } from '@/core/contexts/HyperdxContext';
 import { formatEpochSecondsLocal } from '@/core/helpers/date.helpers';
+import { useFetchSystemSettings } from '@/core/hooks/useFetchSystemSettings';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import { useFetchHuntExecutions } from '@/Hunts/hooks/useFetchHuntExecutions';
 import { THuntExecutionItem } from '@/Hunts/hooks/useFetchHuntExecutions/types';
+import {
+  detectionsHref,
+  huntTargets,
+  isDetectionsTable,
+  type THuntTargets,
+} from '@/Hunts/utils/detectionsHref';
 import { IconAlertCircle, IconCurrencyDollar } from '@repo/dfe-icons';
 import { Tooltip } from '@repo/dfe-shared-ui';
 import { Button, Card, Spin, Tag } from 'antd';
+import Link from 'next/link';
 
 const PAGE_SIZE = 50;
 
@@ -64,8 +75,11 @@ const costLabel = ({ cost_estimate: cost }: THuntExecutionItem) =>
 export const ExecutionsTab = ({
   name,
   cron,
+  hunt,
 }: {
   name: string;
+  /** Where the hunt writes, which decides whether a run links to Detections. */
+  hunt?: THuntTargets;
   /** The hunt's cron, so the list rereads as often as the hunt fires. */
   cron?: string | string[] | null;
 }) => {
@@ -81,6 +95,24 @@ export const ExecutionsTab = ({
   } = useFetchHuntExecutions({ name, pageSize: PAGE_SIZE, cron });
 
   const { componentHeight } = useSetComponentHeight({ offset: 250 });
+  const hyperdxUrl = useHyperdxUrl();
+  const canSearch = useRbac({
+    action: RbacProtected.rbacActions.dashboard_read,
+  }).isAuthorized;
+  const targets = huntTargets(hunt);
+  const canReadSettings = useRbac({
+    action: RbacProtected.rbacActions.system_read,
+  }).isAuthorized;
+  // Only a qualified table needs the data database to be told apart.
+  const { data: settings } = useFetchSystemSettings({
+    queryEnabled:
+      canSearch &&
+      canReadSettings &&
+      targets.some((target) => target.includes('.')),
+  });
+  const writesDetections = targets.some((target) =>
+    isDetectionsTable(target, settings?.clickhouse_data_database),
+  );
 
   if (isLoading) {
     return (
@@ -123,7 +155,7 @@ export const ExecutionsTab = ({
           onRetry={() => void refetch()}
         />
       )}
-      {data.map((execution) => (
+      {data.map((execution, index) => (
         <Card
           classNames={{ body: 'flex flex-col gap-2' }}
           size="small"
@@ -153,9 +185,20 @@ export const ExecutionsTab = ({
                   {execution.rows_returned} rows returned in{' '}
                   {formatDuration(execution.execution_time_ms)}
                 </p>
+                {hyperdxUrl &&
+                  canSearch &&
+                  writesDetections &&
+                  execution.rows_returned > 0 && (
+                    <Link
+                      className="underline"
+                      href={detectionsHref(name, data, index)}
+                    >
+                      View detections
+                    </Link>
+                  )}
               </span>
             </div>
-            <span className="text-foreground/50 dark:text-dark-foreground/50 whitespace-nowrap">
+            <span className="ml-auto text-foreground/50 dark:text-dark-foreground/50 whitespace-nowrap">
               {formatEpochSecondsLocal(execution.fire)}
             </span>
           </div>

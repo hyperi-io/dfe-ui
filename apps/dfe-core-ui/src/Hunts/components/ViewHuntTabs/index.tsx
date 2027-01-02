@@ -100,7 +100,11 @@ export const ViewHuntDetailTabs = ({
           key: 'executions',
           label: HUNT_DETAIL_TAB_KEY_MAP['executions'],
           children: (
-            <ExecutionsTab name={selectedHuntName} cron={huntDetailData.cron} />
+            <ExecutionsTab
+              name={selectedHuntName}
+              cron={huntDetailData.cron}
+              hunt={huntDetailData}
+            />
           ),
         },
         ...(huntDetailData.rules && huntDetailData.rules.length > 0

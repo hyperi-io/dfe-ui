@@ -19,7 +19,7 @@ export const CreateRuleScene = () => {
               <FeatureFlag.Off>
                 <RuleV2FeatureOff />
               </FeatureFlag.Off>
-              <FeatureFlag.Failed />
+              <FeatureFlag.Failed className="px-6 py-4" />
             </FeatureFlag>
           </RbacProtected.Unrestricted>
           <RbacProtected.Restricted tooltip={{ show: true, placement: 'top' }}>

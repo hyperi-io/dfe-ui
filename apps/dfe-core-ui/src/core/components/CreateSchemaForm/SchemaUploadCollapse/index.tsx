@@ -6,9 +6,12 @@ import { TabLabel } from '@/core/components/TabLabel';
 import { cn } from '@/core/utils/style';
 import { CreateSchemaFormData } from '@/core/validationSchemas/CreateSchemaForm/CreateSchemaForm.schema';
 import { IconChevronDown, IconChevronUp } from '@repo/dfe-icons';
-import { Radio, Tabs } from 'antd';
+import { Alert, Radio, Spin, Tabs } from 'antd';
 import { useState } from 'react';
-import { SchemaUploadFileSection } from './SchemaUploadFileSection';
+import {
+  SchemaUploadFileSection,
+  TUploadState,
+} from './SchemaUploadFileSection';
 
 export const SchemaUploadCollapse = ({
   disabledFields,
@@ -34,6 +37,8 @@ export const SchemaUploadCollapse = ({
     uploadedSchemaColumns,
     invalidUploadedSchemaColumns,
     validationErrors,
+    chosenFileRef,
+    handleSetUploadedSchemaColumns,
   } = useCreateSchemaFormContext();
   const hasUploadedSchema =
     uploadedSchemaColumns.length > 0 || invalidUploadedSchemaColumns.length > 0;
@@ -51,6 +56,22 @@ export const SchemaUploadCollapse = ({
   >(hasUploadedSchema ? 'uploadedColumns' : 'schemaColumns');
 
   const [showFileUpload, setShowFileUpload] = useState(true);
+  const [upload, setUpload] = useState<TUploadState>(null);
+  const hasUploadTab = hasUploadedSchema || !!upload;
+
+  const handleUploadState = (state: TUploadState) => {
+    setUpload(state);
+    if (state) setActiveKey('uploadedColumns');
+  };
+
+  /** A file chosen for one schema type is no file of the other. */
+  const clearUpload = () => {
+    if (!chosenFileRef.current) return;
+    chosenFileRef.current = undefined;
+    form.resetFields(['file']);
+    handleSetUploadedSchemaColumns([]);
+    setUpload(null);
+  };
 
   return (
     <>
@@ -81,6 +102,7 @@ export const SchemaUploadCollapse = ({
                 <Radio.Group
                   className="flex flex-row w-full mt-3"
                   disabled={disabledFields?.uploadType}
+                  onChange={clearUpload}
                 >
                   <Radio.Button value="csv" className="w-1/2 text-center">
                     DFE CSV
@@ -91,9 +113,7 @@ export const SchemaUploadCollapse = ({
                 </Radio.Group>
               </Form.Item>
 
-              <SchemaUploadFileSection
-                onUpload={() => setActiveKey('uploadedColumns')}
-              />
+              <SchemaUploadFileSection onStateChange={handleUploadState} />
             </div>
           )}
         </div>
@@ -101,12 +121,12 @@ export const SchemaUploadCollapse = ({
 
       <Tabs
         destroyOnHidden={false}
-        activeKey={activeKey}
+        activeKey={hasUploadTab ? activeKey : 'schemaColumns'}
         onChange={(key) => {
           setActiveKey(key as 'uploadedColumns' | 'schemaColumns');
         }}
         items={[
-          ...(hasUploadedSchema
+          ...(hasUploadTab
             ? [
                 {
                   key: 'uploadedColumns',
@@ -119,10 +139,16 @@ export const SchemaUploadCollapse = ({
                     />
                   ),
                   forceRender: true,
-                  children: (
+                  children: !upload ? (
                     <UploadedSchemaTable
                       title={config?.uploadedTab?.tableTitle ?? tableTitle}
                     />
+                  ) : upload.error ? (
+                    <Alert type="error" showIcon title={upload.error} />
+                  ) : (
+                    <div role="status" className="flex items-center gap-2">
+                      <Spin size="small" /> Converting the file...
+                    </div>
                   ),
                 },
               ]

@@ -272,6 +272,37 @@ describe('ConfigurationDetailsTabContent error', () => {
   });
 });
 
+describe('ConfigurationDetailsTabContent rules', () => {
+  it('names each by its title and links it by its file name', async () => {
+    listing([listItem({ last_run: null, last_run_rows: null })]);
+    const rules = [
+      {
+        rule_name: 'brute_force',
+        display_name: 'Brute force',
+        fault: 'no source table',
+      },
+      { rule_name: 'port_scan', display_name: null, fault: '' },
+    ];
+    render(
+      <ConfigurationDetailsTabContent {...hunt('* * * * *')} rules={rules} />,
+      { wrapper },
+    );
+    await screen.findByText('Never run');
+
+    expect(
+      screen
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Brute force', '/rules?name=brute_force'],
+      ['port_scan', '/rules?name=port_scan'],
+    ]);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Brute force: no source table',
+    );
+  });
+});
+
 describe('a rule the runner cannot place', () => {
   const fault = 'the rule names no source table the runner can read';
   const rules = [

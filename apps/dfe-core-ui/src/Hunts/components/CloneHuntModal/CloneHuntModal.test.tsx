@@ -137,11 +137,19 @@ describe('CloneHuntModal', () => {
     await openClone({
       ...hunt,
       ...settings,
-      rules: [{ rule_name: 'brute_force', source: 'auth_events', fault: '' }],
+      rules: [
+        { rule_name: 'brute_force', source: 'auth_events', fault: '' },
+        {
+          rule_name: 'port_scan',
+          display_name: 'Port scan',
+          target_table_name: 'scans',
+          fault: '',
+        },
+      ],
     });
 
     expect(
-      screen.getByText(/without their own source.*: brute_force\./),
+      screen.getByText(/without their own source.*: brute_force, Port scan\./),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clone' }));
     await waitFor(() => expect(sent).toMatchObject(settings));

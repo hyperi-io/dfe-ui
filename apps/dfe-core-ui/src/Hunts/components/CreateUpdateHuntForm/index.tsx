@@ -77,6 +77,8 @@ type CreateUpdateHuntFormProps = FormProps<CreateUpdateHuntFormData> & {
   autoDisabled?: { at: number; reason: string } | null;
   /** A rule-feed hunt, of which the engine takes a new schedule and enabled state alone. */
   generated?: boolean;
+  /** Titles by rule name, as the hunt's detail has them. */
+  ruleTitles?: Partial<Record<string, string>>;
 };
 
 export const CreateUpdateHuntForm = ({
@@ -88,6 +90,7 @@ export const CreateUpdateHuntForm = ({
   disabledFields,
   autoDisabled,
   generated = false,
+  ruleTitles,
   ...props
 }: CreateUpdateHuntFormProps) => {
   const [form] = Form.useForm<CreateUpdateHuntFormData>();
@@ -183,6 +186,7 @@ export const CreateUpdateHuntForm = ({
         <RuleSelect
           mode="multiple"
           placeholder="Select rules"
+          titles={ruleTitles}
           {...(generated && { disabled: true, showCreate: false })}
         />
       </Form.Item>

@@ -443,6 +443,31 @@ describe('UpdateHuntDrawer save', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
   });
 
+  test('shows the chosen rules by their titles, also during a search', async () => {
+    rulePicker.real = true;
+    server.use(
+      http.get('/api/v1/auth/me', () =>
+        HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+      ),
+      http.get('/api/v1/rules', () =>
+        HttpResponse.json({ items: [], total_size: 0 }),
+      ),
+    );
+    const titled = { ...opened.rules[0]!, display_name: 'Brute force' };
+    render(<UpdateHuntDrawer hunt={{ ...opened, rules: [titled] }} />, {
+      wrapper,
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Edit Hunt' }),
+    );
+
+    await screen.findAllByTitle('Brute force');
+    await userEvent.type(screen.getByRole('combobox', { name: /Rules/ }), 'zz');
+
+    expect(screen.getByTitle('Brute force')).toBeInTheDocument();
+    rulePicker.real = false;
+  });
+
   test('writes nothing over a hunt changed since it was opened', async () => {
     const puts = await save({ ...opened, cron: '0 3 * * *' });
 

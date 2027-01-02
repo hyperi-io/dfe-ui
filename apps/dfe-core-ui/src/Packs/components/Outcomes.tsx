@@ -47,7 +47,12 @@ const Words = ({ response }: { response: PackChange }) => (
 
 const NoAnswer = ({ error }: { error: Error }) => (
   <>
-    <p className="m-0">{error.message}</p>
+    <p className="m-0">
+      {/* A TypeError is fetch's own, and its words are the browser's. */}
+      {error instanceof TypeError
+        ? 'The DFE engine did not answer'
+        : error.message}
+    </p>
     <p className="m-0">
       The change may still have been made. Look at what the pack says now before
       you try again.
