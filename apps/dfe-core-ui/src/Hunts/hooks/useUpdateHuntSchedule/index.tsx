@@ -33,7 +33,7 @@ export const useUpdateHuntSchedule = (etag?: string | null) => {
         body,
         headerParams: { 'If-Match': etag },
       }),
-    // A refused write reads again too, so the next one sends the current ETag.
+    // A rejected write reads again too, so the next one sends the current ETag.
     onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.governance.huntSchedule(),

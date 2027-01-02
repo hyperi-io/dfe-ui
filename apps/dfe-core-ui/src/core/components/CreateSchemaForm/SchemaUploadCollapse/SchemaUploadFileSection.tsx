@@ -5,7 +5,6 @@ import { useElasticConvert } from '@/core/hooks/useElasticConvert';
 import { convertCsv } from '@/core/server/actions/convertCsv';
 import { isJsonFile } from '@/core/server/actions/convertCsv/csvConvert.helpers';
 import { RcFile, UploadChangeParam, UploadFile } from 'antd/es/upload';
-import { useRef } from 'react';
 import { transformDataToUploadedSchemaRow } from './SchemaUploadFileSection.helpers';
 
 const getRcFileFromUploadInfo = (
@@ -19,19 +18,21 @@ export const SchemaUploadFileSection = ({
 }: {
   onUpload?: () => void;
 }) => {
-  const { form, formValidation, handleSetUploadedSchemaColumns } =
-    useCreateSchemaFormContext();
-  // A conversion that ends after a newer choice must not replace it
-  const chosenFile = useRef<RcFile>(undefined);
+  const {
+    form,
+    formValidation,
+    handleSetUploadedSchemaColumns,
+    chosenFileRef,
+  } = useCreateSchemaFormContext();
   const { mutate: convertElasticSchema } = useElasticConvert({
     onSuccess: (data, file) => {
-      if (file !== chosenFile.current) return;
+      if (file !== chosenFileRef.current) return;
       handleSetUploadedSchemaColumns(
         transformDataToUploadedSchemaRow(data, 'elastic'),
       );
     },
     onError: (error, file) => {
-      if (file !== chosenFile.current) return;
+      if (file !== chosenFileRef.current) return;
       form.setFields([{ name: 'file', errors: [(error as Error).message] }]);
       handleSetUploadedSchemaColumns([]);
     },
@@ -45,17 +46,16 @@ export const SchemaUploadFileSection = ({
 
     /** Get file from upload info */
     const file = getRcFileFromUploadInfo(info);
-    chosenFile.current = file;
-    if (!file) {
-      handleSetUploadedSchemaColumns([]);
-      return;
-    }
+    chosenFileRef.current = file;
+    // The previous file's columns must not be submitted with this one
+    handleSetUploadedSchemaColumns([]);
+    if (!file) return;
 
     /** Convert CSV */
     if (watchUploadType === 'csv') {
       void (async () => {
         const showError = (message: string) => {
-          if (file !== chosenFile.current) return;
+          if (file !== chosenFileRef.current) return;
           form.setFields([{ name: 'file', errors: [message] }]);
           handleSetUploadedSchemaColumns([]);
         };
@@ -65,7 +65,7 @@ export const SchemaUploadFileSection = ({
             showError(result.message);
             return;
           }
-          if (file !== chosenFile.current) return;
+          if (file !== chosenFileRef.current) return;
           handleSetUploadedSchemaColumns(
             transformDataToUploadedSchemaRow(result.rows, 'csv'),
           );

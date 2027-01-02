@@ -2,6 +2,7 @@
 
 import { EmptyDetail } from '@/core/components/EmptyDetail';
 import { GenericErrorCard } from '@/core/components/GenericError';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { useListRulesContext } from '@/RulesV2/contexts/ListRulesContextV2';
 import { useFetchRuleDetail } from '@/RulesV2/hooks/useFetchRuleDetail';
 import { Spin, Tabs } from 'antd';
@@ -31,6 +32,7 @@ export const ViewRuleDetailTabs = () => {
     data: ruleDetail,
     isLoading,
     error,
+    refetch,
   } = useFetchRuleDetail({
     name: selectedRuleName,
   });
@@ -65,7 +67,7 @@ export const ViewRuleDetailTabs = () => {
     );
   }
 
-  if (error) {
+  if (error && !ruleDetail) {
     return (
       <GenericErrorCard
         title="Error fetching rule detail"
@@ -84,6 +86,13 @@ export const ViewRuleDetailTabs = () => {
   }
   return (
     <div className="flex flex-col gap-4">
+      {error && (
+        <ReadErrorNotice
+          title="This rule couldn't be read again, so it may be out of date"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      )}
       <div className="flex items-center justify-between gap-2">
         <h4 className="flex flex-wrap items-baseline w-full min-w-0 gap-x-2 text-lg font-medium">
           <span className="shrink-0 whitespace-nowrap text-foreground/50 dark:text-dark-foreground/50">
@@ -93,7 +102,7 @@ export const ViewRuleDetailTabs = () => {
             {ruleDetail.display_name}
           </span>
         </h4>
-        <RuleDetailActionMenu rule={ruleDetail} />
+        <RuleDetailActionMenu rule={ruleDetail} disabled={!!error} />
       </div>
       <HuntBanner
         ruleName={selectedRuleName ?? ''}

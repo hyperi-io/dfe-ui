@@ -17,6 +17,21 @@ export const getNextPageToken = (
   page: Pick<Page<unknown>, 'next_page_token'>,
 ) => page.next_page_token || undefined;
 
+/** A numbered pager's total, where without one the next page token alone says there is more. */
+export const toPagerTotal = (
+  {
+    total_size,
+    next_page_token,
+    items,
+  }: Page<unknown> & { total_size?: number | null },
+  page: number,
+  pageSize: number,
+) =>
+  total_size ??
+  (next_page_token
+    ? page * pageSize + 1
+    : (page - 1) * pageSize + items.length);
+
 /**
  * The engine's `order_by` for a column and direction: `name`, or `name desc`.
  * `F` is the list's `<OperationId>OrderField` type from the engine spec, so a

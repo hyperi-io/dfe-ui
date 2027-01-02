@@ -48,7 +48,7 @@ async function loginRefusal(res: Response): Promise<string> {
   }
   return res.status >= 500
     ? 'The engine is unavailable. Try again shortly.'
-    : `The engine refused the sign-in (HTTP ${res.status})`;
+    : `The engine rejected the sign-in (HTTP ${res.status})`;
 }
 
 /** Local-account flow: POST /auth/login then GET /me for roles. */

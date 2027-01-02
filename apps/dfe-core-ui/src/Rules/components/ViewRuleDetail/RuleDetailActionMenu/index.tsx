@@ -13,11 +13,13 @@ import { App, Button } from 'antd';
 interface RuleDetailActionMenuProps {
   onEditSuccess?: (rule: TRuleUpdateResponse) => void;
   rule: TRuleDetail;
+  disabled?: boolean;
 }
 
 export const RuleDetailActionMenu = ({
   rule,
   onEditSuccess,
+  disabled,
 }: RuleDetailActionMenuProps) => {
   const { notification } = App.useApp();
   const { setSelectedRuleName } = useListRulesContext();
@@ -38,6 +40,7 @@ export const RuleDetailActionMenu = ({
   return (
     <ActionsMenu
       closeOnSelect
+      disabled={disabled}
       placement="left"
       classNames={{
         menu: 'w-48 p-0',

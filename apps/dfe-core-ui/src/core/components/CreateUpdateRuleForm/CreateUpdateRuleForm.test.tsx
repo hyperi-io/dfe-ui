@@ -228,7 +228,7 @@ describe('CreateUpdateRuleForm draft', () => {
     );
 
     expect(screen.getByRole('button', { name: /Save Rule/ })).toBeDisabled();
-    // Only a save in flight stops the edits; a refused role keeps the draft editable.
+    // A rejected role keeps the draft editable, since only a save in flight stops edits.
     expect(screen.getByDisplayValue(draft.name)).toHaveProperty(
       'disabled',
       isPending,

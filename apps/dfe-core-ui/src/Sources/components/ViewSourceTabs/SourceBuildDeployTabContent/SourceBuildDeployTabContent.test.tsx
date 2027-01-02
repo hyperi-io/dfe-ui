@@ -20,7 +20,7 @@ import {
 } from 'vitest';
 import { SourceBuildDeployTabContent } from '.';
 
-// jsdom cannot load Ace.
+// jsdom can't load Ace.
 vi.mock('@/core/components/AceEditor', () => ({ AceEditor: () => null }));
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -135,13 +135,26 @@ describe('SourceBuildDeployTabContent', () => {
 
   it('stays open through a deploy that does not apply, and plans afresh after', async () => {
     engine();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post('/api/v1/sources/:name/deploy', async () => {
+        await held;
+        return HttpResponse.json(answer('refused', false));
+      }),
+    );
     const onDeploySuccess = vi.fn();
     const user = userEvent.setup();
     renderTab({ source_name: 'refused', onSuccess: { onDeploySuccess } });
 
     await deployFromPlan(user);
     // A running deploy keeps its drawer.
-    await user.click(screen.getByRole('button', { name: 'Close' }));
+    const close = screen.getByRole('button', { name: 'Close' });
+    await waitFor(() => expect(close).toBeDisabled());
+    await user.click(close);
+    release();
 
     expect(
       await screen.findByText('Unable to apply changes'),

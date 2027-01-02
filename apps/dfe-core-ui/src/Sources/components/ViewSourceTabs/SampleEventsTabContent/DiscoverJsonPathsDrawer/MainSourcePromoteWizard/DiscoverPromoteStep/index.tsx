@@ -1,5 +1,5 @@
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { cn } from '@/core/utils/style';
 import { TJsonPathsResponse } from '@/Sources/hooks/useFetchJsonPaths/types';

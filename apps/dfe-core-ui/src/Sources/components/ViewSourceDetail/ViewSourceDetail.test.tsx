@@ -68,7 +68,7 @@ const server = setupServer(
   http.get('/api/v1/sources/:name/versions/:version', ({ params }) =>
     notFound(String(params.name)),
   ),
-  // A source the list does not carry is read by name for its current version.
+  // A source the list doesn't carry is read by name for its current version.
   http.get('/api/v1/sources/:name', ({ params }) =>
     notFound(String(params.name)),
   ),

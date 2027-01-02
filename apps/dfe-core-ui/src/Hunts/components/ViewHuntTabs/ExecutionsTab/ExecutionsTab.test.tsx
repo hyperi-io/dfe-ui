@@ -3,7 +3,8 @@ import { formatEpochSecondsLocal } from '@/core/helpers/date.helpers';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { THuntExecutionsResponse } from '@/Hunts/hooks/useFetchHuntExecutions/types';
-import { render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -212,6 +213,39 @@ describe('ExecutionsTab', () => {
     expect(
       await screen.findByText('No executions found for this hunt'),
     ).toBeInTheDocument();
+  });
+
+  it('reads the list again from its notice after a failed refresh', async () => {
+    let down = false;
+    server.use(
+      http.get(EXECUTIONS_URL, ({ request }) =>
+        down
+          ? HttpResponse.json({ detail: 'down' }, { status: 503 })
+          : HttpResponse.json(pageOf([completed], request)),
+      ),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <ExecutionsTab name="hunt" />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('completed');
+
+    down = true;
+    await act(() => client.refetchQueries());
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText('completed')).toBeInTheDocument();
+
+    down = false;
+    await user.click(retry);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull(),
+    );
   });
 
   it('shows the read error', async () => {

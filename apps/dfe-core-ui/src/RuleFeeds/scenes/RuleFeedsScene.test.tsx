@@ -240,7 +240,7 @@ describe('To decide', () => {
       'The engine is busy writing another change. Try again.',
       false,
     ],
-    [403, 'forbidden', 'Your role does not allow this. refused', false],
+    [403, 'forbidden', "Your role doesn't allow this. refused", false],
     [422, 'unknown_org', 'refused', false],
     [
       409,

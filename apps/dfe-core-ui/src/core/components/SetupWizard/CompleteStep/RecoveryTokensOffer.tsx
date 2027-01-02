@@ -1,12 +1,17 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
-import { IssueRecoveryTokens } from '@/core/components/RecoveryTokens/IssueRecoveryTokens';
+import {
+  IssueRecoveryTokens,
+  ONLY_ADMINS_ISSUE,
+  useCanIssueRecoveryTokens,
+} from '@/core/components/RecoveryTokens/IssueRecoveryTokens';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { useFetchRecoveryTokens } from '@/core/hooks/useRecovery';
 import { Button } from 'antd';
 
-/** The first set, offered once setup is done. Nothing shows where the deployment cannot keep one. */
+/** Offers to issue a set once setup is done, unless the deployment can't keep one. */
 export const RecoveryTokensOffer = () => {
   const { data, error, refetch, isFetching } = useFetchRecoveryTokens();
+  const canIssue = useCanIssueRecoveryTokens();
   const unavailable =
     getApiErrorResponseBody(error)?.code === 'recovery_tokens_unavailable';
   if (!data && (!error || unavailable)) return null;
@@ -28,7 +33,7 @@ export const RecoveryTokensOffer = () => {
       <h2 className="text-xl font-light">Recovery tokens</h2>
       <p className="text-lg font-extralight">
         {hasSet
-          ? 'A set has been issued. Issuing a new one stops the old set working.'
+          ? 'A set has been issued. A new one replaces it once live.'
           : 'A way back in if no admin can sign in. Each token creates or resets one local admin, which spends it. You can skip this and issue them later from Security accounts in Settings.'}
       </p>
       <IssueRecoveryTokens hasSet={hasSet}>
@@ -38,11 +43,12 @@ export const RecoveryTokensOffer = () => {
               type={waiting ? 'default' : 'primary'}
               loading={pending}
               // A set may have been issued since the status was last read.
-              disabled={!!error}
+              disabled={!canIssue || !!error}
               onClick={issue}
             >
               {hasSet ? 'Issue a new set' : 'Issue recovery tokens'}
             </Button>
+            {!canIssue && <p>{ONLY_ADMINS_ISSUE}</p>}
             {outcome}
             {failure}
           </>

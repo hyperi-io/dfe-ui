@@ -16,13 +16,14 @@ export const SessionAuthBridge = () => {
     if (status === 'loading') {
       return;
     }
-    setCachedSession(session ?? null);
     // A session read that fails answers null too, so only another user's sign-in drops this one's data.
     const userId = session?.user?.id;
     const changed =
       !!userId && userRef.current !== undefined && userRef.current !== userId;
     if (userId) userRef.current = userId;
     if (changed) useAuthStore.getState().reset();
+    // After the reset, which empties this cache.
+    setCachedSession(session ?? null);
     useAuthStore.setState({
       session: session ?? null,
       sessionLastFetchedAt: Date.now(),

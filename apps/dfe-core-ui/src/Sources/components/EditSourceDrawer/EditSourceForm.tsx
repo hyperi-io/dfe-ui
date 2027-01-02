@@ -1,7 +1,7 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { GenericErrorCard } from '@/core/components/GenericError';
-import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
 import {

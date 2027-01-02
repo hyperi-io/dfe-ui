@@ -42,6 +42,8 @@ export const DeleteAlertModal = ({
 }) => {
   const [open, setOpen] = useState(false);
   const [openedAt, setOpenedAt] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [moved, setMoved] = useState(false);
   const {
     use,
     checking,
@@ -65,6 +67,19 @@ export const DeleteAlertModal = ({
     onError: () => undefined,
   });
 
+  const busy = isPending || confirming;
+  // Another person's link since the dialog opened is shown before anything goes.
+  const confirm = async () => {
+    setConfirming(true);
+    const latest = await refetch();
+    setConfirming(false);
+    if (latest.error) return;
+    const same =
+      JSON.stringify(latest.data ?? undefined) === JSON.stringify(use);
+    setMoved(!same);
+    if (same) mutate(name);
+  };
+
   return (
     <RbacProtected action={RbacProtected.rbacActions.alert_delete}>
       <RbacProtected.Unrestricted>
@@ -76,6 +91,7 @@ export const DeleteAlertModal = ({
           disabled={disabled}
           onClick={() => {
             reset();
+            setMoved(false);
             setOpenedAt(Date.now());
             setOpen(true);
           }}
@@ -85,15 +101,15 @@ export const DeleteAlertModal = ({
         <Modal
           title={`Delete ${name} everywhere`}
           open={open}
-          closable={{ disabled: isPending }}
+          closable={{ disabled: busy }}
           onCancel={() => {
-            if (!isPending) setOpen(false);
+            if (!busy) setOpen(false);
           }}
           footer={
             <>
               <Button
                 type="default"
-                disabled={isPending}
+                disabled={busy}
                 onClick={() => setOpen(false)}
               >
                 Cancel
@@ -101,9 +117,9 @@ export const DeleteAlertModal = ({
               <Button
                 type="primary"
                 danger
-                loading={isPending}
-                disabled={isPending || !use || Boolean(useError)}
-                onClick={() => mutate(name)}
+                loading={busy}
+                disabled={busy || !use || Boolean(useError)}
+                onClick={() => void confirm()}
               >
                 Delete
               </Button>
@@ -114,6 +130,12 @@ export const DeleteAlertModal = ({
             <p className="break-words">{usedBy(use, huntName, use.enabled)}</p>
           ) : (
             checking && <p role="status">Checking which hunts use it.</p>
+          )}
+          {moved && (
+            <p role="alert">
+              This destination changed while the dialog was open. Check it
+              before you delete.
+            </p>
           )}
           <p>Its stored URL is deleted for good.</p>
           <ApiErrorNotification error={error ?? useError} />

@@ -45,6 +45,7 @@ describe('.useFetchFeatureFlags', () => {
           data: expectedFeatures,
           isLoading: false,
           error: null,
+          refetch: expect.any(Function),
         });
       });
 
@@ -66,6 +67,7 @@ describe('.useFetchFeatureFlags', () => {
         data: expectedFeatures,
         isLoading: false,
         error: null,
+        refetch: expect.any(Function),
       });
       await new Promise((resolve) => setTimeout(resolve, 0));
       server.events.removeAllListeners();

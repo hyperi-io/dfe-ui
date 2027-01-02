@@ -1,3 +1,4 @@
+import { toPagerTotal } from '@/core/config/api/pagination';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
@@ -66,7 +67,7 @@ export const Feeds = () => {
   if (!feeds.data) {
     return failed || <Reading failure={feeds.failureReason} />;
   }
-  const { items, total_size, unreachable } = feeds.data;
+  const { items, unreachable } = feeds.data;
   // Removing the last entry of a later page would leave nothing to page from.
   if (items.length === 0 && page > 1) setPage(page - 1);
 
@@ -94,7 +95,7 @@ export const Feeds = () => {
           pagination={{
             current: page,
             pageSize: FEED_PAGE,
-            total: total_size ?? items.length,
+            total: toPagerTotal(feeds.data, page, FEED_PAGE),
             showSizeChanger: false,
             hideOnSinglePage: true,
             onChange: setPage,

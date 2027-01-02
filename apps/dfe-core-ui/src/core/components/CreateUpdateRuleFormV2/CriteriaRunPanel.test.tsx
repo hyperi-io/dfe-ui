@@ -81,8 +81,8 @@ const renderPanel = () =>
   render(
     <Form initialValues={initialValues}>
       {/* The panel reads the detection from the form, so the fields are registered here. */}
-      <Form.Item name="cel_filter" hidden>
-        <input />
+      <Form.Item name="cel_filter">
+        <input aria-label="Criteria" />
       </Form.Item>
       <Form.Item name="source_type" hidden>
         <input />
@@ -137,6 +137,29 @@ describe('CriteriaRunPanel', () => {
     );
     expect(screen.getByText('Name is required')).toBeInTheDocument();
   });
+
+  test.each(['Criteria', 'Source'])(
+    'drops a result once the %s it describes changes',
+    async (box) => {
+      grant(['rule:validate', 'schema:read']);
+      server.use(
+        http.post(API_CONFIG_MOCKS.rulesV2.run.mockedUrl, () =>
+          HttpResponse.json(ranNothing),
+        ),
+      );
+      const user = userEvent.setup();
+      renderPanel();
+
+      await user.click(await screen.findByRole('button', { name: /test/i }));
+      await user.type(screen.getByLabelText('Source'), 'winlog');
+      await user.click(screen.getByRole('button', { name: /run/i }));
+      expect(await screen.findByText('Query time')).toBeInTheDocument();
+
+      await user.type(screen.getByLabelText(box), 'x');
+
+      await waitFor(() => expect(screen.queryByText('Query time')).toBeNull());
+    },
+  );
 
   test.each([
     { permissions: ['rule:write'], missing: 'both grants' },

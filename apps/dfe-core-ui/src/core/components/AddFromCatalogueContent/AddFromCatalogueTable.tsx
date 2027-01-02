@@ -1,3 +1,4 @@
+import { toPagerTotal } from '@/core/config/api/pagination';
 import { CatalogueTags } from '@/core/components/CatalogueTags';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
@@ -81,10 +82,10 @@ export const toSelectedEntry = (
   };
 };
 
-/** What a refused entry says when the engine sends no reason. */
+/** What a rejected entry says when the engine sends no reason. */
 const UNEXPLAINED = 'This entry cannot be created on this deployment';
 
-/** Why the engine would refuse to create this entry, or undefined where it wouldn't. */
+/** Why the engine would reject creating this entry, or undefined where it wouldn't. */
 const blockedReason = (row: TSourceCatalogueItem): string | undefined => {
   if (row.availability === 'missing_variant') {
     return row.availability_reason || UNEXPLAINED;
@@ -155,13 +156,26 @@ export const AddFromCatalogueTable = ({
     if (page > lastPage) setPage(lastPage);
   }
   // Without a total, the next page token alone says there is more.
-  const pagerTotal =
-    total ??
-    (nextPage ? page * pageSize + 1 : (page - 1) * pageSize + rows.length);
+  const pagerTotal = toPagerTotal(
+    { total_size: total, next_page_token: nextPage, items: rows },
+    page,
+    pageSize,
+  );
 
-  const refusedNow = new Set(rows.filter(isBlocked).map((row) => row.name));
+  // Held across pages, as a selected row stays blocked once its page is left.
+  const [knownBlocked, setKnownBlocked] = useState(new Set<string>());
+  const blockedNext = new Set(knownBlocked);
+  rows.forEach((row) =>
+    isBlocked(row) ? blockedNext.add(row.name) : blockedNext.delete(row.name),
+  );
+  if (
+    blockedNext.size !== knownBlocked.size ||
+    [...blockedNext].some((name) => !knownBlocked.has(name))
+  ) {
+    setKnownBlocked(blockedNext);
+  }
   const refused = selectedEntries.filter((entry) =>
-    refusedNow.has(entry.entry),
+    blockedNext.has(entry.entry),
   );
 
   const rowsSelectedOffset = selectedEntries?.length > 0 ? 60 : 0;
@@ -315,7 +329,7 @@ export const AddFromCatalogueTable = ({
               onClick={() =>
                 onSelectedEntriesChange(
                   selectedEntries.filter(
-                    (entry) => !refusedNow.has(entry.entry),
+                    (entry) => !blockedNext.has(entry.entry),
                   ),
                 )
               }
@@ -406,7 +420,7 @@ export const AddFromCatalogueTable = ({
                 ? `${rows.length} of ${Math.max(total, rows.length)} entries shown`
                 : `${rows.length} entries shown`}
             </span>
-            {/* A search is nothing a drawer could lose, so it does not mark one changed. */}
+            {/* A search is nothing a drawer could lose, so it doesn't mark one changed. */}
             <div
               className="flex items-center gap-2"
               onInput={(event) => event.stopPropagation()}

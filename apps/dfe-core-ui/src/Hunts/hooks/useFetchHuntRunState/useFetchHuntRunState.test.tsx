@@ -78,6 +78,31 @@ describe('.useFetchHuntRunState', () => {
     expect(asked[0]?.searchParams.get('page_size')).toBe('1000');
   });
 
+  it('follows the search to a later page', async () => {
+    server.use(
+      http.get(API_CONFIG_MOCKS.hunts.default.mockedUrl, ({ request }) =>
+        new URL(request.url).searchParams.get('page_token')
+          ? HttpResponse.json({
+              items: [item('audit')],
+              total_size: 2,
+              next_page_token: null,
+            })
+          : HttpResponse.json({
+              items: [item('audit_extra')],
+              total_size: 2,
+              next_page_token: 'second',
+            }),
+      ),
+    );
+
+    const { result } = renderHook(
+      () => useFetchHuntRunState({ name: 'audit' }),
+      { wrapper: buildTestWrapper().withReactQuery().wrapper },
+    );
+
+    await waitFor(() => expect(result.current.run?.name).toBe('audit'));
+  });
+
   it('returns null for a hunt the list does not carry', async () => {
     listing([item('other')]);
 

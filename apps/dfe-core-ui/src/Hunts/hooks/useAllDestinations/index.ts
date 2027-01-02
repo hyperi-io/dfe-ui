@@ -3,7 +3,7 @@ import { API_CONFIG } from '@/core/config/api/endpoints';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { useQuery } from '@tanstack/react-query';
 
-/** The names of the destinations a hunt does not use, nor waits to. */
+/** Names of destinations the hunt neither uses nor has waiting for review. */
 export const useAllDestinations = ({
   huntName,
   enabled,

@@ -76,9 +76,13 @@ export const usePlanPack = (name: string) =>
       }),
   });
 
-export const useRemovalPlan = (name: string) =>
+export const useRemovalPlan = (
+  name: string,
+  /** What is installed, so a change to it is planned afresh. */
+  installation: unknown[],
+) =>
   useQuery({
-    queryKey: ['pack-removal', name],
+    queryKey: ['pack-removal', name, ...installation],
     queryFn: ({ signal }) =>
       apiClient.post(API_CONFIG.packs.plan, {
         pathParams: { name },

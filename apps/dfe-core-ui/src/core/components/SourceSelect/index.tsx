@@ -2,7 +2,7 @@ import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useFetchInfiniteFilteredSources } from '@/core/hooks/useFetchInfiniteFilteredSources';
 import { Button, Select, SelectProps } from 'antd';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const SCROLL_LOAD_THRESHOLD = 50;
 // The engine's largest page: a page filtered down to nothing would never scroll to the next.
@@ -30,6 +30,13 @@ export const SourceSelect = ({
     status: withDormant ? undefined : 'enabled',
     page_size: withDormant ? WHOLE_LIST : undefined,
   });
+
+  // Filtered here, a page can leave too few options to scroll to the next.
+  useEffect(() => {
+    if (withDormant && hasNextPage && !isFetchingNextPage && !error) {
+      void fetchNextPage();
+    }
+  }, [withDormant, hasNextPage, isFetchingNextPage, error, fetchNextPage]);
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.target as HTMLDivElement;

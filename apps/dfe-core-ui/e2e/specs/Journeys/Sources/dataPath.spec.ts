@@ -15,7 +15,12 @@ import {
 import { loginAs } from '@e2e/config/login.helpers';
 import { TAGS } from '@e2e/config/tags.constants';
 
-import { dropOwnedSource, envelope, claimSource } from './sources.helpers';
+import {
+  claimSource,
+  confirmSource,
+  dropOwnedSource,
+  envelope,
+} from './sources.helpers';
 import { addSourceInUi, buildAndDeployInUi, submitDrawer } from './ui.helpers';
 
 prepareJourneyStack();
@@ -45,6 +50,7 @@ test(
     });
     await shot(page, '01-create-drawer');
     await submitDrawer(page, drawer);
+    confirmSource(SOURCE);
 
     const stored = await engine<{
       display_name: string;

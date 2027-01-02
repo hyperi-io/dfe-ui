@@ -34,7 +34,7 @@ export const ConfigureSourceStep = ({
       onStep.current = false;
     };
   }, []);
-  // Kept once sources are created, so refused ones can be corrected and sent again.
+  // Kept once sources are created, so rejected ones can be corrected and sent again.
   const [pickerShown] = useState(() => getCreatedSourceCount() === null);
   const createdCount = useSyncExternalStore(
     subscribeCreatedSourceCount,

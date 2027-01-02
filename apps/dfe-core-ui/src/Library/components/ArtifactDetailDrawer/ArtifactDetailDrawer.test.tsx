@@ -15,7 +15,7 @@ import {
 } from 'vitest';
 import { ArtifactDetailDrawer } from '.';
 
-// The tabs read the artefact's versions and usage, which the delete does not.
+// The tabs read the artefact's versions and usage, which deleting doesn't need.
 vi.mock('@/Library/components/ArtifactVersions', () => ({
   ArtifactVersions: () => null,
 }));

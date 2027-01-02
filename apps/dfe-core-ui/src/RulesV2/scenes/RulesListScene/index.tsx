@@ -18,6 +18,7 @@ export const RulesListScene = () => {
             <FeatureFlag.Off>
               <RuleV2FeatureOff />
             </FeatureFlag.Off>
+            <FeatureFlag.Failed />
           </FeatureFlag>
         </RbacProtected.Unrestricted>
         <RbacProtected.Restricted>

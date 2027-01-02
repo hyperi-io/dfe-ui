@@ -43,7 +43,7 @@ const formSchema = z.object({
   archive: z.boolean(),
 });
 
-/** `intakes` and `intakeOptions` shape the intake select. Neither is a request field. */
+/** `intakes` and `intakeOptions` supply the intake select's options and aren't request fields. */
 export type AddFromCatalogueFormValues = z.infer<typeof formSchema> & {
   intakes?: string[] | null;
   intakeOptions?: string[] | null;

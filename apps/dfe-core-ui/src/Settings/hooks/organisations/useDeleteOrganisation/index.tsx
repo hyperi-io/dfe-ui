@@ -34,7 +34,7 @@ export const useDeleteOrganisation = ({
         pathParams: { name: org_name },
         headerParams: { [REAUTH_HEADER]: reauth?.() },
       }),
-    // A refused delete may still have removed something, so the reads are stale either way.
+    // A rejected delete may still have removed something, so the reads are stale either way.
     onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.default(),

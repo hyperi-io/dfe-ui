@@ -8,6 +8,7 @@ import { useUpdateRule } from '@/RulesV2/hooks/useUpdateRule';
 import { TRuleUpdateResponse } from '@/RulesV2/hooks/useUpdateRule/types';
 import { fromApiRootMatch, toApiRootMatch } from '@/RulesV2/utils/ruleMatch';
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 interface UpdateRuleFormProps {
   rule: TRuleDetail;
@@ -22,6 +23,8 @@ export const UpdateRuleForm = ({
   onSuccess,
 }: UpdateRuleFormProps) => {
   const queryClient = useQueryClient();
+  // The form, the request and the changed check all stand on the rule as opened.
+  const [opened] = useState(rule);
 
   const { componentHeight } = useSetComponentHeight({
     offset: 125,
@@ -41,7 +44,8 @@ export const UpdateRuleForm = ({
       onSuccess?.(response);
     },
     onError: () => onSavingChange?.(false),
-    name: rule.name,
+    name: opened.name,
+    openedOn: opened,
   });
 
   const handleUpdateRule = (values: CreateUpdateRuleFormData) => {
@@ -52,11 +56,11 @@ export const UpdateRuleForm = ({
       ...updateValues,
       // The stored type describes the stored text, and edited SQL is written by hand.
       source_type:
-        updateValues.user_sql && updateValues.user_sql === rule.original_sql
-          ? (rule.source_type ?? 'raw')
+        updateValues.user_sql && updateValues.user_sql === opened.original_sql
+          ? (opened.source_type ?? 'raw')
           : 'raw',
       match: updateValues.match
-        ? toApiRootMatch(updateValues.match, rule.match)
+        ? toApiRootMatch(updateValues.match, opened.match)
         : updateValues.match,
     });
   };
@@ -64,23 +68,25 @@ export const UpdateRuleForm = ({
   return (
     <CustomScrollbar className="flex flex-col gap-4" height={componentHeight}>
       <CreateUpdateRuleForm
-        key={rule.name ?? 'empty'}
+        key={opened.name ?? 'empty'}
         disabledFields={{
           name: true,
         }}
         initialValues={{
-          ...rule,
-          severity: rule.severity as 'low' | 'medium' | 'high' | 'critical',
-          cel_filter: rule.cel_filter ?? undefined,
+          ...opened,
+          severity: opened.severity as 'low' | 'medium' | 'high' | 'critical',
+          cel_filter: opened.cel_filter ?? undefined,
           // A rule written as SQL keeps its text in original_sql, and a bare WHERE opens in the SQL editor.
           user_sql:
-            rule.original_sql ||
-            (rule.match || rule.cel_filter ? undefined : rule.where_clause) ||
+            opened.original_sql ||
+            (opened.match || opened.cel_filter
+              ? undefined
+              : opened.where_clause) ||
             undefined,
-          source_type: rule.source_type ?? 'raw',
-          match: rule.match ? fromApiRootMatch(rule.match) : rule.match,
+          source_type: opened.source_type ?? 'raw',
+          match: opened.match ? fromApiRootMatch(opened.match) : opened.match,
         }}
-        storedMatch={rule.match}
+        storedMatch={opened.match}
         onFinish={handleUpdateRule}
         onValuesChange={resetUpdateRule}
         isPending={isUpdatingRule}

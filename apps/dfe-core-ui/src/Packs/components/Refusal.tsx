@@ -40,7 +40,6 @@ const NextStep = ({ error }: { error: Error }) => {
   );
 };
 
-/** Why the engine refused a plan or a change. */
 export const Refusal = ({ error }: { error: Error | null }) =>
   error && (
     <>

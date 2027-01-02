@@ -33,7 +33,7 @@ export async function handleApiUnauthorized() {
       await executeAccessTokenRefresh();
       return;
     } catch {
-      // Fall through to sign-out when refresh cannot recover the session.
+      // Fall through to sign-out when refresh can't recover the session.
     }
   }
 

@@ -1,3 +1,4 @@
+import { toPagerTotal } from '@/core/config/api/pagination';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
@@ -93,7 +94,7 @@ export const Groups = () => {
   if (!groups.data) {
     return failed || <Reading failure={groups.failureReason} />;
   }
-  const { items, total_size, unreachable } = groups.data;
+  const { items, unreachable } = groups.data;
   // Removing the last entry of a later page would leave nothing to page from.
   if (items.length === 0 && page > 1) setPage(page - 1);
 
@@ -117,7 +118,7 @@ export const Groups = () => {
           pagination={{
             current: page,
             pageSize: GROUP_PAGE,
-            total: total_size ?? items.length,
+            total: toPagerTotal(groups.data, page, GROUP_PAGE),
             showSizeChanger: false,
             hideOnSinglePage: true,
             onChange: setPage,

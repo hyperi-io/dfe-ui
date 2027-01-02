@@ -1,5 +1,6 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { Form } from '@/core/components/Form';
+import { FormNotification } from '@/core/components/FormNotification';
 import { OrganisationSelect } from '@/core/components/OrganisationSelect';
 import { SourceSelect } from '@/core/components/SourceSelect';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
@@ -10,6 +11,7 @@ import { RuleSelect } from '@/Hunts/components/RuleSelectCreate';
 import { autoDisableNotice } from '@/Hunts/utils/autoDisable';
 import { IconDeviceFloppy, IconPlus, IconTrash } from '@repo/dfe-icons';
 import { Alert, Button, FormProps, Input, Switch } from 'antd';
+import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
 import z from 'zod';
 
@@ -26,7 +28,7 @@ const newName = requiredName.refine(
   { message: RULE_HUNT_NAME_VALIDATOR.message('Name') },
 );
 
-const buildFormSchema = (nameIsNew: boolean) =>
+const buildFormSchema = (nameIsNew: boolean, generated: boolean) =>
   z.object({
     name: nameIsNew ? newName : requiredName,
     display_name: z.string().optional().nullable(),
@@ -36,14 +38,14 @@ const buildFormSchema = (nameIsNew: boolean) =>
       .min(1, { message: 'Global source table name is required' }),
     customers: z
       .array(z.string({ message: 'Customer is required' }))
-      .min(1, { message: 'Customers are required' }),
+      .min(generated ? 0 : 1, { message: 'Customers are required' }),
     rules: z
       .array(
         z
           .string({ message: 'Rule is required' })
           .min(1, { message: 'Rule is required' }),
       )
-      .min(1, { message: 'Rules are required' }),
+      .min(generated ? 0 : 1, { message: 'Rules are required' }),
     cron: z
       .array(
         z
@@ -73,6 +75,8 @@ type CreateUpdateHuntFormProps = FormProps<CreateUpdateHuntFormData> & {
   disabledFields?: DisabledFields;
   /** Set when the hunt runner auto-disabled the hunt. Saving with Enabled on clears it. */
   autoDisabled?: { at: number; reason: string } | null;
+  /** A rule-feed hunt, of which the engine takes a new schedule and enabled state alone. */
+  generated?: boolean;
 };
 
 export const CreateUpdateHuntForm = ({
@@ -83,12 +87,13 @@ export const CreateUpdateHuntForm = ({
   buttonLabel = 'Save Hunt',
   disabledFields,
   autoDisabled,
+  generated = false,
   ...props
 }: CreateUpdateHuntFormProps) => {
   const [form] = Form.useForm<CreateUpdateHuntFormData>();
   const formSchema = useMemo(
-    () => buildFormSchema(!disabledFields?.name),
-    [disabledFields?.name],
+    () => buildFormSchema(!disabledFields?.name, generated),
+    [disabledFields?.name, generated],
   );
   const formValidation =
     useAntdZodResolver<CreateUpdateHuntFormData>(formSchema);
@@ -117,6 +122,22 @@ export const CreateUpdateHuntForm = ({
       disabled={isPending}
       {...props}
     >
+      {generated && (
+        <FormNotification
+          type="info"
+          className="mb-4"
+          text={
+            <p>
+              The rule feeds write this hunt. Change its rules, source and
+              organisations on the{' '}
+              <Link href="/rule-feeds" className="underline">
+                Rule feeds
+              </Link>{' '}
+              page.
+            </p>
+          }
+        />
+      )}
       <Form.Item name="name" label="Name" rules={[formValidation]}>
         <Input placeholder="Enter name" disabled={disabledFields?.name} />
       </Form.Item>
@@ -125,7 +146,7 @@ export const CreateUpdateHuntForm = ({
         label="Display Name"
         rules={[formValidation]}
       >
-        <Input placeholder="Enter name" />
+        <Input placeholder="Enter name" disabled={generated || isPending} />
       </Form.Item>
       <Form.Item
         name="customers"
@@ -136,7 +157,7 @@ export const CreateUpdateHuntForm = ({
           mode="multiple"
           placeholder="Select organisations"
           // Passed only when set, as the picker disables itself while it loads.
-          {...(isPending && { disabled: true })}
+          {...((isPending || generated) && { disabled: true })}
         />
       </Form.Item>
       <Form.Item
@@ -144,7 +165,11 @@ export const CreateUpdateHuntForm = ({
         label="Source Table"
         rules={[formValidation]}
       >
-        <SourceSelect placeholder="Select source" withDormant />
+        <SourceSelect
+          placeholder="Select source"
+          withDormant
+          {...(generated && { disabled: true })}
+        />
       </Form.Item>
       <Form.Item
         name="global_target_table_name"
@@ -152,10 +177,14 @@ export const CreateUpdateHuntForm = ({
         extra="Leave blank to write detections to the default detection table."
         rules={[formValidation]}
       >
-        <Input placeholder="Optional" />
+        <Input placeholder="Optional" disabled={generated || isPending} />
       </Form.Item>
       <Form.Item name="rules" label="Rules" rules={[formValidation]}>
-        <RuleSelect mode="multiple" placeholder="Select rules" />
+        <RuleSelect
+          mode="multiple"
+          placeholder="Select rules"
+          {...(generated && { disabled: true, showCreate: false })}
+        />
       </Form.Item>
 
       <Form.List name="cron">

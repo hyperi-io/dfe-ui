@@ -1,3 +1,4 @@
+import { getCachedSession } from '@/core/auth/cachedSession';
 import { useAuthStore } from '@/core/stores/authStore';
 import {
   QueryClient,
@@ -44,6 +45,7 @@ describe('SessionAuthBridge', () => {
 
     expect(client.getQueryData(['held'])).toBe(kept ? 'rows' : undefined);
     expect(refreshAuth).toHaveBeenCalledTimes(kept ? 0 : 1);
+    expect(getCachedSession()?.user?.id).toBe(to ?? undefined);
   });
 
   test('a list on screen is read again as the next user, through a sign-out', async () => {

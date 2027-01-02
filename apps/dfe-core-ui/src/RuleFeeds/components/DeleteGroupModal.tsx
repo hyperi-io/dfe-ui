@@ -10,6 +10,7 @@ import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import {
   GROUP_WRITES,
+  useCanWriteGroups,
   useDeleteGroup,
   useGroup,
 } from '@/RuleFeeds/hooks/groups';
@@ -20,6 +21,7 @@ const Body = ({ name, onClose }: { name: string; onClose: () => void }) => {
   const { notification } = App.useApp();
   const current = useGroup(name);
   const remove = useDeleteGroup(name);
+  const canWrite = useCanWriteGroups();
   const etag = current.data?.etag;
 
   const confirm = () => {
@@ -70,7 +72,7 @@ const Body = ({ name, onClose }: { name: string; onClose: () => void }) => {
           type="primary"
           danger
           loading={remove.isPending}
-          disabled={!etag || current.isFetching}
+          disabled={!canWrite || !etag || current.isFetching}
           onClick={confirm}
         >
           Delete

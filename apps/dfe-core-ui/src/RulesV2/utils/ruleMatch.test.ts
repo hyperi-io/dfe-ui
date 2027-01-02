@@ -93,6 +93,35 @@ test('adding to a stored list keeps an item that holds a comma', () => {
   ).toStrictEqual([...stored.value, 'd']);
 });
 
+test('a quoted list item keeps its comma when items are added around it', () => {
+  const stored = {
+    negate: false,
+    field: 'user',
+    operator: 'in' as const,
+    value: ['bob', 'CN=x,OU=y'],
+  };
+  const form = fromApiRootMatch(stored);
+
+  expect(
+    toApiRootMatch({ ...form, value: `${form.value}, eve` }, stored).value,
+  ).toStrictEqual([...stored.value, 'eve']);
+});
+
+test('tests that read alike each keep the type they were stored with', () => {
+  const part = { negate: false, field: 'status', operator: 'equals' as const };
+  const stored = {
+    negate: false,
+    any: [
+      { ...part, value: '200' },
+      { ...part, value: 200 },
+    ],
+  };
+
+  expect(toApiRootMatch(fromApiRootMatch(stored), stored)).toStrictEqual(
+    stored,
+  );
+});
+
 describe('fromApiRootMatch', () => {
   test('a negated condition opens as a group of one', () => {
     expect(

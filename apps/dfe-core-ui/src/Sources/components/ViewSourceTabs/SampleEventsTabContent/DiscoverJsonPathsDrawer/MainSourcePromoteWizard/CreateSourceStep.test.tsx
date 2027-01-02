@@ -109,7 +109,7 @@ describe('CreateSourceStep', () => {
     });
 
     expect(
-      await screen.findByText('Your role cannot create a source'),
+      await screen.findByText("Your role can't create a source"),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit source' })).toBeNull();
   });

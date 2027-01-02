@@ -10,7 +10,7 @@ Authentication signs an operator in, renews the session and signs out, all again
 | Endpoints  | `/api/auth/*`, the NextAuth routes, outside the proxy |
 | Metrics    | the app's process metrics on `/metrics`, port 3000. Nothing specific to this part |
 
-Three ways to sign in, all wired through NextAuth. The console never runs an identity provider handshake itself: identity always comes from the engine.
+NextAuth takes a local password, an OIDC login or a recovery token. The console never runs an identity provider handshake itself, so identity always comes from the engine.
 
 ```mermaid
 sequenceDiagram
@@ -42,13 +42,15 @@ For OIDC the engine is the relying party, and the console signs in with the toke
 
 The login page stores a nonce in `sessionStorage` before it leaves for the provider, and the return URL has the same nonce as `login_nonce`. The console rejects the token unless the two match, so a crafted link with someone else's token cannot sign a browser in. A login the engine rejects comes back the same way with the refusal's code instead (`#error=no_role_granted`), and the sign-in form says why. The code picks fixed words in `apps/dfe-core-ui/src/core/config/loginRefusal.ts`, so a link cannot put text on the page.
 
-## A recovery session has one screen
+## Recovery sessions
 
-A recovery token signs in behind "Use a recovery token" on the login page, through the engine's `POST /api/v1/auth/recovery/login`. The engine marks that sign-in, and a break-glass one, as a recovery session. The console holds such a session on `/recovery`, where it can create or reset a local admin, or sign out.
+A recovery token signs in behind "Use a recovery token" on the login page, through the engine's `POST /api/v1/auth/recovery/login`. The engine marks a recovery-token sign-in and a break-glass sign-in as recovery sessions. The console holds such a session on `/recovery`, where it can create or reset a local admin, or sign out.
 
 One token makes one admin, and is used up once the engine accepts a name for it. Signing out before that doesn't use it up. Signing in with it again ends the session it opened before, and a new set ends the whole old set once it is live. Where the deploy repo needs a review, the old set works until the merge. Tokens need gitops, and `gitops.push` where the deploy repo has a remote. Without them issuing answers 409 `recovery_tokens_unavailable`.
 
-The session has no roles, so the console doesn't read `/api/v1/auth/me` for it, renew it or set the `dfe_token` cookie. The setup wizard's last step and Account Management, Security accounts issue a set of tokens, which is shown once.
+The session has no roles. The engine refuses it the refresh route, so it lasts as long as its token. The console skips permission polling for it and leaves `dfe_token` unset.
+
+A user with the admin role issues a set of tokens from the setup wizard's last step or from Security accounts in Account Management. Issuing asks for the password again, and the set is shown once.
 
 ## Sessions renew and end at the engine
 

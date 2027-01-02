@@ -5,7 +5,7 @@ import {
   engineArgumentsError,
   TableEngineInput,
 } from '@/core/components/TableEngineSelect';
-import { useFetchSystemDefaults } from '@/core/hooks/useFetchSystemDefaults';
+import { useFetchSystemDefaults } from '@/Sources/hooks/useFetchSystemDefaults';
 import { useFetchTableEngines } from '@/core/hooks/useFetchTableEngines';
 import { cn } from '@/core/utils/style';
 import { CreateUpdateSourceFormData } from '@/Sources/components/CreateUpdateSourceForm';

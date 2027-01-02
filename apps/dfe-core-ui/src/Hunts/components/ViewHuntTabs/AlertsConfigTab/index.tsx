@@ -1,5 +1,6 @@
 import {
   AwaitingReviewNote,
+  REVIEW_DETAIL,
   reviewTitle,
 } from '@/core/components/AwaitingReview';
 import { EmptyDetail } from '@/core/components/EmptyDetail';
@@ -9,6 +10,7 @@ import { NotificationCard } from '@/core/components/NotificationCard';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { useFetchInfiniteFilteredAlerts } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts';
+import type { TAlertListResponseItem } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts/types';
 import type { ReviewFields } from '@/core/config/api/client.types';
 import { Button, Spin } from 'antd';
 import { useState } from 'react';
@@ -23,9 +25,13 @@ export type TDestinationHeld = {
 };
 
 export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
-  const [held, setHeld] = useState<TDestinationHeld>();
+  const [held, setHeld] = useState<TDestinationHeld & { at: number }>();
+  // The row being edited, kept where a later read no longer lists it.
+  const [editing, setEditing] = useState<TAlertListResponseItem>();
   const {
     data: { items: alerts },
+    dataUpdatedAt,
+    hasNextPage,
     isPending,
     isLoadingError,
     error,
@@ -48,8 +54,20 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
   const waiting = alerts
     .filter((alert) => alert.pending_change)
     .map((alert) => alert.name);
-  // Its row says it from here, and drops it once the review is accepted.
-  if (held && waiting.includes(held.name)) setHeld(undefined);
+  // Its row says it from here, and a later read without the wait settles it.
+  const row = held && alerts.find((alert) => alert.name === held.name);
+  const settled =
+    held && dataUpdatedAt > held.at && (row ? true : !hasNextPage);
+  const removal = held && !row && held.detail !== REVIEW_DETAIL.alertAdd;
+  if (held && (waiting.includes(held.name) || (settled && (row || removal)))) {
+    setHeld(undefined);
+  }
+  const onHeld = (next: TDestinationHeld) =>
+    setHeld({ ...next, at: Date.now() });
+  const rows =
+    editing && !alerts.some((alert) => alert.name === editing.name)
+      ? [...alerts, editing]
+      : alerts;
 
   // Pending covers a read the browser holds back while offline.
   if (isPending) {
@@ -88,7 +106,7 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
             <CreateAlertModal
               huntName={huntName}
               disabled={Boolean(error)}
-              onHeld={setHeld}
+              onHeld={onHeld}
               canCreate={canWriteDestinations}
               canLink={canEditHunt}
             />
@@ -122,21 +140,22 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
           <AwaitingReviewNote detail={held.detail} review={held.review} />
         </div>
       )}
-      {alerts.length === 0 && (
+      {rows.length === 0 && (
         <EmptyDetail
           title="No destinations"
           description="No destination is set for this hunt"
         />
       )}
-      {alerts.length > 0 && (
+      {rows.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {alerts.map((alert) => (
+          {rows.map((alert) => (
             <li key={alert.name}>
               <AlertCard
                 alert={alert}
                 huntName={huntName}
                 stale={Boolean(error)}
-                onHeld={setHeld}
+                onHeld={onHeld}
+                onEditing={setEditing}
               />
             </li>
           ))}

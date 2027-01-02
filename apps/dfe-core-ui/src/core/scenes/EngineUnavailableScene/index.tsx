@@ -32,7 +32,7 @@ export const EngineUnavailableScene = ({
       title={
         timedOut
           ? 'The DFE engine has not answered yet'
-          : 'Cannot reach the DFE engine'
+          : "Can't reach the DFE engine"
       }
       description={
         timedOut

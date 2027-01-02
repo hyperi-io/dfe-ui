@@ -111,6 +111,7 @@ export const UpdateRuleDrawer = ({
         closable={!isSaving}
       >
         <UpdateRuleForm
+          key={rule.name}
           rule={rule}
           onSavingChange={setIsSaving}
           onSuccess={handleOnSuccess}

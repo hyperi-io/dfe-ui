@@ -1,14 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Failed } from './Failed';
 import { FeatureFlag } from './FeatureFlag';
 import { Off } from './Off';
 import { On } from './On';
+
+const read = vi.hoisted(() => ({ error: null as Error | null }));
 
 vi.mock('@/core/hooks/useFetchFeatureFlags', () => ({
   useFetchFeatureFlags: () => ({
     data: undefined,
     isLoading: false,
-    error: null,
+    error: read.error,
   }),
 }));
 
@@ -166,6 +169,33 @@ describe('FeatureFlag', () => {
       expect(
         screen.queryByText('Cannot view feature flag two'),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when the flags cannot be read', () => {
+    afterEach(() => {
+      read.error = null;
+    });
+
+    it('mounts neither branch and says why', () => {
+      read.error = new Error('gateway timeout');
+      render(
+        <FeatureFlag feature="TEST_ONE">
+          <On>
+            <p>new editor</p>
+          </On>
+          <Off>
+            <p>old editor</p>
+          </Off>
+          <Failed />
+        </FeatureFlag>,
+      );
+
+      expect(screen.queryByText(/editor$/)).not.toBeInTheDocument();
+      expect(screen.getByText('gateway timeout')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Try again' }),
+      ).toBeInTheDocument();
     });
   });
 });

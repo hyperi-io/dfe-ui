@@ -8,7 +8,7 @@ import { fetchRuleDetail } from './api';
  * @returns The rule detail.
  */
 export const useFetchRuleDetail = ({ name }: { name: string | null }) => {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.rulesV2.rule({ name }),
     queryFn: ({ signal }) =>
       fetchRuleDetail({
@@ -22,5 +22,6 @@ export const useFetchRuleDetail = ({ name }: { name: string | null }) => {
     data,
     isLoading,
     error,
+    refetch,
   };
 };

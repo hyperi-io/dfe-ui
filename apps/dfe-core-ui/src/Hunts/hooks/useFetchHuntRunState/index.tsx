@@ -1,5 +1,5 @@
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
-import { MAX_PAGE_SIZE } from '@/core/config/api/pagination';
+import { getNextPageToken, MAX_PAGE_SIZE } from '@/core/config/api/pagination';
 import { fetchInfiniteFilteredHunts } from '@/core/hooks/useFetchInfiniteFilteredHunts/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -49,8 +49,8 @@ export const duePollInterval = (
 
 /**
  * The hunt's run state, which the engine reports on the hunts list and not on
- * the hunt's own detail. The list is searched for the hunt's name, so a hunt
- * outside the loaded list page still has its state. Its key sits under the
+ * the hunt's own detail. The list is searched for the hunt's name and paged
+ * until the hunt turns up. Its key sits under the
  * hunt's detail key, so refetching that hunt refetches this too.
  *
  * After a failed read the last good state stays, and is read again at the slow
@@ -61,11 +61,21 @@ export const useFetchHuntRunState = ({ name }: { name?: string | null }) => {
   const { data, isLoading, error } = useQuery({
     queryKey: [...QUERY_KEYS.hunts.hunt({ name }), 'run-state'],
     queryFn: async ({ signal }) => {
-      const page = await fetchInfiniteFilteredHunts({
-        queryParams: { search: name ?? undefined, page_size: MAX_PAGE_SIZE },
-        signal,
-      });
-      return page.items.find((item) => item.name === name) ?? null;
+      let token: string | undefined;
+      do {
+        const page = await fetchInfiniteFilteredHunts({
+          queryParams: {
+            search: name ?? undefined,
+            page_size: MAX_PAGE_SIZE,
+            page_token: token,
+          },
+          signal,
+        });
+        const found = page.items.find((item) => item.name === name);
+        if (found) return found;
+        token = getNextPageToken(page);
+      } while (token);
+      return null;
     },
     enabled: !!name,
     refetchInterval: (query) =>

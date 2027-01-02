@@ -21,7 +21,7 @@ export const BuildDeployTab = ({
   onSuccess,
 }: {
   appliedSources: TBulkActionSourcesRequestBody['sources'];
-  /** The sources a deploy took while it refused others. */
+  /** The sources accepted when a deploy rejects others. */
   onAccepted?: (names: string[]) => void;
   onSuccess?: (response?: TBulkActionSourcesResponse) => void;
 }) => {
@@ -47,17 +47,18 @@ export const BuildDeployTab = ({
       }
       const failed = response.failed ?? [];
       setRefused(failed);
-      if (failed.length === 0) {
-        onSuccess?.(response);
-        return;
-      }
-      // The drawer stays open on the refused ones, so a retry sends those alone.
       const names = new Set(failed.map((entry) => entry.name));
       const [again, accepted] = partition(selectedSources, ({ source }) =>
         names.has(source),
       );
+      const deployed = new Set(accepted.map((entry) => entry.source));
+      if (appliedSources.every(({ source }) => deployed.has(source))) {
+        onSuccess?.(response);
+        return;
+      }
+      // The drawer stays open on what is not deployed, and a retry sends only the rejected ones.
       setSelectedSources(again);
-      onAccepted?.(accepted.map((entry) => entry.source));
+      onAccepted?.([...deployed]);
     },
     onError: (error) => {
       notification.error({

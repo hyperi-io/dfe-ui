@@ -59,7 +59,7 @@ export const SourceDetailsProvider = ({
 
   const errorSourceDetail = errorVersionDetail ?? errorSelectedVersion;
 
-  // The detail cannot be asked for until a version is known.
+  // The detail can't be asked for until a version is known.
   const isLoadingSourceDetail =
     isFetchingSourceDetail ||
     (selectedSourceVersion === null && !errorSelectedVersion);

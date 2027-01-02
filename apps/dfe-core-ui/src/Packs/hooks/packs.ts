@@ -1,3 +1,4 @@
+import { withOrgs } from '@/Packs/utils/pack';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { apiClient } from '@/core/config/api';
 import { API_CONFIG } from '@/core/config/api/endpoints';
@@ -8,6 +9,8 @@ import { useQuery } from '@tanstack/react-query';
 
 const PENDING_AGAIN_MS = 10_000;
 
+const allWithOrgs = (packs: PackSummary[]) => packs.map(withOrgs);
+
 export const usePacks = ({ enabled = true } = {}) =>
   useQuery({
     queryKey: QUERY_KEYS.packs.list(),
@@ -15,6 +18,7 @@ export const usePacks = ({ enabled = true } = {}) =>
       apiClient.getAll(API_CONFIG.packs.list, { signal }) as Promise<
         PackSummary[]
       >,
+    select: allWithOrgs,
     enabled,
   });
 
@@ -26,6 +30,7 @@ export const usePack = (name: string) =>
         pathParams: { name },
         signal,
       }) as Promise<PackDetail>,
+    select: withOrgs,
     // A new source's table is made after the write answers.
     refetchInterval: ({ state }) =>
       state.data?.objects?.some(

@@ -19,7 +19,7 @@ describe('EngineUnavailableScene', () => {
     const { container } = render(<EngineUnavailableScene />);
 
     expect(
-      screen.getByRole('heading', { name: 'Cannot reach the DFE engine' }),
+      screen.getByRole('heading', { name: "Can't reach the DFE engine" }),
     ).toBeInTheDocument();
     expect(container).toHaveTextContent(
       'The console could not connect to the engine. Check that it is running, then try again.',
@@ -29,7 +29,7 @@ describe('EngineUnavailableScene', () => {
 
   test.each([
     ['ran out of time', true, 'The DFE engine has not answered yet', 2],
-    ['was refused', false, 'Cannot reach the DFE engine', 0],
+    ['was refused', false, "Can't reach the DFE engine", 0],
   ])(
     'retries by itself only where the wait %s',
     (_, timedOut, heading, reloads) => {

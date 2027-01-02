@@ -2,13 +2,13 @@
 
 The console pages are the screens an operator works in, one feature directory per domain, and are one part of [dfe-ui](architecture.md).
 
-| Fact       | Value |
-| ---------- | ----- |
-| Repo       | `hyperi-io/dfe-ui`, `apps/dfe-core-ui/src/app` and `apps/dfe-core-ui/src/{Sources,Schemas,Rules,...}` |
-| Image      | `ghcr.io/hyperi-io/dfe-ui`, with the thin chart built from `deploy/contract.json` |
-| Config     | none of their own: each domain reads the engine through the API client |
-| Endpoints  | route group `(auth)` for the signed-in app, `(no-auth)` for login, setup, the forced password change and the engine-unavailable page |
-| Metrics    | the app's process metrics on `/metrics`, port 3000. Nothing specific to this part |
+| Fact      | Value                                                                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repo      | `hyperi-io/dfe-ui`, `apps/dfe-core-ui/src/app` and `apps/dfe-core-ui/src/{Sources,Schemas,Rules,...}`                                          |
+| Image     | `ghcr.io/hyperi-io/dfe-ui`, with the thin chart built from `deploy/contract.json`                                                              |
+| Config    | none of their own: each domain reads the engine through the API client                                                                         |
+| Endpoints | route group `(auth)` for the signed-in app, `(no-auth)` for login, setup, the forced password change, recovery and the engine-unavailable page |
+| Metrics   | the app's process metrics on `/metrics`, port 3000. Nothing specific to this part                                                              |
 
 A record enters DFE, is optionally transformed, and lands in a table. The console's menu groups follow that flow: Data flow defines what comes in, Detect what to look for in it, Observe is where the landed data is read, and Stack is what is running.
 
@@ -94,16 +94,16 @@ flowchart LR
 
 A heading appears when at least one destination under it is the signed-in user's. The sidebar lists Observe first, then Data flow, Detect and Stack (`apps/dfe-core-ui/src/core/components/SidebarMenu/SidebarMenu/constants.tsx`).
 
-| Group     | Destinations                                                     | Route                                                                                                        | What the user does there                         | RBAC family                                                                         |
-| --------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Observe   | Search, Saved Searches, Chart Explorer, Dashboards               | `/observe/search`, `/observe/search/list`, `/observe/chart`, `/observe/dashboards`                           | look at the data                                 | `dashboard_read`                                                                    |
-| Data flow | Sources, Meta Schemas, Library                                   | `/sources`, `/schemas`, `/library`                                                                           | define what comes in, its fields, where it lands | `source_*`, `schema_*`, `library_*`                                                 |
-| Detect | Rules, Rule feeds, Packs, Hunts, Detections, Field Maps | `/rules`, `/rule-feeds`, `/packs`, `/hunts`, `/observe/hunt-results`, `/field-maps` | define what to look for, and read what hunts found | `rule_*`, `rule_groups_*`, `feeds_*`, `packs_*`, `hunt_*`, `dashboard_read` (Detections), `fieldmap_*` |
-| Stack     | Components, Admin Tools                                          | `/components`, `/admin-tools`                                                                                | see and tune what is running                     | `deployment_read`, `helmvars_read`, `helmvars_write`, `deployment_admin_links_read` |
+| Group     | Destinations                                            | Route                                                                               | What the user does there                           | RBAC family                                                                                                                            |
+| --------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Observe   | Search, Saved Searches, Chart Explorer, Dashboards      | `/observe/search`, `/observe/search/list`, `/observe/chart`, `/observe/dashboards`  | look at the data                                   | `dashboard_read`                                                                                                                       |
+| Data flow | Sources, Meta Schemas, Library                          | `/sources`, `/schemas`, `/library`                                                  | define what comes in, its fields, where it lands   | `source_*`, `schema_*`, `library_*`                                                                                                    |
+| Detect    | Rules, Rule feeds, Packs, Hunts, Detections, Field Maps | `/rules`, `/rule-feeds`, `/packs`, `/hunts`, `/observe/hunt-results`, `/field-maps` | define what to look for, and read what hunts found | `rule_*`, `rule_groups_read` or `feeds_read` (Rule feeds), `packs_read` (Packs), `hunt_*`, `dashboard_read` (Detections), `fieldmap_*` |
+| Stack     | Components, Admin Tools                                 | `/components`, `/admin-tools`                                                       | see and tune what is running                       | `deployment_read`, `helmvars_read`, `helmvars_write`, `deployment_admin_links_read`                                                    |
 
-The Observe destinations are dfe-hyperdx embeds and appear once a dfe-hyperdx URL is configured.
+The Observe destinations and Detections are dfe-hyperdx embeds and appear once a dfe-hyperdx URL is configured.
 
-Settings and Platform are not in the menu. The settings button in the header opens them, at `/settings/admin` and `/settings/platform`. Some routes have no menu entry either: `/sources/ingest-procedures`, `/schemas/meta-schemas`, `/schemas/other-schemas`, `/account`, and the first-run `/setup/[step]`.
+The header's settings button opens Admin Settings (`/settings/admin`) and Platform Settings (`/settings/platform`), each where the user's roles allow it. Some routes have no menu entry either: `/sources/ingest-procedures`, `/schemas/meta-schemas`, `/schemas/other-schemas`, `/account`, `/rulesv1` (the earlier Rules screen), and the first-run `/setup/[step]`.
 
 ## The Source page draws the engine's flow resolver
 
@@ -165,9 +165,9 @@ config:
 ---
 flowchart LR
   accTitle: L4 Detail -- Source flow card
-  accDescr: The Flow tab draws an Input, a Transform and an Output stage. Each arrow between two stages names the carrier and the topic or endpoint the records move on.
+  accDescr: The Flow tab draws an Input, a Transform and an Output stage. The Transform stage shows only for a deployed source with a meta schema, never for main. Each arrow between two stages names the carrier and the topic or endpoint the records move on.
   input("<b>Input</b><br/><span>where records come from</span>")
-  transform("<b>Transform</b><br/><span>changes the records</span>")
+  transform("<b>Transform</b><br/><span>not on every source</span>")
   output("<b>Output</b><br/><span>where records land</span>")
   input --> transform
   transform --> output
@@ -198,7 +198,7 @@ The stages, transport and targets on that card come from `GET /api/v1/sources/{n
 
 - The card shows the effective transport, never the declared one. A source that names no transport takes the deployment's default, and the card says which.
 - A refusal is the engine's sentence. When a source's stages cannot run as declared (archiving where the archiver does not have the transport, a transform app that does not have it, a transport the deployment does not offer) the resolver answers 422 and the card shows that message verbatim.
-- Engine-managed stages are read-only. A fetcher instance and a transform instance are derived from the source, so the card marks them engine-owned and links to the source's Processing tab, where it has one the user can read, rather than offering an edit that would be recompiled away.
+- Engine-managed stages are read-only. The engine derives fetcher and transform instances from the source, so the card marks them engine-owned and offers no edit. It links them to the source's Processing tab when the source has one and the user can read deployments.
 
 With no source in the URL, the Sources page opens the `main` source, where every record the receiver cannot place lands. So the card draws that default flow before anyone has defined a source.
 

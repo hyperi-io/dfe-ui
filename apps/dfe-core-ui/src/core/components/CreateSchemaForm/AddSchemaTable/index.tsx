@@ -520,7 +520,7 @@ export const AddSchemaTable = ({
                 );
               },
             },
-            /** Ant Design Form only persists fields registered via Form.Item — the fields no column shows must be stored for list merges and API mapping. */
+            /** Ant Design Form keeps only registered fields, so those no column shows are registered here for list merges and API mapping. */
             {
               title: '',
               key: '__rowId',

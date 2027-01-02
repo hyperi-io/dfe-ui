@@ -54,13 +54,14 @@ describe('ownedBy', () => {
     ).rejects.toThrow(`POST /sources -> 409: ${JSON.stringify(refusal)}`);
   });
 
-  it('deletes what it created or claimed, newest first', async () => {
+  it('deletes what it created or confirmed, newest first', async () => {
     const { held, calls, owned } = stack(['/rules/theirs']);
 
     await owned.create('/rules', '/rules/a', { name: 'a' });
     await owned.create('/rules', '/rules/b', { name: 'b' });
     await owned.claim('/hunts/typed');
     held.add('/hunts/typed');
+    owned.confirm('/hunts/typed');
     await owned.removeAll();
 
     expect([...held]).toEqual(['/rules/theirs']);
@@ -69,6 +70,42 @@ describe('ownedBy', () => {
       'DELETE /rules/b',
       'DELETE /rules/a',
     ]);
+  });
+
+  it.each([
+    ['claimed and never confirmed', async () => {}],
+    [
+      'released after its own delete',
+      async (owned: ReturnType<typeof ownedBy>) => {
+        owned.confirm('/rules/a');
+        owned.release('/rules/a');
+      },
+    ],
+  ])('leaves an item another run made when it was %s', async (_, after) => {
+    const { held, calls, owned } = stack();
+
+    await owned.claim('/rules/a');
+    await after(owned);
+    held.add('/rules/a');
+    await owned.removeAll();
+
+    expect([...held]).toEqual(['/rules/a']);
+    expect(calls).not.toContain('DELETE /rules/a');
+  });
+
+  it.each([
+    ['held in the header', { status: 204, json: '', held: true }],
+    ['held in the body', { status: 200, json: { review_required: true } }],
+    ['not synced', { status: 202, json: { apps_sync_error: 'no repository' } }],
+  ])('keeps a delete that is %s', async (_, answer) => {
+    const owned = ownedBy(async (method) =>
+      method === 'POST' ? { status: 201, json: {} } : answer,
+    );
+    await owned.create('/rules', '/rules/a', { name: 'a' });
+
+    await expect(owned.removeAll()).rejects.toThrow('DELETE /rules/a ->');
+
+    expect(owned.has('/rules/a')).toBe(true);
   });
 
   it('tries a delete again once what uses the item has gone', async () => {
@@ -84,6 +121,7 @@ describe('ownedBy', () => {
     for (const item of ['/sources/user', '/library/used']) {
       await owned.claim(item);
       held.add(item);
+      owned.confirm(item);
     }
 
     await owned.removeAll();
@@ -101,7 +139,7 @@ describe('ownedBy', () => {
     await owned.claim('/schemas/a', '/schemas/a/export');
 
     expect(asked).toEqual(['/schemas/a/export']);
-    expect(owned.has('/schemas/a')).toBe(true);
+    expect(owned.has('/schemas/a')).toBe(false);
   });
 
   it('replaces its own when the same name is created again', async () => {

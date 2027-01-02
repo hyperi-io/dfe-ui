@@ -8,7 +8,7 @@ import {
 export const isStale = (error: unknown) =>
   error instanceof ApiError && error.status === 412;
 
-/** Why the engine refused a write, in plain words. */
+/** Why the engine rejected a write, in plain words. */
 export const writeProblem = (error: Error): string => {
   const code = getApiErrorResponseBody(error)?.code;
   if (isStale(error)) return 'Somebody else changed this first.';
@@ -19,7 +19,7 @@ export const writeProblem = (error: Error): string => {
     return 'A change to this is already there, or is waiting for review.';
   }
   if (error instanceof ApiError && error.status === 403) {
-    return `Your role does not allow this. ${error.message}`;
+    return `Your role doesn't allow this. ${error.message}`;
   }
   return [error.message, ...getApiErrorFieldMessages(error)].join(' ');
 };

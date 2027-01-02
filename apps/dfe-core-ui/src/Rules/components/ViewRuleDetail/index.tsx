@@ -2,6 +2,7 @@ import { AceEditor } from '@/core/components/AceEditor';
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { EmptyDetail } from '@/core/components/EmptyDetail';
 import { GenericErrorCard } from '@/core/components/GenericError';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { useListRulesContext } from '@/core/contexts/ListRulesContext';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
@@ -17,6 +18,7 @@ export const ViewRuleDetail = () => {
     data: ruleDetail,
     isLoading,
     error,
+    refetch,
   } = useFetchRuleDetail({
     name: selectedRuleName,
   });
@@ -33,7 +35,7 @@ export const ViewRuleDetail = () => {
     );
   }
 
-  if (error) {
+  if (error && !ruleDetail) {
     return (
       <GenericErrorCard
         title="Error fetching rule detail"
@@ -53,6 +55,13 @@ export const ViewRuleDetail = () => {
 
   return (
     <CustomScrollbar height={componentHeight} className="flex flex-col gap-4">
+      {error && (
+        <ReadErrorNotice
+          title="This rule couldn't be read again, so it may be out of date"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      )}
       <div className="flex items-center justify-between">
         <h4 className="flex items-center w-full gap-2 text-lg font-medium">
           <span className="text-foreground/50 dark:text-dark-foreground/50">
@@ -60,7 +69,7 @@ export const ViewRuleDetail = () => {
           </span>{' '}
           {ruleDetail.display_name}
         </h4>
-        <RuleDetailActionMenu rule={ruleDetail} />
+        <RuleDetailActionMenu rule={ruleDetail} disabled={!!error} />
       </div>
       <div className="flex flex-col gap-4">
         <RuleDetailFields rule={ruleDetail} />

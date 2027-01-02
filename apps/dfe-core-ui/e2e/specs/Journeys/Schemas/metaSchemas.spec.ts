@@ -65,6 +65,7 @@ test.describe('', { tag: [TAGS.core, TAGS.schema] }, () => {
     });
     await shot(page, 'meta-elastic-filled');
     await reviewAndCreate(page, 'destination_bytes', 'meta-elastic');
+    owned.confirm(SCHEMA_PATH);
     await expect(page.getByText('meta/jsch_elastic.yml')).toBeVisible({
       timeout: 30_000,
     });

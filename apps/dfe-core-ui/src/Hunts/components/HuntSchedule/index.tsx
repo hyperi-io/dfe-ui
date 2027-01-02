@@ -7,7 +7,7 @@ import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import type { ReviewFields } from '@/core/config/api/client.types';
 import { useFetchHuntSchedule } from '@/Hunts/hooks/useFetchHuntSchedule';
 import { useUpdateHuntSchedule } from '@/Hunts/hooks/useUpdateHuntSchedule';
-import { ReadErrorNotice } from '@/Hunts/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { IconAdjustmentsHorizontal } from '@repo/dfe-icons';
 import { Alert, Button, Segmented, Spin } from 'antd';
 import { useState } from 'react';
@@ -111,7 +111,7 @@ const SchedulePanel = ({
   if (!data) {
     return readError;
   }
-  // A save is refused without the revision it was read at.
+  // Saving needs the revision returned by the read.
   const noRevision = canChange && !etag;
 
   const choose = (mode: TMode) => {
@@ -246,7 +246,7 @@ const ScheduleBanner = () => {
     return (
       <>
         {unread}
-        {/* A refused repair outlasts the fault it was for, until closed. */}
+        {/* A rejected repair stays on screen after its fault clears, until closed. */}
         {error && (
           <Alert
             banner

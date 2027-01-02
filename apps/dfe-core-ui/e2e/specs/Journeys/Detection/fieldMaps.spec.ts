@@ -79,6 +79,7 @@ test(
     await expect(
       page.getByText('Field map created successfully'),
     ).toBeVisible();
+    owned.confirm(FIELD_MAP_PATH);
     await shot(page, 'fieldmaps-created');
 
     // The engine holds what was typed

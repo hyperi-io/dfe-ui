@@ -3,7 +3,7 @@ export type Send = (
   method: string,
   path: string,
   body?: unknown,
-) => Promise<{ status: number; json: unknown }>;
+) => Promise<{ status: number; json: unknown; held?: boolean }>;
 
 type Held = { review_required?: boolean; apps_sync_error?: string | null };
 
@@ -17,14 +17,14 @@ const taken = (path: string, detail: string) =>
 export const ownedBy = (send: Send) => {
   const made = new Set<string>();
 
-  /** A write that has to be live: refused, held for review or not synced throws. */
+  /** Throws when the engine rejects a write, holds it for review or fails to sync it. */
   const applied = (
     what: string,
-    { status, json }: Awaited<ReturnType<Send>>,
+    { status, json, held }: Awaited<ReturnType<Send>>,
   ) => {
     const { review_required, apps_sync_error } = (json ?? {}) as Held;
     const live = status >= 200 && status < 300;
-    if (!live || review_required || apps_sync_error) {
+    if (!live || held || review_required || apps_sync_error) {
       throw new Error(`${what} -> ${status}: ${JSON.stringify(json)}`);
     }
   };
@@ -37,10 +37,8 @@ export const ownedBy = (send: Send) => {
 
   const remove = async (item: string) => {
     if (!made.has(item)) return;
-    const { status, json } = await send('DELETE', item);
-    if (![200, 204, 404].includes(status)) {
-      throw new Error(`DELETE ${item} -> ${status}: ${JSON.stringify(json)}`);
-    }
+    const reply = await send('DELETE', item);
+    if (reply.status !== 404) applied(`DELETE ${item}`, reply);
     made.delete(item);
   };
 
@@ -50,10 +48,15 @@ export const ownedBy = (send: Send) => {
 
     has: (item: string) => made.has(item),
 
+    /** Own *item* once the journey has seen its own create of it succeed. */
+    confirm: (item: string) => void made.add(item),
+
+    /** Forget *item* once the journey has seen its own delete of it succeed. */
+    release: (item: string) => void made.delete(item),
+
     /**
-     * Stop on a name already in use, else own it before a journey types it, so
-     * a step that fails after the engine stored it leaves nothing. *read* is
-     * the route to ask where *item* itself has no GET.
+     * Stop on a name already in use before a journey types it. *read* is the
+     * route to ask where *item* itself has no GET.
      */
     claim: async (item: string, read = item) => {
       const { status, json } = await send('GET', read);
@@ -61,7 +64,6 @@ export const ownedBy = (send: Send) => {
       if (status !== 404) {
         throw new Error(`GET ${read} -> ${status}: ${JSON.stringify(json)}`);
       }
-      made.add(item);
     },
 
     /** POST *body* to *collection*. A second create of *item* replaces this run's own. */
@@ -78,8 +80,8 @@ export const ownedBy = (send: Send) => {
     },
 
     /**
-     * Delete everything still held, newest first, and report each failure. One
-     * refused because another item uses it is tried again once that has gone.
+     * Delete everything still held, newest first, and report each failure,
+     * retrying an item in use once its user has gone.
      */
     removeAll: async () => {
       let failures: string[];

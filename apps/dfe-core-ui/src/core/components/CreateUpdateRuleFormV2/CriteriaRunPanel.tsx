@@ -50,6 +50,19 @@ const detectionFor = (
   return {};
 };
 
+const requestFor = (
+  source: string,
+  field: MatchCriteriaField,
+  values: CreateUpdateRuleFormData,
+  storedMatch?: TRuleCondition | null,
+): RunRequest => ({
+  source,
+  rule: {
+    source_type: values.source_type ?? 'raw',
+    ...detectionFor(field, values, storedMatch),
+  },
+});
+
 export const CriteriaRunPanel = ({
   field,
   storedMatch,
@@ -76,11 +89,13 @@ export const CriteriaRunPanel = ({
   const [source, setSource] = useState<string>();
   const [open, setOpen] = useState(false);
   // A run writes nothing, so no cached rule query goes stale.
-  const { data, mutate, isPending, error } = useMutation({
+  const { data, mutate, isPending, error, variables } = useMutation({
     mutationFn: (body: RunRequest) => apiClient.post(runPath, { body }),
   });
 
   useApiFieldErrors({ error, form });
+  const criteria = Form.useWatch(field, form);
+  const sourceType = Form.useWatch('source_type', form);
 
   const test = () => {
     onValidateCriteria();
@@ -97,17 +112,26 @@ export const CriteriaRunPanel = ({
         .map(({ name }) => ({ name, errors: [] })),
     );
     onRun();
-    const values = form.getFieldsValue();
-    mutate({
-      source,
-      rule: {
-        source_type: values.source_type ?? 'raw',
-        ...detectionFor(field, values, storedMatch),
-      },
-    });
+    mutate(requestFor(source, field, form.getFieldsValue(), storedMatch));
   };
 
-  const response = data as RunResponse | undefined;
+  // An answer is shown only while the form still asks what it answered.
+  const asked =
+    !!variables &&
+    !!source &&
+    JSON.stringify(variables) ===
+      JSON.stringify(
+        requestFor(
+          source,
+          field,
+          {
+            source_type: sourceType,
+            [field]: criteria,
+          } as CreateUpdateRuleFormData,
+          storedMatch,
+        ),
+      );
+  const response = asked ? (data as RunResponse | undefined) : undefined;
 
   return children({
     open,
@@ -159,7 +183,7 @@ export const CriteriaRunPanel = ({
             <Spin /> <span className="sr-only">Running</span>
           </div>
         )}
-        {error && <ApiErrorNotification error={error} />}
+        {asked && error && <ApiErrorNotification error={error} />}
         {response && <OnDemandRunResult data={response} />}
       </div>
     ),

@@ -16,7 +16,7 @@ export const useUpdateHunt = ({
   openedOn,
 }: {
   name: string;
-  /** The hunt an edit was opened on: the write is refused once it has changed. */
+  /** The hunt as the edit opened it, compared with a fresh read before the write. */
   openedOn?: THuntDetailResponse;
   /** A promise returned here keeps the write pending until it settles. */
   onSuccess?: (data: THuntUpdateResponse) => void | Promise<void>;

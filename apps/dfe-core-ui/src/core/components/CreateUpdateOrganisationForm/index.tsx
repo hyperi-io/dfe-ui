@@ -262,7 +262,6 @@ export const CreateUpdateOrganisationForm = ({
               entry, NOT a pick-an-organisation control. */}
           <TagsBox
             placeholder="Enter organisation IDs (matches _org_id in data)"
-            tokenSeparators={[',', ' ']}
             // Enter adds a typed ID as a tag, so with nothing typed it saves instead.
             onInputKeyDown={(event) => {
               if (

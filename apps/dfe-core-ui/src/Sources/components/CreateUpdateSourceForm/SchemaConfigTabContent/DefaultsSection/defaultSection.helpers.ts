@@ -1,4 +1,4 @@
-import { TSystemDefaults } from '@/core/hooks/useFetchSystemDefaults/types';
+import { TSystemDefaults } from '@/Sources/hooks/useFetchSystemDefaults/types';
 
 export type DefaultsFormValues = {
   header?: { type?: string | null; version?: string | null };

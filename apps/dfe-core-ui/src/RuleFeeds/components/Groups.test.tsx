@@ -361,6 +361,37 @@ describe('Groups', () => {
     expect(await screen.findByTitle('sigmahq')).toBeInTheDocument();
   });
 
+  it('says why no label is suggested, and reads them again', async () => {
+    let down = true;
+    server.use(
+      as([...ANALYST, 'feeds:read']),
+      listed([ROW]),
+      stored,
+      ...lookups,
+      http.get('/api/v1/feeds', ({ request }) =>
+        HttpResponse.json(
+          pageOf([{ name: 'sigmahq', feed: { type: 'sigma' } }], request),
+        ),
+      ),
+      http.get('/api/v1/feeds/sigmahq/items', ({ request }) =>
+        down
+          ? refusal(500, 'internal')
+          : HttpResponse.json(pageOf([], request)),
+      ),
+    );
+    const user = renderGroups();
+
+    await openEdit(user);
+    const problemTitle = 'Could not read the labels to suggest';
+    expect(
+      await screen.findByText(problemTitle, {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(problemTitle)).toBeNull());
+  });
+
   it('stays open while a delete is out, and marks one sent for review', async () => {
     let answer = () => {};
     const held = new Promise<void>((resolve) => {
@@ -614,7 +645,7 @@ describe('Groups', () => {
       'deploy_repo_busy',
       'The engine is busy writing another change. Try again.',
     ],
-    [403, 'forbidden', 'Your role does not allow this. refused'],
+    [403, 'forbidden', "Your role doesn't allow this. refused"],
     [422, 'unknown_feed', 'refused'],
   ])('says why a save got %s', async (status, code, words) => {
     const sent: unknown[] = [];

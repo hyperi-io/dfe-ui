@@ -13,8 +13,7 @@ const BREAKGLASS_USERNAME = 'breakglass';
 
 const RETIRED_REASON =
   'This account is retired and cannot sign in, so there is nothing to reset.';
-const INACTIVE_REASON =
-  'This account is deactivated and cannot sign in. Reactivate it first.';
+const INACTIVE_REASON = 'This account is deactivated. Reactivate it first.';
 const STALE_REASON = 'The setup status could not be read. Retry first.';
 
 export const SecurityAccountsDetails = () => {

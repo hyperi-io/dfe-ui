@@ -95,7 +95,7 @@ export const SourceEnabledTag = ({
     });
   };
   const stateOnly = sourceName === 'main' || readOnly || !canWriteSource;
-  // Shut with the control, so it does not open by itself when that comes back.
+  // Shut with the control, so it doesn't open by itself when that comes back.
   if (stateOnly && open) setOpen(false);
   return stateOnly ? (
     <div className={chipClassName}>{chipBody}</div>

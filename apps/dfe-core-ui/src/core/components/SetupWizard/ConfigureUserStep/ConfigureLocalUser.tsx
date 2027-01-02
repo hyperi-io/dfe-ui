@@ -63,7 +63,7 @@ export const ConfigureLocalUser = ({ goNext }: { goNext: () => void }) => {
         title="Create your own account"
         description="Setup needs one before you can continue. You can add more users later."
       />
-      {/* A second submit after the create would only be refused. */}
+      {/* A second submit after the create would only be rejected. */}
       {!isCreated && (
         <CreateAccountForm
           onFinish={handleFinish}

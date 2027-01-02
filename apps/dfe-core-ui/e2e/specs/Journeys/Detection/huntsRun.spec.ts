@@ -84,6 +84,7 @@ test(
     await expect(page.getByText('Hunt created successfully')).toBeVisible({
       timeout: 30_000,
     });
+    owned.confirm(HUNT_PATH);
     await shot(page, 'hunts-created');
 
     const made = await (await api.get(`/hunts/${HUNT}`)).json();

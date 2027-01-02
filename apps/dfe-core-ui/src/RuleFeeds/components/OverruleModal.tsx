@@ -12,6 +12,7 @@ import {
   useChoice,
   useSaveChoice,
 } from '@/RuleFeeds/hooks/choice';
+import { useCanWriteGroups } from '@/RuleFeeds/hooks/groups';
 import { nextChoice, type Overrule } from '@/RuleFeeds/utils/choice';
 import { count, roundedLimit } from '@/RuleFeeds/utils/words';
 import { useIsMutating } from '@tanstack/react-query';
@@ -97,6 +98,7 @@ const Body = ({
   const { notification } = App.useApp();
   const current = useChoice(feed, item);
   const save = useSaveChoice(feed, item);
+  const canWrite = useCanWriteGroups();
   const [limit, setLimit] = useState<number | null>(
     action.kind === 'allow' && typeof action.matches === 'number'
       ? roundedLimit(action.matches)
@@ -191,6 +193,7 @@ const Body = ({
           danger={action.kind === 'off'}
           loading={save.isPending}
           disabled={
+            !canWrite ||
             !current.data ||
             current.isFetching ||
             (action.kind === 'allow' && limit === null)
