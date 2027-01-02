@@ -1189,12 +1189,13 @@ export interface paths {
          *     rather than reading the rows the org left behind. A production+team posture
          *     routes that hunt change to review, and the ``X-DFE-Review-Required`` header says so.
          *
-         *     An API key, account or sign-in provider file, or a file of the org's admin or viewer
-         *     group, that does not load answers 503, changing nothing.
+         *     An API key, account, sign-in provider or pack record file, or a file of the org's
+         *     admin or viewer group, that does not load answers 503, changing nothing.
          *
          *     Your org cannot be deleted, nor can an org another org's ingest credential binds or
          *     writes to, one owning a site another org's site forwards to, or one a fetched source
-         *     names: each answers 409. The listeners its ingest credentials
+         *     names: each answers 409. So does any org while an ingest credential file does not
+         *     load, because it may name the org. The listeners its ingest credentials
          *     list are closed first, and the delete answers 503, changing nothing, when the closed
          *     list cannot record them. A listener another write adds after that check is confirmed
          *     last, so a 503 there says what was already changed.
@@ -2136,8 +2137,8 @@ export interface paths {
          * Open Ingest Listener
          * @description Let a listener take requests without a token again.
          *
-         *     Only a listener no accepted ingest credential lists can be opened. A record it then
-         *     takes lands under the default tenant id. Opening an open listener changes nothing.
+         *     Only a listener no accepted ingest credential lists can be opened, and none while a
+         *     credential file cannot be read. A record it then takes lands under the default tenant id. Opening an open listener changes nothing.
          */
         post: operations["ingest.listeners.open"];
         delete?: never;
@@ -4520,7 +4521,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Group
-         * @description Delete a group. Members are detached first so the store permits removal.
+         * @description Delete a group and take its name off its members' accounts.
          */
         delete: operations["scim.v2.groups.delete"];
         options?: never;
@@ -11109,7 +11110,7 @@ export interface components {
             mode: components["schemas"]["ScheduleMode"];
             /**
              * Mode Error
-             * @description Why the stored settings file was not used, which makes the mode simple until a PUT rewrites it. Null when it reads cleanly or there is none
+             * @description Why the stored settings file was not used. A file that can't be read keeps the mode last read and any other fault makes it simple. A PUT rewrites the file. Null when it reads cleanly or there is none
              */
             mode_error?: string | null;
             /** @description The mode a change waiting for review would set, on review_branch. Null when nothing is waiting */
@@ -17017,6 +17018,11 @@ export interface components {
              * @description Whether the DDL was executed against ClickHouse
              */
             applied: boolean;
+            /**
+             * Refused
+             * @description Why the last deploy of this version was refused its tenant access rules
+             */
+            refused?: string | null;
             /**
              * Review Required
              * @description True when production+team sent the deployed-version record to a review branch: nothing is applied yet, and the engine deploys the version once the review merges
@@ -27624,6 +27630,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description ingest_listeners_unreadable: the stored list of closed listeners cannot be read. conflict: another write moved the list first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -27688,7 +27703,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description listener_in_use: an ingest credential still lists it */
+            /** @description listener_in_use: an ingest credential still lists it. ingest_credentials_unreadable: a credential file, which may list it, cannot be read. ingest_listeners_unreadable: the stored list of closed listeners cannot be read. conflict: another write moved the list first */
             409: {
                 headers: {
                     [name: string]: unknown;
