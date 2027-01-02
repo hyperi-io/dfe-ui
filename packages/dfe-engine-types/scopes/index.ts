@@ -55,6 +55,7 @@ export const scopes = {
   pipeline_write: 'pipeline:write',
   query_read: 'query:read',
   query_execute: 'query:execute',
+  query_direct: 'query:direct',
   raw_query_execute: 'raw_query:execute',
   repository_read: 'repository:read',
   repository_write: 'repository:write',
