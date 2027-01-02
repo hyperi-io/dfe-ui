@@ -1383,11 +1383,17 @@ describe('.AlertsConfigTab when another person changes the destinations', () => 
   });
 
   it.each([
-    { open: 'Edit ops-slack', submit: 'Save' },
-    { open: 'Add destination', submit: 'Add destination' },
+    { open: 'Edit ops-slack', submit: 'Save', kept: ['hunt:write'] },
+    {
+      open: 'Add destination',
+      submit: 'Add destination',
+      kept: ['hunt:write'],
+    },
+    { open: 'Edit ops-slack', submit: 'Save', kept: [] },
+    { open: 'Add destination', submit: 'Add destination', kept: [] },
   ])(
-    'blocks $submit once the role loses the right, keeping what is typed',
-    async ({ open, submit }) => {
+    'blocks $submit for a role left with $kept, keeping what is typed',
+    async ({ open, submit, kept }) => {
       serve(['*']);
       const user = await press(open);
       const dialog = await screen.findByRole('dialog');
@@ -1400,12 +1406,13 @@ describe('.AlertsConfigTab when another person changes the destinations', () => 
         API_CONFIG_MOCKS.auth.me.get.success({
           mockedResponse: {
             ...ADMIN_MOCKED_RESPONSE,
-            permissions: ['alert:read', 'hunt:read', 'hunt:write'],
+            permissions: ['alert:read', 'hunt:read', ...kept],
           },
         }),
       );
       await act(() => useAuthStore.getState().fetchMe({ force: true }));
 
+      expect(dialog).toBeInTheDocument();
       expect(within(dialog).getByLabelText('URL')).toHaveValue('json://typed');
       expect(
         within(dialog).getByRole('button', { name: submit }),

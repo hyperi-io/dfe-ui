@@ -20,16 +20,19 @@ export const OrganisationSelect = ({
     isFetchingNextPage,
     isLoading,
     error,
+    isSearching,
   } = useFetchInfiniteFilteredOrganisations({ search });
 
   const options = useMemo(() => {
+    // Enter takes the first option, so none may answer an earlier search.
+    if (isSearching) return [];
     return organisations
       ?.filter((organisation) => organisation.name !== currentOrganisation)
       .map((organisation) => ({
         label: organisation.display_name,
         value: organisation.name,
       }));
-  }, [organisations, currentOrganisation]);
+  }, [organisations, currentOrganisation, isSearching]);
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.target as HTMLDivElement;
@@ -45,9 +48,10 @@ export const OrganisationSelect = ({
   return (
     <div className="flex flex-col gap-2">
       <Select
-        loading={isLoading}
+        loading={isLoading || isSearching}
         disabled={isLoading || !!error || undefined}
         options={options}
+        notFoundContent={isSearching ? 'Searching...' : undefined}
         placeholder="Select organisation"
         onPopupScroll={handlePopupScroll}
         showSearch={{

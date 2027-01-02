@@ -56,4 +56,16 @@ describe('AssociatedRulesTab', () => {
         .map((tag) => tag.getAttribute('aria-label')),
     ).toEqual(mark ? [mark] : []);
   });
+
+  it('links a rule named create to its detail', () => {
+    render(
+      <AssociatedRulesTab rules={[{ rule_name: 'create', fault: '' }]} />,
+      { wrapper },
+    );
+
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      '/rules?name=create',
+    );
+  });
 });

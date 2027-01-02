@@ -41,12 +41,21 @@ export const RuleCount = ({
   if (found.data) {
     const { total_size, next_page_token, items } = found.data;
     // One rule is asked for, so a next page with no total means there are more.
-    return total_size == null && next_page_token ? (
-      <span title="The engine gave no total, and this feed has more than one rule.">
-        Unknown
-      </span>
-    ) : (
-      count(total_size ?? items.length)
+    const total =
+      total_size == null && next_page_token ? (
+        <span title="The engine gave no total, and this feed has more than one rule.">
+          Unknown
+        </span>
+      ) : (
+        count(total_size ?? items.length)
+      );
+    return (
+      <>
+        {total}
+        {found.error && (
+          <span title={found.error.message}>{" (couldn't be read again)"}</span>
+        )}
+      </>
     );
   }
   if (found.error) return <span title={found.error.message}>Unknown</span>;

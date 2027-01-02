@@ -26,6 +26,8 @@ const replaceable = ({
   ...config,
   rules: rules?.map(
     ({
+      display_name: _title,
+      severity: _severity,
       description: _description,
       held: _held,
       over: _over,

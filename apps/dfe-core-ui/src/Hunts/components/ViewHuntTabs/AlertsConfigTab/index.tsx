@@ -26,6 +26,7 @@ export type TDestinationHeld = {
 
 export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
   const [held, setHeld] = useState<TDestinationHeld & { at: number }>();
+  const [adding, setAdding] = useState(false);
   // The row being edited, kept where a later read no longer lists it.
   const [editing, setEditing] = useState<TAlertListResponseItem>();
   const {
@@ -102,8 +103,11 @@ export const AlertsConfigTab = ({ huntName }: { huntName: string }) => {
             : ' Your role can view them but not change them.'
         }`}
         action={
-          canChange && (
+          // An open dialog keeps what is typed when the role loses the right.
+          (canChange || adding) && (
             <CreateAlertModal
+              open={adding}
+              onOpenChange={setAdding}
               huntName={huntName}
               disabled={Boolean(error)}
               onHeld={onHeld}

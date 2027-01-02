@@ -171,7 +171,7 @@ test.describe('', { tag: [TAGS.core, TAGS.source] }, () => {
       .getByRole('button', { name: 'Clone Source', exact: true })
       .click();
 
-    await expect(page.getByText('Source created successfully')).toBeVisible({
+    await expect(page.getByText('Source cloned successfully')).toBeVisible({
       timeout: 30_000,
     });
     await expect(page).toHaveURL(

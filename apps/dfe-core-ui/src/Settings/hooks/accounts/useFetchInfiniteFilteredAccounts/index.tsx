@@ -38,6 +38,7 @@ export const useFetchInfiniteFilteredAccounts = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isPlaceholderData,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.accounts.default({
       search: debouncedSearch,
@@ -109,6 +110,8 @@ export const useFetchInfiniteFilteredAccounts = ({
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   return {
+    // What is listed still answers an earlier search.
+    isSearching: (search ?? '') !== debouncedSearch || isPlaceholderData,
     data: flattenedData,
     isLoading,
     isError,

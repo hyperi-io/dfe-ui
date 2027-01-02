@@ -34,6 +34,7 @@ export const useFetchInfiniteFilteredGroups = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isPlaceholderData,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.groups.default({
       search: debouncedSearch,
@@ -97,6 +98,8 @@ export const useFetchInfiniteFilteredGroups = ({
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   return {
+    // What is listed still answers an earlier search.
+    isSearching: (search ?? '') !== debouncedSearch || isPlaceholderData,
     data: flattenedData,
     isLoading,
     isError,

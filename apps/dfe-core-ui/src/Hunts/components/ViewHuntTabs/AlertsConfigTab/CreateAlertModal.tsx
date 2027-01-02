@@ -238,14 +238,17 @@ export const CreateAlertModal = ({
   onHeld,
   canCreate,
   canLink,
+  open,
+  onOpenChange,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   huntName: string;
   disabled: boolean;
   onHeld: (held: TDestinationHeld) => void;
   canCreate: boolean;
   canLink: boolean;
 }) => {
-  const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false);
   const [busy, setBusy] = useState(false);
   const { confirmLeave } = usePreventNavigate({
@@ -260,12 +263,16 @@ export const CreateAlertModal = ({
     });
   // A running write holds the dialog open, so its result is seen.
   const cancel = () => {
-    if (!busy) leave(() => setOpen(false));
+    if (!busy) leave(() => onOpenChange(false));
   };
 
   return (
     <>
-      <Button type="primary" disabled={disabled} onClick={() => setOpen(true)}>
+      <Button
+        type="primary"
+        disabled={disabled}
+        onClick={() => onOpenChange(true)}
+      >
         Add destination
       </Button>
       <Modal
@@ -288,7 +295,7 @@ export const CreateAlertModal = ({
           onCancel={cancel}
           onDone={() => {
             setTyped(false);
-            setOpen(false);
+            onOpenChange(false);
           }}
         />
       </Modal>

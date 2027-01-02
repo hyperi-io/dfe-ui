@@ -45,6 +45,7 @@ export const HuntSelect = ({ ...props }: SelectProps) => {
         <Select
           {...props}
           options={options}
+          notFoundContent={isSearching ? 'Searching...' : undefined}
           loading={isLoading || isSearching}
           // The engine searches more than the title, so all its matches stay.
           showSearch={{

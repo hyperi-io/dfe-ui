@@ -1,5 +1,6 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
+import { expectNoEarlierRows } from '@/core/utils/test-utils/expectNoEarlierRows';
 import { TAccountsResponse } from '@/Settings/hooks/accounts/useFetchInfiniteFilteredAccounts/types';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -116,4 +117,18 @@ describe('GroupMemberSelect', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     expect(onChange.mock.calls[0][0]).toEqual([OIDC_SUBJECT]);
   });
+
+  test('offers no row of an earlier search, and keeps the picked label', () =>
+    expectNoEarlierRows({
+      server,
+      wrapper,
+      Picker: GroupMemberSelect,
+      path: '/api/v1/auth/accounts',
+      row: (search) =>
+        search
+          ? { username: 'bob', name: 'Bob' }
+          : { username: 'ann', name: 'Ann' },
+      typed: 'Bob',
+      shown: ['Ann (ann)', 'Bob (bob)'],
+    }));
 });
