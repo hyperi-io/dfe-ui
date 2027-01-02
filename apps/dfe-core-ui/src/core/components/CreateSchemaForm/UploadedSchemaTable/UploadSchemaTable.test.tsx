@@ -17,14 +17,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FormRule } from 'antd';
 import type { ReactNode } from 'react';
-import {
-  beforeEach,
-  describe,
-  expect,
-  onTestFinished,
-  test,
-  vi,
-} from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { UploadedSchemaTable } from './index';
 
 const bypassFormValidation = {
