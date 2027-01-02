@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { components } from '@repo/dfe-engine-types';
 
 import { BASE_URL } from '@e2e/config/e2e.client';
 import { engine } from '@e2e/config/engineApi.helpers';
@@ -164,10 +165,9 @@ test(
       .click();
     const response = await posted;
     expect(response.ok(), await response.text()).toBe(true);
-    const { created } = (await response.json()) as {
-      created: { name: string }[];
-    };
-    for (const { name } of created) owned.confirm(sourcePath(name));
+    const { created } =
+      (await response.json()) as components['schemas']['CatalogueSourcesResponse'];
+    for (const { source } of created) owned.confirm(sourcePath(source));
     await page
       .getByRole('button', { name: 'Toggle failed sources' })
       .click()

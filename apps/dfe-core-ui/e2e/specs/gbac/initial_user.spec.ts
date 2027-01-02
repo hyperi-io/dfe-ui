@@ -185,7 +185,7 @@ test.describe('', { tag: [TAGS.core, TAGS.gbac] }, () => {
       ).toBeVisible();
     });
 
-    test('Organisation Management', async ({ page }) => {
+    test('Organisation Management', async ({ page, playwright }) => {
       await expect(
         page.getByRole('button', {
           name: 'Configure New Organisation',
@@ -193,12 +193,17 @@ test.describe('', { tag: [TAGS.core, TAGS.gbac] }, () => {
         }),
       ).toBeVisible();
 
-      const menu = page.getByRole('button', { name: / actions$/ }).first();
-      const organisation = (await menu.getAttribute('aria-label'))?.replace(
-        / actions$/,
-        '',
-      );
-      await menu.click();
+      // Your organisation has no card, so one you serve is needed.
+      await e2eClient({
+        playwright,
+        seedScript: 'seed_searchable_organisations',
+      });
+      await page.reload();
+
+      const organisation = 'Searchable Organisation 0';
+      await page
+        .getByRole('button', { name: `${organisation} actions`, exact: true })
+        .click();
       await expect(
         page.getByRole('button', {
           name: `View ${organisation} details`,

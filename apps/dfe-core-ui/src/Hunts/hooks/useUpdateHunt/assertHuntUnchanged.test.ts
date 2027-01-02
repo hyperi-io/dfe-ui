@@ -32,6 +32,8 @@ it.each([
     { rules: [{ ...RULE, held: true, over: 3, fault: 'x' }] },
   ],
   ['the runner stopped it', { auto_disabled_reason: 'too many failures' }],
+  ['a rule was retitled', { rules: [{ ...RULE, display_name: 'DNS 2' }] }],
+  ['a rule was graded again', { rules: [{ ...RULE, severity: 'high' }] }],
 ])('lets a save through when %s', async (_, now) => {
   await expect(check(now)).resolves.toBeUndefined();
 });

@@ -147,6 +147,31 @@ describe('Feeds', () => {
     ).toHaveTextContent('Unknown');
   });
 
+  it('keeps a count it could not read again, and says so', async () => {
+    let reads = 0;
+    server.use(
+      as(ADMIN),
+      listed([FEED]),
+      http.get('/api/v1/feeds/sigmahq/items', ({ request }) => {
+        reads += 1;
+        return reads === 1
+          ? HttpResponse.json(pageOf(ITEMS, request))
+          : HttpResponse.json(problem(500, 'internal', 'restarting'), {
+              status: 500,
+            });
+      }),
+    );
+    renderFeeds();
+    expect(await screen.findByText('12')).toBeInTheDocument();
+
+    act(readAgain);
+
+    expect(
+      await screen.findByText("(couldn't be read again)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText('12', { exact: false })).toBeInTheDocument();
+  });
+
   it('leaves the rules out for a role that may not read them', async () => {
     server.use(as(['feeds:read']), listed([FEED]));
     const user = renderFeeds();

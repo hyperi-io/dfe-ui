@@ -33,6 +33,7 @@ export const useFetchInfiniteFilteredOrganisations = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isPlaceholderData,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.orgs.default({
       search: debouncedSearch,
@@ -97,6 +98,8 @@ export const useFetchInfiniteFilteredOrganisations = ({
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   return {
+    // What is listed still answers an earlier search.
+    isSearching: (search ?? '') !== debouncedSearch || isPlaceholderData,
     data: flattenedData,
     isLoading,
     isError,

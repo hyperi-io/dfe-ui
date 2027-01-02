@@ -19,7 +19,7 @@ export const AssociatedRulesTab = ({
         return (
           <li key={rule.rule_name}>
             <Link
-              href={`/rules/${rule.rule_name}`}
+              href={`/rules?name=${encodeURIComponent(rule.rule_name)}`}
               target="_blank"
               rel="noopener noreferrer"
             >

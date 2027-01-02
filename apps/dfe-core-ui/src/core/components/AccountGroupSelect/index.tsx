@@ -15,16 +15,19 @@ export const AccountGroupSelect = (props: SelectProps) => {
     fetchNextPage,
     isLoading,
     error,
+    isSearching,
   } = useFetchInfiniteFilteredGroups({
     search,
   });
 
   const options = useMemo(() => {
+    // Enter takes the first option, so none may answer an earlier search.
+    if (isSearching) return [];
     return groups.map((group) => ({
       label: group.name,
       value: group.name,
     }));
-  }, [groups]);
+  }, [groups, isSearching]);
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.target as HTMLDivElement;
@@ -42,9 +45,10 @@ export const AccountGroupSelect = (props: SelectProps) => {
       <RbacProtected.Unrestricted>
         <div className="flex flex-col gap-2">
           <Select
-            loading={isLoading && groups.length === 0}
+            loading={(isLoading && groups.length === 0) || isSearching}
             disabled={!!error}
             options={options}
+            notFoundContent={isSearching ? 'Searching...' : undefined}
             placeholder="Select groups"
             showSearch={{
               onSearch: setSearch,
