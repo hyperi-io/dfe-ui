@@ -262,21 +262,27 @@ describe('Layout (auth)', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  test('shows the unavailable page for an engine that stopped answering', async () => {
-    getSetupStatusMock.mockRejectedValue(new EngineUnreachableError());
-    getServerSession.mockResolvedValue({
-      user: {
-        name: 'test',
-        email: 'test@example.com',
-        accessToken: 'valid-token',
-      },
-      expires: '2025-12-31',
-    });
+  test.each([false, true])(
+    'shows the unavailable page, timed out %s',
+    async (timedOut) => {
+      getSetupStatusMock.mockRejectedValue(
+        new EngineUnreachableError({ timedOut }),
+      );
+      getServerSession.mockResolvedValue({
+        user: {
+          name: 'test',
+          email: 'test@example.com',
+          accessToken: 'valid-token',
+        },
+        expires: '2025-12-31',
+      });
 
-    const element = await Layout({ children: <div>Dashboard content</div> });
+      const element = await Layout({ children: <div>Dashboard content</div> });
 
-    expect(element).toHaveProperty('type', EngineUnavailableScene);
-  });
+      expect(element).toHaveProperty('type', EngineUnavailableScene);
+      expect(element).toHaveProperty('props.timedOut', timedOut);
+    },
+  );
 
   test('renders children when user is authenticated', async () => {
     getServerSession.mockResolvedValue({

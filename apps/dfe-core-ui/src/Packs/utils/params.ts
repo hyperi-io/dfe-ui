@@ -43,6 +43,7 @@ export const installBody = (
 
 /** Whether the pack's settings are no longer those of `opened`. */
 export const hasMoved = (opened: PackDetail, now: PackDetail) =>
+  opened.version !== now.version ||
   opened.installed_version !== now.installed_version ||
   !same(initialValues(opened), initialValues(now));
 

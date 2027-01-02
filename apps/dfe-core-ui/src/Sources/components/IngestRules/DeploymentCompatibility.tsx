@@ -100,12 +100,16 @@ export const DeploymentCompatibility = () => {
             aria-label="Profiles the deployment binds"
             onChange={(next) => {
               reset();
-              setDraft({
-                bindings: next,
-                // Bindings back at the stored ones start again from what is stored now.
-                from: isDirty ? draft.from : stored,
-                etag: isDirty ? draft.etag : etag,
-              });
+              // Bindings back at the stored ones are no draft.
+              setDraft(
+                sameBindings(next, stored)
+                  ? null
+                  : {
+                      bindings: next,
+                      from: isDirty ? draft.from : stored,
+                      etag: isDirty ? draft.etag : etag,
+                    },
+              );
             }}
           />
           {error ? (

@@ -103,6 +103,8 @@ export interface ListSourcesContextValue {
   /** True while no source is named in the URL, so `selectedSourceName` is the fallback and not the reader's pick. */
   isDefaultSelection: boolean;
   selectedSourceVersion: string | null;
+  /** True while the URL names no version, so the selected one is whichever is current. */
+  followsCurrentVersion: boolean;
   /** Why the current version of a source the list doesn't carry couldn't be read. */
   errorSelectedVersion: Error | null;
   retrySelectedVersion: () => void;
@@ -288,6 +290,7 @@ export const ListSourcesProvider = ({
       isDefaultSelection,
       setSelectedSource: handleSetSelectedSource,
       selectedSourceVersion,
+      followsCurrentVersion: !urlSourceVersion,
       errorSelectedVersion,
       retrySelectedVersion,
     }),
@@ -307,6 +310,7 @@ export const ListSourcesProvider = ({
       isDefaultSelection,
       handleSetSelectedSource,
       selectedSourceVersion,
+      urlSourceVersion,
       errorSelectedVersion,
       retrySelectedVersion,
     ],

@@ -340,6 +340,13 @@ export const AddSchemaTable = ({
                             ? (event as { target: { value: unknown } }).target
                                 .value
                             : event;
+                        // Accepting the editor unchanged is not a new type.
+                        if (
+                          nextType ===
+                          form.getFieldValue([name, rowIndex, 'type'])
+                        ) {
+                          return nextType;
+                        }
                         // Each was written for the old type.
                         ['ch_override', 'default', 'codec'].forEach((field) =>
                           form.setFieldValue(

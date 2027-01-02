@@ -664,6 +664,39 @@ describe('Feeds', () => {
   );
 
   it.each([
+    ['keeps polling after a refused read', 429, 'Fetched', 2],
+    ['stops polling an operation the engine has lost', 404, 'refused', 1],
+  ])(
+    '%s',
+    async (_, status, words, asks) => {
+      let polls = 0;
+      server.use(
+        as(ADMIN),
+        listed([{ ...FEED, last_fetch: null }]),
+        catalogue,
+        accepted([]),
+        http.get('/api/v1/operations/op1', () => {
+          polls += 1;
+          return polls > 1
+            ? HttpResponse.json(
+                operation({ done: true, response: { state: 'fetched' } }),
+              )
+            : HttpResponse.json(problem(status, 'code', 'refused'), { status });
+        }),
+      );
+      const user = renderFeeds();
+
+      await user.click(await fetchNow());
+
+      expect(
+        await screen.findByText(words, {}, { timeout: 4000 }),
+      ).toBeInTheDocument();
+      expect(polls).toBe(asks);
+    },
+    10_000,
+  );
+
+  it.each([
     [409, 'feed_off', "Feed 'sigmahq' is switched off"],
     [503, 'not_configured', 'This engine runs no fetches'],
   ])('says why a fetch got %s', async (status, code, detail) => {

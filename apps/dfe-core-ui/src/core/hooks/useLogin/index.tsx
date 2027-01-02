@@ -7,6 +7,8 @@ import { signIn } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TLoginRequest } from './types';
 
+export const LOGIN_MUTATION_KEY = ['login'];
+
 export const useLogin = ({
   callbackUrl: callbackUrl_,
   onSuccess,
@@ -22,6 +24,7 @@ export const useLogin = ({
   const callbackUrl = callbackUrl_ ?? searchParams.get('callbackUrl') ?? '/';
 
   const { mutate, isPending, error, reset } = useMutation({
+    mutationKey: LOGIN_MUTATION_KEY,
     mutationFn: async (data: TLoginRequest) => {
       const result = await signIn('credentials', {
         username: data.username,

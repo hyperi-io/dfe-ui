@@ -49,7 +49,7 @@ describe('BackingServices', () => {
     expect(await renderSection().findByText('minio')).toBeInTheDocument();
   });
 
-  // Rule 3: storage is read-only, and the remedy is the storage model.
+  // Storage is read-only, and the remedy is the storage model.
   it('renders storage with no editable control and the capacity remedy', async () => {
     renderSection();
 
@@ -66,7 +66,7 @@ describe('BackingServices', () => {
     ).not.toBeInTheDocument();
   });
 
-  // Rule 3/4: a locked value says so.
+  // A locked value says so.
   it('marks the protected values as locked', async () => {
     renderSection();
 
@@ -90,7 +90,7 @@ describe('BackingServices', () => {
     ).not.toHaveLength(0);
   });
 
-  // Rule 2: the count may go up and never down.
+  // The count may go up and never down.
   it('refuses a replica decrease with the reason, and disables the action', async () => {
     const user = userEvent.setup();
     renderSection();
@@ -126,7 +126,7 @@ describe('BackingServices', () => {
     ).not.toBeInTheDocument();
   });
 
-  // Rule 1: memory-down on ClickHouse warns, and only then.
+  // Memory-down on ClickHouse warns, and only then.
   it('warns when ClickHouse memory is lowered, and not otherwise', async () => {
     const user = userEvent.setup();
     renderSection();

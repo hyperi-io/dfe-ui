@@ -12,9 +12,19 @@ import { UploadedSchemaRow } from '@/core/components/CreateSchemaForm/types';
 import { Form } from '@/core/components/Form';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { rowSchema } from '@/core/validationSchemas/CreateSchemaForm/AddSchemaTable.schema';
-import { render, screen } from '@testing-library/react';
+import { server } from '@/core/hooks/useFetchSchemaVocabulary/useFetchSchemaVocabulary.mocks';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { FormRule } from 'antd';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import {
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { UploadedSchemaTable } from './index';
 
 const bypassFormValidation = {
@@ -24,6 +34,9 @@ const bypassFormValidation = {
 const addSchemaTableSpy = vi.fn((props: AddSchemaTableProps) => (
   <div data-testid="add-schema-table" data-name={props.name} />
 ));
+const realTable = vi.hoisted(() => ({
+  current: null as null | ((props: AddSchemaTableProps) => ReactNode),
+}));
 
 vi.mock(
   '@/core/components/CreateSchemaForm/AddSchemaTable',
@@ -32,6 +45,7 @@ vi.mock(
       await importOriginal<
         typeof import('@/core/components/CreateSchemaForm/AddSchemaTable')
       >();
+    realTable.current = actual.AddSchemaTable;
     return {
       ...actual,
       AddSchemaTable: (props: AddSchemaTableProps) => addSchemaTableSpy(props),
@@ -168,6 +182,27 @@ describe('UploadedSchemaTable', () => {
     expect(screen.getByTestId('invalid-columns-table')).toBeInTheDocument();
     expect(screen.getByText('Uploaded Columns')).toBeInTheDocument();
     expect(screen.getByTestId('add-schema-table')).toBeInTheDocument();
+  });
+
+  test('empties the rows when a search matches no column', async () => {
+    const Real = realTable.current!;
+    const standIn = addSchemaTableSpy.getMockImplementation()!;
+    addSchemaTableSpy.mockImplementation((props) => <Real {...props} />);
+    onTestFinished(() => void addSchemaTableSpy.mockImplementation(standIn));
+    server.listen({ onUnhandledRequest: 'error' });
+    const user = userEvent.setup();
+    render(
+      <CreateSchemaFormProvider>
+        <FormShell />
+      </CreateSchemaFormProvider>,
+      { wrapper: buildTestWrapper().withTheme().withReactQuery().wrapper },
+    );
+    expect(await screen.findByText('field_a')).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText('Search'), 'zzz');
+
+    await waitFor(() => expect(screen.queryByText('field_a')).toBeNull());
+    server.close();
   });
 
   test('forwards string row ids to handleRemoveUploadedSchemaColumn', () => {

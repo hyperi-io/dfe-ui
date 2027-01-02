@@ -50,7 +50,7 @@ One token makes one admin, and is used up once the engine accepts a name for it.
 
 The session has no roles. The engine refuses it the refresh route, so it lasts as long as its token. The console skips permission polling for it and leaves `dfe_token` unset.
 
-A user with the admin role issues a set of tokens from the setup wizard's last step or from Security accounts in Account Management. Issuing asks for the password again, and the set is shown once.
+A user with the admin role issues a set of tokens from the setup wizard's last step or from Security accounts in Account Management. A local account gives its password again and an identity provider account signs in again. The set is shown once.
 
 ## Sessions renew and end at the engine
 

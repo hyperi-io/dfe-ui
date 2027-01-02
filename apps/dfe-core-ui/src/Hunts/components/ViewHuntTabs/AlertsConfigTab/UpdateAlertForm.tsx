@@ -1,5 +1,7 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { FormNotification } from '@/core/components/FormNotification';
+import { RbacProtected } from '@/core/components/RbacProtected';
+import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { useDestinationUse } from '@/Hunts/hooks/useAllDestinations';
 import { useFetchAlertDetail } from '@/Hunts/hooks/useFetchAlertDetail';
 import { TAlertListResponseItem } from '@/Hunts/hooks/useFetchInfiniteFilteredAlerts/types';
@@ -32,9 +34,11 @@ export const UpdateAlertForm = ({
   // The read answers the URL as the engine's mask, which written back keeps it.
   const stored = useFetchAlertDetail({ name: alert.name });
   const [openedAt] = useState(() => Date.now());
+  const canWrite = useRbac({
+    action: RbacProtected.rbacActions.alert_write,
+  }).isAuthorized;
   const {
     use,
-    checking,
     error: useError,
     refetch: checkUse,
   } = useDestinationUse({
@@ -66,22 +70,24 @@ export const UpdateAlertForm = ({
     },
   });
 
-  if (stored.isLoading || (!use && checking)) {
+  const mask = stored.data?.url;
+  const readError = stored.error ?? useError;
+  // Once open the form stays up, so a later read can't take what is typed.
+  if (mask === undefined || !opened) {
+    if (readError) {
+      return (
+        <>
+          <ApiErrorNotification error={readError} />
+          <Button onClick={onCancel}>Cancel</Button>
+        </>
+      );
+    }
     return (
       <>
         <Spin />
         <p role="status" className="sr-only">
           Loading the destination
         </p>
-      </>
-    );
-  }
-  const mask = stored.data?.url;
-  if (mask === undefined || !use || !opened) {
-    return (
-      <>
-        <ApiErrorNotification error={stored.error ?? useError} />
-        <Button onClick={onCancel}>Cancel</Button>
       </>
     );
   }
@@ -134,10 +140,23 @@ export const UpdateAlertForm = ({
           text="Nothing was saved. Close the form and open it again to see it as it is now."
         />
       )}
-      {useError && (
+      {!canWrite && (
+        <FormNotification
+          type="error"
+          text="Your role can no longer change destinations."
+        />
+      )}
+      {readError && (
         <div className="flex flex-col items-start gap-2">
-          <ApiErrorNotification error={useError} />
-          <Button onClick={() => void checkUse()}>Try again</Button>
+          <ApiErrorNotification error={readError} />
+          <Button
+            onClick={() => {
+              void stored.refetch();
+              void checkUse();
+            }}
+          >
+            Try again
+          </Button>
         </div>
       )}
       <CreateUpdateAlertForm
@@ -146,7 +165,7 @@ export const UpdateAlertForm = ({
         onTyped={onTyped}
         initialValues={{ name: alert.name, url: '', ...opened }}
         isPending={isPending || confirming}
-        blocked={changed || Boolean(useError)}
+        blocked={!canWrite || changed || Boolean(readError)}
         error={error}
       />
     </>

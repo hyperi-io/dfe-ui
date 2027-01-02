@@ -133,7 +133,7 @@ export const InlineEditInput = ({
           <Button
             aria-label="Accept"
             className={classNames?.acceptButton}
-            disabled={props.disabled || undefined}
+            disabled={props.disabled || !editable || undefined}
             icon={<IconCheck />}
             size="small"
             type="text"

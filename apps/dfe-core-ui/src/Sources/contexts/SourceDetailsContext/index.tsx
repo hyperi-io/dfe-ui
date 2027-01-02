@@ -39,6 +39,7 @@ export const SourceDetailsProvider = ({
   const {
     selectedSourceName,
     selectedSourceVersion,
+    followsCurrentVersion,
     errorSelectedVersion,
     retrySelectedVersion,
   } = useListSourcesContext();
@@ -55,6 +56,8 @@ export const SourceDetailsProvider = ({
   } = useFetchSourceDetail({
     source_name: selectedSourceName,
     source_version: selectedSourceVersion,
+    // A version nobody picked moves on its own, which must not unmount an open form.
+    keepsPrevious: followsCurrentVersion,
   });
 
   const errorSourceDetail = errorVersionDetail ?? errorSelectedVersion;
@@ -62,7 +65,7 @@ export const SourceDetailsProvider = ({
   // The detail can't be asked for until a version is known.
   const isLoadingSourceDetail =
     isFetchingSourceDetail ||
-    (selectedSourceVersion === null && !errorSelectedVersion);
+    (selectedSourceVersion === null && !errorSelectedVersion && !sourceDetail);
 
   const isMetaSchemaDefined = useMemo(() => {
     return (

@@ -38,6 +38,9 @@ const HEADINGS: Record<Overrule['kind'], string> = {
 
 const UNDO = ' To undo it, open the rule from its group, then Remove override.';
 
+const ORG_BOUND =
+  'Your account is bound to an organisation, so it can read overrides and not change them.';
+
 /** A link to the rule from any page, since its notice stays until closed. */
 const UndoLink = ({
   feed,
@@ -104,6 +107,9 @@ const Body = ({
       ? roundedLimit(action.matches)
       : null,
   );
+
+  // The engine sends no ETag with a choice the caller may only read.
+  const readOnly = Boolean(current.data?.choice) && !current.data?.etag;
 
   const confirm = () => {
     if (!current.data) return;
@@ -177,6 +183,7 @@ const Body = ({
         </label>
       )}
       <p>{explain(action, limit)}</p>
+      {readOnly && <p>{ORG_BOUND}</p>}
       <WriteProblem
         error={save.error}
         onReload={() => {
@@ -196,6 +203,8 @@ const Body = ({
             !canWrite ||
             !current.data ||
             current.isFetching ||
+            current.isError ||
+            readOnly ||
             (action.kind === 'allow' && limit === null)
           }
           onClick={confirm}

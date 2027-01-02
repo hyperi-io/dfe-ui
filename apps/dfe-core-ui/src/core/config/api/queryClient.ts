@@ -3,7 +3,7 @@ import { ApiError, ApiTimeoutError, getApiErrorResponseBody } from './client';
 
 /** At most this many retries, so an engine fault reaches the screen within about a second. */
 const MAX_QUERY_RETRIES = 1;
-/** The engine says it is loading for at most this many asks, about ten minutes at its pace. */
+/** Ask this many times at most while the engine says it is loading, about ten minutes at the wait below. */
 const MAX_LOADING_RETRIES = 20;
 const LOADING_WAIT_S = 30;
 const MIN_LOADING_WAIT_S = 5;

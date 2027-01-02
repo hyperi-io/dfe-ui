@@ -145,6 +145,12 @@ describe('AppFileSets', () => {
       );
       await user.type(await screen.findByLabelText('editor'), ' # mine');
       await user.click(screen.getByRole('button', { name: button }));
+      // Deleting an edited file is confirmed first.
+      if (method === 'delete') {
+        await user.click(
+          await screen.findByRole('button', { name: 'Delete file' }),
+        );
+      }
 
       expect(
         await screen.findByText('Someone else changed this first'),
@@ -232,6 +238,23 @@ describe('an app file write that is not safe to send or to lose', () => {
 
   type Step = string | RegExp | { into: string; text: string };
 
+  it('drops a dry run answer once the text is edited', async () => {
+    server.use(
+      readable,
+      http.post(`${FILES}/000_parse.vrl/dry-run`, failing('bad program')),
+      http.post(`${FILES}/dry-run`, failing('bad program')),
+    );
+    const user = userEvent.setup();
+    renderSets([transforms]);
+    await user.click(await screen.findByRole('button', { name: /000_parse/ }));
+    await user.click(screen.getByRole('button', { name: /Dry run/ }));
+    expect(await screen.findByText('bad program')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('editor'), ' # a');
+
+    expect(screen.queryByText('bad program')).not.toBeInTheDocument();
+  });
+
   it.each<{
     fault: string;
     handlers: Parameters<typeof server.use>;
@@ -246,6 +269,38 @@ describe('an app file write that is not safe to send or to lose', () => {
       ],
       steps: ['Relink all'],
       shows: 'library is unreachable',
+    },
+    {
+      fault: 'a relink is refused for a stale revision',
+      handlers: [
+        http.post(`${FILES}/relink`, () =>
+          HttpResponse.json(
+            problem(409, 'conflict', 'the set has moved on', {
+              current: 'aaaaaaa1111',
+              head: 'bbbbbbb2222',
+            }),
+            { status: 409 },
+          ),
+        ),
+      ],
+      steps: ['Relink all'],
+      shows: 'the set has moved on',
+    },
+    {
+      fault: 'a delete would drop an unsaved draft',
+      handlers: [readable],
+      steps: [/000_parse/, { into: 'editor', text: ' # a' }, 'Delete'],
+      shows: 'Delete 000_parse.vrl?',
+    },
+    {
+      fault: 'only a new filename is typed',
+      handlers: [readable],
+      steps: [
+        /New file/,
+        { into: 'New filename', text: 'draft.vrl' },
+        /000_parse/,
+      ],
+      shows: 'Discard unsaved changes?',
     },
     {
       fault: 'a delete needs a restart',

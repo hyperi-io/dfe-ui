@@ -194,11 +194,16 @@ export const RuleOrderList = ({
           changed={isDirty}
           onMove={(from, to) => {
             reset();
-            setDraft({
-              ids: moveId(draftIds, from, to),
-              from: standing?.from ?? serverIds,
-              etag: standing ? standing.etag : etag,
-            });
+            const ids = moveId(draftIds, from, to);
+            setDraft(
+              sameOrder(ids, serverIds)
+                ? null
+                : {
+                    ids,
+                    from: standing?.from ?? serverIds,
+                    etag: standing ? standing.etag : etag,
+                  },
+            );
           }}
         />
       </CustomScrollbar>

@@ -1,4 +1,5 @@
 import { loginNotice, loginWithNotice } from '@/core/config/loginNotice';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { LoginScene } from '.';
@@ -8,13 +9,15 @@ vi.mock('@/core/components/LoginLocalOidcSwitch', () => ({
   LoginLocalOidcSwitch: () => <div>login form</div>,
 }));
 
+const { wrapper } = buildTestWrapper().withReactQuery();
+
 describe('login notices', () => {
   test('a password change lands on a login that says why', () => {
     expect(loginWithNotice('password-changed')).toBe(
       '/login?notice=password-changed',
     );
 
-    render(<LoginScene notice="password-changed" />);
+    render(<LoginScene notice="password-changed" />, { wrapper });
 
     expect(screen.getByText('Password changed')).toBeInTheDocument();
     expect(
@@ -27,7 +30,7 @@ describe('login notices', () => {
     (value) => {
       expect(loginNotice(value)).toBeUndefined();
 
-      render(<LoginScene notice={value} />);
+      render(<LoginScene notice={value} />, { wrapper });
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByText('login form')).toBeInTheDocument();
@@ -39,7 +42,7 @@ describe('login notices', () => {
 // A card without the dark pair leaves white labels on a white card.
 describe('dark mode', () => {
   test('the card and the logo carry a dark pair, so the form stays readable', () => {
-    render(<LoginScene />);
+    render(<LoginScene />, { wrapper });
 
     const card = screen.getByText('login form').closest('.bg-background');
     expect(card).toHaveClass(

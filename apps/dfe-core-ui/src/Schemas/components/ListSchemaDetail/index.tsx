@@ -1,6 +1,7 @@
 import { RESOURCE_TYPES } from '@/core/components/CreateSchemaForm/fieldType.constants';
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { GenericErrorCard } from '@/core/components/GenericError';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { Tooltip } from '@/core/components/Tooltip';
 import { useListSchemasContext } from '@/core/contexts/ListSchemasContext';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
@@ -57,6 +58,7 @@ export const ListSchemaDetail = () => {
     hasNextPage: hasNextPageSchemaDetail,
     isFetchingNextPage: isFetchingNextPageSchemaDetail,
     isPlaceholderData: isPlaceholderSchemaDetail,
+    refetch: refetchSchemaDetail,
   } = useFetchInfiniteFilteredSchemaDetailColumns({
     schema_path: schema_path,
     version: version,
@@ -93,7 +95,7 @@ export const ListSchemaDetail = () => {
         <Spin />
       </div>
     );
-  if (fetchSchemaDetailError)
+  if (fetchSchemaDetailError && !schemaDetailData)
     return (
       <GenericErrorCard
         title="Error fetching schema detail"
@@ -132,6 +134,13 @@ export const ListSchemaDetail = () => {
           )}{' '}
           {schema_path.split('/').pop()}
         </h4>
+        {fetchSchemaDetailError && (
+          <ReadErrorNotice
+            title="Error fetching schema detail"
+            error={fetchSchemaDetailError}
+            onRetry={() => void refetchSchemaDetail()}
+          />
+        )}
         <ViewSchemaDetails
           {...schemaDetailData}
           columnFilters={columnFilters}
@@ -146,6 +155,7 @@ export const ListSchemaDetail = () => {
           isLoading={isFetchingSchemaDetail || isFetchingNextPageSchemaDetail}
           onScroll={handleScroll}
           isPlaceholderData={isPlaceholderSchemaDetail}
+          readFailed={!!fetchSchemaDetailError}
         />
       </CustomScrollbar>
     </>

@@ -4,9 +4,11 @@ import { LoginLocalOidcSwitch } from '@/core/components/LoginLocalOidcSwitch';
 import { NotificationCard } from '@/core/components/NotificationCard';
 import { loginNotice } from '@/core/config/loginNotice';
 import { type TLoginRefusal } from '@/core/config/loginRefusal';
+import { LOGIN_MUTATION_KEY } from '@/core/hooks/useLogin';
 import { RecoveryTokenForm } from '@/core/scenes/LoginScene/RecoveryTokenForm';
 import { cn } from '@/core/utils/style';
 import { IconCircleCheckFilled, IconPrimaryLogoFull } from '@repo/dfe-icons';
+import { useIsMutating } from '@tanstack/react-query';
 import { Alert, Button } from 'antd';
 import { useState, type ReactNode } from 'react';
 import './Login.css';
@@ -24,6 +26,8 @@ const Login = ({
 }) => {
   const shown = loginNotice(notice);
   const [byToken, setByToken] = useState(false);
+  // A password sign-in in flight redirects when it answers.
+  const signingIn = useIsMutating({ mutationKey: LOGIN_MUTATION_KEY }) > 0;
   // Back from the token form, focus returns to the link that opened it.
   const [returned, setReturned] = useState(false);
   return (
@@ -84,6 +88,7 @@ const Login = ({
                 size="small"
                 className="self-start px-0 text-secondary dark:text-tertiary"
                 autoFocus={returned}
+                disabled={signingIn}
                 onClick={() => setByToken(true)}
               >
                 Use a recovery token

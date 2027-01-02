@@ -51,6 +51,8 @@ async function loginRefusal(res: Response): Promise<string> {
     : `The engine rejected the sign-in (HTTP ${res.status})`;
 }
 
+const NO_SESSION = 'The engine answered without a session. Try again.';
+
 /** Local-account flow: POST /auth/login then GET /me for roles. */
 const credentialsProvider = CredentialsProvider({
   name: 'Credentials',
@@ -90,7 +92,7 @@ const credentialsProvider = CredentialsProvider({
         !tokenData.access_token ||
         (tokenData.recovery_session === true && !tokenData.expires_in)
       ) {
-        throw new Error('The engine answered without a session. Try again.');
+        throw new Error(NO_SESSION);
       }
       // A recovery session holds no roles, and /me answers it 403.
       if (tokenData.recovery_session === true) {
@@ -111,6 +113,8 @@ const credentialsProvider = CredentialsProvider({
         },
         signal: AbortSignal.timeout(ENGINE_READ_DEADLINE_MS),
       });
+      // A refused token is no sign-in; any other failed profile read keeps the login's roles.
+      if (meRes.status === 401) throw new Error(NO_SESSION);
       const me =
         meRes.ok &&
         meRes.headers.get('content-type')?.includes('application/json')
@@ -120,6 +124,10 @@ const credentialsProvider = CredentialsProvider({
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
         throw new ApiTimeoutError(deadlineMs, { cause: error });
+      }
+      // A 200 that isn't JSON, such as a proxy's own page.
+      if (error instanceof SyntaxError) {
+        throw new Error(NO_SESSION, { cause: error });
       }
       throw error;
     }

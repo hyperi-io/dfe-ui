@@ -1,6 +1,7 @@
 'use client';
 
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
+import { isWebAddress } from '@/core/components/AwaitingReview';
 import { CopyCodeBlock } from '@/core/components/CopyCodeBlock';
 import {
   ResetPasswordForm,
@@ -124,55 +125,64 @@ const PendingReview = ({
   isRetrying: boolean;
   onContinue: () => void;
   secondaryAction: ReactNode;
-}) => (
-  <div className="flex flex-col gap-3 w-full">
-    <ApiErrorNotification error={staleError} />
-    <Alert
-      type="warning"
-      showIcon
-      title={reviewTitle(pending, fromBrowser)}
-      description={reviewDescription(pending, fromBrowser)}
-    />
-    {pending?.pr_url && (
-      <a href={pending.pr_url} target="_blank" rel="noreferrer">
-        Open the review
-      </a>
-    )}
-    {savedLink && (
-      <a href={savedLink} target="_blank" rel="noreferrer">
-        Open the last review this browser saved
-      </a>
-    )}
-    {pending?.command && !pending.pr_url && (
-      <>
+}) => {
+  const review = pending?.pr_url;
+  const link = isWebAddress(review) ? review : null;
+  return (
+    <div className="flex flex-col gap-3 w-full">
+      <ApiErrorNotification error={staleError} />
+      <Alert
+        type="warning"
+        showIcon
+        title={reviewTitle(pending, fromBrowser)}
+        description={reviewDescription(pending, fromBrowser)}
+      />
+      {link && (
+        <a href={link} target="_blank" rel="noreferrer">
+          Open the review
+        </a>
+      )}
+      {review && !link && (
         <p className="text-sm">
-          Run this in a clone of the deploy repo, or ask whoever runs it to:
+          The review is at <code className="break-all">{review}</code>
         </p>
-        <CopyCodeBlock code={pending.command} />
-      </>
-    )}
-    {pending?.branch && !pending.pr_url && !pending.command && (
-      <p className="text-sm">
-        The review is on the branch{' '}
-        <code className="break-all">{pending.branch}</code>. Merge it in your
-        forge, or ask whoever runs the deploy repo to.
-      </p>
-    )}
-    <div className="flex items-center justify-between gap-2">
-      {secondaryAction}
-      <div className="flex gap-2">
-        {(fromBrowser || staleError) && (
-          <Button onClick={onRetry} loading={isRetrying}>
-            Try again
+      )}
+      {isWebAddress(savedLink) && (
+        <a href={savedLink} target="_blank" rel="noreferrer">
+          Open the last review this browser saved
+        </a>
+      )}
+      {pending?.command && !link && (
+        <>
+          <p className="text-sm">
+            Run this in a clone of the deploy repo, or ask whoever runs it to:
+          </p>
+          <CopyCodeBlock code={pending.command} />
+        </>
+      )}
+      {pending?.branch && !link && !pending.command && (
+        <p className="text-sm">
+          The review is on the branch{' '}
+          <code className="break-all">{pending.branch}</code>. Merge it in your
+          forge, or ask whoever runs the deploy repo to.
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        {secondaryAction}
+        <div className="flex gap-2">
+          {(fromBrowser || staleError) && (
+            <Button onClick={onRetry} loading={isRetrying}>
+              Try again
+            </Button>
+          )}
+          <Button type="primary" onClick={onContinue}>
+            Continue
           </Button>
-        )}
-        <Button type="primary" onClick={onContinue}>
-          Continue
-        </Button>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 const Unchecked = ({
   error,

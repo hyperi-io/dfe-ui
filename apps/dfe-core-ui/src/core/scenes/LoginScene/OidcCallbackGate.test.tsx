@@ -1,4 +1,5 @@
 import { rememberOidcLoginNonce } from '@/core/auth/oidcLoginNonce';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { signIn } from 'next-auth/react';
@@ -25,6 +26,8 @@ const landOn = (search: string, fragment: string) => {
   window.history.replaceState(null, '', `/login/oidc${search}#${fragment}`);
 };
 
+const { wrapper } = buildTestWrapper().withReactQuery();
+
 describe('OidcCallbackGate', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
@@ -43,7 +46,9 @@ describe('OidcCallbackGate', () => {
     rememberOidcLoginNonce('n1');
     landOn('?callbackUrl=%2Frules&login_nonce=n1', 'access_token=engine-jwt');
 
-    render(<OidcCallbackGate callbackUrl="/rules" loginNonce="n1" />);
+    render(<OidcCallbackGate callbackUrl="/rules" loginNonce="n1" />, {
+      wrapper,
+    });
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/rules'));
     expect(mockedSignIn).toHaveBeenCalledWith('oidc-token', {
@@ -57,7 +62,7 @@ describe('OidcCallbackGate', () => {
   test('a link this tab did not start signs nobody in, whatever token it carries', async () => {
     landOn('?login_nonce=attacker-chosen', 'access_token=attacker-jwt');
 
-    render(<OidcCallbackGate loginNonce="attacker-chosen" />);
+    render(<OidcCallbackGate loginNonce="attacker-chosen" />, { wrapper });
 
     expect(
       await screen.findByText(/not started from this browser tab/),
@@ -71,7 +76,7 @@ describe('OidcCallbackGate', () => {
     rememberOidcLoginNonce('n1');
     landOn('?login_nonce=n2', 'access_token=attacker-jwt');
 
-    render(<OidcCallbackGate loginNonce="n2" />);
+    render(<OidcCallbackGate loginNonce="n2" />, { wrapper });
 
     expect(
       await screen.findByText(/not started from this browser tab/),
@@ -83,7 +88,9 @@ describe('OidcCallbackGate', () => {
     rememberOidcLoginNonce('n1');
     landOn('?login_nonce=n1', 'access_token=engine-jwt');
 
-    render(<OidcCallbackGate callbackUrl="/\evil.example" loginNonce="n1" />);
+    render(<OidcCallbackGate callbackUrl="/\evil.example" loginNonce="n1" />, {
+      wrapper,
+    });
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
   });
@@ -101,7 +108,7 @@ describe('OidcCallbackGate', () => {
       url: null,
     });
 
-    render(<OidcCallbackGate loginNonce="n1" />);
+    render(<OidcCallbackGate loginNonce="n1" />, { wrapper });
 
     expect(await screen.findByText(shown)).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
@@ -111,7 +118,7 @@ describe('OidcCallbackGate', () => {
     rememberOidcLoginNonce('n1');
     landOn('?login_nonce=n1', 'error=no_role_granted&provider=dex');
 
-    render(<OidcCallbackGate loginNonce="n1" />);
+    render(<OidcCallbackGate loginNonce="n1" />, { wrapper });
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('No access to DFE yet');
@@ -129,7 +136,7 @@ describe('OidcCallbackGate', () => {
     rememberOidcLoginNonce('n1');
     landOn('?login_nonce=n1', 'access_token=engine-jwt&error=account_blocked');
 
-    render(<OidcCallbackGate loginNonce="n1" />);
+    render(<OidcCallbackGate loginNonce="n1" />, { wrapper });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Account blocked',
@@ -142,7 +149,7 @@ describe('OidcCallbackGate', () => {
     async (code) => {
       landOn('', `error=${code}`);
 
-      render(<OidcCallbackGate />);
+      render(<OidcCallbackGate />, { wrapper });
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('Sign-in failed');
@@ -166,7 +173,9 @@ describe('OidcCallbackGate', () => {
       rememberOidcLoginNonce('n1');
       landOn('?login_nonce=n1', HELD);
 
-      render(<OidcCallbackGate callbackUrl="/rules" loginNonce="n1" />);
+      render(<OidcCallbackGate callbackUrl="/rules" loginNonce="n1" />, {
+        wrapper,
+      });
 
       expect(await screen.findByText('kaz')).toBeInTheDocument();
       expect(mockedSignIn).not.toHaveBeenCalled();
@@ -191,7 +200,7 @@ describe('OidcCallbackGate', () => {
         url: null,
       });
 
-      render(<OidcCallbackGate loginNonce="n1" />);
+      render(<OidcCallbackGate loginNonce="n1" />, { wrapper });
       await typePassword('wrong');
 
       expect(
@@ -211,7 +220,7 @@ describe('OidcCallbackGate', () => {
         url: null,
       });
 
-      render(<OidcCallbackGate loginNonce="n1" />);
+      render(<OidcCallbackGate loginNonce="n1" />, { wrapper });
       await typePassword('pw');
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -223,7 +232,7 @@ describe('OidcCallbackGate', () => {
     test('a held sign-in this tab did not start asks nothing', async () => {
       landOn('?login_nonce=attacker-chosen', HELD);
 
-      render(<OidcCallbackGate loginNonce="attacker-chosen" />);
+      render(<OidcCallbackGate loginNonce="attacker-chosen" />, { wrapper });
 
       expect(
         await screen.findByText(/not started from this browser tab/),

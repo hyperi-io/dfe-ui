@@ -1,6 +1,7 @@
+import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useFetchInfiniteFilteredHunts } from '@/core/hooks/useFetchInfiniteFilteredHunts';
-import { Select, SelectProps } from 'antd';
+import { Button, Select, SelectProps } from 'antd';
 import { useMemo, useState } from 'react';
 
 const SCROLL_LOAD_THRESHOLD = 4;
@@ -14,6 +15,8 @@ export const HuntSelect = ({ ...props }: SelectProps) => {
     isFetchingNextPage,
     isLoading,
     error,
+    isSearching,
+    refetch,
   } = useFetchInfiniteFilteredHunts({ search });
 
   const handlePopupScroll = (event: React.UIEvent<HTMLDivElement>) => {
@@ -28,13 +31,13 @@ export const HuntSelect = ({ ...props }: SelectProps) => {
   };
 
   const options = useMemo(() => {
-    return (
-      hunts?.map((hunt) => ({
-        label: hunt.display_name,
-        value: hunt.name,
-      })) ?? []
-    );
-  }, [hunts]);
+    // Enter takes the first option, so none may answer an earlier search.
+    if (isSearching) return [];
+    return hunts.map((hunt) => ({
+      label: hunt.display_name,
+      value: hunt.name,
+    }));
+  }, [hunts, isSearching]);
 
   return (
     <RbacProtected action={RbacProtected.rbacActions.hunt_read}>
@@ -42,14 +45,20 @@ export const HuntSelect = ({ ...props }: SelectProps) => {
         <Select
           {...props}
           options={options}
-          loading={isLoading}
-          // Undefined rather than false, which would override a form that is saving.
-          disabled={props.disabled || isLoading || !!error || undefined}
+          loading={isLoading || isSearching}
+          // The engine searches more than the title, so all its matches stay.
           showSearch={{
             onSearch: setSearch,
+            filterOption: false,
           }}
           onPopupScroll={handlePopupScroll}
         />
+        {error && (
+          <div className="flex flex-col items-start gap-2">
+            <ApiErrorNotification error={error} />
+            <Button onClick={() => void refetch()}>Try again</Button>
+          </div>
+        )}
       </RbacProtected.Unrestricted>
       <RbacProtected.Restricted tooltip={{ show: true }}>
         <Select disabled {...props} />

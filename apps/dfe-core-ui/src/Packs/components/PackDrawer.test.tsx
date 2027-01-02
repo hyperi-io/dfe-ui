@@ -6,7 +6,11 @@ import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
 import { problem } from '@/core/utils/test-utils/problem';
 import { PacksScene } from '@/Packs/scenes/PacksScene';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App, ConfigProvider } from 'antd';
@@ -690,14 +694,17 @@ describe('what a plan leaves out', () => {
 });
 
 describe('a pack another person changes', () => {
-  it('turns the open form off', async () => {
-    let orgs = ['acme'];
+  it.each([
+    { what: 'its organisations', moved: { orgs: ['acme', 'beta'] } },
+    { what: 'the version shipped', moved: { version: '1.3.0' } },
+  ])('turns the open form off when $what changed', async ({ moved }) => {
+    let later = {};
     server.use(
       as(),
       http.get(URL, () =>
         HttpResponse.json({
           ...INSTALLED,
-          orgs,
+          ...later,
           // Reads again every 10 s while a table is on its way.
           objects: [
             {
@@ -717,13 +724,52 @@ describe('a pack another person changes', () => {
     expect(await screen.findByRole('button', { name: 'Check' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Update' })).toBeDisabled();
 
-    orgs = ['acme', 'beta'];
+    later = moved;
     await act(() => vi.advanceTimersByTimeAsync(10_000));
 
     expect(
       await screen.findByText(/has changed since you opened the form/),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Check' })).toBeDisabled();
+  });
+
+  it('plans a removal again once an object it names has changed', async () => {
+    let state = 'edited';
+    let action = 'keep';
+    server.use(
+      as(),
+      http.get(URL, () =>
+        HttpResponse.json({
+          ...INSTALLED,
+          objects: [{ kind: 'sources', name: 'linux', state, applied: true }],
+        }),
+      ),
+      ...read(INSTALLED),
+      http.post(`${URL}/plan`, () =>
+        HttpResponse.json(
+          answer({
+            change: 'remove',
+            dry_run: true,
+            objects: [{ kind: 'sources', name: 'linux', action }],
+          }),
+        ),
+      ),
+    );
+    const user = renderDrawer();
+    await press(user, 'Remove');
+    const lost = /not yet loaded into its table are lost/;
+    expect(await screen.findByText(/Tables and their rows stay/)).toBeVisible();
+    expect(screen.queryByText(lost)).toBeNull();
+
+    state = 'installed';
+    action = 'delete';
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    focusManager.setFocused(undefined);
+
+    expect(await screen.findByText(lost)).toBeVisible();
   });
 });
 

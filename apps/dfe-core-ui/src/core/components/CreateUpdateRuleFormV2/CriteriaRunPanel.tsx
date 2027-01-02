@@ -12,7 +12,7 @@ import {
 } from '@/core/config/api/client.types';
 import { API_CONFIG } from '@/core/config/api/endpoints';
 import { useApiFieldErrors } from '@/core/hooks/useApiFieldErrors';
-import { toApiRootMatch, TRuleCondition } from '@/core/utils/ruleMatch';
+import { toApiRootMatch } from '@/core/utils/ruleMatch';
 import { IconPlayerPlay } from '@repo/dfe-icons';
 import { useMutation } from '@tanstack/react-query';
 import { Button, FormInstance, Spin } from 'antd';
@@ -36,10 +36,9 @@ export type MatchCriteriaField = 'match' | 'cel_filter' | 'user_sql';
 const detectionFor = (
   field: MatchCriteriaField,
   values: CreateUpdateRuleFormData,
-  storedMatch?: TRuleCondition | null,
 ): RunRule => {
   if (field === 'match' && values.match) {
-    return { match: toApiRootMatch(values.match, storedMatch) };
+    return { match: toApiRootMatch(values.match) };
   }
   if (field === 'cel_filter' && values.cel_filter) {
     return { cel_filter: values.cel_filter };
@@ -54,26 +53,22 @@ const requestFor = (
   source: string,
   field: MatchCriteriaField,
   values: CreateUpdateRuleFormData,
-  storedMatch?: TRuleCondition | null,
 ): RunRequest => ({
   source,
   rule: {
     source_type: values.source_type ?? 'raw',
-    ...detectionFor(field, values, storedMatch),
+    ...detectionFor(field, values),
   },
 });
 
 export const CriteriaRunPanel = ({
   field,
-  storedMatch,
   criteriaReady,
   onValidateCriteria,
   onRun,
   children,
 }: {
   field: MatchCriteriaField;
-  /** The saved match, whose unedited values run as they are stored. */
-  storedMatch?: TRuleCondition | null;
   criteriaReady: boolean;
   /** Checks the match criteria only, leaving the rest of the form alone. */
   onValidateCriteria: () => void;
@@ -112,7 +107,7 @@ export const CriteriaRunPanel = ({
         .map(({ name }) => ({ name, errors: [] })),
     );
     onRun();
-    mutate(requestFor(source, field, form.getFieldsValue(), storedMatch));
+    mutate(requestFor(source, field, form.getFieldsValue()));
   };
 
   // An answer is shown only while the form still asks what it answered.
@@ -121,15 +116,10 @@ export const CriteriaRunPanel = ({
     !!source &&
     JSON.stringify(variables) ===
       JSON.stringify(
-        requestFor(
-          source,
-          field,
-          {
-            source_type: sourceType,
-            [field]: criteria,
-          } as CreateUpdateRuleFormData,
-          storedMatch,
-        ),
+        requestFor(source, field, {
+          source_type: sourceType,
+          [field]: criteria,
+        } as CreateUpdateRuleFormData),
       );
   const response = asked ? (data as RunResponse | undefined) : undefined;
 

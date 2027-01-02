@@ -177,6 +177,8 @@ export const ListSchemasProvider = ({
     (newFilters: UseFetchInfiniteFilteredSchemasProps) => {
       void queryClient.cancelQueries({
         queryKey: QUERY_KEYS.schemas.default(),
+        // Only the list: the open schema goes on being read.
+        predicate: ({ queryKey }) => queryKey[1] !== 'definitions',
       });
       const updated: ListSchemasQueryParams = {
         ...filters,

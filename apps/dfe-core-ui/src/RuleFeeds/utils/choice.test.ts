@@ -27,6 +27,12 @@ describe('nextChoice', () => {
       },
     ],
     [
+      'stops a source named like an object member',
+      null,
+      { kind: 'stop', source: 'constructor', org: 'acme' },
+      { constructor: { acme: { stop: true } } },
+    ],
+    [
       'is nothing once the last override goes',
       HELD,
       { kind: 'clear', source: 'wef', org: 'acme' },

@@ -1,4 +1,5 @@
 import { navigateWithReload } from '@/core/utils/navigation';
+import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { signIn } from 'next-auth/react';
@@ -14,13 +15,15 @@ afterEach(() => vi.clearAllMocks());
 
 const openTokenForm = async () => {
   const user = userEvent.setup();
-  render(<LoginScene />);
+  render(<LoginScene />, { wrapper });
   expect(screen.queryByLabelText('Recovery token')).toBeNull();
   await user.click(
     screen.getByRole('button', { name: 'Use a recovery token' }),
   );
   return user;
 };
+
+const { wrapper } = buildTestWrapper().withReactQuery();
 
 describe('the recovery token on the login page', () => {
   test('sits behind a link, never beside the password field', async () => {
@@ -94,7 +97,7 @@ describe('the recovery token on the login page', () => {
 
   test('keeps what was typed in the sign-in form on the way back', async () => {
     const user = userEvent.setup();
-    render(<LoginScene />);
+    render(<LoginScene />, { wrapper });
     await user.type(screen.getByLabelText('Password'), 'half-typed');
 
     await user.click(

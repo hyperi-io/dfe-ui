@@ -6,7 +6,6 @@ import {
 } from '@/core/components/MatchCriteriaInput';
 import { useCheckCel } from '@/core/hooks/useCelCheck';
 import { useValidateRule } from '@/core/hooks/useValidateRuleV2';
-import { TRuleCondition } from '@/core/utils/ruleMatch';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import {
   MATCH_NESTING_LIMIT,
@@ -35,7 +34,6 @@ type CreateUpdateRuleFormProps = FormProps<CreateUpdateRuleFormData> & {
   resetFormFields?: boolean;
   buttonLabel?: string;
   disabledFields?: DisabledFields;
-  storedMatch?: TRuleCondition | null;
 };
 
 const CreateUpdateRuleFormBase = ({
@@ -46,7 +44,6 @@ const CreateUpdateRuleFormBase = ({
   resetFormFields,
   buttonLabel = 'Save Rule',
   disabledFields,
-  storedMatch,
   ...props
 }: CreateUpdateRuleFormProps) => {
   const [form] = Form.useForm<CreateUpdateRuleFormData>();
@@ -236,7 +233,6 @@ const CreateUpdateRuleFormBase = ({
 
       <CriteriaRunPanel
         field={matchCriteriaFormName}
-        storedMatch={storedMatch}
         criteriaReady={criteriaReady}
         onValidateCriteria={() => setShowCriteriaErrors(true)}
         onRun={() => {

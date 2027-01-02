@@ -132,6 +132,7 @@ export const CreateApiKeyForm = ({
       ]);
       return;
     }
+    const expiry = expiryAtEndOfSelectedDay(values.expires_at);
     const body = {
       ...values,
       // A key bound to your organisation names it, unlike a root account.
@@ -140,9 +141,7 @@ export const CreateApiKeyForm = ({
         org: values.org,
         ownOrg: yourOrg?.name ?? '',
       }),
-      expires_at: values.expires_at
-        ? dayjs(values.expires_at).toISOString()
-        : null,
+      expires_at: expiry instanceof Date ? expiry.toISOString() : null,
     };
     setReauthTarget(values.name);
     // The engine asks for the password only when the change needs it.

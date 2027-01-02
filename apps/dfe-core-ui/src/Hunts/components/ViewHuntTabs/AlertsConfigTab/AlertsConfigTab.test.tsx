@@ -2,6 +2,7 @@ import { RbacProtected } from '@/core/components/RbacProtected';
 import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { useAuthStore } from '@/core/stores/authStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { focusManager, onlineManager } from '@tanstack/react-query';
@@ -1262,6 +1263,20 @@ describe('the hunt tab for destinations', () => {
 describe('a destination read that has not answered', () => {
   afterEach(() => onlineManager.setOnline(true));
 
+  it('shows an edit opened offline as loading', async () => {
+    serve(['*']);
+    const user = show();
+    const edit = await screen.findByRole('button', { name: 'Edit ops-slack' });
+
+    onlineManager.setOnline(false);
+    await user.click(edit);
+
+    expect(
+      await screen.findByText('Loading the destination'),
+    ).toBeInTheDocument();
+    onlineManager.setOnline(true);
+  });
+
   it('claims no empty list while the browser holds the read back', async () => {
     serve(['*']);
     onlineManager.setOnline(false);
@@ -1339,7 +1354,7 @@ describe('.AlertsConfigTab when another person changes the destinations', () => 
     );
   });
 
-  it('keeps a typed-in edit when a refresh no longer lists its row', async () => {
+  it('keeps a typed-in edit when the destination is gone, unsaveable', async () => {
     serve(['*']);
     const user = await press('Edit ops-slack');
     await user.type(await screen.findByLabelText('URL'), 'json://typed');
@@ -1347,8 +1362,56 @@ describe('.AlertsConfigTab when another person changes the destinations', () => 
     list([]);
     await refocus();
 
+    expect(
+      await screen.findByText('ops-slack is no longer stored'),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
+
+  it('shows a failed read of the open destination and blocks the save', async () => {
+    serve(['*']);
+    const user = await press('Edit ops-slack');
+    await user.type(await screen.findByLabelText('URL'), 'json://typed');
+
+    server.use(http.get(ONE, () => failing()));
+    await refocus();
+
+    expect(await screen.findByText('engine down')).toBeInTheDocument();
+    expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it.each([
+    { open: 'Edit ops-slack', submit: 'Save' },
+    { open: 'Add destination', submit: 'Add destination' },
+  ])(
+    'blocks $submit once the role loses the right, keeping what is typed',
+    async ({ open, submit }) => {
+      serve(['*']);
+      const user = await press(open);
+      const dialog = await screen.findByRole('dialog');
+      await user.type(
+        await within(dialog).findByLabelText('URL'),
+        'json://typed',
+      );
+
+      server.use(
+        API_CONFIG_MOCKS.auth.me.get.success({
+          mockedResponse: {
+            ...ADMIN_MOCKED_RESPONSE,
+            permissions: ['alert:read', 'hunt:read', 'hunt:write'],
+          },
+        }),
+      );
+      await act(() => useAuthStore.getState().fetchMe({ force: true }));
+
+      expect(within(dialog).getByLabelText('URL')).toHaveValue('json://typed');
+      expect(
+        within(dialog).getByRole('button', { name: submit }),
+      ).toBeDisabled();
+    },
+  );
 
   it.each([
     { typed: '', review: 'accepted', after: [], dialogs: 0, rows: 0 },
@@ -1389,9 +1452,12 @@ describe('.AlertsConfigTab when another person changes the destinations', () => 
       await waitFor(() => expect(screen.queryByText('Deleted')).toBeNull());
 
       expect(screen.queryAllByRole('dialog')).toHaveLength(dialogs);
-      expect(screen.queryAllByRole('listitem', { hidden: true })).toHaveLength(
-        rows,
-      );
+      // The form lists its own URL examples.
+      const listed = screen
+        .queryAllByRole('listitem', { hidden: true })
+        .filter((item) => !item.closest('[role="dialog"]'));
+      expect(listed).toHaveLength(rows);
+      if (typed) expect(screen.getByLabelText('URL')).toHaveValue(typed);
     },
   );
 });

@@ -54,7 +54,7 @@ export const useFeedItems = (
 
 /** The engine has no such operation, as after a restart. Any other failure can pass. */
 const isGone = (error: Error | null) =>
-  error instanceof ApiError && error.status >= 400 && error.status < 500;
+  error instanceof ApiError && error.status === 404;
 
 /** Starts a fetch and polls its operation until it is done. */
 export const useSyncFeed = (name: string, canWatch: boolean) => {

@@ -15,13 +15,16 @@ export interface GroupValues {
 
 /** Rows of one label ask for any of their values together. */
 const toMatch = (rows: NonNullable<GroupValues['labels']>) => {
-  const match: Record<string, string[]> = {};
+  // A map, since a label such as `constructor` is inherited by every object.
+  const match = new Map<string, Set<string>>();
   rows.forEach(({ label, values }) => {
     if (label && values?.length) {
-      match[label] = [...new Set([...(match[label] ?? []), ...values])];
+      match.set(label, new Set([...(match.get(label) ?? []), ...values]));
     }
   });
-  return match;
+  return Object.fromEntries(
+    [...match].map(([label, values]) => [label, [...values]]),
+  );
 };
 
 /** A `match` of null picks by id alone, and an empty one picks every item. */

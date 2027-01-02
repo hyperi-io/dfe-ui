@@ -36,6 +36,8 @@ interface ViewSchemaDetailsProps extends TMetaSchemaDetailResponse {
   onScroll?: UIEventHandler<HTMLDivElement>;
   /** The shown schema is the last one read, while the selected one loads. */
   isPlaceholderData?: boolean;
+  /** The last read of the schema failed, so what it shows can't be changed. */
+  readFailed?: boolean;
   showSearchableColumns?: {
     searchableColumnsOptions: {
       label: string;
@@ -63,11 +65,13 @@ export const ViewSchemaDetails = ({
   isLoading,
   onScroll,
   isPlaceholderData = false,
+  readFailed = false,
   onClearAllFilters,
   showSearchableColumns,
   resource_type,
 }: ViewSchemaDetailsProps) => {
-  const { selectedSchemaVersion, setSelectedSchema } = useListSchemasContext();
+  const { selectedSchemaPath, selectedSchemaVersion, setSelectedSchema } =
+    useListSchemasContext();
   const handleSetSelectedSchema = useCallback(
     (version: string) => {
       setSelectedSchema({
@@ -78,8 +82,13 @@ export const ViewSchemaDetails = ({
     },
     [path, setSelectedSchema, onClearAllFilters],
   );
-  const totalColumns = total_size ?? 0;
+  const totalColumns = total_size ?? items.length;
   const coreResource = resource_type === RESOURCE_TYPES.CORE;
+  // A column search also reads as placeholder data, over the schema already shown.
+  const isOtherSchema =
+    isPlaceholderData &&
+    (path !== selectedSchemaPath || selected !== selectedSchemaVersion);
+  const isStale = isOtherSchema || readFailed;
 
   const { componentHeight } = useSetComponentHeight({
     offset: 360,
@@ -273,7 +282,7 @@ export const ViewSchemaDetails = ({
               <RbacProtected.Unrestricted>
                 <UpdateCurrentVersionSelect
                   key={path}
-                  editable={!isPlaceholderData}
+                  editable={!isStale}
                   versions={versions}
                   path={path}
                   currentVersion={currentVersion}
@@ -310,7 +319,7 @@ export const ViewSchemaDetails = ({
                   version={selectedSchemaVersion ?? ''}
                   summary={selectedVersion.summary}
                   onSuccess={onSuccess}
-                  editable={!coreResource && !isPlaceholderData}
+                  editable={!coreResource && !isStale}
                 />
               </RbacProtected.Unrestricted>
               <RbacProtected.Restricted className="opacity-100">
@@ -332,6 +341,7 @@ export const ViewSchemaDetails = ({
             <Select
               className="w-48"
               options={versions}
+              disabled={isOtherSchema}
               value={selectedSchemaVersion}
               onChange={(value) => {
                 handleSetSelectedSchema(value);
@@ -339,7 +349,7 @@ export const ViewSchemaDetails = ({
             />
           </div>
           <CreateSchemaVersionDrawer
-            disabled={coreResource}
+            disabled={coreResource || isStale}
             classNames={{ trigger: 'ml-auto' }}
             schema={{
               path,

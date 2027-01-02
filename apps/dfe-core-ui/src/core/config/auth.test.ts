@@ -306,6 +306,11 @@ describe('a password login the engine does not grant says why', () => {
       'The engine answered without a session',
     ],
     [
+      'answers with a page instead of JSON',
+      () => new HttpResponse('<html></html>'),
+      'The engine answered without a session',
+    ],
+    [
       'opens recovery without a lifetime',
       () => HttpResponse.json({ access_token: 'jwt', recovery_session: true }),
       'The engine answered without a session',
@@ -323,6 +328,21 @@ describe('a password login the engine does not grant says why', () => {
       await expect(login()).rejects.toThrow(reason);
     },
   );
+
+  test('a token the profile read refuses is no sign-in', async () => {
+    server.use(
+      http.post(`${ENGINE}/api/v1/auth/login`, () =>
+        HttpResponse.json({ access_token: 'engine-jwt', roles: ['admin'] }),
+      ),
+      http.get(`${ENGINE}/api/v1/auth/me`, () =>
+        HttpResponse.json({}, { status: 401 }),
+      ),
+    );
+
+    await expect(login()).rejects.toThrow(
+      'The engine answered without a session',
+    );
+  });
 
   test('the login roles stand when the profile cannot be read', async () => {
     server.use(

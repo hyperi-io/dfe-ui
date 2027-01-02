@@ -146,7 +146,11 @@ export const ListRulesProvider = ({
 
   const handleSetFilters = useCallback(
     (newFilters: UseFetchInfiniteFilteredRulesProps) => {
-      void queryClient.cancelQueries({ queryKey: QUERY_KEYS.rules.default() });
+      void queryClient.cancelQueries({
+        queryKey: QUERY_KEYS.rules.default(),
+        // Only the list: the open rule goes on being read.
+        predicate: ({ queryKey }) => queryKey[1] !== '{name}',
+      });
 
       const updated: ListRulesQueryParams = {
         ...filters,
