@@ -310,7 +310,7 @@ describe('installing', () => {
     [
       'a lost connection',
       () => HttpResponse.error(),
-      'Failed to fetch',
+      'The DFE engine did not answer',
       'unknown',
     ],
     [

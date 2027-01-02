@@ -11,6 +11,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { SchemaUploadCollapse } from '.';
 import { SchemaUploadFileSection } from './SchemaUploadFileSection';
 
 const server = setupServer();
@@ -181,4 +182,71 @@ it('keeps the newer file chosen after the panel reopens', async () => {
   });
 
   expect(screen.getByText('columns: new')).toBeInTheDocument();
+});
+
+const Panes = () => {
+  const { form } = useCreateSchemaFormContext();
+  return (
+    <Form form={form} initialValues={{ uploadType: 'json' }}>
+      <SchemaUploadCollapse />
+    </Form>
+  );
+};
+
+const renderPanes = async () => {
+  const user = userEvent.setup();
+  const { container } = render(
+    <CreateSchemaFormProvider>
+      <Panes />
+    </CreateSchemaFormProvider>,
+    { wrapper },
+  );
+  await upload(user, container, 'auth.json');
+  return user;
+};
+
+it.each([
+  {
+    state: 'converting',
+    answer: async () => {
+      await delay('infinite');
+    },
+    says: 'Converting the file...',
+  },
+  {
+    state: 'rejected',
+    answer: () =>
+      HttpResponse.json({ detail: 'no mappings here' }, { status: 422 }),
+    says: 'no mappings here',
+  },
+])(
+  'shows a file that is $state in the columns pane',
+  async ({ answer, says }) => {
+    server.use(
+      http.post(API_CONFIG_MOCKS.schemas.elasticConvert.mockedUrl, answer),
+    );
+    await renderPanes();
+
+    await waitFor(() =>
+      expect(screen.getByRole('tabpanel')).toHaveTextContent(says),
+    );
+  },
+);
+
+it('drops the file and its error when the schema type changes', async () => {
+  server.use(
+    http.post(API_CONFIG_MOCKS.schemas.elasticConvert.mockedUrl, () =>
+      HttpResponse.json({ detail: 'no mappings here' }, { status: 422 }),
+    ),
+  );
+  const user = await renderPanes();
+  expect(await screen.findAllByText('no mappings here')).not.toHaveLength(0);
+
+  await user.click(screen.getByText('DFE CSV'));
+
+  await waitFor(() =>
+    expect(screen.queryByText('no mappings here')).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByText('auth.json')).not.toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: /Uploaded/ })).toBeNull();
 });

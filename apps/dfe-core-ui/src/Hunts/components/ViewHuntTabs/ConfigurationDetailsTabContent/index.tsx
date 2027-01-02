@@ -7,6 +7,7 @@ import { cn } from '@/core/utils/style';
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { useFetchHuntRunState } from '@/Hunts/hooks/useFetchHuntRunState';
 import { useNow } from '@/Hunts/hooks/useNow';
+import { ruleTitle } from '@/Hunts/utils/ruleTitle';
 import { IconExternalLink } from '@repo/dfe-icons';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -115,7 +116,6 @@ export const ConfigurationDetailsTabContent = ({
   rules,
   error,
 }: THuntDetailResponse) => {
-  const rulesList = rules?.map((rule) => rule.rule_name);
   const faulted = rules?.filter((rule) => rule.fault) ?? [];
   const cronText = Array.isArray(cron) ? cron.join(', ') : cron;
   return (
@@ -146,29 +146,32 @@ export const ConfigurationDetailsTabContent = ({
         <dd>{customers ? customers.join(', ') : <EmptyData />}</dd>
         <dt className={dataListTermStyle}>Rules:</dt>
         <dd>
-          {rulesList && rulesList.length > 0 ? (
+          {rules && rules.length > 0 ? (
             <>
               <ul className="flex flex-wrap items-center gap-1">
-                {rulesList.map((rule) => (
+                {rules.map((rule) => (
                   <li
                     className={cn(
                       //Chip
                       'bg-foreground/10 dark:bg-dark-foreground/10 rounded-md hover:bg-foreground/20 dark:hover:bg-dark-foreground/20',
                       // Text
-                      'text-sm whitespace-nowrap',
+                      'text-sm min-w-0 max-w-full',
                     )}
-                    key={rule}
+                    key={rule.rule_name}
                   >
                     <Link
                       className={cn(
                         'text-foreground dark:text-dark-foreground h-full w-full px-2 py-0.5 flex gap-2 items-center',
                       )}
-                      href={`/rules?name=${rule}`}
-                      key={rule}
+                      href={`/rules?name=${rule.rule_name}`}
+                      title={rule.rule_name}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
                     >
-                      {rule} <IconExternalLink />
+                      <span className="min-w-0 wrap-anywhere">
+                        {ruleTitle(rule)}
+                      </span>
+                      <IconExternalLink className="shrink-0" />
                     </Link>
                   </li>
                 ))}

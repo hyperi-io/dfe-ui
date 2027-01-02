@@ -1,4 +1,5 @@
 import { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
+import { ruleTitle } from '@/Hunts/utils/ruleTitle';
 import { Alert } from 'antd';
 
 type TRule = NonNullable<THuntDetailResponse['rules']>[number];
@@ -10,6 +11,6 @@ export const RuleFault = ({ rule, named }: { rule: TRule; named?: boolean }) =>
       type="warning"
       showIcon
       className="mt-2"
-      title={named ? `${rule.rule_name}: ${rule.fault}` : rule.fault}
+      title={named ? `${ruleTitle(rule)}: ${rule.fault}` : rule.fault}
     />
   ) : null;

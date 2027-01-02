@@ -89,7 +89,7 @@ const StandardFormItem = ({
         options={hiddenStandard ? [hiddenStandard] : options}
         optionRender={renderStandardOption}
         disabled={!!hiddenStandard || undefined}
-        // A new view starts empty; a stored view naming none follows the deployment.
+        // A new view starts empty. A stored view naming none follows the deployment.
         placeholder={
           standard === '' ? 'Select standard' : 'Deployment default standard'
         }

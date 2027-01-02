@@ -1,4 +1,6 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { HyperdxPortProvider } from '@/core/contexts/HyperdxContext';
 import { formatEpochSecondsLocal } from '@/core/helpers/date.helpers';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { pageOf } from '@/core/utils/test-utils/pageOf';
@@ -8,10 +10,16 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import type { ComponentProps } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ExecutionsTab } from '.';
 
-const server = setupServer();
+const signedIn = (permissions: string[]) =>
+  http.get('/api/v1/auth/me', () =>
+    HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions }),
+  );
+
+const server = setupServer(signedIn(['*']));
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => server.resetHandlers());
@@ -26,7 +34,7 @@ type TAlert = NonNullable<TExecution['alert']>;
 const FIRE = 1_764_201_600;
 const EXECUTIONS_URL = API_CONFIG_MOCKS.hunts.huntExecutions.mockedUrl.replace(
   '{name}',
-  'hunt',
+  ':name',
 );
 
 const completed: TExecution = {
@@ -261,4 +269,168 @@ describe('ExecutionsTab', () => {
       await screen.findByText('Error loading hunt executions'),
     ).toBeInTheDocument();
   });
+
+  const runs = [5, 0, 7].map((rows_returned, index) => ({
+    ...completed,
+    execution_id: `hunt:${index}`,
+    fire: FIRE - index * 600,
+    rows_returned,
+  }));
+
+  const show = (
+    name: string,
+    searchUrl?: string,
+    hunt?: ComponentProps<typeof ExecutionsTab>['hunt'],
+  ) =>
+    render(
+      <HyperdxPortProvider url={searchUrl}>
+        <ExecutionsTab name={name} hunt={hunt} />
+      </HyperdxPortProvider>,
+      { wrapper },
+    );
+
+  /** What the search page reads, which decodes `where` a second time. */
+  const searched = (link: HTMLElement) => {
+    const url = new URL(link.getAttribute('href')!, 'http://console.test');
+    const params = Object.fromEntries(url.searchParams);
+    return {
+      path: url.pathname,
+      ...params,
+      where: decodeURIComponent(params.where!),
+    };
+  };
+
+  it.each([
+    {
+      name: 'hunt',
+      where: "hunt_name = 'hunt'",
+      between: 'completed',
+      since: FIRE - 600,
+    },
+    {
+      name: "o'brien",
+      where: "hunt_name = 'o\\'brien'",
+      between: 'failed',
+      since: FIRE - 1200,
+    },
+  ])(
+    'links each run that wrote rows to its detections ($name, a $between run between)',
+    async ({ name, where, between, since }) => {
+      serve(runs.with(1, { ...runs[1]!, status: between }));
+      show(name, 'http://hyperdx.test');
+
+      const links = await screen.findAllByRole('link', {
+        name: 'View detections',
+      });
+
+      const search = {
+        path: '/observe/hunt-results',
+        where,
+        whereLanguage: 'sql',
+        isLive: 'false',
+      };
+      expect(links.map(searched)).toEqual([
+        { ...search, from: String(since * 1000), to: String(FIRE * 1000) },
+        // No older run is listed, so the range opens a day before.
+        {
+          ...search,
+          from: String((FIRE - 1200 - 86_400) * 1000),
+          to: String((FIRE - 1200) * 1000),
+        },
+      ]);
+    },
+  );
+
+  const rule = (target_table_name?: string) => ({
+    rule_name: 'r',
+    target_table_name,
+    fault: '',
+  });
+
+  it.each([
+    { writes: 'no named table', hunt: { rules: [rule()] }, links: 2 },
+    {
+      writes: 'detection',
+      hunt: { global_target_table_name: 'detection' },
+      links: 2,
+    },
+    {
+      writes: 'detection in the data database',
+      hunt: { global_target_table_name: 'dfe.detection' },
+      links: 2,
+    },
+    {
+      writes: 'detection in another database',
+      hunt: { global_target_table_name: 'other.detection' },
+      links: 0,
+    },
+    {
+      writes: 'another table',
+      hunt: { global_target_table_name: 'dfe.alerts', rules: [rule()] },
+      links: 0,
+    },
+    {
+      writes: 'another table by its rule',
+      hunt: { rules: [rule('alerts')] },
+      links: 0,
+    },
+    {
+      writes: 'detection by one rule of two',
+      hunt: {
+        global_target_table_name: 'alerts',
+        rules: [rule(), rule('detection')],
+      },
+      links: 2,
+    },
+    {
+      writes: 'detection, read without system rights',
+      hunt: { global_target_table_name: 'detection' },
+      permissions: ['hunt:read', 'dashboard:read'],
+      links: 2,
+    },
+    {
+      writes: 'a qualified table the reader cannot check',
+      hunt: { global_target_table_name: 'dfe.detection' },
+      permissions: ['hunt:read', 'dashboard:read'],
+      links: 0,
+    },
+  ])(
+    'links to Detections for a hunt writing $writes: $links',
+    async ({ hunt, links, permissions = ['*'] }) => {
+      server.use(
+        signedIn(permissions),
+        http.get('/api/v1/system/settings', () =>
+          HttpResponse.json({ clickhouse_data_database: 'dfe' }),
+        ),
+      );
+      serve(runs);
+      show('hunt', 'http://hyperdx.test', hunt);
+
+      expect(await screen.findAllByText('completed')).toHaveLength(3);
+      // The permissions and settings answer after the runs do.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(screen.queryAllByRole('link')).toHaveLength(links);
+    },
+  );
+
+  it.each([
+    { without: 'Search', searchUrl: undefined, permissions: ['*'] },
+    {
+      without: 'dashboard_read',
+      searchUrl: 'http://hyperdx.test',
+      permissions: ['hunt:read'],
+    },
+  ])(
+    'offers no detections link without $without',
+    async ({ searchUrl, permissions }) => {
+      server.use(signedIn(permissions));
+      serve(runs);
+      show('hunt', searchUrl);
+
+      expect(await screen.findAllByText('completed')).toHaveLength(3);
+      // The permissions answer after the runs do.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    },
+  );
 });

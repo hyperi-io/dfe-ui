@@ -52,7 +52,7 @@ type DfeClientBodyContent<R> = [R] extends [never]
       ? B | FormData
       : undefined;
 
-/** Request body when present, optional or not (JSON or multipart; prefer FormData for multipart endpoints). */
+/** Request body when present, optional or not (JSON or multipart). Prefer FormData for multipart endpoints. */
 export type DfeClientRequestBody<Op> = Op extends { requestBody?: infer R }
   ? DfeClientBodyContent<NonNullable<R>>
   : undefined;

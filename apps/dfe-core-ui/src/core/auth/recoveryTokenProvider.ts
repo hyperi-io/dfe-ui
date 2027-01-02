@@ -27,7 +27,7 @@ export async function authorizeRecoveryToken(
       signal: AbortSignal.timeout(ENGINE_WRITE_DEADLINE_MS),
     });
     answer = await res.json().catch((error: unknown) => {
-      // A proxy's error page is not JSON; a deadline passing mid-body still throws.
+      // A proxy's error page is not JSON. A deadline passing mid-body still throws.
       if (error instanceof SyntaxError) return null;
       throw error;
     });
