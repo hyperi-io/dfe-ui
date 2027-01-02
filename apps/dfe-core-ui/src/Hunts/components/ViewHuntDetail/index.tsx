@@ -10,7 +10,7 @@ import { useFetchHuntDetail } from '@/Hunts/hooks/useFetchHuntDetail';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
 import { useHuntRunState } from '@/Hunts/hooks/useHuntRunState';
 import { useToggleHuntEnabled } from '@/Hunts/hooks/useToggleHuntEnabled';
-import { ReadErrorNotice } from '@/Hunts/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { autoDisableNotice } from '@/Hunts/utils/autoDisable';
 import { Alert, Button, Spin } from 'antd';
 import { HuntDetailActionMenu } from './HuntDetailActionMenu';

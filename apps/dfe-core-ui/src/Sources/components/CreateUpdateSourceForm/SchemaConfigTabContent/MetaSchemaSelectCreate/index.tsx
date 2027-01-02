@@ -15,7 +15,7 @@ import {
 } from '@/core/helpers/schemaSelectOptions';
 import { TCreateSchemaResponse } from '@/core/hooks/useCreateSchema/types';
 import { useFetchInfiniteFilteredSchemas } from '@/core/hooks/useFetchInfiniteFilteredSchemas';
-import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { Select, SelectProps, Spin } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 

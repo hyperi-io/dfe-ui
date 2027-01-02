@@ -43,7 +43,7 @@ export const AddFromCatalogueContent = ({
   >([]);
 
   const [showForm, setShowForm] = useState(false);
-  // Counts partly refused uploads, so the form opens again on the rows left.
+  // Counts partly rejected uploads, so the form opens again on the rows left.
   const [refusedUploads, setRefusedUploads] = useState(0);
   const markDrawerSaved = useContext(DrawerSavedContext);
   const [showResponse, setShowResponse] = useState(false);
@@ -95,7 +95,13 @@ export const AddFromCatalogueContent = ({
   }, [isPending, onPendingChange]);
 
   const handleFinish = (values: AddFromCatalogueFormValues[]) => {
-    setSelectedEntries(values);
+    // The form hands back what it validates, without each entry's intake limits.
+    setSelectedEntries((entries) =>
+      values.map((value) => ({
+        ...entries.find(({ entry }) => entry === value.entry),
+        ...value,
+      })),
+    );
     createBulkSources({ entries: values });
   };
 

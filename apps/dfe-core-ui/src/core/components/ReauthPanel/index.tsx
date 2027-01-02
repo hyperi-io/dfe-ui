@@ -31,7 +31,7 @@ export const ReauthPanel = ({
   kind: TReauthKind;
   onCancel: () => void;
   onGranted: (grant: string) => void;
-  /** Said above a refused password, where the change has its own state to report. */
+  /** Said above a rejected password, where the change has its own state to report. */
   passwordErrorNote?: string;
   target: string;
 }) => {

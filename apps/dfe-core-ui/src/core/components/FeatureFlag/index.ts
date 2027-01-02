@@ -1,6 +1,7 @@
 /* import-scope-drift-disable - (persist feature for future use) */
 import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
+import { Failed } from './Failed';
 import type { FeatureFlagProps } from './FeatureFlag';
 import { Off } from './Off';
 import { On } from './On';
@@ -15,12 +16,14 @@ const FeatureFlagRoot = dynamic(
 type FeatureFlagCompound = ComponentType<FeatureFlagProps> & {
   On: typeof On;
   Off: typeof Off;
+  Failed: typeof Failed;
 };
 
 export const FeatureFlag: FeatureFlagCompound = Object.assign(FeatureFlagRoot, {
   On,
   Off,
+  Failed,
 });
 
-export { Off, On };
+export { Failed, Off, On };
 /* import-scope-drift-enable */

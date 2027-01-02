@@ -7,8 +7,8 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 
 /* import-scope-drift-disable - (exported for tests) */
 /**
- * Spend a recovery token for a recovery session.
- * The token travels in the request body only, and a refusal throws the engine's reason.
+ * Open a recovery session with a token sent only in the request body, throwing
+ * the engine's reason when it is rejected.
  */
 export async function authorizeRecoveryToken(
   token: string,

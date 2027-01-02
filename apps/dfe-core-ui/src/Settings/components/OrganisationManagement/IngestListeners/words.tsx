@@ -153,7 +153,7 @@ export const CloseConsequence = ({
   );
 };
 
-/** Why a listener cannot be opened yet, and the smallest change that would let it. */
+/** Why a listener can't be opened yet and the smallest change that would let it. */
 export const Blocked = ({
   label,
   holders,

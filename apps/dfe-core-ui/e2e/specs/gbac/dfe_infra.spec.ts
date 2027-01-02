@@ -197,23 +197,29 @@ test.describe('', { tag: [TAGS.core, TAGS.gbac] }, () => {
         }),
       ).toBeVisible();
 
-      await page
-        .getByRole('button', { name: 'organisation actions', exact: true })
-        .click();
+      const menu = page.getByRole('button', { name: / actions$/ }).first();
+      const organisation = (await menu.getAttribute('aria-label'))?.replace(
+        / actions$/,
+        '',
+      );
+      await menu.click();
       await expect(
         page.getByRole('button', {
-          name: 'View organisation details',
+          name: `View ${organisation} details`,
           exact: true,
         }),
       ).toBeEnabled();
       await expect(
         page.getByRole('button', {
-          name: 'Edit organisation',
+          name: `Edit ${organisation}`,
           exact: true,
         }),
       ).toBeEnabled();
       await expect(
-        page.getByRole('button', { name: 'Delete organisation', exact: true }),
+        page.getByRole('button', {
+          name: `Delete ${organisation}`,
+          exact: true,
+        }),
       ).toBeEnabled();
     });
 

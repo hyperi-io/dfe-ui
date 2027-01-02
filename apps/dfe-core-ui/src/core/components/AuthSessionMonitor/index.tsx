@@ -81,7 +81,7 @@ const AuthSessionMonitorInner = () => {
         sessionError === 'AccessTokenExpired' ||
         (accessTokenExpiresAt !== undefined &&
           Date.now() >= accessTokenExpiresAt);
-      // A recovery session cannot be renewed, so its form is no use once expired.
+      // A recovery session can't be renewed, so its form is no use once expired.
       if (expired) {
         endSession(loginRedirectPath('/'));
       } else if (pathname !== RECOVERY_PATH) {

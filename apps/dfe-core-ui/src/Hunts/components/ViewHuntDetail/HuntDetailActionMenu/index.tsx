@@ -2,6 +2,7 @@ import { ActionsMenu } from '@/core/components/ActionsMenu';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { nameAfterDelete } from '@/core/hooks/useSelectFirstItem';
+import { isFeedHunt } from '@/Hunts/utils/feedHunt';
 import { CloneHuntModal } from '@/Hunts/components/CloneHuntModal';
 import { DeleteHuntModal } from '@/Hunts/components/DeleteHuntModal';
 import { UpdateHuntDrawer } from '@/Hunts/components/UpdateHuntDrawer';
@@ -75,9 +76,6 @@ const ToggleHuntEnabled = ({
   );
 };
 
-/** The engine keeps this start of a name for the hunts it writes from rule feeds. */
-const FEED_HUNT = 'feeds_';
-
 const HuntActions = ({
   hunt,
   onEditSuccess: onEditSuccessProp,
@@ -145,7 +143,7 @@ const HuntActions = ({
         onSuccess={onEditSuccess}
         disabled={disabled}
       />
-      {!hunt.name.startsWith(FEED_HUNT) && (
+      {!isFeedHunt(hunt.name) && (
         <CloneHuntModal
           key="clone-hunt"
           hunt={hunt}

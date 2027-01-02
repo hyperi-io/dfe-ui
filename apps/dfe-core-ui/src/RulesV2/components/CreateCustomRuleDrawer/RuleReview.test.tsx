@@ -123,7 +123,10 @@ describe('a rule write held for review', () => {
     {
       write: 'an edit',
       ui: <UpdateRuleDrawer rule={rule} />,
-      handler: http.put(member, saved),
+      handler: [
+        http.get(member, () => HttpResponse.json(rule)),
+        http.put(member, saved),
+      ],
       presses: ['Edit Rule', 'Save rule'],
       detail: `The change is saved for review. ${IN_USE}`,
     },
@@ -140,7 +143,7 @@ describe('a rule write held for review', () => {
   ])(
     'says so after $write, opens no rule and outlives its opener',
     async ({ ui, handler, presses, detail, title = SENT }) => {
-      server.use(handler);
+      server.use(...[handler].flat());
       const { rerender } = render(ui, { wrapper });
 
       for (const name of presses) await press(name);

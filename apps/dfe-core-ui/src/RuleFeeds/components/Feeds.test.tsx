@@ -35,7 +35,7 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-const ADMIN = ['feeds:read', 'feeds:write', 'rule_groups:read'];
+const ADMIN = ['feeds:read', 'feeds:write', 'rule_groups:read', 'task:read'];
 const as = (permissions: string[]) =>
   API_CONFIG_MOCKS.auth.me.get.success({
     mockedResponse: { ...ADMIN_MOCKED_RESPONSE, permissions },
@@ -130,6 +130,23 @@ describe('Feeds', () => {
     expect(screen.getByText(HOW_TO_CHANGE)).toBeInTheDocument();
   });
 
+  it('says why a count of rules is unknown', async () => {
+    server.use(
+      as(ADMIN),
+      listed([FEED]),
+      http.get('/api/v1/feeds/sigmahq/items', () =>
+        HttpResponse.json({ items: ITEMS.slice(0, 1), next_page_token: '1' }),
+      ),
+    );
+    renderFeeds();
+
+    expect(
+      await screen.findByTitle(
+        'The engine gave no total, and this feed has more than one rule.',
+      ),
+    ).toHaveTextContent('Unknown');
+  });
+
   it('leaves the rules out for a role that may not read them', async () => {
     server.use(as(['feeds:read']), listed([FEED]));
     const user = renderFeeds();
@@ -140,7 +157,7 @@ describe('Feeds', () => {
     expect(
       await screen.findByText(/From https:\/\/example.com\/rules/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/does not allow reading/)).toBeNull();
+    expect(screen.queryByText(/doesn't allow reading/)).toBeNull();
   });
 
   it.each([
@@ -312,7 +329,7 @@ describe('Feeds', () => {
         },
       },
       'alert',
-      "Sign-in was refused: check the feed's secret path and username.",
+      "Sign-in was rejected: check the feed's secret path and username.",
     ],
     [
       {
@@ -359,7 +376,7 @@ describe('Feeds', () => {
       { state: 'failed', detail: 'No valid credentials provided' },
       [
         'Details: No valid credentials provided',
-        "Sign-in was refused: check the feed's secret path and username.",
+        "Sign-in was rejected: check the feed's secret path and username.",
       ],
     ],
     [
@@ -368,7 +385,7 @@ describe('Feeds', () => {
       { state: 'failed', detail: "Client error '401 Unauthorized'" },
       [
         "Details: Client error '401 Unauthorized'",
-        "Sign-in was refused: check the feed's secret path.",
+        "Sign-in was rejected: check the feed's secret path.",
       ],
     ],
     [

@@ -18,6 +18,7 @@ import { LoadError } from '@/RuleFeeds/components/LoadError';
 import { PreviewItems } from '@/RuleFeeds/components/PreviewItems';
 import { WriteProblem } from '@/RuleFeeds/components/WriteProblem';
 import {
+  useCanWriteGroups,
   useFeedOptions,
   usePreviewGroup,
   useSaveGroup,
@@ -66,6 +67,8 @@ const useLabelSuggestions = (feed: string, type?: string) => {
   const partial = (page.data?.total_size ?? 0) > items.length;
 
   return {
+    error: page.error,
+    retry: () => void page.refetch(),
     labels: labelValues(type === 'sigma' ? SIGMA_LABELS : {}, items),
     note: partial
       ? `Suggestions come from the first ${count(items.length)} rules of the feed. Any other value can be typed.`
@@ -96,6 +99,10 @@ const SuggestBox = ({ onFocus, onBlur, ...props }: AutoCompleteProps) => {
   );
 };
 
+/** A label is any text, so one such as `constructor` must not reach the prototype. */
+const valuesOf = (labels: Record<string, string[]>, label: string) =>
+  Object.hasOwn(labels, label) ? (labels[label] ?? []) : [];
+
 const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
   <Form.List name="labels">
     {(rows, { add, remove }) => (
@@ -123,8 +130,9 @@ const LabelRows = ({ labels }: { labels: Record<string, string[]> }) => (
                   <TagsBox
                     aria-label={`Values ${name + 1}`}
                     placeholder="Values"
-                    options={(
-                      labels[getFieldValue(['labels', name, 'label'])] ?? []
+                    options={valuesOf(
+                      labels,
+                      getFieldValue(['labels', name, 'label']),
                     ).map((value) => ({ value, label: value }))}
                   />
                 </Form.Item>
@@ -175,8 +183,9 @@ export const GroupForm = ({
   const type = options.feeds.find(({ name }) => name === feed)?.feed.type;
   const suggested = useLabelSuggestions(feed, type);
   const save = useSaveGroup();
+  const canWrite = useCanWriteGroups();
   const preview = usePreviewGroup();
-  // A new name the engine refused is said on the name field alone.
+  // Show a rejected new name on the name field alone.
   const nameRefused = !etag && isNameRefusal(save.error);
   // A save of this form moves the group too, and a stale one says so itself.
   const sayChanged =
@@ -232,6 +241,7 @@ export const GroupForm = ({
       initialValues={initial}
       onFinish={submit}
       onValuesChange={() => preview.reset()}
+      disabled={save.isPending}
       className="flex flex-col gap-3"
     >
       <Form.Item
@@ -240,12 +250,12 @@ export const GroupForm = ({
         rules={[
           { required: true, message: 'Name the group' },
           {
-            pattern: /^[A-Za-z0-9_-]+$/,
-            message: 'Use letters, digits, - and _ only',
+            pattern: FEED_NAME_VALIDATOR.regex,
+            message: FEED_NAME_VALIDATOR.message,
           },
         ]}
       >
-        <Input disabled={etag !== null} />
+        <Input disabled={etag !== null || save.isPending} />
       </Form.Item>
       <Form.Item
         name="feed"
@@ -284,6 +294,13 @@ export const GroupForm = ({
             A rule must have every label given here, with any one of its values.
             With no label, every rule of the feed is picked.
           </p>
+          {suggested.error && (
+            <LoadError
+              what="the labels to suggest"
+              error={suggested.error}
+              onRetry={suggested.retry}
+            />
+          )}
           <LabelRows labels={suggested.labels} />
           {suggested.note && <p className="m-0">{suggested.note}</p>}
         </>
@@ -330,7 +347,12 @@ export const GroupForm = ({
         <Button onClick={() => void runPreview()} loading={preview.isPending}>
           Preview
         </Button>
-        <Button type="primary" htmlType="submit" loading={save.isPending}>
+        <Button
+          type="primary"
+          htmlType="submit"
+          loading={save.isPending}
+          disabled={!canWrite}
+        >
           {etag ? 'Save' : 'Create'}
         </Button>
       </div>

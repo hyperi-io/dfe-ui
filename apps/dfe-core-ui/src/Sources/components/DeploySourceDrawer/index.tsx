@@ -96,7 +96,7 @@ export const DeploySourceDrawer = ({
         open={isDrawerVisible}
         size="60%"
         onClose={handleClose}
-        // A running deploy keeps its drawer, so it cannot be started a second time.
+        // A running deploy keeps its drawer, so it can't be started a second time.
         closable={!deploySourceData.isPending}
       >
         <div className="flex flex-col gap-4">

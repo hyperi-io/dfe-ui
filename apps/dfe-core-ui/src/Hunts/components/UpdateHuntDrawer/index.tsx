@@ -17,6 +17,7 @@ import {
   transformHuntDetailToFormData,
   transformHuntFormDataToUpdateRequest,
 } from '@/Hunts/utils/transformHuntData/transformHuntDetailToFormData';
+import { isFeedHunt } from '@/Hunts/utils/feedHunt';
 import { IconEdit } from '@repo/dfe-icons';
 import { App, Button, ButtonProps } from 'antd';
 import { cloneElement, useMemo, useState } from 'react';
@@ -151,6 +152,7 @@ export const UpdateHuntDrawer = ({
           error={error}
           initialValues={initialValues}
           autoDisabled={autoDisabled}
+          generated={isFeedHunt(opened.name)}
           disabledFields={{
             name: true,
           }}

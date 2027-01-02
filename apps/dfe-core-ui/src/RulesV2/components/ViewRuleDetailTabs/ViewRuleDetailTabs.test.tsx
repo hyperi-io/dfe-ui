@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ViewRuleDetailTabs } from '.';
 
-const { replace, searchParamsRef } = vi.hoisted(() => ({
+const { replace, searchParamsRef, readRef } = vi.hoisted(() => ({
   replace: vi.fn(),
+  readRef: { error: null as Error | null },
   searchParamsRef: {
     current: new URLSearchParams('name=r_bravo&tab=executions'),
   },
@@ -29,7 +30,8 @@ vi.mock('@/RulesV2/hooks/useFetchRuleDetail', () => ({
       associated_hunt_count: 0,
     },
     isLoading: false,
-    error: null,
+    error: readRef.error,
+    refetch: vi.fn(),
   }),
 }));
 
@@ -40,7 +42,9 @@ vi.mock('./ViewRuleDetail', () => ({
   ViewRuleDetail: () => <div>Configuration body</div>,
 }));
 vi.mock('./RuleDetailActionMenu', () => ({
-  RuleDetailActionMenu: () => null,
+  RuleDetailActionMenu: ({ disabled }: { disabled?: boolean }) => (
+    <input aria-label="Draft" data-locked={disabled} />
+  ),
 }));
 vi.mock('./ViewRuleDetail/HuntBanner', () => ({
   HuntBanner: () => null,
@@ -94,5 +98,22 @@ describe('ViewRuleDetailTabs tab parameter', () => {
     expect(
       screen.getByRole('tab', { name: 'Configuration Details' }),
     ).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps an open draft when the rule cannot be read again', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ViewRuleDetailTabs />, { wrapper });
+    await user.type(screen.getByLabelText('Draft'), 'typed');
+
+    readRef.error = new Error('gateway timeout');
+    rerender(<ViewRuleDetailTabs />);
+
+    expect(screen.getByLabelText('Draft')).toHaveValue('typed');
+    expect(screen.getByLabelText('Draft')).toHaveAttribute(
+      'data-locked',
+      'true',
+    );
+    expect(screen.getByText('gateway timeout')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 });

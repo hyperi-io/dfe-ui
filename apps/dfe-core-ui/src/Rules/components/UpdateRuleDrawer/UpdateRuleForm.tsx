@@ -10,6 +10,7 @@ import { TRuleDetail } from '@/Rules/hooks/useFetchRuleDetail/types';
 import { useUpdateRule } from '@/Rules/hooks/useUpdateRule';
 import { TRuleUpdateResponse } from '@/Rules/hooks/useUpdateRule/types';
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 interface UpdateRuleFormProps {
   rule: TRuleDetail;
@@ -24,6 +25,8 @@ export const UpdateRuleForm = ({
   onSuccess,
 }: UpdateRuleFormProps) => {
   const queryClient = useQueryClient();
+  // The form, the request and the changed check all stand on the rule as opened.
+  const [opened] = useState(rule);
 
   const { componentHeight } = useSetComponentHeight({
     offset: 125,
@@ -43,7 +46,8 @@ export const UpdateRuleForm = ({
       onSuccess?.(response);
     },
     onError: () => onSavingChange?.(false),
-    name: rule.name,
+    name: opened.name,
+    openedOn: opened,
   });
 
   const handleUpdateRule = ({
@@ -54,8 +58,8 @@ export const UpdateRuleForm = ({
     updateRule({
       ...values,
       // With its SQL unedited, a rule the builder wrote keeps its condition
-      ...(rule.condition && user_sql === rule.original_sql
-        ? { condition: rule.condition }
+      ...(opened.condition && user_sql === opened.original_sql
+        ? { condition: opened.condition }
         : { user_sql }),
       estimate_cost: values.estimate_cost ?? DEFAULT_ESTIMATE_COST,
       cost_window_minutes: values.cost_window_minutes
@@ -67,17 +71,17 @@ export const UpdateRuleForm = ({
   return (
     <CustomScrollbar className="flex flex-col gap-4" height={componentHeight}>
       <CreateUpdateRuleForm
-        key={rule.name ?? 'empty'}
+        key={opened.name ?? 'empty'}
         disabledFields={{
           name: true,
         }}
         initialValues={{
-          ...rule,
-          user_sql: rule.original_sql,
-          severity: rule.severity as 'low' | 'medium' | 'high' | 'critical',
-          cel_filter: rule.cel_filter ?? undefined,
-          hunt_name: rule.hunt_name ?? undefined,
-          source: rule.source ?? undefined,
+          ...opened,
+          user_sql: opened.original_sql,
+          severity: opened.severity as 'low' | 'medium' | 'high' | 'critical',
+          cel_filter: opened.cel_filter ?? undefined,
+          hunt_name: opened.hunt_name ?? undefined,
+          source: opened.source ?? undefined,
         }}
         onFinish={handleUpdateRule}
         onValuesChange={resetUpdateRule}

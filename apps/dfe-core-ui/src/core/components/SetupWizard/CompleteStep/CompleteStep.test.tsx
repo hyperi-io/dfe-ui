@@ -1,4 +1,6 @@
+import { ADMIN_MOCKED_RESPONSE } from '@/core/components/RbacProtected/hooks/hooks.mocks';
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { useAuthStore } from '@/core/stores/authStore';
 import { TFetchSetupStatusResponse } from '@/core/hooks/useFetchSetupStatus/types';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { confirmReauth } from '@/core/utils/test-utils/confirmReauth';
@@ -29,7 +31,10 @@ beforeAll(() =>
     onUnhandledRequest: 'error',
   }),
 );
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  useAuthStore.getState().reset();
+});
 afterAll(() => server.close());
 
 const status = (
@@ -156,12 +161,37 @@ describe('CompleteStep', () => {
     expect(offer).not.toHaveClass('ant-btn-primary');
   });
 
-  test('holds Back and Get started while a set is being issued', async () => {
+  test('offers no issue to a caller who is not an admin', async () => {
     server.use(
       API_CONFIG_MOCKS.auth.setupStatus.get.success({
         mockedResponse: status({}),
       }),
       API_CONFIG_MOCKS.auth.me.get.success(),
+      API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
+    );
+
+    render(<CompleteStep />, { wrapper });
+
+    expect(
+      await screen.findByText(
+        'Only an admin can issue recovery tokens.',
+        {},
+        BACKSTOP,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Issue recovery tokens' }),
+    ).toBeDisabled();
+  });
+
+  test('holds Back and Get started while a set is being issued', async () => {
+    server.use(
+      API_CONFIG_MOCKS.auth.setupStatus.get.success({
+        mockedResponse: status({}),
+      }),
+      API_CONFIG_MOCKS.auth.me.get.success({
+        mockedResponse: ADMIN_MOCKED_RESPONSE,
+      }),
       API_CONFIG_MOCKS.auth.reauth.post.success(),
       API_CONFIG_MOCKS.recovery.tokens.get.success({ issued: 0 }),
       http.post(API_CONFIG_MOCKS.recovery.tokens.mockedUrl, () =>
@@ -170,13 +200,13 @@ describe('CompleteStep', () => {
     );
     const user = userEvent.setup();
     render(<CompleteStep goPrevious={vi.fn()} />, { wrapper });
-    await user.click(
-      await screen.findByRole(
-        'button',
-        { name: 'Issue recovery tokens' },
-        BACKSTOP,
-      ),
+    const issue = await screen.findByRole(
+      'button',
+      { name: 'Issue recovery tokens' },
+      BACKSTOP,
     );
+    await waitFor(() => expect(issue).toBeEnabled());
+    await user.click(issue);
 
     await confirmReauth(user);
 

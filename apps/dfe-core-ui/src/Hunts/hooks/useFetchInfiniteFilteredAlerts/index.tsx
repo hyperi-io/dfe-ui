@@ -30,6 +30,7 @@ export const useFetchInfiniteFilteredAlerts = ({
 
   const {
     data,
+    dataUpdatedAt,
     isLoading,
     isError,
     isLoadingError,
@@ -106,6 +107,7 @@ export const useFetchInfiniteFilteredAlerts = ({
 
   return {
     data: flattenedData,
+    dataUpdatedAt,
     isPending,
     isLoading,
     isError,

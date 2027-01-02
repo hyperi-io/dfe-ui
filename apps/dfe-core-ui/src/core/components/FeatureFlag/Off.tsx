@@ -8,7 +8,7 @@ interface OffProps {
   children: React.ReactNode;
 }
 export const Off = ({ children }: OffProps) => {
-  const { isEnabled, isLoading } = useContext(FeatureFlagContext);
+  const { isEnabled, isLoading, error } = useContext(FeatureFlagContext);
 
-  return !isEnabled && !isLoading ? <>{children}</> : null;
+  return !isEnabled && !isLoading && !error ? <>{children}</> : null;
 };

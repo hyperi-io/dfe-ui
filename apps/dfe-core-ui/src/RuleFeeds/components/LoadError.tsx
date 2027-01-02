@@ -23,7 +23,7 @@ export const LoadError = ({
   let title = `Could not read ${what}`;
   if (slow) title = `Reading ${what} took too long`;
   if (error instanceof ApiError && error.status === 403) {
-    title = `Your role does not allow reading ${what}`;
+    title = `Your role doesn't allow reading ${what}`;
   }
 
   return (

@@ -19,7 +19,7 @@ export const RemovePack = ({
   onClose: () => void;
   onRemoved: () => void;
 }) => {
-  const plan = useRemovalPlan(pack.name);
+  const plan = useRemovalPlan(pack.name, [pack.installed_version, pack.orgs]);
   const write = useWritePack(pack.name, packTitle(pack));
 
   return (

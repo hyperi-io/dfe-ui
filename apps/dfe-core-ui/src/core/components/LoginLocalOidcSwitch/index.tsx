@@ -33,7 +33,7 @@ export const LoginLocalOidcSwitch = ({
     );
   }
 
-  // A failed read cannot say whether there is an OIDC choice, so it is named.
+  // A failed setup read leaves the OIDC choice unknown, so the failure is shown.
   const failure = error && (
     <Alert
       type="error"

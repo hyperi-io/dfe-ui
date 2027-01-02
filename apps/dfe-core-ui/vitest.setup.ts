@@ -142,18 +142,12 @@ afterEach(async () => {
   // Loaded after the test file so its vi.mock calls win. A partial next-auth
   // mock can make this import throw; that file keeps its own module graph.
   try {
-    const [
-      { resetCachedSession },
-      { useAuthStore },
-      { useSystemDefaultsStore },
-    ] = await Promise.all([
+    const [{ resetCachedSession }, { useAuthStore }] = await Promise.all([
       import('./src/core/auth/cachedSession'),
       import('./src/core/stores/authStore'),
-      import('./src/core/stores/system/systemDefaultsStore'),
       import('./src/core/stores/system/systemDeploymentStore'),
     ]);
     useAuthStore.getState().reset();
-    useSystemDefaultsStore.getState().reset();
     useSystemDeploymentStore.getState().reset();
     useFeatureFlagStore.getState().reset();
     resetCachedSession();

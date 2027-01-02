@@ -1,7 +1,7 @@
 import { RESOURCE_TYPES } from '@/core/components/CreateSchemaForm/fieldType.constants';
 import { GenericErrorCard } from '@/core/components/GenericError';
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { ApiError } from '@/core/config/api/client';
 import { ViewSourceDetailTabs } from '@/Sources/components/ViewSourceTabs';
 import { useListSourcesContext } from '@/Sources/contexts/ListSourcesContext';

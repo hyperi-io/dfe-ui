@@ -19,8 +19,7 @@ import { isSetupComplete } from '@/core/server/actions/isSetupComplete';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 
-// Consults deployment state (the setup check): never static -- build-time
-// prerender has no env and fails the build.
+// Never static, because build-time prerender has no env for the setup check.
 export const dynamic = 'force-dynamic';
 
 const first = (value: string | string[] | undefined): string | undefined =>

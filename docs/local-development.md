@@ -7,7 +7,7 @@ The app runs as a plain `next dev` process against a local dfe-engine -- no cont
 The engine is the one backend the console needs. Run it as a local process on port 8003 per [dfe-engine docs/local-dev.md](https://github.com/hyperi-io/dfe-engine/blob/main/docs/local-dev.md), then:
 
 ```bash
-npm install -g corepack   # once, node 25 and later ship none
+npm install -g corepack   # once, if your node ships no corepack
 corepack enable   # once -- the repo pins yarn 4 via packageManager
 yarn install
 NEXT_PUBLIC_API_URL=http://localhost:8003 \
@@ -17,7 +17,7 @@ NEXTAUTH_SECRET=any-dev-value \
 yarn workspace dfe-core-ui dev --port 3000
 ```
 
-If either fails with `EACCES` (a system-installed node cannot write to `/usr`), run `npm install -g --prefix ~/.local corepack` and put `~/.local/bin` at the front of your PATH. Skipping corepack and using a yarn 1 from your PATH runs the wrong yarn against this lockfile.
+If either fails with `EACCES`, run `npm install -g --prefix ~/.local corepack`, put `~/.local/bin` at the front of your PATH and run `corepack enable` again. Skipping corepack and using a yarn 1 from your PATH runs the wrong yarn against this lockfile.
 
 The app answers on <http://localhost:3000>. Port 3000 is not a habit -- the CORS allowlist a dev engine falls back to breaks the console on any other port (see the gotchas). `yarn dev` (turbo) runs the same app when you do not need to pass a port.
 
@@ -103,7 +103,7 @@ Two ports matter, and 3000 matters most:
 ## The gotchas that bite
 
 - A non-default port breaks the console quietly. An engine on `DFE_ENGINE_ENV=dev` that names no CORS origins allows `http://localhost:3000`, `:5173` and `:5174` and nothing else. On any other port every browser call to the engine fails its CORS check, starting with `/api/v1/auth/setup-status` on the login page, so the OIDC option is missing and signed-in pages cannot load their data. Set the engine's `DFE_ENGINE_API_CORS_ORIGINS` (comma-separated) or stay on port 3000.
-- A fresh engine bounces `/` to `/setup`. `apps/dfe-core-ui/src/proxy.ts` asks the engine's setup-status for signed-in requests and reuses a finished answer for 30 seconds. Until initial setup completes, every signed-in page redirects to the wizard -- that is first-run behaviour, not a fault.
+- A fresh engine sends signed-in users to `/setup` until initial setup completes. A recovery session is held on `/recovery`, and an issued password is changed first. `apps/dfe-core-ui/src/proxy.ts` reuses a finished setup answer for 30 seconds.
 - No engine reads as an error page, served as 200. With no engine running, `/login`, `/setup` and every signed-in page read "Cannot reach the DFE engine", with a Try again button. A page cannot set its status, so the proxy rewrites the request to `/engine-unavailable`. The rewrite asks for a 503, but Next serves a rewrite with the target page's status, so the HTTP answer is 200. Monitor the engine, not this page. A refused connection, an engine that says nothing within `ENGINE_CALL_TIMEOUT_MS` (`apps/dfe-core-ui/src/core/config/engineTimeout.ts`) and a 502, 503 or 504 count as no answer. An unset engine URL is a different fault. With both `INTERNAL_API_URL` and `NEXT_PUBLIC_API_URL` unset, `/login` and the signed-in shell name it ("The engine URL is not configured") instead of failing. The image bakes `NEXT_PUBLIC_API_URL` as empty, so there an unset `INTERNAL_API_URL` is enough.
 - One dev server per checkout. Next.js refuses a second `next dev` for the same app directory and exits with "Another next dev server is already running".
 

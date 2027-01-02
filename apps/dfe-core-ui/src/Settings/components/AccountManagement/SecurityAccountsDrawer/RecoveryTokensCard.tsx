@@ -1,10 +1,13 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
-import { IssueRecoveryTokens } from '@/core/components/RecoveryTokens/IssueRecoveryTokens';
+import {
+  IssueRecoveryTokens,
+  ONLY_ADMINS_ISSUE,
+  useCanIssueRecoveryTokens,
+} from '@/core/components/RecoveryTokens/IssueRecoveryTokens';
 import { SectionCard } from '@/core/components/SectionCard';
 import { Tooltip } from '@/core/components/Tooltip';
 import { getApiErrorResponseBody } from '@/core/config/api/client';
 import { formatDateToString } from '@/core/helpers/date.helpers';
-import { useAuthMe } from '@/core/hooks/useAuthMe';
 import { useFetchRecoveryTokens } from '@/core/hooks/useRecovery';
 import { IconKey, IconRefresh, IconShield } from '@repo/dfe-icons';
 import { Button } from 'antd';
@@ -12,9 +15,7 @@ import type { ReactNode } from 'react';
 
 export const RecoveryTokensCard = () => {
   const { data, error, refetch, isFetching } = useFetchRecoveryTokens();
-  const { data: me } = useAuthMe();
-  // The engine issues only to a caller who could grant the admin role.
-  const isAdmin = !!me?.permissions?.includes('*');
+  const isAdmin = useCanIssueRecoveryTokens();
   const unavailable =
     getApiErrorResponseBody(error)?.code === 'recovery_tokens_unavailable';
   const hasSet = !!data && data.issued > 0;
@@ -28,7 +29,8 @@ export const RecoveryTokensCard = () => {
         <>
           <p>
             Each token opens a recovery session that creates or resets one local
-            admin, which spends it. A new set stops the old one working.
+            admin, which spends it. A new set stops the old one working once it
+            is live.
           </p>
           {unavailable && (
             <p>
@@ -88,9 +90,7 @@ export const RecoveryTokensCard = () => {
           isAdmin ? (
             button
           ) : (
-            <Tooltip title="Only an admin can issue recovery tokens.">
-              {button}
-            </Tooltip>
+            <Tooltip title={ONLY_ADMINS_ISSUE}>{button}</Tooltip>
           ),
           outcome,
         );

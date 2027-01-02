@@ -134,7 +134,10 @@ describe('a rule write held for review, on the first Rules pages', () => {
     {
       write: 'an edit',
       ui: <UpdateRuleDrawer rule={rule} />,
-      handler: http.put(member, saved),
+      handler: [
+        http.get(member, () => HttpResponse.json(rule)),
+        http.put(member, saved),
+      ],
       presses: ['Edit Rule', 'Save rule'],
       detail: `The change is saved for review. ${IN_USE}`,
     },
@@ -151,7 +154,7 @@ describe('a rule write held for review, on the first Rules pages', () => {
   ])(
     'says so after $write, and opens no rule',
     async ({ ui, handler, presses, detail, dialog, title = SENT }) => {
-      server.use(handler);
+      server.use(...[handler].flat());
       const { rerender } = render(ui, { wrapper });
 
       for (const name of presses) await press(name);
@@ -169,7 +172,7 @@ describe('a rule write held for review, on the first Rules pages', () => {
         expect.stringContaining('name='),
       );
 
-      // A dialog closes with its page, a notice does not.
+      // A dialog closes with its page but a notice stays.
       if (dialog) return;
       rerender(<></>);
       expect(screen.getByText(title)).toBeInTheDocument();
@@ -271,7 +274,11 @@ describe('the rule dialogs, on the first Rules pages', () => {
         sent.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({ rule });
       };
-      server.use(http.post(collection, keep), http.put(member, keep));
+      server.use(
+        http.get(member, () => HttpResponse.json(built)),
+        http.post(collection, keep),
+        http.put(member, keep),
+      );
       render(ui(), { wrapper });
       await press(open);
       await press(save);

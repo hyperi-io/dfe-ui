@@ -18,7 +18,8 @@ export const shot = async (page: Page, name: string, fullPage = true) => {
   await page.screenshot({ path: `${dir}/${name}.png`, fullPage });
 };
 
-export type Reply<T = any> = { status: number; json: T };
+/** `held` says the engine kept the write for review. */
+export type Reply<T = any> = { status: number; json: T; held?: boolean };
 
 /**
  * One engine call that returns the status as well as the body, so a journey can
@@ -48,7 +49,8 @@ export const call = async <T = any>(
   } catch {
     /* a non-JSON body stays text */
   }
-  return { status: response.status, json };
+  const held = response.headers.get('X-DFE-Review-Required') === 'true';
+  return { status: response.status, json, held };
 };
 
 /** `call` as the journey account. */

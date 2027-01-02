@@ -84,10 +84,14 @@ describe('ConfigureSourceStep', () => {
       leave: true,
     },
   ])('$outcome', async ({ failed, leave }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let answered = false;
     server.use(
       http.post('/api/v1/sources/from-catalogue', async () => {
-        await delay(100);
+        await held;
         answered = true;
         return HttpResponse.json({ created: [], failed });
       }),
@@ -103,12 +107,15 @@ describe('ConfigureSourceStep', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Upload Catalogues' }));
     if (leave) view.unmount();
+    release();
 
     await waitFor(() => expect(answered).toBe(true));
     await delay(50);
     expect(goNext).not.toHaveBeenCalled();
     expect(screen.queryByText(/sources created successfully/)).toBeNull();
-    expect(screen.queryByText('okta: Name is taken') !== null).toBe(!leave);
+    await waitFor(() =>
+      expect(screen.queryByText('okta: Name is taken') !== null).toBe(!leave),
+    );
   });
 
   const pick = async (user: ReturnType<typeof userEvent.setup>) => {

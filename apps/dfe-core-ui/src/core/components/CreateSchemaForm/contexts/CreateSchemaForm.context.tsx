@@ -8,6 +8,7 @@ import { UploadedSchemaRow } from '@/core/components/CreateSchemaForm/types';
 import { Form } from '@/core/components/Form';
 import { useAntdZodResolver } from '@/core/utils/zod/useAntdZodResolver';
 import { rowSchema } from '@/core/validationSchemas/CreateSchemaForm/AddSchemaTable.schema';
+import type { RcFile } from 'antd/es/upload';
 import {
   formSchema,
   SchemaFormValidationErrors,
@@ -86,6 +87,7 @@ export const CreateSchemaFormProvider = ({
   const uploadedSchemaColumnsRef = useRef(uploadedSchemaColumns);
   const invalidUploadedSchemaColumnsRef = useRef(invalidUploadedSchemaColumns);
   const prevSchemaColumnsLengthRef = useRef(0);
+  const chosenFileRef = useRef<RcFile>(undefined);
 
   useLayoutEffect(() => {
     uploadedSchemaColumnsRef.current = uploadedSchemaColumns;
@@ -554,6 +556,7 @@ export const CreateSchemaFormProvider = ({
   const value = useMemo(
     () => ({
       form,
+      chosenFileRef,
       uploadedSchemaColumns,
       handleSetUploadedSchemaColumns,
       invalidUploadedSchemaColumns,

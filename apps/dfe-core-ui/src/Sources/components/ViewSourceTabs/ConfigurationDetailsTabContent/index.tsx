@@ -2,14 +2,14 @@ import { AceEditor } from '@/core/components/AceEditor';
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { SimpleCollapse } from '@/core/components/SimpleCollapse';
 import { YAML_POSTFIX } from '@/core/config/environmentVariables';
-import { useFetchSystemDefaults } from '@/core/hooks/useFetchSystemDefaults';
+import { useFetchSystemDefaults } from '@/Sources/hooks/useFetchSystemDefaults';
 import { cn } from '@/core/utils/style';
 import { FETCHER_TOPIC_LABELS } from '@/Sources/components/CreateUpdateSourceForm/sourceForm.schema';
 import {
   DefaultOrOverride,
   ttlDaysText,
 } from '@/Sources/components/DefaultOverride';
-import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import {
   COMMON_HEADER_DIR,

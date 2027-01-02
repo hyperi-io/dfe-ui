@@ -20,7 +20,7 @@ import { useUpdateAppFile } from '@/core/hooks/apps/files/useUpdateAppFile';
 import { TAppFileSet } from '@/core/hooks/apps/instances/useFetchApps/types';
 import { AnnotatedAceEditor } from '@/core/components/AceEditor/AnnotatedAceEditor';
 import { NotificationCard } from '@/core/components/NotificationCard';
-import { ReadErrorNotice } from '@/Sources/components/ReadErrorNotice';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { WriteConflictNotice } from '@/core/components/WriteConflictNotice';
 import {
@@ -70,7 +70,7 @@ export const FileSetPanel = ({
     text: string;
     etag?: string | null;
   } | null>(null);
-  // The write a review holds, so a second press does not send it again.
+  // The write a review holds, so a second press doesn't send it again.
   const [submitted, setSubmitted] = useState<{
     name: string;
     content: string;
@@ -232,8 +232,7 @@ export const FileSetPanel = ({
   };
 
   const linkFor = (name: string) => links?.find((link) => link.name === name);
-  // Every write can be refused for a stale revision, and all recover the same
-  // way, so they share one notice.
+  // Every write can be rejected for a stale revision, so all share one notice.
   const failure = writeError ?? deleteError ?? relinkError;
   const conflict = getApiWriteConflict(failure);
   const writeMessage = conflict

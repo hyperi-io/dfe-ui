@@ -52,6 +52,11 @@ const rule: TRuleDetail = {
   associated_hunt_count: 0,
 };
 
+const ruleUrl = API_CONFIG_MOCKS.rulesV2.rule.mockedUrl.replace(
+  '{name}',
+  rule.name,
+);
+
 const SEARCH_SQL = 'SELECT * FROM logs.auth WHERE failures > 5';
 
 describe('UpdateRuleForm', () => {
@@ -68,13 +73,11 @@ describe('UpdateRuleForm', () => {
     async (_, source, userSql, type) => {
       let sent: Record<string, unknown> = {};
       server.use(
-        http.put(
-          API_CONFIG_MOCKS.rulesV2.rule.mockedUrl.replace('{name}', rule.name),
-          async ({ request }) => {
-            sent = (await request.json()) as Record<string, unknown>;
-            return HttpResponse.json({ rule });
-          },
-        ),
+        http.get(ruleUrl, () => HttpResponse.json({ ...rule, ...source })),
+        http.put(ruleUrl, async ({ request }) => {
+          sent = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ rule });
+        }),
       );
 
       render(<UpdateRuleForm rule={{ ...rule, ...source }} />, { wrapper });
@@ -97,4 +100,30 @@ describe('UpdateRuleForm', () => {
       expect(sent.source_type).toBe('raw');
     },
   );
+
+  test.each([
+    ['another edit landed', { severity: 'low' }, 0],
+    ['only its hunt count moved', { associated_hunt_count: 3 }, 1],
+  ])('reads the rule again before a save: %s', async (_, since, writes) => {
+    let sent = 0;
+    server.use(
+      http.get(ruleUrl, () => HttpResponse.json({ ...rule, ...since })),
+      http.put(ruleUrl, () => {
+        sent += 1;
+        return HttpResponse.json({ rule });
+      }),
+    );
+    const onSuccess = vi.fn();
+    render(<UpdateRuleForm rule={rule} onSuccess={onSuccess} />, { wrapper });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update Rule' }));
+
+    if (writes) await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    else {
+      expect(
+        await screen.findByText(/changed since you opened it/),
+      ).toBeInTheDocument();
+    }
+    expect(sent).toBe(writes);
+  });
 });

@@ -350,8 +350,11 @@ describe('installing', () => {
           screen.getByText('No answer about Endpoint detection'),
         ).toBeVisible();
         expect(screen.getByText(/may still have been made/)).toBeVisible();
-        // The form went with what it knew, and the pack is read again.
-        expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+        // What was typed stays, and only a fresh check can write it again.
+        expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled();
+        await press(user, 'Check');
+        await waitFor(() => expect(sent).toHaveLength(2));
+        expect(sent[1]).toMatchObject({ orgs: ['acme'] });
       } else {
         expect(screen.queryByText(/may still have been made/)).toBeNull();
         expect(screen.getByRole('button', { name: 'Check' })).toBeEnabled();
@@ -592,6 +595,21 @@ describe('a held review', () => {
 });
 
 describe('a caller who can read and not write', () => {
+  it('turns Check off once the open form loses the permission', async () => {
+    server.use(as(), ...read(FRESH));
+    const client = newClient();
+    const user = renderDrawer(client);
+    await startInstall(user);
+    const check = screen.getByRole('button', { name: 'Check' });
+    expect(check).toBeEnabled();
+
+    server.use(as(['packs:read'], ['platform_viewer']));
+    await act(() => useAuthStore.getState().fetchMe({ force: true }));
+
+    await waitFor(() => expect(check).toBeDisabled());
+    expect(screen.getByText(/Your role can read packs/)).toBeVisible();
+  });
+
   it.each([
     [['packs:read'], ['platform_viewer'], 'Your role can read packs'],
     [
@@ -609,6 +627,13 @@ describe('a caller who can read and not write', () => {
     ).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
   });
+});
+
+it('lists a pack the engine sends with no organisations', async () => {
+  server.use(as(), ...read({ ...FRESH, orgs: undefined }));
+  renderDrawer();
+
+  expect(await screen.findAllByText('Endpoint detection')).not.toHaveLength(0);
 });
 
 it.each([

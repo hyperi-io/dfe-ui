@@ -10,7 +10,7 @@ The API client is the one typed client every engine call from feature code goes 
 | Endpoints  | none of its own. It calls the dfe-engine API |
 | Metrics    | the app's process metrics on `/metrics`, port 3000. Nothing specific to this part |
 
-The endpoint map sits between the generated types and the client, so a route the spec drops fails compilation there.
+The endpoint map is checked against the generated types and the query hooks take their paths from it, so a route the spec drops fails compilation in the map.
 
 ```mermaid
 ---
@@ -66,7 +66,7 @@ config:
 ---
 flowchart TB
   accTitle: L4 Detail -- API client
-  accDescr: openapi-typescript turns the copied engine spec into the paths types. The endpoint map is checked against those types, and the TanStack Query hooks in each feature directory take their paths from the map and call the API client.
+  accDescr: openapi-typescript turns the copied engine spec into the paths types. The endpoint map is checked against those types. The TanStack Query hooks in each feature directory take their paths from the map and call the API client.
   subgraph gen["Generated and committed"]
     direction LR
     spec[("<b>Engine spec copy</b><br/><span>OpenAPI document</span>")]

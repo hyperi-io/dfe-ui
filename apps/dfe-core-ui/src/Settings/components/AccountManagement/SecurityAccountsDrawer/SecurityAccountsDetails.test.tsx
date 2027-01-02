@@ -437,9 +437,13 @@ describe('SecurityAccountsDetails', () => {
 
     const target = await card('admin');
     expect(within(target).queryByText('Retired')).toBeNull();
-    expect(
-      within(target).getByRole('button', { name: /Reset Password/ }),
-    ).toBeDisabled();
+    const reset = within(target).getByRole('button', {
+      name: /Reset Password/,
+    });
+    expect(reset).toBeDisabled();
+    expect(reset).toHaveAccessibleDescription(
+      'This account is deactivated. Reactivate it first.',
+    );
   });
 
   test('with the setup status unread it reads no admin account by guess', async () => {

@@ -1,5 +1,6 @@
 import { CustomScrollbar } from '@/core/components/CustomScrollbar';
 import { NotificationCard } from '@/core/components/NotificationCard';
+import { ReadErrorNotice } from '@/core/components/ReadErrorNotice';
 import { SimpleCollapse } from '@/core/components/SimpleCollapse';
 import { formatEpochSecondsLocal } from '@/core/helpers/date.helpers';
 import { useSetComponentHeight } from '@/core/hooks/useSetComponentHeight';
@@ -75,6 +76,8 @@ export const ExecutionsTab = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
+    refetch,
   } = useFetchHuntExecutions({ name, pageSize: PAGE_SIZE, cron });
 
   const { componentHeight } = useSetComponentHeight({ offset: 250 });
@@ -87,7 +90,7 @@ export const ExecutionsTab = ({
     );
   }
 
-  // A failed next page keeps the rows already loaded, and Load more turns into Retry.
+  // A failed read after the first keeps the rows already loaded.
   if (error && data.length === 0) {
     return (
       <NotificationCard
@@ -113,6 +116,13 @@ export const ExecutionsTab = ({
       maxHeight={componentHeight}
       className="flex flex-col gap-3"
     >
+      {error && !isFetchNextPageError && (
+        <ReadErrorNotice
+          title="The executions couldn't be read again"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      )}
       {data.map((execution) => (
         <Card
           classNames={{ body: 'flex flex-col gap-2' }}
@@ -165,7 +175,7 @@ export const ExecutionsTab = ({
           )}
         </Card>
       ))}
-      {error && (
+      {isFetchNextPageError && error && (
         <NotificationCard
           type="error"
           title="The next executions could not be loaded"
@@ -179,7 +189,7 @@ export const ExecutionsTab = ({
             loading={isFetchingNextPage}
             onClick={() => void fetchNextPage()}
           >
-            {error ? 'Retry' : 'Load more'}
+            {isFetchNextPageError ? 'Retry' : 'Load more'}
           </Button>
         </div>
       )}

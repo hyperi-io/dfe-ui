@@ -30,7 +30,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/sources',
 }));
 
-// jsdom cannot load Ace, and no editor is shown on this path.
+// jsdom can't load Ace.
 vi.mock('@/core/components/AceEditor', () => ({ AceEditor: () => null }));
 
 const neverAnswers = () => new Promise<never>(() => {});

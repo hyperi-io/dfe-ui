@@ -23,6 +23,8 @@ export const useFetchHuntExecutions = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
+    refetch,
   } = useInfiniteQuery({
     queryKey: QUERY_KEYS.hunts.huntExecutions({ name }),
     queryFn: ({ pageParam, signal }) =>
@@ -49,5 +51,7 @@ export const useFetchHuntExecutions = ({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isFetchNextPageError,
+    refetch,
   };
 };

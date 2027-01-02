@@ -1,3 +1,4 @@
+import { toPagerTotal } from '@/core/config/api/pagination';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { Table } from '@/core/components/Table';
@@ -38,7 +39,15 @@ export const RuleCount = ({
   });
 
   if (found.data) {
-    return count(found.data.total_size ?? found.data.items.length);
+    const { total_size, next_page_token, items } = found.data;
+    // One rule is asked for, so a next page with no total means there are more.
+    return total_size == null && next_page_token ? (
+      <span title="The engine gave no total, and this feed has more than one rule.">
+        Unknown
+      </span>
+    ) : (
+      count(total_size ?? items.length)
+    );
   }
   if (found.error) return <span title={found.error.message}>Unknown</span>;
   return <Spin size="small" />;
@@ -47,7 +56,10 @@ export const RuleCount = ({
 /** Fetch now, and the confirmation a held fetch needs. */
 export const FetchNow = ({ record }: { record: FeedRecord }) => {
   const { name, feed, last_fetch } = record;
-  const sync = useSyncFeed(name);
+  const canWatch = RbacProtected.useRbac({
+    action: RbacProtected.rbacActions.task_read,
+  }).isAuthorized;
+  const sync = useSyncFeed(name, canWatch);
   // The hold being read, which a later read of the feed must not replace.
   const [reviewing, setReviewing] = useState<typeof last_fetch>(null);
   const [confirming, setConfirming] = useState(false);
@@ -98,6 +110,18 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
         </Button>
       )}
       <WriteProblem error={sync.error} />
+      {sync.unread && (
+        <LoadError
+          what="how the fetch is going"
+          error={sync.unread}
+          onRetry={sync.reread}
+        />
+      )}
+      {sync.unwatched && (
+        <p role="status" className="m-0 max-w-48 whitespace-normal">
+          Fetch started. Your role does not allow reading its progress.
+        </p>
+      )}
       {outcome && (
         <div
           role={outcome.failed ? 'alert' : 'status'}
@@ -145,6 +169,7 @@ export const FetchNow = ({ record }: { record: FeedRecord }) => {
           <Button
             type="primary"
             danger
+            disabled={blocked}
             onClick={() => {
               sync.start(reviewing?.stops_hash);
               setConfirming(false);
@@ -176,7 +201,7 @@ const Items = ({
     />
   );
   if (!found.data) return failed || <Spin />;
-  const { items, total_size, unreachable } = found.data;
+  const { items, unreachable } = found.data;
   // A fetch can leave fewer rules than the page being read starts at.
   if (items.length === 0 && page > 1) setPage(page - 1);
 
@@ -195,7 +220,7 @@ const Items = ({
           pagination={{
             current: page,
             pageSize: ITEM_PAGE,
-            total: total_size ?? items.length,
+            total: toPagerTotal(found.data, page, ITEM_PAGE),
             showSizeChanger: false,
             hideOnSinglePage: true,
             onChange: setPage,

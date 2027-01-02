@@ -2,8 +2,9 @@ import { Page, expect } from '@playwright/test';
 
 import { clickhouse, qualifiedTable } from '@e2e/config/engineApi.helpers';
 import {
-  dropOwnedSource,
   claimSource,
+  confirmSource,
+  dropOwnedSource,
 } from '@e2e/specs/Journeys/Sources/sources.helpers';
 import {
   addSourceInUi,
@@ -60,6 +61,7 @@ export const deployOwnSource = async (page: Page) => {
     metaSchema: 'filebeat',
   });
   await submitDrawer(page, drawer);
+  confirmSource(SOURCE);
   await buildAndDeployInUi(page, SOURCE);
   // The receiver reloads its routing a while after the deploy answers, so a
   // probe goes in on each poll until one reaches the table.

@@ -2,8 +2,12 @@ import type { components } from '@repo/dfe-engine-types';
 
 type Schemas = components['schemas'];
 
-/** The engine sends `orgs` on every answer, empty where not installed. */
+/** The spec leaves `orgs` optional, and a pack that names none has none. */
 type Answered = { orgs: string[] };
+export const withOrgs = <T extends { orgs?: string[] }>(pack: T) => ({
+  ...pack,
+  orgs: pack.orgs ?? [],
+});
 export type PackSummary = Schemas['PackSummary'] & Answered;
 export type PackDetail = Schemas['PackDetail'] & Answered;
 export type PackObject = Schemas['PackObject'];

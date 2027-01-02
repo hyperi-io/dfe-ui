@@ -368,6 +368,57 @@ describe('deploying applied sources', () => {
     );
   });
 
+  test.each([
+    { picked: ['first'], closes: false },
+    { picked: ['first', 'second'], closes: true },
+  ])(
+    'closes after deploying $picked only when nothing is left: $closes',
+    async ({ picked, closes }) => {
+      const user = userEvent.setup();
+      const onSuccess = vi.fn();
+      const onPending = vi.fn();
+      server.use(
+        http.get('/api/v1/auth/me', () =>
+          HttpResponse.json({ permissions: ['*'] }),
+        ),
+        http.post(APPLY, () =>
+          HttpResponse.json({
+            updated: [at('first'), at('second')],
+            unchanged: [],
+            live: [],
+          }),
+        ),
+        http.post('/api/v1/sources/bulk', () =>
+          HttpResponse.json({
+            action: 'deploy',
+            succeeded: picked,
+            failed: [],
+          }),
+        ),
+      );
+      render(
+        <IdentifyConfigDriftTabs
+          onSuccess={onSuccess}
+          onPendingDeployCountChange={onPending}
+        />,
+        { wrapper },
+      );
+      await user.click(await boxOf('custom_source'));
+      await user.click(submit());
+      for (const name of picked) await user.click(await boxOf(name));
+      await waitFor(() => expect(submit()).toBeEnabled());
+      await user.click(submit());
+
+      if (closes) {
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        return;
+      }
+      await waitFor(() => expect(onPending).toHaveBeenLastCalledWith(1));
+      expect(onSuccess).not.toHaveBeenCalled();
+      expect(screen.getByRole('row', { name: /second/ })).toBeInTheDocument();
+    },
+  );
+
   test('keeps a source to deploy when it is applied again or its list fails', async () => {
     const user = userEvent.setup();
     let applied = 0;

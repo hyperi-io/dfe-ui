@@ -38,7 +38,7 @@ export const useUpdateOrganisation = ({
         pathParams: { name: org_name },
         headerParams: { [REAUTH_HEADER]: reauth?.() },
       }),
-    // A save refused part way may have closed listeners or changed hunts.
+    // A save rejected part way may have closed listeners or changed hunts.
     onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.orgs.default(),

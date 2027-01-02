@@ -4,6 +4,7 @@ import { OrganisationSelect } from '@/core/components/OrganisationSelect';
 import { TagsBox } from '@/core/components/TagsBox';
 import { PlanReport } from '@/Packs/components/PlanReport';
 import { Refusal } from '@/Packs/components/Refusal';
+import { useCanWritePacks } from '@/Packs/hooks/packs';
 import { isUnanswered, usePlanPack, useWritePack } from '@/Packs/hooks/write';
 import {
   packTitle,
@@ -119,6 +120,7 @@ export const ChangeForm = ({
   const orgs = Form.useWatch('orgs', form) ?? opened.orgs;
   const plan = usePlanPack(pack.name);
   const write = useWritePack(pack.name, packTitle(pack));
+  const { canWrite, why } = useCanWritePacks();
   const verb = change === 'install' ? 'Install' : 'Update';
   const moved = hasMoved(opened, pack);
 
@@ -168,7 +170,11 @@ export const ChangeForm = ({
       )}
       <Refusal error={plan.error} />
       {plan.data && <PlanReport plan={plan.data} />}
-      <Refusal error={write.error} />
+      {/* An unanswered write is reported above the form, as an outcome. */}
+      <Refusal
+        error={write.error && !isUnanswered(write.error) ? write.error : null}
+      />
+      {!canWrite && <p className="m-0">{why}</p>}
       {!plan.data && (
         <p className="m-0">
           Check shows what would change. Nothing is written until you press{' '}
@@ -181,7 +187,7 @@ export const ChangeForm = ({
           type={plan.data ? 'default' : 'primary'}
           htmlType="submit"
           loading={plan.isPending}
-          disabled={moved || undefined}
+          disabled={!canWrite || moved || undefined}
         >
           Check
         </Button>
@@ -193,8 +199,9 @@ export const ChangeForm = ({
             if (!plan.data) return;
             write.mutate(plan.variables, {
               onSuccess: onClose,
+              // It may have been made, so only a fresh check may repeat it.
               onError: (error) => {
-                if (isUnanswered(error)) onClose();
+                if (isUnanswered(error)) plan.reset();
               },
             });
           }}

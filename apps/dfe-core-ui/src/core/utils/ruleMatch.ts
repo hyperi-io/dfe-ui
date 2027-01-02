@@ -18,7 +18,7 @@ const listItem = (item: unknown) => {
   return needsQuotes(text) ? JSON.stringify(text) : text;
 };
 
-const LIST_ITEM = /"(?:[^"\\]|\\.)*"|[^,]+/g;
+const LIST_ITEM = /\s*"(?:[^"\\]|\\.)*"\s*(?=,|$)|[^,]+/g;
 
 /** A quoted item is read back whole; quotes around a plain word are the user's own. */
 const readListItem = (token: string) => {
@@ -38,7 +38,7 @@ const matchValue = (value: TRuleCondition['value']): string => {
   return String(value);
 };
 
-type TStoredValues = Map<string, TRuleCondition['value']>;
+type TStoredValues = Map<string, TRuleCondition['value'][]>;
 
 const testKey = (
   field: string,
@@ -46,7 +46,7 @@ const testKey = (
   text: string,
 ) => JSON.stringify([field, operator, text]);
 
-/** Each stored test's value, by the text the form shows for it. */
+/** Each stored test's values in document order, by the text the form shows for it. */
 const storedValues = (
   match?: TRuleCondition | null,
   found: TStoredValues = new Map(),
@@ -55,10 +55,12 @@ const storedValues = (
     storedValues(part, found),
   );
   if (match?.field) {
-    found.set(
-      testKey(match.field, match.operator ?? 'equals', matchValue(match.value)),
-      match.value,
+    const key = testKey(
+      match.field,
+      match.operator ?? 'equals',
+      matchValue(match.value),
     );
+    found.set(key, [...(found.get(key) ?? []), match.value]);
   }
   return found;
 };
@@ -103,12 +105,14 @@ export const toApiMatch = (
   const field = node.field ?? '';
   const operator = ruleOperator(node.operator);
   const text = node.value ?? '';
-  const key = testKey(field, operator, text);
+  const kept = stored.get(testKey(field, operator, text));
+  // Two tests that read alike take their stored values in turn.
+  const value = kept && (kept.length > 1 ? kept.shift() : kept[0]);
   return {
     negate,
     field,
     operator,
-    value: stored.has(key) ? stored.get(key) : operandOf(operator, text),
+    value: kept ? value : operandOf(operator, text),
   };
 };
 

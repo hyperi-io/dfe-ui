@@ -38,6 +38,9 @@ export const claimSource = async (name: string) => {
   await owned.claim(sourcePath(name));
 };
 
+/** Own a claimed source once the console says it created it. */
+export const confirmSource = (name: string) => owned.confirm(sourcePath(name));
+
 /** The source and its table, only where this run created them. */
 export const dropOwnedSource = async (name: string) => {
   if (!owned.has(sourcePath(name))) return;

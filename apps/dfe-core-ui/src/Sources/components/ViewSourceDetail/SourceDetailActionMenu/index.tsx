@@ -12,7 +12,7 @@ import { Button } from 'antd';
 interface SourceDetailActionMenuProps {
   source: TSourceVersionDetail;
   onEditSuccess?: (source: TSourceUpdateResponse) => void;
-  /** Keeps the menu shut while what it would act on cannot be read. */
+  /** Keeps the menu shut while what it would act on can't be read. */
   disabled?: boolean;
 }
 

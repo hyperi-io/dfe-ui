@@ -63,6 +63,7 @@ test(
     await expect(created).toBeVisible({ timeout: 30_000 });
     await shot(page, 'rules-created-modal');
     await expect(created.getByText(RULE, { exact: true })).toBeVisible();
+    owned.confirm(`/api/v1/rules/${RULE}`);
 
     const made = await (await api.get(`/rules/${RULE}`)).json();
     expect(made.name).toBe(RULE);
@@ -121,6 +122,7 @@ test(
     await expect
       .poll(async () => (await api.get(`/rules/${RULE}`)).status())
       .toBe(404);
+    owned.release(`/api/v1/rules/${RULE}`);
     const list = await (await api.get(`/rules?search=${RULE}`)).json();
     expect(list.total_size).toBe(0);
     await shot(page, 'rules-deleted');

@@ -43,7 +43,7 @@ const UNREACHED = /Failed to resolve|Connection refused/i;
 /** What a person does about a failed fetch. */
 export const failureAdvice = (from?: string, detail?: string | null) => {
   if (detail && REFUSED.test(detail)) {
-    return `Sign-in was refused: check the feed's secret path${from === 'git' ? ' and username' : ''}.`;
+    return `Sign-in was rejected: check the feed's secret path${from === 'git' ? ' and username' : ''}.`;
   }
   if (detail && UNREACHED.test(detail)) {
     return "The source could not be reached: check the feed's location.";

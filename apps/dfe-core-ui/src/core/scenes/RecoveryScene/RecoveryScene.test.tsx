@@ -110,7 +110,7 @@ describe('RecoveryScene', () => {
     await waitFor(() => expect(username).toBeDisabled());
     expect(signOutButton).toBeEnabled();
     answer();
-    // The mocked sign-out never leaves the page, as a failed one does not.
+    // The mocked sign-out never leaves the page, like a failed one.
     expect(
       await screen.findByText(/The admin ops is ready/),
     ).toBeInTheDocument();

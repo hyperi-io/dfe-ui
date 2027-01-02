@@ -12,7 +12,12 @@ const getFeatureFlags = (): unknown[] =>
 
 export const useFeatureFlags = () => {
   const featureFlagsJsonStorage = getFeatureFlags();
-  const { data: featureFlagsResponse, isLoading } = useFetchFeatureFlags();
+  const {
+    data: featureFlagsResponse,
+    isLoading,
+    error,
+    refetch,
+  } = useFetchFeatureFlags();
 
   const enabledApiFeatures = useMemo(() => {
     return Object.entries(featureFlagsResponse ?? {})
@@ -29,6 +34,8 @@ export const useFeatureFlags = () => {
   return {
     isFeatureEnabled,
     isLoading,
+    error,
+    refetch,
     featureFlags,
   };
 };

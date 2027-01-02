@@ -1,4 +1,3 @@
-import { useSystemDefaultsStore } from '@/core/stores/system/systemDefaultsStore';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { TSourceVersionDetail } from '@/Sources/hooks/useFetchSourceDetail/types';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -278,7 +277,6 @@ describe('ConfigurationDetailsTabContent', () => {
   });
 
   it('says why the inherited engine and TTL are blank', async () => {
-    useSystemDefaultsStore.setState({ defaults: null });
     server.use(
       http.get('*/system/defaults', () =>
         HttpResponse.json({ detail: 'defaults are down' }, { status: 500 }),

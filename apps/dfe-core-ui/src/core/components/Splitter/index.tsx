@@ -82,7 +82,7 @@ const SplitterWrapper: FC<CustomSplitterProps> = ({
         )}
         {...props}
       >
-        {/* antd does not clamp defaultSize to min, so the floor is CSS: a tree row needs room for its name at laptop width. */}
+        {/* antd doesn't clamp defaultSize to min, so a CSS floor keeps tree names readable at laptop width. */}
         <AntdSplitter.Panel
           min="12%"
           max="30%"

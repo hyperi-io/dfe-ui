@@ -8,7 +8,7 @@ import { HeldNotice } from './HeldNotice';
 const WHAT_FOR =
   'Each token creates or resets one local admin and nothing else, which spends it. Use one when no admin can sign in.';
 
-/** What a saved file says about a set that does not work yet. */
+/** What a saved file says about a set that doesn't work yet. */
 const heldLines = ({ git }: TIssuedRecoveryTokens, replaces: boolean) => [
   'NOT USABLE YET: this set is waiting for review.',
   ...(git.pending?.pr_url ? [`Review request: ${git.pending.pr_url}`] : []),
@@ -54,7 +54,7 @@ export const TokensModal = ({
   onClose: () => void;
 }) => {
   const { modal } = App.useApp();
-  // A browser does not say whether a download was saved, so only a copy counts.
+  // A browser doesn't say whether a download was saved, so only a copy counts.
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   // A spare history entry, so Back stays on this page while the question is asked.
@@ -74,7 +74,7 @@ export const TokensModal = ({
       title: downloaded
         ? 'Is the file saved?'
         : 'Close without saving the tokens?',
-      content: 'They cannot be shown again.',
+      content: "They can't be shown again.",
       okText: downloaded ? 'Yes, close' : 'Close anyway',
       okButtonProps: { danger: true },
       cancelText: 'Keep them open',
@@ -147,7 +147,7 @@ export const TokensModal = ({
             className="mr-auto text-sm text-foreground-muted dark:text-dark-foreground-muted"
           >
             {(copied && 'Copied to the clipboard.') ||
-              (downloaded && 'Downloaded.')}
+              (downloaded && 'Download requested. Check the file was saved.')}
           </span>
           <Button
             onClick={() => {

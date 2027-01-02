@@ -98,7 +98,7 @@ test(
       const earlier = await matchedIds(HUNT, id, MARK, 'before', 'cr_id');
       expect(earlier.filter((value) => !expected.includes(value))).toEqual([]);
     } finally {
-      // The rule goes even where the hunt's delete is refused.
+      // Delete the rule even if the hunt's delete is rejected.
       await dropHunts().finally(() => api.del(`/rules/${id}`));
     }
   },

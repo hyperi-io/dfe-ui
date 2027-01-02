@@ -47,6 +47,7 @@ export const AlertCard = ({
   alert,
   huntName,
   onHeld,
+  onEditing,
   stale,
 }: {
   alert: TAlertListResponseItem;
@@ -54,6 +55,7 @@ export const AlertCard = ({
   /** The list couldn't be read again, so nothing here can be changed. */
   stale: boolean;
   onHeld: (held: TDestinationHeld) => void;
+  onEditing: (alert: TAlertListResponseItem | undefined) => void;
 }) => {
   const [open, setOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -77,9 +79,14 @@ export const AlertCard = ({
     : REVIEW_DETAIL[pending_change === 'remove' ? 'alertRemove' : 'alertAdd'];
 
   const closeForm = () => {
+    onEditing(undefined);
     setIsEditing(false);
     setTyped(false);
     setSaving(false);
+  };
+  // A delete can hide the form, which mustn't open again once the row is gone.
+  const endHiddenEdit = () => {
+    if (isEditing) closeForm();
   };
   const backToEdit = () => {
     closeForm();
@@ -127,7 +134,10 @@ export const AlertCard = ({
                   aria-label={`Edit ${name}`}
                   icon={<IconEdit />}
                   disabled={stale}
-                  onClick={() => setIsEditing(true)}
+                  onClick={() => {
+                    onEditing(alert);
+                    setIsEditing(true);
+                  }}
                 >
                   Edit
                 </Button>
@@ -174,9 +184,10 @@ export const AlertCard = ({
       <Modal
         destroyOnHidden
         title={`Edit ${name}`}
-        open={isEditing && !deleted}
+        open={isEditing && (!deleted || typed)}
         closable={{ disabled: saving }}
         onCancel={cancelEdit}
+        afterClose={endHiddenEdit}
         footer={null}
       >
         <UpdateAlertForm

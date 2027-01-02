@@ -1,6 +1,7 @@
 import { ApiErrorNotification } from '@/core/components/ApiErrorNotification';
 import { DrawerChangeContext } from '@/core/components/Drawer/DrawerChangeContext';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
+import { useAuthMe } from '@/core/hooks/useAuthMe';
 import { useReauthGrant } from '@/core/hooks/useReauthGrant';
 import {
   useFetchRecoveryTokens,
@@ -11,6 +12,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { HeldNotice } from './HeldNotice';
 import { TokensModal } from './TokensModal';
+
+export const ONLY_ADMINS_ISSUE = 'Only an admin can issue recovery tokens.';
+
+/** The engine issues only to a caller who could grant the admin role. */
+export const useCanIssueRecoveryTokens = () =>
+  !!useAuthMe().data?.permissions?.includes('*');
 
 /**
  * Issue a set behind the re-auth dialog and show it once.
@@ -94,7 +101,7 @@ export const IssueRecoveryTokens = ({
           </>
         ),
       })}
-      {/* The password typed here is nothing a drawer could lose, so it does not mark one changed. */}
+      {/* The password typed here is nothing a drawer could lose, so it doesn't mark one changed. */}
       <DrawerChangeContext.Provider value={null}>
         <div className="contents" onInput={(event) => event.stopPropagation()}>
           {reauth.modal}

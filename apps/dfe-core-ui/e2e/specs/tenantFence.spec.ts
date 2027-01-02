@@ -51,7 +51,7 @@ test.beforeEach(async ({ playwright, page }) => {
   await engine('POST', '/api/v1/rules', {
     name: RULE,
     severity: 'medium',
-    // An edit is refused unless the SQL reads the database the source is in.
+    // The engine rejects an edit unless the SQL reads the source's database.
     user_sql: `SELECT * FROM ${await dataDatabase()}.main WHERE _source = 'fence'`,
     estimate_cost: false,
   });

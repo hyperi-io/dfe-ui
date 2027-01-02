@@ -5,6 +5,8 @@ import type {
   SchemaFormValidationErrors,
 } from '@/core/validationSchemas/CreateSchemaForm/CreateSchemaForm.schema';
 import type { FormInstance, FormRule } from 'antd';
+import type { RcFile } from 'antd/es/upload';
+import type { RefObject } from 'react';
 import z from 'zod';
 
 export type UploadInvalidSyncState = {
@@ -14,6 +16,8 @@ export type UploadInvalidSyncState = {
 
 export interface CreateSchemaFormContextValue {
   form: FormInstance<CreateSchemaFormData>;
+  /** The upload last chosen, which outlives the upload panel. */
+  chosenFileRef: RefObject<RcFile | undefined>;
   uploadedSchemaColumns: UploadedSchemaRow[];
   handleSetUploadedSchemaColumns: (columns: UploadedSchemaRow[]) => void;
   invalidUploadedSchemaColumns: InvalidColumns[];

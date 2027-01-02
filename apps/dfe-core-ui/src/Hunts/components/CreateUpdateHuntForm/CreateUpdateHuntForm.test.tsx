@@ -18,7 +18,16 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import type { ComponentProps } from 'react';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { UpdateHuntDrawer } from '@/Hunts/components/UpdateHuntDrawer';
 import { CreateUpdateHuntForm, UNKNOWN_ORG_CODE } from '.';
 
@@ -28,14 +37,23 @@ vi.mock('@/core/components/OrganisationSelect', () => ({
 }));
 // Its editor needs a browser, and no case here opens it.
 vi.mock('@/core/components/CreateCustomRuleDrawer', () => ({
-  CreateCustomRuleDrawer: () => null,
+  CreateCustomRuleDrawer: () => <button type="button">Add Custom Rule</button>,
 }));
 vi.mock('@/core/components/SourceSelect', () => ({
   SourceSelect: () => null,
 }));
-vi.mock('@/Hunts/components/RuleSelectCreate', () => ({
-  RuleSelect: () => null,
-}));
+// The real picker reads the API, so it renders only for the cases about it.
+const rulePicker = vi.hoisted(() => ({ real: false }));
+vi.mock('@/Hunts/components/RuleSelectCreate', async (importOriginal) => {
+  const { RuleSelect } =
+    await importOriginal<
+      typeof import('@/Hunts/components/RuleSelectCreate')
+    >();
+  return {
+    RuleSelect: (props: ComponentProps<typeof RuleSelect>) =>
+      rulePicker.real ? <RuleSelect {...props} /> : null,
+  };
+});
 vi.mock('@/Hunts/components/CRONBuilderDrawer', () => ({
   CRONBuilderDrawer: ({ value }: { value?: string }) => (
     <input readOnly aria-label="Cron expression" value={value ?? ''} />
@@ -436,6 +454,66 @@ describe('UpdateHuntDrawer save', () => {
     );
     expect(puts).toHaveLength(0);
   });
+});
+
+describe('a hunt the rule feeds write', () => {
+  const show = (generated: boolean) =>
+    render(
+      <CreateUpdateHuntForm
+        onFinish={vi.fn()}
+        isPending={false}
+        error={null}
+        generated={generated}
+      />,
+      { wrapper },
+    );
+  afterEach(() => {
+    rulePicker.real = false;
+  });
+
+  test.each([
+    { writer: 'a person', generated: false, offered: 1 },
+    { writer: 'the rule feeds', generated: true, offered: 0 },
+  ])(
+    'offers a custom rule only where $writer writes the hunt',
+    async ({ generated, offered }) => {
+      rulePicker.real = true;
+      server.use(
+        http.get('/api/v1/auth/me', () =>
+          HttpResponse.json({ ...ADMIN_MOCKED_RESPONSE, permissions: ['*'] }),
+        ),
+        http.get('/api/v1/rules', () =>
+          HttpResponse.json({ items: [], total_size: 0 }),
+        ),
+      );
+      show(generated);
+
+      await screen.findByRole('combobox');
+
+      expect(
+        screen.queryAllByRole('button', { name: 'Add Custom Rule' }),
+      ).toHaveLength(offered);
+    },
+  );
+
+  test.each([
+    { writer: 'a person', generated: false, links: [] },
+    { writer: 'the rule feeds', generated: true, links: ['/rule-feeds'] },
+  ])(
+    'says where to change it only where $writer writes the hunt',
+    ({ generated, links }) => {
+      show(generated);
+
+      expect(
+        screen
+          .queryAllByRole('link', { name: 'Rule feeds' })
+          .map((link) => link.getAttribute('href')),
+      ).toEqual(links);
+      expect(
+        screen.queryAllByText(/The rule feeds write this hunt\./),
+      ).toHaveLength(links.length);
+    },
+  );
 });
 
 describe('the hunt rule picker', () => {

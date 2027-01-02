@@ -56,17 +56,18 @@ config:
 ---
 flowchart LR
   accTitle: L3 Components -- dfe-ui
-  accDescr: The operator's browser requests pages through the proxy, which guards the signed-in pages. The console pages sign in and renew through the authentication routes, call the engine through the typed API client, and frame dfe-hyperdx from the Observe page.
+  accDescr: Page requests reach the proxy, which guards the signed-in pages and asks dfe-engine whether setup is complete. The console pages sign in and renew through the authentication routes, call the engine through the typed API client, and frame dfe-hyperdx from the Observe page.
   engine("<b>dfe-engine API</b><br/><span>the control plane</span>")
   hyperdx("<b>dfe-hyperdx</b><br/><span>search, charts, dashboards</span>")
   subgraph dfeui["dfe-ui"]
     proxy("<b>Proxy</b><br/><span>guards the signed-in pages</span>")
-    pages("<b>Console pages</b><br/><span>one feature directory per domain</span>")
+    pages("<b>Console pages</b><br/><span>routes and feature components</span>")
     observe("<b>Observe page</b><br/><span>frames the embedded view</span>")
     nextauth("<b>Authentication</b><br/><span>NextAuth sign-in and renewal</span>")
     client("<b>API client</b><br/><span>typed calls to the engine</span>")
   end
   proxy --> pages
+  proxy -->|setup status| engine
   pages --> observe
   pages --> nextauth
   pages --> client
@@ -90,12 +91,12 @@ flowchart LR
   style dfeui fill:none,stroke:#0072B2,stroke-width:1.5px,stroke-dasharray:6 4
 ```
 
-*Figure 1. L3 Components -- dfe-ui. Requests reach the proxy from the operator's browser, outside dfe-ui.* Up: top of dfe-ui. Down: [L4 Detail -- Console pages](console-and-the-flow.md), [L4 Detail -- Authentication](authentication.md), [L4 Detail -- API client](engine-api-client.md), [L4 Detail -- Observe page](observe-embed.md).
+*Figure 1. L3 Components -- dfe-ui.* Up: top of dfe-ui. Down: [L4 Detail -- Console pages](console-and-the-flow.md), [L4 Detail -- Authentication](authentication.md), [L4 Detail -- API client](engine-api-client.md), [L4 Detail -- Observe page](observe-embed.md).
 
 ## How data flows
 
-1. The **Proxy** takes every request for a signed-in page. It checks the session, holds a recovery session or a forced password change on its own screen, then asks the engine for the setup status. It reuses a finished answer for 30 seconds, so a reset or silent engine can take that long to be noticed. When the engine doesn't answer it rewrites the request to the engine-unavailable page.
-2. The **Console pages** render the domain the operator opened, one feature directory per domain.
+1. The **Proxy** takes every request for a signed-in page. It checks the session and holds a recovery session or a forced password change on its own screen. For any other session it asks the engine for the setup status. It reuses a finished answer for 30 seconds, so a reset or silent engine can take that long to be noticed. When the engine doesn't answer it rewrites the request to the engine-unavailable page.
+2. The **Console pages** render the domain the operator opened.
 3. **Authentication** signs the operator in, renews the session and signs out, all against the engine.
 4. Every engine call from feature code goes through the **API client**. Feature code makes no raw fetch.
 5. The **Observe page** frames dfe-hyperdx, which authenticates the operator from the `dfe_token` cookie the proxy plants.
@@ -104,13 +105,13 @@ The calls that skip the client all run on the server: the NextAuth sign-in and s
 
 ## Components
 
-| Part           | Role                                                                                                                                  | Page                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Proxy          | `src/proxy.ts`: the auth guard, the setup redirect, the `dfe_token` cookie and the Content-Security-Policy                             | this page                                      |
-| Console pages  | `src/app`: route group `(auth)` for the signed-in app, `(no-auth)` for login, setup, forced password change, recovery and outage     | [console-and-the-flow.md](console-and-the-flow.md) |
-| Authentication | `src/app/api/auth/[...nextauth]/route.ts` and `src/core/config/auth.ts`: sign-in, renewal and sign-out against the engine             | [authentication.md](authentication.md)         |
-| API client     | `src/core/config/api`: the one typed client, with TanStack Query hooks per endpoint                                                    | [engine-api-client.md](engine-api-client.md)   |
-| Observe page   | `src/app/(auth)/observe/[[...feature]]/page.tsx`: frames dfe-hyperdx in chromeless mode                                              | [observe-embed.md](observe-embed.md)           |
+| Part           | Role                                                                                                                      | Page                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Proxy          | `src/proxy.ts`: the auth guard, the setup redirect, the `dfe_token` cookie and the Content-Security-Policy                | this page                                          |
+| Console pages  | `src/app`: route groups `(auth)` and `(no-auth)`                                                                          | [console-and-the-flow.md](console-and-the-flow.md) |
+| Authentication | `src/app/api/auth/[...nextauth]/route.ts` and `src/core/config/auth.ts`: sign-in, renewal and sign-out against the engine | [authentication.md](authentication.md)             |
+| API client     | `src/core/config/api`: the one typed client, with TanStack Query hooks per endpoint                                       | [engine-api-client.md](engine-api-client.md)       |
+| Observe page   | `src/app/(auth)/observe/[[...feature]]/page.tsx`: frames dfe-hyperdx in chromeless mode                                   | [observe-embed.md](observe-embed.md)               |
 
 Paths are relative to `apps/dfe-core-ui/`.
 
@@ -134,12 +135,12 @@ dfe-hyperdx sits on its own subdomain. The `dfe_token` cookie is set on the shar
 
 ## Design considerations
 
-| Aspect      | How it is handled                                                                                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aspect      | How it is handled                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Security    | The proxy sets the Content-Security-Policy and guards every signed-in page. Scope gating (`RbacProtected`) hides routes and single buttons the operator's role lacks. Identity always comes from the engine |
-| Reliability | An engine that doesn't answer the setup-status call gets the engine-unavailable page, and no failure reads as setup complete                                                          |
-| Operations  | `/livez`, `/readyz` and `/metrics` on port 3000 sit outside the proxy, so a probe without a session gets a real answer                                                              |
-| Performance | A large schema import pages its rendering and validates every row ([create-schema-form.md](create-schema-form.md))                                                                    |
+| Reliability | No answer to a setup-status call opens the engine-unavailable page. A complete answer is reused for 30 seconds                                                                                              |
+| Operations  | `/livez`, `/readyz` and `/metrics` on port 3000 sit outside the proxy, so a probe without a session gets a real answer                                                                                      |
+| Performance | A large schema import pages its rendering and validates every row ([create-schema-form.md](create-schema-form.md))                                                                                          |
 
 ## Why it's built this way
 

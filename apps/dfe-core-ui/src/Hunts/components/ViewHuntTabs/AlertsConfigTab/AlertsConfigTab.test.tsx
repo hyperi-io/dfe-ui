@@ -75,7 +75,7 @@ const stored = {
   hunts: ['audit'],
 };
 
-/** One this hunt does not use. */
+/** One this hunt doesn't use. */
 const pager = { ...stored, name: 'pager', hunts: [] as string[] };
 
 type TItem = typeof stored & {
@@ -1296,4 +1296,102 @@ describe('a link to the destinations tab', () => {
     ).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('File Pathname:')).toBeVisible();
   });
+});
+
+describe('.AlertsConfigTab when another person changes the destinations', () => {
+  it('reads again at the Delete click and deletes nothing that changed', async () => {
+    const asked = serve(['*']);
+    const user = await press('Delete everywhere: ops-slack');
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Delete' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+
+    list([{ ...stored, hunts: ['audit', 'payroll'] }]);
+    await user.click(confirm);
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'changed while the dialog was open',
+    );
+    expect(writes(asked)).toEqual([]);
+  });
+
+  it('drops the waiting note once the added destination is accepted', async () => {
+    serve(['*'], { items: [] });
+    // Held, and no read lists the row as waiting before it is accepted.
+    server.use(
+      http.post(LIST, () =>
+        HttpResponse.json(
+          { ...stored, name: 'pager', url: MASK },
+          { status: 201, headers: HELD_HEADERS },
+        ),
+      ),
+    );
+    await add('pager');
+    expect(
+      await screen.findByText(/once a reviewer accepts/),
+    ).toBeInTheDocument();
+
+    list([{ ...stored, name: 'pager' }]);
+    await refocus();
+
+    await waitFor(() =>
+      expect(screen.queryByText(/once a reviewer accepts/)).toBeNull(),
+    );
+  });
+
+  it('keeps a typed-in edit when a refresh no longer lists its row', async () => {
+    serve(['*']);
+    const user = await press('Edit ops-slack');
+    await user.type(await screen.findByLabelText('URL'), 'json://typed');
+
+    list([]);
+    await refocus();
+
+    expect(screen.getByLabelText('URL')).toHaveValue('json://typed');
+  });
+
+  it.each([
+    { typed: '', review: 'accepted', after: [], dialogs: 0, rows: 0 },
+    { typed: '', review: 'rejected', after: [stored], dialogs: 0, rows: 1 },
+    {
+      typed: 'json://typed',
+      review: 'accepted',
+      after: [],
+      dialogs: 1,
+      rows: 1,
+    },
+  ])(
+    'ends an edit on a delete unless "$typed" is typed, the delete then $review',
+    async ({ typed, after, dialogs, rows }) => {
+      serve(['*']);
+      const user = await press('Edit ops-slack');
+      const url = await screen.findByLabelText('URL');
+      if (typed) await user.type(url, typed);
+
+      list([
+        {
+          ...stored,
+          url_scheme: '',
+          pending_change: 'remove',
+          review_required: true,
+          pr_url: PR,
+        },
+      ]);
+      await refocus();
+      await screen.findByText('Deleted');
+      await waitFor(() =>
+        expect(screen.queryAllByRole('dialog')).toHaveLength(dialogs),
+      );
+      if (typed) expect(screen.getByLabelText('URL')).toHaveValue(typed);
+
+      list(after);
+      await refocus();
+      await waitFor(() => expect(screen.queryByText('Deleted')).toBeNull());
+
+      expect(screen.queryAllByRole('dialog')).toHaveLength(dialogs);
+      expect(screen.queryAllByRole('listitem', { hidden: true })).toHaveLength(
+        rows,
+      );
+    },
+  );
 });

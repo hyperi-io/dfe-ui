@@ -11,7 +11,7 @@ export const useFetchFeatureFlags = () => {
   const setFeatures = useFeatureFlagStore((state) => state.setFeatures);
   const queryEnabled = flags == null;
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: QUERY_KEYS.clientConfig.features(),
     queryFn: () => fetchFeatureFlagsApi(),
     enabled: queryEnabled,
@@ -29,5 +29,6 @@ export const useFetchFeatureFlags = () => {
     data: flags ?? data,
     isLoading: queryEnabled && isLoading,
     error: queryEnabled ? error : null,
+    refetch,
   };
 };

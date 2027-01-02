@@ -164,6 +164,10 @@ test(
       .click();
     const response = await posted;
     expect(response.ok(), await response.text()).toBe(true);
+    const { created } = (await response.json()) as {
+      created: { name: string }[];
+    };
+    for (const { name } of created) owned.confirm(sourcePath(name));
     await page
       .getByRole('button', { name: 'Toggle failed sources' })
       .click()
