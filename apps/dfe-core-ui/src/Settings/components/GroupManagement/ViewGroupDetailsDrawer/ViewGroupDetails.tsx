@@ -13,6 +13,15 @@ const EmptyData = ({ label = 'None' }: { label?: string }) => (
     {label}
   </span>
 );
+const Tags = ({ values }: { values: string[] }) => (
+  <ul className="flex flex-wrap items-center gap-2">
+    {values.map((value) => (
+      <li key={value} className={cn(TAG_CLASS, 'whitespace-normal break-all')}>
+        {value}
+      </li>
+    ))}
+  </ul>
+);
 
 export const ViewGroupDetails = ({ group_name }: { group_name: string }) => {
   const { data, isLoading, error } = useFetchGroupDetail({
@@ -63,16 +72,19 @@ export const ViewGroupDetails = ({ group_name }: { group_name: string }) => {
         <dt className={dataListTermStyle}>Roles:</dt>
         <dd>
           {data.roles?.length > 0 ? (
-            <ul className="flex flex-wrap items-center gap-2">
-              {data.roles.map((role) => (
-                <li
-                  key={role}
-                  className={cn(TAG_CLASS, 'whitespace-normal break-all')}
-                >
-                  {role}
-                </li>
-              ))}
-            </ul>
+            <Tags values={data.roles} />
+          ) : (
+            <EmptyData />
+          )}
+        </dd>
+        <dt className={dataListTermStyle}>ClickHouse tier:</dt>
+        <dd className="break-all">
+          {data.ch_tier || <EmptyData label="Default" />}
+        </dd>
+        <dt className={dataListTermStyle}>Named organisations:</dt>
+        <dd>
+          {data.org_ids.length > 0 ? (
+            <Tags values={data.org_ids} />
           ) : (
             <EmptyData />
           )}

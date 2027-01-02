@@ -33,6 +33,8 @@ describe('.useCreateGroup', () => {
     members: [],
     source_id: 'string',
     source_provider: 'string',
+    ch_tier: 'string',
+    org_ids: ['string'],
   };
   describe('onSuccess', () => {
     test('should call onSuccess', async () => {
@@ -54,6 +56,8 @@ describe('.useCreateGroup', () => {
         scope: 'string',
         source_id: 'string',
         source_provider: 'string',
+        ch_tier: 'string',
+        org_ids: ['string'],
       };
 
       await waitFor(() => {

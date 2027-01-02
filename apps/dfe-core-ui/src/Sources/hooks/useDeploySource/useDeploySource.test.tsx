@@ -1,4 +1,5 @@
 import { API_CONFIG_MOCKS } from '@/core/config/api/endpoints/generator';
+import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { buildTestWrapper } from '@/core/utils/test-utils/buildTestWrapper';
 import { renderHook, waitFor } from '@testing-library/react';
 import {
@@ -83,10 +84,14 @@ describe('.useDeploySource', () => {
       const onSuccess = vi.fn();
       const onError = vi.fn();
 
+      const query = buildTestWrapper().withReactQuery();
+      const read = QUERY_KEYS.sources.source(requestBody);
+
       const { result } = renderHook(
         () => useDeploySource({ onSuccess, onError }),
-        { wrapper },
+        { wrapper: query.wrapper },
       );
+      query.queryClient?.setQueryData(read, {});
 
       result.current.mutate(requestBody);
 
@@ -97,6 +102,7 @@ describe('.useDeploySource', () => {
       await waitFor(() => {
         expect(onSuccess).not.toHaveBeenCalled();
       });
+      expect(query.queryClient?.getQueryState(read)?.isInvalidated).toBe(true);
     });
   });
 });

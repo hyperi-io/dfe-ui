@@ -4,6 +4,7 @@ import {
   REVIEW_DETAIL,
   reviewTitle,
 } from '@/core/components/AwaitingReview';
+import { isChangeUnconfirmed } from '@/core/config/api/client';
 import { App } from 'antd';
 import { useEffect, useRef } from 'react';
 import { InlineEditSelect } from '@/core/components/Table/InlineEditSelect';
@@ -42,7 +43,7 @@ export const UpdateCurrentVersionSelect = ({
     onError: (refusal) => {
       if (onScreen.current) return;
       notification.error({
-        title: `${path} was not saved`,
+        title: `${path} ${isChangeUnconfirmed(refusal) ? 'may not have been' : 'was not'} saved`,
         description: refusal.message,
         placement: 'bottomLeft',
       });

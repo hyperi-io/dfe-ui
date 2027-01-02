@@ -51,7 +51,8 @@ export const SourceBuildDeployTabContent = ({
 
   const held =
     deployResult && awaitsReview(deployResult) ? deployResult : undefined;
-  const deployed = !!deployResult?.applied;
+  // A rejected deploy keeps what the one before it applied.
+  const deployed = !!deployResult?.applied && !deployResult.refused;
   const failed = !!deployResult && !deployed && !held;
   const buildErrors = buildResult?.validation_errors ?? [];
 

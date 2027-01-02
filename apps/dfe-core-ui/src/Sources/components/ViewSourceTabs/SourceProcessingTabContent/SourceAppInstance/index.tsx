@@ -46,18 +46,35 @@ export const SourceAppInstance = ({
     mutate: createInstance,
     isPending: isCreating,
     error: createError,
+    reset: resetCreate,
   } = useCreateAppInstance({ service: app.service });
   const {
     data: deleteResult,
     mutate: deleteInstance,
     isPending: isDeleting,
     error: deleteError,
+    reset: resetDelete,
   } = useDeleteAppInstance({ service: app.service, instance: source });
 
   const createMessage =
     getApiErrorResponseBody(createError)?.detail ?? createError?.message;
   const deleteMessage =
     getApiErrorResponseBody(deleteError)?.detail ?? deleteError?.message;
+
+  // A write swaps the card to its other state, so each state shows both outcomes.
+  // A held one has said all it can once its review merges and the card swaps.
+  const created = isDeployed && createResult?.review_required;
+  const deleted = !isDeployed && deleteResult?.review_required;
+  const outcomes = (
+    <>
+      {createResult && !created && (
+        <WriteResultFeedback result={createResult} />
+      )}
+      {deleteResult && !deleted && (
+        <WriteResultFeedback result={deleteResult} />
+      )}
+    </>
+  );
 
   if (!isDeployed) {
     return (
@@ -70,7 +87,10 @@ export const SourceAppInstance = ({
                 size="small"
                 icon={<IconPlus />}
                 loading={isCreating}
-                onClick={() => createInstance({ instance: source, values: {} })}
+                onClick={() => {
+                  resetDelete();
+                  createInstance({ instance: source, values: {} });
+                }}
               >
                 Deploy
               </Button>
@@ -84,7 +104,7 @@ export const SourceAppInstance = ({
         {createMessage && (
           <NotificationCard type="error" title={createMessage} />
         )}
-        {createResult && <WriteResultFeedback result={createResult} />}
+        {outcomes}
       </SectionCard>
     );
   }
@@ -100,7 +120,10 @@ export const SourceAppInstance = ({
               danger
               icon={<IconTrash />}
               loading={isDeleting}
-              onClick={() => deleteInstance()}
+              onClick={() => {
+                resetCreate();
+                deleteInstance();
+              }}
             >
               Undeploy
             </Button>
@@ -112,7 +135,7 @@ export const SourceAppInstance = ({
         {`Instance ${source}`}
       </p>
       {deleteMessage && <NotificationCard type="error" title={deleteMessage} />}
-      {deleteResult && <WriteResultFeedback result={deleteResult} />}
+      {outcomes}
 
       <AppInstancePanels app={app} instance={source} />
     </SectionCard>

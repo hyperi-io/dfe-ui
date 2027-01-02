@@ -4,6 +4,7 @@ import { AwaitingReviewNote } from '@/core/components/AwaitingReview';
 import { Modal } from '@/core/components/Modal';
 import { RbacProtected } from '@/core/components/RbacProtected';
 import { useRbac } from '@/core/components/RbacProtected/hooks/useRbac';
+import { isChangeUnconfirmed } from '@/core/config/api/client';
 import type { ReviewFields } from '@/core/config/api/client.types';
 import { useFetchHuntSchedule } from '@/Hunts/hooks/useFetchHuntSchedule';
 import { useUpdateHuntSchedule } from '@/Hunts/hooks/useUpdateHuntSchedule';
@@ -23,6 +24,11 @@ const MODE_OPTIONS = (Object.keys(MODE_LABEL) as TMode[]).map((value) => ({
   value,
   label: MODE_LABEL[value],
 }));
+
+const saveFailedTitle = (error: Error) =>
+  isChangeUnconfirmed(error)
+    ? 'The schedule may not have changed'
+    : 'The schedule was not changed';
 
 const mutedStyle =
   'text-sm text-foreground-muted dark:text-dark-foreground-muted';
@@ -180,7 +186,7 @@ const SchedulePanel = ({
         <Alert
           type="error"
           showIcon
-          title="The schedule was not changed"
+          title={saveFailedTitle(saveError)}
           description={saveError.message}
         />
       )}
@@ -253,7 +259,7 @@ const ScheduleBanner = () => {
             type="error"
             showIcon
             closable={{ onClose: reset }}
-            title="The schedule was not changed"
+            title={saveFailedTitle(error)}
             description={error.message}
           />
         )}
@@ -278,13 +284,16 @@ const ScheduleBanner = () => {
     remedy = "It can't be saved from here, as no revision of it was given.";
   }
 
+  const running =
+    data.mode === 'simple' ? 'the simple schedule' : 'the auto leveller';
+
   return (
     <>
       {unread}
       <Alert
         banner
         type="warning"
-        title={`The schedule setting can't be read, so hunts run on the simple schedule. ${remedy}`}
+        title={`The schedule setting can't be read, so hunts run on ${running}. ${remedy}`}
         description={
           (canRepair || data.pending_mode) && (
             <div className="flex flex-col items-start gap-2">
@@ -298,7 +307,14 @@ const ScheduleBanner = () => {
                   </details>
                 </>
               )}
-              {error && <span>Not saved: {error.message}</span>}
+              {error && (
+                <span>
+                  {isChangeUnconfirmed(error)
+                    ? 'May not be saved'
+                    : 'Not saved'}
+                  : {error.message}
+                </span>
+              )}
               {/* The control's selected choice sends nothing, so it is saved from here. */}
               {canRepair && etag && !data.pending_mode && (
                 <Button

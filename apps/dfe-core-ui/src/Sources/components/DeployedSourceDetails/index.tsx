@@ -39,6 +39,7 @@ export const DeployedSourceDetails = ({
     apps_sync_error,
     restart_required,
     views_skipped,
+    refused,
   } = data || {};
 
   return (
@@ -60,7 +61,14 @@ export const DeployedSourceDetails = ({
           }
         />
       )}
-      {data && !held && (
+      {refused && (
+        <NotificationCard
+          title="The last deploy was rejected"
+          description={refused}
+          type="error"
+        />
+      )}
+      {data && !held && !refused && (
         <NotificationCard
           title={
             applied ? (
@@ -87,7 +95,9 @@ export const DeployedSourceDetails = ({
             <dt>Dry Run:</dt>
             <dd>{dry_run ? 'Yes' : 'No'}</dd>
             <dt>Applied:</dt>
-            <dd>{applied ? 'Yes' : 'No'}</dd>
+            <dd>
+              {applied ? (refused ? 'By an earlier deploy' : 'Yes') : 'No'}
+            </dd>
             <dt>Statements Applied:</dt>
             <dd>{statements_applied}</dd>
             <dt>Apps Synced:</dt>

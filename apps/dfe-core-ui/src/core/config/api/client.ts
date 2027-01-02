@@ -617,6 +617,10 @@ export type ApiWriteConflict = {
   current?: string;
 };
 
+/** The git server never confirmed the push, so the write may have landed. */
+export const isChangeUnconfirmed = (error: unknown) =>
+  getApiErrorResponseBody(error)?.code === 'change_unconfirmed';
+
 /**
  * The engine's two answers for a revision that moved: `stale_etag` where an
  * `If-Match` is checked before anything is attempted, and `conflict` where a

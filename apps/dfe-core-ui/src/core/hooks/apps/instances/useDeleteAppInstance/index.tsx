@@ -24,7 +24,7 @@ export const useDeleteAppInstance = ({
   onError?: (error: Error) => void;
 }) => {
   const queryClient = useQueryClient();
-  const { data, mutate, isPending, error } = useMutation({
+  const { data, mutate, isPending, error, reset } = useMutation({
     mutationFn: () =>
       deleteAppInstanceApi({
         pathParams: { service, instance },
@@ -39,5 +39,5 @@ export const useDeleteAppInstance = ({
     },
   });
 
-  return { data, mutate, isPending, error };
+  return { data, mutate, isPending, error, reset };
 };

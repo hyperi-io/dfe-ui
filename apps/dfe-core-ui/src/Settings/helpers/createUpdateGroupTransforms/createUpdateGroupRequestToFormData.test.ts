@@ -12,6 +12,8 @@ const systemGroup: TGroupDetailResponse = {
   scope: 'system',
   source_id: '',
   source_provider: '',
+  ch_tier: '',
+  org_ids: [],
 };
 
 describe('createUpdateGroupRequestToFormData', () => {
@@ -57,6 +59,8 @@ describe('createUpdateGroupRequestToFormData', () => {
       members: ['user_a'],
       source_id: 'dfe-viewers',
       source_provider: 'okta',
+      ch_tier: '',
+      org_ids: [],
     });
   });
 });

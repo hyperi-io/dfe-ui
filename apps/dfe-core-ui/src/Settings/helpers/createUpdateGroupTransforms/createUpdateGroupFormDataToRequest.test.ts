@@ -31,6 +31,8 @@ describe('createGroupTransformFormDataToRequest', () => {
       members: ['user_a'],
       source_id: '',
       source_provider: '',
+      ch_tier: '',
+      org_ids: [],
     };
 
     expect(createGroupTransformFormDataToRequest(baseFormValues)).toEqual(

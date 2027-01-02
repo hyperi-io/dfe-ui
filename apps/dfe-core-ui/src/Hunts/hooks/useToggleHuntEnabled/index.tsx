@@ -5,6 +5,7 @@ import {
   REVIEW_DETAIL,
   reviewTitle,
 } from '@/core/components/AwaitingReview';
+import { isChangeUnconfirmed } from '@/core/config/api/client';
 import { QUERY_KEYS } from '@/core/config/api/endpoints/queryKeys';
 import { fetchHuntDetail } from '@/Hunts/hooks/useFetchHuntDetail/api';
 import type { THuntDetailResponse } from '@/Hunts/hooks/useFetchHuntDetail/types';
@@ -50,7 +51,7 @@ export const useToggleHuntEnabled = ({
 
   const onError = (error: Error) =>
     notification.error({
-      title: `Hunt ${huntLabel} was not ${sent.current ? 'enabled' : 'disabled'}`,
+      title: `Hunt ${huntLabel} ${isChangeUnconfirmed(error) ? 'may not have been' : 'was not'} ${sent.current ? 'enabled' : 'disabled'}`,
       description: <ApiErrorNotification error={error} />,
       placement: 'bottomLeft',
     });

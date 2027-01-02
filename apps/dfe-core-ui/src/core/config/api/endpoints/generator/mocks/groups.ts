@@ -25,6 +25,8 @@ export const groups = {
               scope: 'string',
               source_id: 'string',
               source_provider: 'string',
+              ch_tier: 'string',
+              org_ids: ['string'],
             },
           ],
           total_size: 25,
@@ -59,6 +61,8 @@ export const groups = {
           scope: 'string',
           source_id: 'string',
           source_provider: 'string',
+          ch_tier: 'string',
+          org_ids: ['string'],
         },
       }: {
         mockedResponse?: TGroupCreateResponse;
@@ -92,6 +96,8 @@ export const groups = {
           scope: 'string',
           source_id: 'string',
           source_provider: 'string',
+          ch_tier: 'string',
+          org_ids: ['string'],
         },
         group_name = 'group_name',
       }: {
@@ -132,6 +138,8 @@ export const groups = {
           scope: 'string',
           source_id: 'string',
           source_provider: 'string',
+          ch_tier: 'string',
+          org_ids: ['string'],
         },
         group_name = 'group_name',
       }: {
@@ -209,6 +217,8 @@ export const groups = {
           scope: 'string',
           source_id: 'string',
           source_provider: 'string',
+          ch_tier: 'string',
+          org_ids: ['string'],
         },
         group_name = 'group_name',
       }: {
@@ -257,6 +267,8 @@ export const groups = {
           scope: 'string',
           source_id: 'string',
           source_provider: 'string',
+          ch_tier: 'string',
+          org_ids: ['string'],
         },
         group_name = 'group_name',
         username = 'string',

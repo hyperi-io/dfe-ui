@@ -54,6 +54,8 @@ describe('.useAddGroupMember', () => {
         scope: 'string',
         source_id: 'string',
         source_provider: 'string',
+        ch_tier: 'string',
+        org_ids: ['string'],
       };
 
       await waitFor(() => {

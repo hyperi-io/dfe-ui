@@ -269,6 +269,57 @@ describe('SourceProcessingTabContent write outcomes', () => {
     );
   });
 
+  const FAILED = { error: 'not rendered' };
+  const HELD = { review_required: true, pr_url: 'https://example.com/pr/1' };
+  it.each([
+    { button: /Deploy/, before: [], after: [SELECTED], answer: FAILED },
+    { button: /Undeploy/, before: [SELECTED], after: [], answer: FAILED },
+    { button: /Deploy/, before: [], after: [SELECTED], answer: HELD },
+    { button: /Undeploy/, before: [SELECTED], after: [], answer: HELD },
+  ])(
+    'keeps what $button reported, bar a held one, once the card has changed state ($answer)',
+    async ({ button, before, after, answer }) => {
+      let instances: string[] = before;
+      const reply = () => {
+        instances = after;
+        return HttpResponse.json({ changed: true, ...answer });
+      };
+      server.use(
+        http.get('/api/v1/apps', () =>
+          HttpResponse.json({
+            items: [
+              {
+                service: 'dfe-fetcher',
+                multiplicity: 'per_config',
+                offered: true,
+                source_types: ['crates_io'],
+                file_sets: [],
+                instances,
+              },
+            ],
+          }),
+        ),
+        http.post('/api/v1/apps/dfe-fetcher/instances', reply),
+        http.delete(`/api/v1/apps/dfe-fetcher/${SELECTED}`, reply),
+      );
+      const user = userEvent.setup();
+      renderTabOn('fetcher');
+
+      await user.click(await screen.findByRole('button', { name: button }));
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: button }),
+        ).not.toBeInTheDocument(),
+      );
+      if (answer === FAILED) {
+        expect(screen.getByText('not rendered')).toBeInTheDocument();
+      } else {
+        expect(screen.queryByText('Opened for review')).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('says why a routing sync failed', async () => {
     renderTabFor({ origin: 'receiver', name: 'syslog' });
     server.use(

@@ -402,6 +402,58 @@ it('drops a current version answer that lands after the editor is gone', async (
   expect(nav.done).not.toHaveBeenCalled();
 });
 
+it.each([
+  {
+    write: 'summary change',
+    code: 'change_unconfirmed',
+    title: 'meta/network/dns 1.0.0 may not have been saved',
+  },
+  {
+    write: 'current version change',
+    code: 'change_unconfirmed',
+    title: 'meta/network/dns may not have been saved',
+  },
+  {
+    write: 'summary change',
+    code: 'service_unavailable',
+    title: 'meta/network/dns 1.0.0 was not saved',
+  },
+  {
+    write: 'current version change',
+    code: 'service_unavailable',
+    title: 'meta/network/dns was not saved',
+  },
+])(
+  'says what became of a $write answered $code',
+  async ({ write, code, title }) => {
+    let answer = () => {};
+    server.use(
+      http.patch('/api/v1/schemas/*', async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json(
+          {
+            title: 'Service Unavailable',
+            code,
+            detail: 'try later',
+          },
+          { status: 503 },
+        );
+      }),
+    );
+    const editor = writes.find((entry) => entry.write === write);
+    const view = render(editor?.element, { wrapper });
+    await inlineEdit(userEvent.setup());
+    await waitFor(() =>
+      expect(screen.getAllByRole('button')[0]).toBeDisabled(),
+    );
+
+    view.rerender(<span>another schema</span>);
+    answer();
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+  },
+);
+
 describe('the version summary editor', () => {
   const details = (isPlaceholderData = false) => (
     <ViewSchemaDetails

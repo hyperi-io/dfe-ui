@@ -303,6 +303,33 @@ describe('HuntDetailActionMenu enable action', () => {
   });
 });
 
+describe('HuntDetailActionMenu on an unconfirmed push', () => {
+  it('does not claim the hunt was left as it was', async () => {
+    server.use(
+      http.get('/api/v1/hunts/windows_audit', () => HttpResponse.json(hunt)),
+      http.put('/api/v1/hunts/windows_audit', () =>
+        HttpResponse.json(
+          {
+            title: 'Service Unavailable',
+            code: 'change_unconfirmed',
+            detail: 'It may have landed',
+          },
+          { status: 503 },
+        ),
+      ),
+    );
+    render(<HuntDetailActionMenu hunt={hunt} />, { wrapper });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Disable Hunt' }),
+    );
+
+    expect(
+      await screen.findByText('Hunt Windows audit may not have been disabled'),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('HuntDetailActionMenu on a hunt that cannot be trusted', () => {
   it('turns off every action', async () => {
     server.use(

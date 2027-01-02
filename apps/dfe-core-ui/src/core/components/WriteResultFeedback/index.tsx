@@ -45,6 +45,7 @@ type TWriteResult = {
   reload?: string | null;
   restart_required?: string[] | null;
   version?: number | null;
+  error?: string | null;
 };
 
 /**
@@ -83,7 +84,7 @@ export const WriteResultFeedback = ({
     );
   }
 
-  if (!result.changed) {
+  if (!result.changed && !result.error) {
     return (
       <NotificationCard
         className={className}
@@ -97,13 +98,16 @@ export const WriteResultFeedback = ({
 
   const restarts = result.restart_required ?? [];
   const disruptive = !!result.reload && DISRUPTIVE_RELOAD.has(result.reload);
+  const warns = disruptive || !!result.error;
+  let title = disruptive ? 'Committed, but not applied on sync' : 'Committed';
+  if (result.error) title = 'Not applied to the running containers';
 
   return (
     <NotificationCard
       className={className}
-      type={disruptive ? 'warning' : 'success'}
-      icon={disruptive ? <IconAlertTriangle /> : <IconCheck />}
-      title={disruptive ? 'Committed, but not applied on sync' : 'Committed'}
+      type={warns ? 'warning' : 'success'}
+      icon={warns ? <IconAlertTriangle /> : <IconCheck />}
+      title={title}
       description={
         <div className="flex flex-wrap items-center gap-2">
           {result.commit_sha && (
@@ -113,7 +117,10 @@ export const WriteResultFeedback = ({
           )}
           {result.version != null && <Tag>version {result.version}</Tag>}
           {result.auto_merged && <Tag color="green">auto-merged</Tag>}
-          {result.reload && (
+          {result.error && (
+            <span className="w-full text-sm wrap-anywhere">{result.error}</span>
+          )}
+          {!result.error && result.reload && (
             <span className="text-sm">
               {RELOAD_LABEL[result.reload] ?? result.reload}
             </span>

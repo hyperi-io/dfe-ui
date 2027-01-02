@@ -102,6 +102,13 @@ describe('SourceBuildDeployTabContent', () => {
       text: 'Deploy did not apply',
     },
     {
+      state: 'a rejected deploy after one that applied',
+      props: {
+        deploy_result: { ...answer('okta', true), refused: 'not taken' },
+      },
+      text: 'Deploy did not apply',
+    },
+    {
       state: 'a held deploy with no build record',
       props: {
         build_result: null,
